@@ -4,8 +4,9 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
 
 ## Vad som finns
 
-- Ridning i halt, skritt, trav och galopp, med hopp över hinder
-- En avgränsad värld på ungefär 1 km²: stall, hage med hästar, hinderbana, travbana, skog, sjö och utsiktshöjd
+- Ridning i halt, skritt, trav och galopp
+- Hopp med egen knapp: felfria hopp ger poäng, flera i rad ger mer, och rivningar ger inga
+- En avgränsad värld på knappt 2 km²: stall, hage, hinderbana, travbana, terrängbana, skog, sjö, bäck med bro, blomsteräng med kvarn, utsiktshöjd och ett fjäll med snö på toppen
 - Avsittning till fots: klappa, mata och borsta hästen
 - Val av utseende på häst, utrustning och ryttare
 - Tidtagning på hinderbanan och travbanan, med rekord

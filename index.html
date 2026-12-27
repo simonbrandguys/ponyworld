@@ -2,7 +2,7 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Ponyworld</title>
 <meta name="claude:search" content="Ponyworld är ett hästspel i 3D som spelas i webbläsaren på mobil och dator. Man rider sin häst i skritt, trav och galopp genom en öppen värld med hagar, skog, sjö, hinderbana och travbana, sitter av för att klappa, mata och borsta hästen, och väljer utseende på häst, utrustning och ryttare. Spelet sparas på ett konto med eget användarnamn. Ridspel, horse game, open world.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,7 +13,7 @@
 @media (prefers-color-scheme:dark){:root{--panel:rgba(44,34,26,.93);--ink:#f6ecdd;--soft:#c9b59c;--line:rgba(246,236,221,.18)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#9fc4de;font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);font-weight:700;user-select:none;-webkit-user-select:none;touch-action:none}
+html,body{margin:0;width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#9fc4de;font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);font-weight:700;user-select:none;-webkit-user-select:none;touch-action:none}
 button{font:inherit;color:inherit;cursor:pointer;border:0}
 input,select{font:inherit;color:inherit}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
@@ -66,7 +66,10 @@ input,select{font:inherit;color:inherit}
 .pill{background:var(--panel);border-radius:var(--r);box-shadow:0 4px 14px rgba(30,20,10,.18);backdrop-filter:blur(6px)}
 #stats{position:absolute;left:max(10px,env(safe-area-inset-left));top:10px;padding:10px 12px;width:178px}
 #horseName{font-size:17px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#bond{font-size:12px;color:var(--soft);margin-bottom:6px}
+#bond,#pts{font-size:12px;color:var(--soft)}#pts{margin-bottom:6px}
+#pop{position:absolute;left:50%;top:30%;transform:translate(-50%,0) scale(.6);font-size:34px;font-weight:900;color:#fff;text-shadow:0 2px 0 #3a2a1c,0 0 14px rgba(224,169,43,.9);opacity:0;pointer-events:none;white-space:nowrap}
+#pop.on{animation:pop 1.6s ease-out forwards}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}15%{opacity:1;transform:translate(-50%,0) scale(1.1)}30%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-40px) scale(1)}}
 .bar{display:grid;grid-template-columns:54px 1fr;align-items:center;gap:6px;font-size:12px;margin-top:4px}
 .bar i{display:block;height:8px;border-radius:5px;background:var(--line);overflow:hidden}
 .bar b{display:block;height:100%;width:50%;border-radius:5px;background:var(--green);transition:width .4s}
@@ -90,20 +93,23 @@ input,select{font:inherit;color:inherit}
 .act.dim{opacity:.6}
 #joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(26px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:rgba(255,249,238,.35);border:2px solid rgba(255,255,255,.6);display:none}
 #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:var(--panel);box-shadow:0 3px 10px rgba(30,20,10,.3)}
-#gbtn{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:50%;transform:translateY(50%);display:none;flex-direction:column;gap:10px}
+#gbtn{position:absolute;right:max(10px,env(safe-area-inset-right));top:64px;display:none;flex-direction:column;gap:10px}
 #gbtn button{width:64px;height:64px;border-radius:50%;background:var(--panel);font-size:13px;font-weight:900;box-shadow:0 4px 14px rgba(30,20,10,.22)}
 #gbtn button:active{transform:scale(.94)}
 #gbtn b{display:block;font-size:20px;line-height:1}
+#gJump{position:absolute;right:max(88px,calc(env(safe-area-inset-right) + 78px));bottom:max(96px,calc(env(safe-area-inset-bottom) + 82px));width:84px;height:84px;border-radius:50%;background:var(--gold);color:#3a2a1c;font-size:16px;font-weight:900;box-shadow:0 5px 0 #b48412,0 6px 16px rgba(30,20,10,.3);display:none}
+#gJump:active{transform:translateY(3px);box-shadow:0 2px 0 #b48412}
+body.touch #gbtn.ride~#gJump{display:block}
 #keys{position:absolute;left:10px;bottom:12px;padding:8px 12px;font-size:12px;color:var(--soft);line-height:1.6;font-weight:700}
 #keys b{color:var(--ink)}
 body.touch #joy{display:block} body.touch #gbtn.ride{display:flex} body.touch #keys{display:none} body.touch .act kbd{display:none}
-body.touch #gait{bottom:auto;top:62px;left:max(10px,env(safe-area-inset-left));transform:none} body.touch #gait span{padding:4px 7px;font-size:11px}
-body.touch #stats{width:150px;padding:8px 10px} body.touch #toast{top:112px;font-size:14px} body.touch #hint{bottom:auto;top:160px;font-size:13px}
-@media (max-height:480px){body.touch #stats .bar{display:none} body.touch #gait{top:58px} body.touch #toast{top:8px;max-width:calc(100% - 450px);font-size:13px;padding:8px 12px} body.touch #hint{top:auto;bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100% - 360px)}}
+body.touch #gait{bottom:auto;top:158px;left:max(10px,env(safe-area-inset-left));transform:none} body.touch #gait span{padding:4px 7px;font-size:11px}
+body.touch #stats{width:150px;padding:8px 10px} body.touch .count{padding:0 9px;font-size:15px} body.touch #top{gap:5px} body.touch #toast{top:112px;font-size:14px} body.touch #hint{bottom:auto;top:160px;font-size:13px}
+@media (max-height:480px){body.touch #stats .bar{display:none} body.touch #gait{top:84px} body.touch #toast{top:62px;max-width:calc(100% - 440px);font-size:13px;padding:8px 12px} body.touch #hint{top:auto;bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100% - 400px)} body.touch #pop{top:36%;font-size:26px}}
 </style>
 <div id="hud" class="hide">
   <div id="stats" class="pill">
-    <div id="horseName"></div><div id="bond"></div>
+    <div id="horseName"></div><div id="bond"></div><div id="pts"></div>
     <div class="bar">Energi<i><b id="bEnergy"></b></i></div>
     <div class="bar">Humör<i><b id="bMood"></b></i></div>
     <div class="bar">Renhet<i><b id="bClean"></b></i></div>
@@ -111,16 +117,19 @@ body.touch #stats{width:150px;padding:8px 10px} body.touch #toast{top:112px;font
   <div id="top">
     <div class="pill count" title="Gyllene hästskor"><span class="dot" style="background:var(--gold)"></span><span id="nShoes">0</span></div>
     <div class="pill count" title="Morötter"><span class="dot" style="background:#e8802a"></span><span id="nCarrots">0</span></div>
+    <button class="pill ib" id="btnFull" aria-label="Helskärm" title="Helskärm">⛶</button>
     <button class="pill ib" id="btnMap" aria-label="Karta">Karta</button>
     <button class="pill ib" id="btnMenu" aria-label="Meny">Meny</button>
   </div>
   <div id="timer" class="pill hide"><span id="timerT"></span><small id="timerL"></small></div>
   <div id="toast" class="pill" role="status"></div>
+  <div id="pop"></div>
   <div id="hint" class="pill hide"></div>
   <div id="gait" class="pill"><span>Halt</span><span>Skritt</span><span>Trav</span><span>Galopp</span></div>
   <div id="keys" class="pill"></div>
   <div id="joy"><div id="knob"></div></div>
   <div id="gbtn"><button id="gUp"><b>▲</b>Fortare</button><button id="gDown"><b>▼</b>Sakta</button></div>
+  <button id="gJump">Hoppa</button>
   <div id="actions"></div>
 </div>
 

@@ -1,7 +1,7 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
 import { clamp, lerp, angDiff, dayNumber } from './util.js';
-import { Z, LIMIT, JUMPS, heightAt, surfaceAt, collide, trackDist, rectDist, dailyShoes } from './world.js';
+import { Z, LIMIT, JUMPS, heightAt, surfaceAt, collide, hitInfo, trackDist, rectDist, dailyShoes } from './world.js';
 import { bondLevel } from './data.js';
 
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -11,7 +11,7 @@ export const fmtTime = t => { const m = Math.floor(t / 60), s = t - m * 60; retu
 export function createGame(save, cb) {
   const S = { mode: 'ride', x: save.pos.x, z: save.pos.z, y: 0, yaw: save.pos.yaw, speed: 0, gait: 0, steer: 0, jump: null, slope: 0, surface: 'grass',
     fx: 0, fz: 0, fy: 0, fyaw: 0, fspeed: 0, called: false, callT: 0, react: null, wave: -1, time: 0,
-    course: { active: false, next: 1, t: 0 }, lap: { active: false, cp: false, t: 0 }, shoes: [], prevX: save.pos.x, distAcc: 0, dayT: 0 };
+    streak: 0, streakT: 0, course: { active: false, next: 1, t: 0, faults: 0 }, lap: { active: false, cp: false, t: 0 }, shoes: [], prevX: save.pos.x, distAcc: 0, dayT: 0 };
   const msgT = {}, careT = {}, st = save.stats;
   const say = (key, msg, cool = 4) => { if (S.time - (msgT[key] ?? -99) < cool) return; msgT[key] = S.time; cb.toast(msg); };
   { // Startplatsen måste vara giltig, annars börjar vi vid stallet.
@@ -40,30 +40,69 @@ export function createGame(save, cb) {
     if (h < -1.1) return 'deep';
     return null;
   }
-  function jumpDone(id) {
-    save.jumps++; addXp(1);
-    const j = JUMPS[id], c = S.course;
+  function addPoints(n) {
+    const before = Math.floor(save.points / 100);
+    save.points += n;
+    const got = Math.floor(save.points / 100) - before;
+    if (got > 0) { save.shoes += got; say('p100_' + save.points, `Hundra hoppoäng till! +${got} hästsko`, 0); }
+  }
+  // Ett hinder har passerats i luften. Felfritt ger poäng, och flera felfria i rad ger mer.
+  function scoreJump(j, clean, t) {
+    save.jumps++; S.jump.crossed = true;
+    if (clean) {
+      S.streak++; S.streakT = 0;
+      const perfect = Math.abs(t - 0.5) < 0.13, mult = Math.min(3, 1 + 0.25 * (S.streak - 1));
+      const pts = Math.round((10 + (perfect ? 5 : 0) + Math.round((j.h - 0.6) * 20)) * mult);
+      addPoints(pts); addXp(1);
+      if (S.streak > save.bestStreak) save.bestStreak = S.streak;
+      cb.sfx(perfect ? 'good' : 'shoe'); cb.points(pts, perfect, S.streak);
+    } else {
+      S.streak = 0; S.jump.v *= 0.6; cb.sfx('no'); cb.knock(j.id);
+      say('knock', j.kind === 'arena' ? 'Rivning! Hoppa lite närmare hindret nästa gång.' : 'Hästen slog i hindret. Inga poäng den här gången.', 2);
+    }
+    const c = S.course;
     if (j.kind !== 'arena') return;
-    if (j.order === 1) { c.active = true; c.next = 2; c.t = 0; say('cstart', 'Banan är startad. Hoppa hindren i nummerordning.', 0); }
+    if (j.order === 1) { c.active = true; c.next = 2; c.t = 0; c.faults = clean ? 0 : 1; say('cstart', 'Banan är startad. Hoppa hindren i nummerordning.', 0); }
     else if (c.active && j.order === c.next) {
-      c.next++;
+      c.next++; if (!clean) c.faults++;
       if (c.next > 6) {
         c.active = false;
-        const t = Math.round(c.t * 10) / 10, best = save.best.course;
-        if (!best || t < best) { save.best.course = t; save.shoes += 3; cb.sfx('good'); say('cdone', `Nytt rekord på hinderbanan: ${fmtTime(t)}. +3 hästskor`, 0); }
-        else say('cdone', `Banan klar på ${fmtTime(t)}. Rekordet är ${fmtTime(best)}.`, 0);
+        const t2 = Math.round((c.t + c.faults * 4) * 10) / 10, best = save.best.course, f = c.faults ? ` med ${c.faults} rivning${c.faults > 1 ? 'ar' : ''}` : ', felfritt';
+        if (!best || t2 < best) { save.best.course = t2; save.shoes += 3; cb.sfx('good'); say('cdone', `Nytt rekord på hinderbanan: ${fmtTime(t2)}${f}. +3 hästskor`, 0); }
+        else say('cdone', `Banan klar på ${fmtTime(t2)}${f}. Rekordet är ${fmtTime(best)}.`, 0);
+        if (!c.faults) addPoints(30);
         addXp(5); cb.saveSoon();
       }
     } else if (c.active) say('cwrong', `Fel hinder. Nästa är nummer ${c.next}.`, 2);
+  }
+  function crossings(x0, z0, x1, z1, lift, t) {
+    for (const j of JUMPS) {
+      const a0 = (x0 - j.x) * j.nx + (z0 - j.z) * j.nz, a1 = (x1 - j.x) * j.nx + (z1 - j.z) * j.nz;
+      if (Math.abs(a1) > 6 || a0 > 0 === a1 > 0) continue;
+      if (Math.abs((x1 - j.x) * j.nz - (z1 - j.z) * j.nx) > j.hw + 0.15) continue;
+      scoreJump(j, lift >= j.h + 0.1, t);
+    }
+  }
+  function move(p) {
+    const d = Math.hypot(p.x - S.x, p.z - S.z);
+    save.dist += d; S.distAcc += d;
+    if (S.distAcc > 50) { S.distAcc -= 50; addXp(1); }
+    S.x = p.x; S.z = p.z;
   }
   function ride(dt, input) {
     if (st.energy < 5 && S.gait > 2) { S.gait = 2; say('tired', `${save.horseName} är trött. Skritta en stund eller ge en morot.`, 10); }
     if (S.jump) {
       const j = S.jump;
       j.t += dt / j.dur;
-      S.x += Math.sin(S.yaw) * j.v * dt; S.z += Math.cos(S.yaw) * j.v * dt; S.speed = j.v;
-      S.y = heightAt(S.x, S.z) + Math.sin(Math.PI * clamp(j.t, 0, 1)) * j.peak;
-      if (j.t >= 1) { S.jump = null; S.y = heightAt(S.x, S.z); cb.sfx('land'); jumpDone(j.id); }
+      S.steer = lerp(S.steer, input.steer * 0.4, Math.min(1, dt * 8)); S.yaw -= S.steer * 0.5 * dt;
+      const p = { x: S.x + Math.sin(S.yaw) * j.v * dt, z: S.z + Math.cos(S.yaw) * j.v * dt };
+      if (collide(p, 0.75, true)) j.v *= Math.max(0, 1 - dt * 5);
+      if (blockedAt(p.x, p.z)) { p.x = S.x; p.z = S.z; j.v = 0; }
+      const lift = Math.sin(Math.PI * clamp(j.t, 0, 1)) * j.peak;
+      crossings(S.x, S.z, p.x, p.z, lift, j.t);
+      move(p); S.speed = j.v;
+      S.y = heightAt(S.x, S.z) + lift;
+      if (j.t >= 1) { S.jump = null; S.y = heightAt(S.x, S.z); cb.sfx('land'); }
       return;
     }
     const h0 = heightAt(S.x, S.z), surf = surfaceAt(S.x, S.z, h0), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
@@ -75,30 +114,19 @@ export function createGame(save, cb) {
     S.steer = lerp(S.steer, input.steer, Math.min(1, dt * 8));
     const g = S.speed < 0.15 ? 0 : S.speed < 2.9 ? 1 : S.speed < 6.3 ? 2 : 3;
     S.yaw -= S.steer * TURN[g] * dt;
-    if (S.speed > 0.5) for (const j of JUMPS) {
-      const rx = S.x - j.x, rz = S.z - j.z, along = rx * j.nx + rz * j.nz, dA = Math.abs(along);
-      if (dA > 7) continue;
-      const lat = Math.abs(rx * j.nz - rz * j.nx), toward = -(fx * j.nx + fz * j.nz) * Math.sign(along);
-      if (lat < j.hw - 0.35 && toward > 0.8 && dA < S.speed * 0.42 + 1.0 && dA > 0.3) {
-        if (S.speed >= 4.0) {
-          const dur = clamp((2 * dA + 0.6) / S.speed, 0.62, 1.1);
-          S.jump = { id: j.id, t: 0, dur, v: Math.max(S.speed, (2 * dA + 0.6) / dur), peak: j.h + 0.55 };
-          return;
-        }
-        if (dA < 2.2) say('slow', 'För långsamt. Rid mot hindret i trav eller galopp.', 5);
-      } else if (lat < j.hw + 0.3 && dA < 2.4 && toward > 0.3 && toward <= 0.8 && S.speed > 2) say('angle', 'Kom rakare mot hindret, så hoppar hästen.', 5);
-    }
     const p = { x: S.x + Math.sin(S.yaw) * S.speed * dt, z: S.z + Math.cos(S.yaw) * S.speed * dt };
-    if (collide(p, 0.75)) S.speed -= S.speed * Math.min(1, dt * 3);
+    if (collide(p, 0.75)) {
+      if (hitInfo.jump >= 0 && S.speed > 1.2) {
+        S.speed = 0; S.gait = 0; S.streak = 0; cb.sfx('snort');
+        say('refuse', 'Hästen stannade framför hindret. Tryck på hoppa strax innan ni är framme.', 4);
+      } else S.speed -= S.speed * Math.min(1, dt * 3);
+    }
     const b = blockedAt(p.x, p.z);
     if (b) {
       p.x = S.x; p.z = S.z; S.speed = Math.min(S.speed, 0.6);
       say(b, b === 'deep' ? 'Vattnet är för djupt här.' : 'Här tar bergen vid. Vänd tillbaka mot dalen.', 6);
     }
-    const d = Math.hypot(p.x - S.x, p.z - S.z);
-    save.dist += d; S.distAcc += d;
-    if (S.distAcc > 50) { S.distAcc -= 50; addXp(1); }
-    S.x = p.x; S.z = p.z; S.y = heightAt(S.x, S.z);
+    move(p); S.y = heightAt(S.x, S.z);
   }
   function foot(dt, input, camYaw) {
     const len = Math.hypot(input.mx, input.my), busy = !!S.react;
@@ -186,6 +214,12 @@ export function createGame(save, cb) {
     },
     gaitDown() { if (S.mode === 'ride' && !S.jump) S.gait = Math.max(0, S.gait - 1); },
     halt() { if (S.mode === 'ride' && !S.jump) S.gait = 0; },
+    jump() {
+      if (S.mode !== 'ride' || S.jump) return false;
+      if (S.speed < 3.6) { say('slowj', 'Hästen behöver trav eller galopp för att hoppa.', 4); return false; }
+      S.jump = { t: 0, dur: 0.78, v: S.speed, peak: 1.3, crossed: false };
+      return true;
+    },
     action(kind) {
       if (kind === 'wave') { S.wave = 0; return true; }
       if (kind === 'toggle') {
@@ -225,6 +259,7 @@ export function createGame(save, cb) {
       tickStats(dt); activities(dt); pickups();
       if (S.react) { S.react.t += dt / S.react.dur; if (S.react.t >= 1) S.react = null; }
       if (S.wave >= 0) { S.wave += dt / 1.6; if (S.wave > 1) S.wave = -1; }
+      if (S.streak > 0) { S.streakT += dt; if (S.streakT > 30) S.streak = 0; }
       S.dayT += dt;
       if (S.dayT > 30) { S.dayT = 0; if (save.day !== dayNumber()) refreshShoes(); }
     },

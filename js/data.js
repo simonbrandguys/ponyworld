@@ -61,7 +61,7 @@ export function defaultSave() {
       helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a' },
     owned: [], shoes: 0, carrots: 3,
     stats: { energy: 100, mood: 80, clean: 90 },
-    bondXp: 0, dist: 0, jumps: 0,
+    bondXp: 0, dist: 0, jumps: 0, points: 0, bestStreak: 0,
     best: { course: 0, lap: 0 },
     pos: { x: 2, z: 9, yaw: 0.4 },
     day: 0, collected: [], tut: 0,
@@ -81,7 +81,7 @@ export function normalizeSave(raw) {
   out.settings = { ...d.settings, ...(raw.settings || {}) };
   out.owned = Array.isArray(raw.owned) ? raw.owned.filter(s => typeof s === 'string').slice(0, 400) : [];
   out.collected = Array.isArray(raw.collected) ? raw.collected.filter(n => Number.isInteger(n)).slice(0, 40) : [];
-  for (const k of ['shoes', 'carrots', 'bondXp', 'dist', 'jumps', 'day', 'tut']) out[k] = Number.isFinite(+out[k]) ? +out[k] : d[k];
+  for (const k of ['shoes', 'carrots', 'bondXp', 'dist', 'jumps', 'points', 'bestStreak', 'day', 'tut']) out[k] = Number.isFinite(+out[k]) ? +out[k] : d[k];
   out.username = String(out.username || '').slice(0, 16);
   out.horseName = String(out.horseName || d.horseName).slice(0, 16);
   return out;

@@ -6,8 +6,8 @@ import { normalizeSave } from './data.js';
 const num = (v, a, b, d = 0) => (typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d);
 function clean(p) {
   if (!p || typeof p !== 'object' || typeof p.x !== 'number' || typeof p.z !== 'number') return null;
-  return { x: num(p.x, -500, 500), z: num(p.z, -500, 500), yaw: num(p.yaw, -1e4, 1e4), sp: num(p.sp, 0, 14), m: p.m ? 1 : 0,
-    fx: num(p.fx, -500, 500), fz: num(p.fz, -500, 500), fyaw: num(p.fyaw, -1e4, 1e4), wt: num(p.wt, 0, 1e15),
+  return { x: num(p.x, -1000, 1000), z: num(p.z, -1000, 1000), yaw: num(p.yaw, -1e4, 1e4), sp: num(p.sp, 0, 14), m: p.m ? 1 : 0,
+    fx: num(p.fx, -1000, 1000), fz: num(p.fz, -1000, 1000), fyaw: num(p.fyaw, -1e4, 1e4), wt: num(p.wt, 0, 1e15),
     n: typeof p.n === 'string' ? p.n.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16) : '',
     look: normalizeSave({ look: p.l && typeof p.l === 'object' ? p.l : {} }).look };
 }
