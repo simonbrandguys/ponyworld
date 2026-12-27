@@ -1,0 +1,60 @@
+# Ponyworld
+
+Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. Det här är en första spelbar pilot.
+
+## Vad som finns
+
+- Ridning i halt, skritt, trav och galopp, med hopp över hinder
+- En avgränsad värld på ungefär 1 km²: stall, hage med hästar, hinderbana, travbana, skog, sjö och utsiktshöjd
+- Avsittning till fots: klappa, mata och borsta hästen
+- Val av utseende på häst, utrustning och ryttare
+- Tidtagning på hinderbanan och travbanan, med rekord
+- Tolv gyllene hästskor som göms på nya platser varje dag och låser upp utrustning
+- Band till hästen som växer utan tak
+- Konto med unikt användarnamn där allt sparas
+- Samridning: andra som har spelet öppet samtidigt syns i världen
+
+## Köra spelet lokalt
+
+Spelet är vanliga webbfiler utan byggsteg. Starta en enkel webbserver i mappen och öppna sidan:
+
+```
+npx serve .
+```
+
+3D-biblioteket Three.js laddas från jsDelivr, så en internetanslutning behövs.
+
+## Filer
+
+| Fil | Innehåll |
+| --- | --- |
+| `index.html` | Sidan, utseendet på knappar och paneler |
+| `js/main.js` | Startar spelet och kopplar ihop allt: grafik, styrning, meny, kamera |
+| `js/game.js` | Spelreglerna: ridning, hopp, skötsel, banor, hästskor |
+| `js/world.js` | Terräng, platser, träd, staket, hinder, himmel och ljus |
+| `js/horse.js` | Hästens modell och gångarter |
+| `js/rider.js` | Ryttarens modell och rörelser |
+| `js/data.js` | Allt som går att välja och låsa upp, samt sparningens innehåll |
+| `js/save.js` | Konto och sparning |
+| `js/net.js` | Samridning |
+| `js/audio.js` | Ljud |
+| `js/util.js` | Matematik och slumptal |
+
+## Konto och sparning
+
+I piloten körs spelet som en sida i Claude. Kontot är då spelarens Claude-inloggning plus ett unikt
+användarnamn, och speldatan sparas i sidans databas. Körs spelet någon annanstans sparas det i webbläsaren.
+`js/save.js` är den enda filen som behöver bytas för en egen server med riktig inloggning.
+
+## Hästmodellen
+
+Hästen är byggd av enkla former i kod. Allt som rör modellen ligger i `js/horse.js` bakom funktionen
+`buildHorse()`. En köpt modell i formatet glTF med skelett och animationer kan kopplas in där utan att
+resten av spelet ändras.
+
+## Nästa steg
+
+- Köpt eller beställd hästmodell för mer realism
+- Egen webbplats och spelserver, så att spelare utan Claude-konto kan vara med
+- Konton med vårdnadshavares samtycke för spelare under 13 år
+- Fler områden, fler aktiviteter och inspelade ljud

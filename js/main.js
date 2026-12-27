@@ -1,0 +1,468 @@
+// Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
+import * as THREE from 'three';
+import { clamp, lerp, angDiff, rng } from './util.js';
+import { buildWorld, heightAt, Z, PATHS, TREES } from './world.js';
+import { buildHorse } from './horse.js';
+import { buildRider, HIP } from './rider.js';
+import { createGame, fmtTime } from './game.js';
+import { OPTIONS, TABS, defaultSave, bondLevel, bondNext } from './data.js';
+import { initAccount, claimUsername, saveGame, accountMode, validName } from './save.js';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience } from './audio.js';
+import { createNet } from './net.js';
+
+const $ = s => document.querySelector(s);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const touch = matchMedia('(pointer:coarse)').matches;
+document.body.classList.toggle('touch', touch);
+const pref = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
+const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ingen lagring */ } };
+
+// ---------- Grafiknivå ----------
+const QUAL = {
+  low: { pr: 1, shadow: 0, tufts: 1400, fog: 760, aa: false },
+  med: { pr: 1.5, shadow: 1024, tufts: 2600, fog: 950, aa: true },
+  high: { pr: 2, shadow: 2048, tufts: 4200, fog: 1150, aa: true },
+};
+let qPref = pref('ponyworld.quality', 'auto');
+const qName = QUAL[qPref] ? qPref : !touch ? 'high' : (navigator.deviceMemory || 4) <= 4 || (navigator.hardwareConcurrency || 4) <= 4 ? 'low' : 'med';
+const q = QUAL[qName];
+let soundOn = pref('ponyworld.sound', '1') === '1';
+setSound(soundOn);
+
+// ---------- Scen ----------
+const canvas = $('#c');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: q.aa, powerPreference: 'high-performance' }); }
+catch (e) { $('#acctLoading').textContent = 'Den här enheten kan inte visa 3D-grafik i webbläsaren.'; throw e; }
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = !!q.shadow; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+let pixelRatio = Math.min(devicePixelRatio || 1, q.pr);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.3, 1600);
+function resize() { renderer.setPixelRatio(pixelRatio); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const world = buildWorld(scene, q);
+const horse = buildHorse(), rider = buildRider(), riderHolder = new THREE.Group();
+riderHolder.add(rider.root); scene.add(horse.root); horse.seat.add(riderHolder);
+let save = defaultSave(), game = null, playing = false, menuOpen = false, net = null;
+const applyLook = () => { horse.setLook(save.look, true, true); rider.setLook(save.look); };
+applyLook();
+let blob = null;
+if (!q.shadow) {
+  blob = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.26, depthWrite: false }));
+  blob.rotation.x = -Math.PI / 2; blob.scale.set(0.75, 1.45, 1); scene.add(blob);
+}
+// Hästarna i hagen
+const npcs = [];
+{
+  const R = rng(42), coats = ['brun', 'morkbrun', 'skimmel', 'isabell'], manes = ['svart', 'brun', 'gra', 'ljus'];
+  for (let i = 0; i < 4; i++) {
+    const h = buildHorse();
+    h.setLook({ ...defaultSave().look, coat: coats[i], mane: manes[i], blaze: i % 2 ? 'stjarn' : 'ingen', legs: i % 2 ? 'pals' : 'morka', maneStyle: 'kort' }, false, false);
+    scene.add(h.root);
+    npcs.push({ h, R, x: Z.pasture.x + (R() - 0.5) * 80, z: Z.pasture.z + (R() - 0.5) * 55, yaw: R() * 6, tx: 0, tz: 0, wait: 2 + R() * 10, speed: 0 });
+  }
+}
+function updateNpcs(dt, fx, fz) {
+  for (const n of npcs) {
+    if (Math.hypot(n.x - fx, n.z - fz) > 260) continue;
+    if (n.wait > 0) {
+      n.wait -= dt; n.speed = Math.max(0, n.speed - 3 * dt);
+      if (n.wait <= 0) { n.tx = Z.pasture.x + (n.R() - 0.5) * 96; n.tz = Z.pasture.z + (n.R() - 0.5) * 64; }
+    } else {
+      const dx = n.tx - n.x, dz = n.tz - n.z;
+      if (Math.hypot(dx, dz) < 1.5) n.wait = 6 + n.R() * 14;
+      else { n.yaw += clamp(angDiff(n.yaw, Math.atan2(dx, dz)), -1.2 * dt, 1.2 * dt); n.speed = Math.min(1.5, n.speed + 1.5 * dt); n.x += Math.sin(n.yaw) * n.speed * dt; n.z += Math.cos(n.yaw) * n.speed * dt; }
+    }
+    n.h.root.position.set(n.x, heightAt(n.x, n.z), n.z); n.h.root.rotation.y = n.yaw;
+    n.h.update(dt, { speed: n.speed, steer: 0, jump: -1, mode: n.wait > 0 && n.speed < 0.1 ? 'graze' : 'idle', react: null, slope: 0 });
+  }
+}
+// Gyllene hästskor
+const shoeGroup = new THREE.Group(); scene.add(shoeGroup);
+const shoeGeo = new THREE.TorusGeometry(0.3, 0.075, 8, 18, Math.PI * 1.3), shoeMat = new THREE.MeshStandardMaterial({ color: '#f2c230', emissive: '#a06a00', emissiveIntensity: 0.6, metalness: 0.7, roughness: 0.3 });
+const beamGeo = new THREE.CylinderGeometry(0.5, 0.5, 9, 12, 1, true), beamMat = new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, fog: false });
+function showShoes(list) {
+  shoeGroup.clear();
+  for (const s of list) {
+    const g = new THREE.Group(); g.position.set(s.x, s.y + 1.1, s.z);
+    const m = new THREE.Mesh(shoeGeo, shoeMat); m.rotation.z = Math.PI * 0.85; g.add(m);
+    const b = new THREE.Mesh(beamGeo, beamMat); b.position.y = 3.6; g.add(b);
+    shoeGroup.add(g);
+  }
+}
+// Hjärtan när hästen blir omskött
+const hearts = [];
+{
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const c = cv.getContext('2d'); c.fillStyle = '#ff6f91'; c.beginPath(); c.moveTo(32, 56); c.bezierCurveTo(4, 34, 8, 10, 22, 10); c.bezierCurveTo(28, 10, 32, 15, 32, 20); c.bezierCurveTo(32, 15, 36, 10, 42, 10); c.bezierCurveTo(56, 10, 60, 34, 32, 56); c.fill();
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  for (let i = 0; i < 5; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); s.visible = false; s.scale.setScalar(0.4); scene.add(s); hearts.push({ s, t: 1 }); }
+}
+function spawnHearts() {
+  const S = game.S;
+  hearts.forEach((h, i) => { h.t = -i * 0.18; h.x = S.x + Math.sin(S.yaw) * 0.9 + (Math.random() - 0.5) * 0.7; h.z = S.z + Math.cos(S.yaw) * 0.9 + (Math.random() - 0.5) * 0.7; h.y = S.y + 1.9; });
+}
+
+// ---------- Ljud och återkoppling ----------
+horse.onHoof = (i, g) => { if (playing) hoof(game.S.surface, g); };
+let toastT = 0, saveSoonT = -1;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); toastT = 4; }
+const cb = { toast, sfx, shoes: showShoes, saveSoon() { saveSoonT = 1.2; }, care() { spawnHearts(); if (save.tut === 2) { save.tut = 3; tutT = 0; } } };
+
+// ---------- Styrning ----------
+const keys = {}, input = { steer: 0, mx: 0, my: 0, run: false }, joy = { x: 0, y: 0, id: null, up: false, down: false };
+const cam = { yaw: 0, off: 0, pitch: 0.24, zoom: 1, idle: 9, drag: null, pos: new THREE.Vector3(), tgt: new THREE.Vector3() };
+function feedOrCarrots() { return game.nearFeed() && (!game.nearHorse() || save.carrots < 1) ? 'carrots' : 'feed'; }
+function act(id) { if (!playing || menuOpen) return; initAudio(); resumeAudio(); game.action(id); hudT = 0; }
+addEventListener('keydown', e => {
+  if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === ' ' || k.startsWith('arrow')) e.preventDefault();
+  if (e.repeat) return;
+  keys[k] = true;
+  if (!playing) return;
+  initAudio(); resumeAudio();
+  if (k === 'escape') return menuOpen ? closeMenu() : openMenu();
+  if (k === 'm') return menuOpen && curTab === 'map' ? closeMenu() : openMenu('map');
+  if (menuOpen) return;
+  const ride = game.S.mode === 'ride';
+  if (ride && (k === 'w' || k === 'arrowup')) game.gaitUp();
+  else if (ride && (k === 's' || k === 'arrowdown')) game.gaitDown();
+  else if (k === ' ') game.halt();
+  else if (k === 'e') act('toggle');
+  else if (k === 'f') act('pat');
+  else if (k === 'g') act(feedOrCarrots());
+  else if (k === 'b') act('brush');
+  else if (k === 'r') act('call');
+  else if (k === 'v') act('wave');
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+function readInput() {
+  const kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), ky = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
+  if (menuOpen) { input.steer = input.mx = input.my = 0; input.run = false; return; }
+  input.steer = input.mx = clamp(kx + joy.x, -1, 1); input.my = clamp(ky - joy.y, -1, 1);
+  input.run = !!keys.shift || Math.hypot(joy.x, joy.y) > 0.92;
+  if (game.S.mode === 'ride') {
+    if (joy.y < -0.75 && !joy.up) { joy.up = true; game.gaitUp(); } else if (joy.y > -0.4) joy.up = false;
+    if (joy.y > 0.75 && !joy.down) { joy.down = true; game.gaitDown(); } else if (joy.y < 0.4) joy.down = false;
+  }
+}
+{
+  const j = $('#joy'), knob = $('#knob');
+  const move = e => {
+    const r = j.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy), m = 46, k = d > m ? m / d : 1;
+    joy.x = (dx * k) / m; joy.y = (dy * k) / m; knob.style.transform = `translate(${dx * k}px,${dy * k}px)`;
+  };
+  const end = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; };
+  j.addEventListener('pointerdown', e => { joy.id = e.pointerId; j.setPointerCapture(e.pointerId); initAudio(); resumeAudio(); move(e); e.preventDefault(); });
+  j.addEventListener('pointermove', e => { if (e.pointerId === joy.id) move(e); });
+  j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end);
+  $('#gUp').addEventListener('click', () => { initAudio(); resumeAudio(); game && game.gaitUp(); });
+  $('#gDown').addEventListener('click', () => game && game.gaitDown());
+  canvas.addEventListener('pointerdown', e => { if (!playing) return; cam.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); initAudio(); resumeAudio(); });
+  canvas.addEventListener('pointermove', e => {
+    const d = cam.drag;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY;
+    if (game.S.mode === 'ride') cam.off += dx * 0.006; else cam.yaw += dx * 0.006;
+    cam.pitch = clamp(cam.pitch + dy * 0.004, -0.05, 1.1); cam.idle = 0;
+  });
+  const up = e => { if (cam.drag && cam.drag.id === e.pointerId) cam.drag = null; };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', e => { cam.zoom = clamp(cam.zoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.6, 1.9); e.preventDefault(); }, { passive: false });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+// ---------- Skärmens paneler ----------
+let hudT = 0, actSig = '', tutT = 0;
+const HINTS = touch
+  ? ['Tryck ▲ för att börja skritta. Styr med spaken till vänster.', 'Tryck ▲ igen för trav, och en gång till för galopp. ▼ saktar ner.', 'Stanna och tryck Sitt av. Sedan kan du klappa, mata och borsta din häst.', 'Tolv gyllene hästskor göms i världen varje dag. Leta efter ljuspelarna.']
+  : ['Tryck W för att börja skritta. Styr med A och D.', 'Tryck W igen för trav, och en gång till för galopp. S saktar ner.', 'Stanna och tryck E för att sitta av. Sedan kan du klappa, mata och borsta din häst.', 'Tolv gyllene hästskor göms i världen varje dag. Leta efter ljuspelarna.'];
+function actionList() {
+  const S = game.S;
+  if (S.mode === 'ride') return [{ id: 'toggle', label: 'Sitt av', key: 'E', dim: S.speed > 0.4 }, { id: 'wave', label: 'Vinka', key: 'V' }];
+  const out = [];
+  if (game.nearHorse()) out.push({ id: 'toggle', label: 'Sitt upp', key: 'E' }, { id: 'pat', label: 'Klappa', key: 'F' }, { id: 'feed', label: `Mata (${save.carrots})`, key: 'G', dim: save.carrots < 1 }, { id: 'brush', label: 'Borsta', key: 'B' });
+  else out.push({ id: 'call', label: 'Ropa på hästen', key: 'R' });
+  if (game.nearFeed()) out.push({ id: 'carrots', label: 'Hämta morötter', key: game.nearHorse() && save.carrots > 0 ? '' : 'G' });
+  return out;
+}
+function updateHud(dt) {
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('#toast').classList.remove('on'); }
+  hudT -= dt;
+  if (hudT > 0) return;
+  hudT = 0.12;
+  const S = game.S, st = save.stats, lvl = bondLevel(save.bondXp);
+  $('#bEnergy').style.width = st.energy + '%'; $('#bMood').style.width = st.mood + '%'; $('#bClean').style.width = st.clean + '%';
+  $('#nShoes').textContent = save.shoes; $('#nCarrots').textContent = save.carrots;
+  $('#bond').textContent = `Band nivå ${lvl} · ${Math.floor(save.bondXp)}/${bondNext(lvl)}`;
+  document.querySelectorAll('#gait span').forEach((s, i) => s.classList.toggle('on', S.mode === 'ride' && i === S.gait));
+  $('#gait').classList.toggle('hide', S.mode !== 'ride'); $('#gbtn').classList.toggle('ride', S.mode === 'ride');
+  const c = S.course, l = S.lap, tm = $('#timer');
+  tm.classList.toggle('hide', !(c.active || l.active));
+  if (c.active) { $('#timerT').textContent = fmtTime(c.t); $('#timerL').textContent = `Hinder ${c.next} av 6`; }
+  else if (l.active) { $('#timerT').textContent = fmtTime(l.t); $('#timerL').textContent = 'Varvtid'; }
+  world.markers.forEach((m, i) => { if (m) m.visible = c.active && i === c.next; });
+  const list = actionList(), sig = list.map(a => a.id + a.label + (a.dim ? 1 : 0) + a.key).join('|');
+  if (sig !== actSig) {
+    actSig = sig;
+    $('#actions').replaceChildren(...list.map(a => {
+      const b = el('button', 'act' + (a.dim ? ' dim' : ''));
+      b.append(el('span', '', a.label)); if (a.key) b.append(el('kbd', '', a.key));
+      b.addEventListener('click', () => act(a.id));
+      return b;
+    }));
+  }
+  // Kom igång-tips
+  if (save.tut === 0 && S.speed > 1) save.tut = 1;
+  else if (save.tut === 1 && S.speed > 6.5) save.tut = 2;
+  else if (save.tut === 3) { tutT += 0.12; if (tutT > 14) { save.tut = 4; cb.saveSoon(); } }
+  const h = $('#hint');
+  h.classList.toggle('hide', save.tut > 3 || menuOpen);
+  if (save.tut <= 3 && h.textContent !== HINTS[save.tut]) h.textContent = HINTS[save.tut];
+}
+const MENU = [['horse', 'Hästen'], ['tack', 'Utrustning'], ['rider', 'Ryttare'], ['map', 'Karta'], ['more', 'Mer']];
+let curTab = 'horse', pendingBuy = null;
+const owned = (key, it) => !it.cost || save.owned.includes(key + ':' + it.id) || save.look[key] === it.id;
+function openMenu(tab) {
+  if (!playing) return;
+  menuOpen = true; game.halt(); if (tab) curTab = tab; pendingBuy = null;
+  $('#menu').classList.remove('hide');
+  $('#tabs').replaceChildren(...MENU.map(([id, label]) => { const b = el('button', id === curTab ? 'on' : '', label); b.addEventListener('click', () => openMenu(id)); return b; }));
+  renderPanel();
+}
+function closeMenu() { menuOpen = false; $('#menu').classList.add('hide'); canvas.focus(); }
+function drawMap(cv) {
+  const N = (cv.width = cv.height = 640), c = cv.getContext('2d'), X = v => (v / 1000 + 0.5) * N, S = v => (v / 1000) * N, T = Z.track;
+  c.fillStyle = '#8fb561'; c.fillRect(0, 0, N, N);
+  c.fillStyle = '#5f8a48'; for (const t of TREES) c.fillRect(X(t.x) - 1.5, X(t.z) - 1.5, 3, 3);
+  c.fillStyle = '#4f93ad'; c.beginPath(); c.arc(X(Z.lake.x), X(Z.lake.z), S(Z.lake.r + 6), 0, 7); c.fill();
+  c.strokeStyle = '#a58a62'; c.lineWidth = 3; c.lineJoin = 'round';
+  for (const p of PATHS) { c.beginPath(); p.forEach((q2, i) => (i ? c.lineTo(X(q2[0]), X(q2[1])) : c.moveTo(X(q2[0]), X(q2[1])))); c.stroke(); }
+  c.fillStyle = '#dcc693'; c.fillRect(X(Z.arena.x - Z.arena.hw), X(Z.arena.z - Z.arena.hd), S(Z.arena.hw * 2), S(Z.arena.hd * 2));
+  c.strokeStyle = '#dcc693'; c.lineWidth = S(T.w); c.beginPath();
+  c.moveTo(X(T.x - T.half), X(T.z - T.r)); c.lineTo(X(T.x + T.half), X(T.z - T.r)); c.arc(X(T.x + T.half), X(T.z), S(T.r), -Math.PI / 2, Math.PI / 2);
+  c.lineTo(X(T.x - T.half), X(T.z + T.r)); c.arc(X(T.x - T.half), X(T.z), S(T.r), Math.PI / 2, Math.PI * 1.5); c.closePath(); c.stroke();
+  c.strokeStyle = '#f4efe2'; c.lineWidth = 2; c.strokeRect(X(Z.pasture.x - Z.pasture.hw), X(Z.pasture.z - Z.pasture.hd), S(Z.pasture.hw * 2), S(Z.pasture.hd * 2));
+  c.fillStyle = '#8f2a22'; c.fillRect(X(Z.barn.x - Z.barn.hw) - 2, X(Z.barn.z - Z.barn.hd) - 2, S(Z.barn.hw * 2) + 4, S(Z.barn.hd * 2) + 4);
+  c.font = '800 22px Nunito, sans-serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = 'rgba(255,250,240,.85)'; c.fillStyle = '#3a2a1c';
+  for (const [t, x, z] of [['Stallet', 0, -34], ['Hinderbanan', 128, -66], ['Travbanan', -10, 236], ['Hagen', -150, -72], ['Sjön', -262, 118], ['Utsikten', 292, -252]]) { c.strokeText(t, X(x), X(z)); c.fillText(t, X(x), X(z)); }
+  const G = game.S, px = X(G.mode === 'ride' ? G.x : G.fx), pz = X(G.mode === 'ride' ? G.z : G.fz), yaw = G.mode === 'ride' ? G.yaw : G.fyaw;
+  c.save(); c.translate(px, pz); c.rotate(-yaw + Math.PI); c.fillStyle = '#c93a2e'; c.strokeStyle = '#fff'; c.lineWidth = 2.5;
+  c.beginPath(); c.moveTo(0, -17); c.lineTo(12, 13); c.lineTo(0, 6); c.lineTo(-12, 13); c.closePath(); c.fill(); c.stroke(); c.restore();
+}
+function row(a, b) { const r = el('div', 'row'); r.append(el('span', '', a), el('span', '', b)); return r; }
+function renderPanel() {
+  const p = $('#panel'), sc = p.scrollTop, kids = [];
+  $('#menuTitle').textContent = MENU.find(m => m[0] === curTab)[1];
+  if (TABS[curTab]) {
+    if (pendingBuy) {
+      const { key, it } = pendingBuy, box = el('div'), can = save.shoes >= it.cost, btns = el('div');
+      box.id = 'buy';
+      box.append(el('span', '', can ? `Lås upp ${it.n} för ${it.cost} hästskor? Du har ${save.shoes}.` : `${it.n} kostar ${it.cost} hästskor. Du har ${save.shoes}.`));
+      if (can) { const y = el('button', 'sm', 'Lås upp'); y.addEventListener('click', () => { save.shoes -= it.cost; save.owned.push(key + ':' + it.id); save.look[key] = it.id; pendingBuy = null; applyLook(); sfx('good'); cb.saveSoon(); renderPanel(); }); btns.append(y); }
+      const n = el('button', 'sm alt', can ? 'Avbryt' : 'Okej'); n.addEventListener('click', () => { pendingBuy = null; renderPanel(); }); btns.append(n);
+      box.append(btns); kids.push(box);
+    }
+    for (const key of TABS[curTab]) {
+      kids.push(el('h3', '', OPTIONS[key].label));
+      const g = el('div', 'grid');
+      for (const it of OPTIONS[key].items) {
+        const b = el('button', 'opt' + (save.look[key] === it.id ? ' on' : ''));
+        if (it.c) { const sw = el('span', 'sw'); sw.style.background = it.c; b.append(sw); }
+        b.append(el('span', '', it.n));
+        if (!owned(key, it)) b.append(el('span', 'cost', String(it.cost)));
+        b.addEventListener('click', () => {
+          if (owned(key, it)) { save.look[key] = it.id; pendingBuy = null; applyLook(); cb.saveSoon(); } else { pendingBuy = { key, it }; }
+          renderPanel(); if (pendingBuy) p.scrollTop = 0;
+        });
+        g.append(b);
+      }
+      kids.push(g);
+    }
+  } else if (curTab === 'map') {
+    const cv = el('canvas'); cv.id = 'mapC'; kids.push(cv);
+    kids.push(el('p', 'note', `Den röda pilen är du. ${game.S.shoes.length} av dagens tolv hästskor finns kvar att hitta.`));
+    setTimeout(() => drawMap(cv), 0);
+  } else {
+    kids.push(el('h3', '', 'Rekord'));
+    kids.push(row('Hinderbanan', save.best.course ? fmtTime(save.best.course) : 'Inte riden än'), row('Travbanan, ett varv', save.best.lap ? fmtTime(save.best.lap) : 'Inte riden än'),
+      row('Riden sträcka', (save.dist / 1000).toFixed(1).replace('.', ',') + ' km'), row('Hopp', String(save.jumps)), row('Band till hästen', 'Nivå ' + bondLevel(save.bondXp)));
+    kids.push(el('h3', '', 'Konto'));
+    kids.push(row('Användarnamn', save.username), row('Spelet sparas', accountMode() === 'cloud' ? 'På ditt konto' : 'I den här webbläsaren'));
+    const f = el('div', 'field'), inp = el('input'), sv = el('button', 'sm', 'Byt namn');
+    inp.maxLength = 16; inp.value = save.horseName; inp.setAttribute('aria-label', 'Hästens namn');
+    sv.addEventListener('click', () => { const v = inp.value.trim().slice(0, 16); if (!v) return; save.horseName = v; $('#horseName').textContent = v; cb.saveSoon(); toast(`Din häst heter nu ${v}.`); });
+    f.append(inp, sv); kids.push(el('p', 'note', 'Hästens namn'), f);
+    kids.push(el('h3', '', 'Inställningar'));
+    const f2 = el('div', 'field'), sel = el('select');
+    for (const [v, t] of [['auto', 'Grafik: automatisk'], ['low', 'Grafik: låg'], ['med', 'Grafik: medel'], ['high', 'Grafik: hög']]) { const o = el('option', '', t); o.value = v; sel.append(o); }
+    sel.value = qPref; sel.setAttribute('aria-label', 'Grafik');
+    sel.addEventListener('change', () => { qPref = sel.value; setPref('ponyworld.quality', qPref); toast('Grafiknivån ändras nästa gång spelet öppnas.'); });
+    const snd = el('button', 'sm alt', soundOn ? 'Ljud: på' : 'Ljud: av');
+    snd.addEventListener('click', () => { soundOn = !soundOn; setPref('ponyworld.sound', soundOn ? '1' : '0'); setSound(soundOn); snd.textContent = soundOn ? 'Ljud: på' : 'Ljud: av'; });
+    f2.append(sel, snd); kids.push(f2);
+    kids.push(el('p', 'note', touch ? 'Dra på skärmen för att se dig omkring.' : 'Dra med musen för att se dig omkring. Rulla för att zooma. Mellanslag stannar hästen.'));
+  }
+  p.replaceChildren(...kids); p.scrollTop = sc;
+}
+$('#btnMenu').addEventListener('click', () => (menuOpen ? closeMenu() : openMenu()));
+$('#btnMap').addEventListener('click', () => openMenu('map'));
+$('#menuClose').addEventListener('click', closeMenu);
+$('#keys').replaceChildren(...[['W S', 'gångart'], ['A D', 'styr'], ['E', 'sitt av / upp'], ['M', 'karta'], ['Esc', 'meny']].flatMap(([k, t]) => [el('b', '', k), document.createTextNode(' ' + t), el('br')]));
+
+// ---------- Andra ryttare ----------
+const ghosts = new Map();
+function nameTag(name) {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+  const c = cv.getContext('2d'); c.font = '800 34px Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.lineWidth = 7; c.strokeStyle = 'rgba(40,28,18,.8)'; c.strokeText(name, 128, 34); c.fillStyle = '#fff'; c.fillText(name, 128, 34);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true })); s.scale.set(2.4, 0.6, 1);
+  return s;
+}
+function updateGhosts(dt) {
+  if (!net) return;
+  for (const [id, g] of ghosts) if (!net.peers.has(id)) { scene.remove(g.h.root, g.holder, g.tag); ghosts.delete(id); }
+  for (const [id, d] of net.peers) {
+    let g = ghosts.get(id);
+    if (!g) {
+      if (ghosts.size >= 6) continue;
+      g = { h: buildHorse(), r: buildRider(), holder: new THREE.Group(), tag: nameTag(d.n || 'Ryttare'), x: d.x, z: d.z, yaw: d.yaw, fx: d.fx, fz: d.fz, fyaw: d.fyaw, name: d.n, lookSig: '', wt: d.wt, wave: -1 };
+      g.holder.add(g.r.root); scene.add(g.h.root, g.tag); ghosts.set(id, g);
+    }
+    const sig = JSON.stringify(d.look);
+    if (sig !== g.lookSig) { g.lookSig = sig; g.h.setLook(d.look, true, !!d.m); g.r.setLook(d.look); }
+    if (d.wt !== g.wt) { g.wt = d.wt; g.wave = 0; }
+    if (g.wave >= 0) { g.wave += dt / 1.6; if (g.wave > 1) g.wave = -1; }
+    const k = Math.min(1, dt * 6);
+    g.x = lerp(g.x, d.x, k); g.z = lerp(g.z, d.z, k); g.yaw += angDiff(g.yaw, d.yaw) * k;
+    g.fx = lerp(g.fx, d.fx, k); g.fz = lerp(g.fz, d.fz, k); g.fyaw += angDiff(g.fyaw, d.fyaw) * k;
+    const y = heightAt(g.x, g.z);
+    g.h.root.position.set(g.x, y, g.z); g.h.root.rotation.y = g.yaw;
+    g.h.update(dt, { speed: d.sp, steer: 0, jump: -1, mode: 'idle', react: null, slope: 0 });
+    if (d.m) { if (g.holder.parent !== g.h.seat) { g.h.seat.add(g.holder); g.holder.position.set(0, 0, 0); g.holder.rotation.y = 0; } }
+    else { if (g.holder.parent !== scene) scene.add(g.holder); g.holder.position.set(g.fx, heightAt(g.fx, g.fz) + HIP, g.fz); g.holder.rotation.y = g.fyaw; }
+    g.r.update(dt, { mounted: !!d.m, speed: d.m ? d.sp : 0.8, gait: g.h.state.gTo, stride: g.h.state.ph, action: null, wave: g.wave, jump: -1 });
+    g.tag.position.set(d.m ? g.x : g.fx, (d.m ? y : heightAt(g.fx, g.fz)) + (d.m ? 3.1 : 2.2), d.m ? g.z : g.fz);
+  }
+}
+let waveStamp = 0;
+function sendPresence() {
+  if (!net) return;
+  const S = game.S, r = v => Math.round(v * 100) / 100;
+  if (S.wave >= 0 && S.wave < 0.1) waveStamp = Math.floor(S.time * 10);
+  net.send({ x: r(S.x), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.fx), fz: r(S.fz), fyaw: r(S.fyaw), wt: waveStamp, n: save.username, l: save.look });
+}
+
+// ---------- Bildruta för bildruta ----------
+const demo = { mode: 'ride', x: 2, z: 9, y: heightAt(2, 9), yaw: 0.4, speed: 0, steer: 0, jump: null, slope: 0, react: null, wave: -1, fx: 0, fz: 0, fy: 0, fyaw: 0, fspeed: 0 };
+let T = 0, tod = 0.2, lastMode = 'ride', fpsAcc = 0, fpsN = 0, fpsDone = false, saveT = 0;
+const focus = new THREE.Vector3(), want = new THREE.Vector3();
+function tick(dt) {
+  T += dt; tod = (tod + dt / 1500) % 1;
+  if (playing) { readInput(); game.update(dt, input, cam.yaw); }
+  const S = playing ? game.S : demo, ride = S.mode === 'ride';
+  if (S.mode !== lastMode) {
+    lastMode = S.mode;
+    if (ride) { horse.seat.add(riderHolder); riderHolder.position.set(0, 0, 0); riderHolder.rotation.y = 0; cam.off = angDiff(S.yaw, cam.yaw); }
+    else scene.add(riderHolder);
+    horse.setLook(save.look, true, ride);
+  }
+  horse.root.position.set(S.x, S.y, S.z); horse.root.rotation.y = S.yaw;
+  horse.update(dt, { speed: S.speed, steer: S.steer, jump: S.jump ? S.jump.t : -1, mode: 'idle', react: S.react, slope: S.slope });
+  if (!ride) { riderHolder.position.set(S.fx, S.fy + HIP, S.fz); riderHolder.rotation.y = S.fyaw; }
+  rider.update(dt, { mounted: ride, speed: S.fspeed, gait: horse.state.gTo, stride: horse.state.ph, action: S.react, wave: S.wave, jump: S.jump ? S.jump.t : -1 });
+  if (playing) horse.setDirt((100 - save.stats.clean) / 100);
+  if (blob) { blob.position.set(S.x, heightAt(S.x, S.z) + 0.04, S.z); blob.rotation.z = S.yaw; blob.visible = !S.jump; }
+  // Kamera
+  let dist, pitch = cam.pitch;
+  if (!playing) { cam.yaw = 2.5 + T * 0.1; dist = 8.5; pitch = 0.16; }
+  else if (ride) {
+    cam.idle += dt;
+    const home = menuOpen ? 2.45 : 0;
+    if (!cam.drag && (menuOpen || (cam.idle > 1.8 && S.speed > 0.5))) cam.off += angDiff(cam.off, home) * Math.min(1, dt * 2);
+    cam.yaw = S.yaw + cam.off; dist = (menuOpen ? 5.4 : 6.6 * cam.zoom) + S.speed * 0.1;
+  } else dist = (menuOpen ? 5 : 4.6 * cam.zoom);
+  const px = ride ? S.x : S.fx, pz = ride ? S.z : S.fz, py = ride ? S.y : S.fy;
+  focus.set(px, py, pz);
+  cam.tgt.lerp(want.set(px, py + (ride ? 1.9 : 1.45), pz), cam.tgt.lengthSq() ? 1 - Math.exp(-dt * 14) : 1);
+  want.set(cam.tgt.x - Math.sin(cam.yaw) * dist * Math.cos(pitch), cam.tgt.y + dist * Math.sin(pitch) + 0.4, cam.tgt.z - Math.cos(cam.yaw) * dist * Math.cos(pitch));
+  want.y = Math.max(want.y, heightAt(want.x, want.z) + 0.7);
+  cam.pos.lerp(want, cam.pos.lengthSq() ? 1 - Math.exp(-dt * 10) : 1);
+  camera.position.copy(cam.pos); camera.lookAt(cam.tgt);
+  const fov = 55 + (ride ? S.speed * 0.9 : 0);
+  if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 3)); camera.updateProjectionMatrix(); }
+  world.update(dt, tod, focus, camera.position);
+  updateNpcs(dt, px, pz);
+  shoeGroup.children.forEach((g, i) => { g.rotation.y = T * 1.6 + i; g.children[0].position.y = Math.sin(T * 2 + i) * 0.12; });
+  for (const h of hearts) { h.t += dt / 1.5; const v = h.t > 0 && h.t < 1; h.s.visible = v; if (v) { h.s.position.set(h.x, h.y + h.t * 1.3, h.z); h.s.material.opacity = 1 - h.t * h.t; } }
+  if (playing) {
+    updateHud(dt); ambience(dt, ride ? S.speed : 0); updateGhosts(dt); sendPresence();
+    saveT += dt;
+    if (saveSoonT > 0) { saveSoonT -= dt; if (saveSoonT <= 0) saveNow(); }
+    if (saveT > 20) saveNow();
+    if (!fpsDone && T > 3) { fpsAcc += dt; fpsN++; if (fpsN > 240) { fpsDone = true; if (fpsN / fpsAcc < 27 && (pixelRatio > 1 || q.shadow)) { pixelRatio = 1; resize(); world.sun.castShadow = false; } } }
+  }
+}
+function saveNow() { if (!game) return; saveT = 0; saveSoonT = -1; game.syncSave(); saveGame(save); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+addEventListener('pagehide', saveNow);
+let last = performance.now(), loop = true;
+function frame(now) {
+  if (!loop) return;
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (dt > 0) { tick(dt); renderer.render(scene, camera); }
+}
+requestAnimationFrame(frame);
+
+// ---------- Konto och start ----------
+function begin(data) {
+  save = data; applyLook();
+  game = createGame(save, cb); playing = true; lastMode = 'ride'; cam.off = 0; cam.idle = 9;
+  $('#start').classList.add('hide'); $('#hud').classList.remove('hide');
+  $('#horseName').textContent = save.horseName;
+  initAudio(); resumeAudio(); canvas.focus(); saveNow();
+  createNet().then(n => { net = n; });
+  toast(`Välkommen, ${save.username}! ${save.horseName} väntar på dig.`);
+}
+async function boot(hotData) {
+  const inName = $('#inName'), inHorse = $('#inHorse'), msg = $('#startMsg'), note = $('#modeNote');
+  if (hotData && hotData.n) inName.value = hotData.n;
+  if (hotData && hotData.h) inHorse.value = hotData.h;
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => ({ n: inName.value, h: inHorse.value }));
+  const acct = await initAccount();
+  $('#acctLoading').classList.add('hide');
+  note.textContent = acct.mode === 'cloud' ? 'Din häst och allt du gör sparas på ditt konto.' : 'Du är inte inloggad. Spelet sparas därför bara i den här webbläsaren.';
+  if (acct.data && acct.data.username) {
+    $('#acctBack').classList.remove('hide');
+    $('#welcome').textContent = `Välkommen tillbaka, ${acct.data.username}!`;
+    $('#btnContinue').addEventListener('click', () => begin(acct.data));
+    return;
+  }
+  $('#acctNew').classList.remove('hide');
+  $('#acctNew').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = inName.value.trim(), hn = inHorse.value.trim().slice(0, 16) || 'Stjärna', btn = $('#btnCreate');
+    if (!validName(name)) { msg.textContent = 'Användarnamnet ska vara 3–16 tecken: bokstäver, siffror eller _.'; return; }
+    btn.disabled = true; msg.textContent = '';
+    const res = await claimUsername(name);
+    btn.disabled = false;
+    if (!res.ok) { msg.textContent = res.reason; return; }
+    const data = acct.local || defaultSave();
+    data.username = name; data.horseName = hn;
+    begin(data);
+  });
+}
+{
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot((hot && hot.data) || {});
+}
+// För test: stega spelet utan att vänta på riktiga bildrutor.
+window.__pw = { get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
+  stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { renderer.render(scene, camera); }, setTod(v) { tod = v; } };

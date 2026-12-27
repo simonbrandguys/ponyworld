@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Ponyworld</title>
+<meta name="claude:search" content="Ponyworld är ett hästspel i 3D som spelas i webbläsaren på mobil och dator. Man rider sin häst i skritt, trav och galopp genom en öppen värld med hagar, skog, sjö, hinderbana och travbana, sitter av för att klappa, mata och borsta hästen, och väljer utseende på häst, utrustning och ryttare. Spelet sparas på ett konto med eget användarnamn. Ridspel, horse game, open world.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<style>
+:root{--panel:rgba(255,249,238,.93);--ink:#3a2a1c;--soft:#7a6652;--line:rgba(58,42,28,.16);--green:#5b8a3a;--green-d:#46702b;--gold:#e0a92b;--red:#b8442f;--r:16px}
+@media (prefers-color-scheme:dark){:root{--panel:rgba(44,34,26,.93);--ink:#f6ecdd;--soft:#c9b59c;--line:rgba(246,236,221,.18)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fc4de;font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);font-weight:700;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+input,select{font:inherit;color:inherit}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Spelvärlden"></canvas>
+
+<style>
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(180deg,rgba(40,28,18,.05),rgba(40,28,18,.5))}
+#card{width:min(420px,100%);background:var(--panel);border-radius:24px;padding:26px 24px 22px;box-shadow:0 18px 50px rgba(30,20,10,.35);backdrop-filter:blur(8px)}
+#card h1{margin:0;font-size:44px;font-weight:900;letter-spacing:-1px;line-height:1}
+#card .tag{margin:6px 0 18px;color:var(--soft);font-size:16px}
+#card label{display:block;font-size:14px;color:var(--soft);margin:12px 0 5px}
+#card input{width:100%;height:50px;border-radius:14px;border:2px solid var(--line);background:rgba(255,255,255,.6);padding:0 14px;font-size:18px;font-weight:800;outline:none}
+@media (prefers-color-scheme:dark){#card input{background:rgba(0,0,0,.25)}}
+#card input:focus{border-color:var(--green)}
+.big{width:100%;height:56px;border-radius:16px;background:var(--green);color:#fff;font-size:20px;font-weight:900;margin-top:18px;box-shadow:0 4px 0 var(--green-d)}
+.big:active{transform:translateY(2px);box-shadow:0 2px 0 var(--green-d)}
+.big:disabled{opacity:.55}
+#startMsg{min-height:20px;margin-top:10px;font-size:14px;color:var(--red)}
+#modeNote{margin-top:6px;font-size:13px;color:var(--soft);font-weight:600;line-height:1.35}
+#welcome{font-size:20px;margin:4px 0 0}
+</style>
+<div id="start">
+  <div id="card">
+    <h1>Ponyworld</h1>
+    <p class="tag">Din häst. Din värld. Rid vart du vill.</p>
+    <div id="acctLoading">Hämtar ditt konto …</div>
+    <div id="acctBack" class="hide">
+      <p id="welcome"></p>
+      <button class="big" id="btnContinue">Fortsätt rida</button>
+    </div>
+    <form id="acctNew" class="hide" autocomplete="off">
+      <label for="inName">Välj ett användarnamn</label>
+      <input id="inName" maxlength="16" placeholder="3–16 tecken" autocapitalize="off" spellcheck="false">
+      <label for="inHorse">Vad heter din häst?</label>
+      <input id="inHorse" maxlength="16" placeholder="Stjärna" spellcheck="false">
+      <button class="big" id="btnCreate" type="submit">Skapa konto och börja</button>
+    </form>
+    <div id="startMsg" role="alert"></div>
+    <div id="modeNote"></div>
+  </div>
+</div>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud>*{pointer-events:auto}
+.pill{background:var(--panel);border-radius:var(--r);box-shadow:0 4px 14px rgba(30,20,10,.18);backdrop-filter:blur(6px)}
+#stats{position:absolute;left:max(10px,env(safe-area-inset-left));top:10px;padding:10px 12px;width:178px}
+#horseName{font-size:17px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bond{font-size:12px;color:var(--soft);margin-bottom:6px}
+.bar{display:grid;grid-template-columns:54px 1fr;align-items:center;gap:6px;font-size:12px;margin-top:4px}
+.bar i{display:block;height:8px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar b{display:block;height:100%;width:50%;border-radius:5px;background:var(--green);transition:width .4s}
+#bMood{background:#e58fb0}#bClean{background:#4da3c7}
+#top{position:absolute;right:max(10px,env(safe-area-inset-right));top:10px;display:flex;gap:8px;align-items:center}
+.count{padding:0 12px;height:44px;display:flex;align-items:center;gap:6px;font-size:17px;font-weight:900}
+.dot{width:16px;height:16px;border-radius:50%;display:inline-block}
+.ib{width:44px;height:44px;display:grid;place-items:center;font-size:13px;font-weight:900}
+#toast{position:absolute;left:50%;top:80px;transform:translateX(-50%);max-width:min(520px,calc(100% - 24px));padding:10px 16px;text-align:center;font-size:16px;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.on{opacity:1}
+#hint{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);max-width:min(480px,calc(100% - 24px));padding:10px 16px;text-align:center;font-size:15px;border:2px solid var(--gold);pointer-events:none}
+#timer{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:6px 16px;font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
+#timer small{display:block;font-size:11px;color:var(--soft);text-align:center}
+#gait{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:6px}
+#gait span{padding:6px 10px;border-radius:11px;font-size:13px;color:var(--soft)}
+#gait span.on{background:var(--green);color:#fff}
+#actions{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.act{min-height:48px;padding:0 16px;display:flex;align-items:center;gap:10px;font-size:16px;font-weight:800;border-radius:var(--r);background:var(--panel);box-shadow:0 4px 14px rgba(30,20,10,.18)}
+.act:active{transform:scale(.97)}
+.act kbd{font:inherit;font-size:12px;min-width:22px;height:22px;display:grid;place-items:center;border-radius:6px;background:var(--line);color:var(--soft)}
+.act.dim{opacity:.6}
+#joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(26px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:rgba(255,249,238,.35);border:2px solid rgba(255,255,255,.6);display:none}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:var(--panel);box-shadow:0 3px 10px rgba(30,20,10,.3)}
+#gbtn{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:50%;transform:translateY(50%);display:none;flex-direction:column;gap:10px}
+#gbtn button{width:64px;height:64px;border-radius:50%;background:var(--panel);font-size:13px;font-weight:900;box-shadow:0 4px 14px rgba(30,20,10,.22)}
+#gbtn button:active{transform:scale(.94)}
+#gbtn b{display:block;font-size:20px;line-height:1}
+#keys{position:absolute;left:10px;bottom:12px;padding:8px 12px;font-size:12px;color:var(--soft);line-height:1.6;font-weight:700}
+#keys b{color:var(--ink)}
+body.touch #joy{display:block} body.touch #gbtn.ride{display:flex} body.touch #keys{display:none} body.touch .act kbd{display:none}
+body.touch #gait{bottom:auto;top:62px;left:max(10px,env(safe-area-inset-left));transform:none} body.touch #gait span{padding:4px 7px;font-size:11px}
+body.touch #stats{width:150px;padding:8px 10px} body.touch #toast{top:112px;font-size:14px} body.touch #hint{bottom:auto;top:160px;font-size:13px}
+@media (max-height:480px){body.touch #stats .bar{display:none} body.touch #gait{top:58px} body.touch #toast{top:8px;max-width:calc(100% - 450px);font-size:13px;padding:8px 12px} body.touch #hint{top:auto;bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100% - 360px)}}
+</style>
+<div id="hud" class="hide">
+  <div id="stats" class="pill">
+    <div id="horseName"></div><div id="bond"></div>
+    <div class="bar">Energi<i><b id="bEnergy"></b></i></div>
+    <div class="bar">Humör<i><b id="bMood"></b></i></div>
+    <div class="bar">Renhet<i><b id="bClean"></b></i></div>
+  </div>
+  <div id="top">
+    <div class="pill count" title="Gyllene hästskor"><span class="dot" style="background:var(--gold)"></span><span id="nShoes">0</span></div>
+    <div class="pill count" title="Morötter"><span class="dot" style="background:#e8802a"></span><span id="nCarrots">0</span></div>
+    <button class="pill ib" id="btnMap" aria-label="Karta">Karta</button>
+    <button class="pill ib" id="btnMenu" aria-label="Meny">Meny</button>
+  </div>
+  <div id="timer" class="pill hide"><span id="timerT"></span><small id="timerL"></small></div>
+  <div id="toast" class="pill" role="status"></div>
+  <div id="hint" class="pill hide"></div>
+  <div id="gait" class="pill"><span>Halt</span><span>Skritt</span><span>Trav</span><span>Galopp</span></div>
+  <div id="keys" class="pill"></div>
+  <div id="joy"><div id="knob"></div></div>
+  <div id="gbtn"><button id="gUp"><b>▲</b>Fortare</button><button id="gDown"><b>▼</b>Sakta</button></div>
+  <div id="actions"></div>
+</div>
+
+<style>
+#menu{position:fixed;right:0;top:0;bottom:0;width:min(380px,100%);background:var(--panel);box-shadow:-10px 0 40px rgba(30,20,10,.3);backdrop-filter:blur(10px);display:flex;flex-direction:column}
+#menuHead{display:flex;align-items:center;gap:8px;padding:12px 12px 8px 16px}
+#menuHead h2{margin:0;font-size:22px;font-weight:900;flex:1}
+#menuClose{height:44px;padding:0 14px;border-radius:12px;background:var(--line)}
+#tabs{display:flex;gap:4px;padding:0 12px 10px}
+#tabs button{flex:1 1 auto;height:40px;padding:0 6px;border-radius:12px;background:transparent;color:var(--soft);font-size:14px;font-weight:800}
+#tabs button.on{background:var(--green);color:#fff}
+#panel{flex:1;overflow-y:auto;padding:0 16px 20px;touch-action:pan-y;user-select:text}
+#panel h3{font-size:13px;color:var(--soft);margin:16px 0 8px;font-weight:800;text-transform:uppercase;letter-spacing:.5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.opt{position:relative;min-height:48px;padding:8px 8px;border-radius:13px;background:rgba(127,110,90,.1);border:2px solid transparent;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:800;text-align:left;line-height:1.15}
+.opt.on{border-color:var(--green);background:rgba(91,138,58,.16)}
+.opt .sw{flex:0 0 20px;height:20px;border-radius:50%;border:2px solid rgba(255,255,255,.7);box-shadow:0 0 0 1px var(--line)}
+.opt .cost{position:absolute;right:5px;top:-7px;background:var(--gold);color:#3a2a1c;font-size:11px;padding:1px 7px;border-radius:9px;font-weight:900}
+#buy{margin:14px 0 0;padding:12px;border-radius:14px;border:2px solid var(--gold);font-size:14px}
+#buy div{display:flex;gap:8px;margin-top:10px}
+.sm{height:44px;padding:0 16px;border-radius:12px;background:var(--green);color:#fff;font-weight:900}
+.sm.alt{background:var(--line);color:var(--ink)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.row span:last-child{font-weight:900;text-align:right}
+.field{display:flex;gap:8px;margin-top:6px}
+.field input,.field select{flex:1;min-width:0;height:44px;border-radius:12px;border:2px solid var(--line);background:transparent;padding:0 12px;font-weight:800}
+.note{font-size:13px;color:var(--soft);font-weight:600;line-height:1.4;margin:8px 0 0}
+#mapC{width:100%;aspect-ratio:1;border-radius:14px;display:block;margin-top:12px}
+@media (max-width:640px) and (orientation:portrait){#menu{top:auto;width:100%;height:58%;border-radius:22px 22px 0 0}}
+</style>
+<div id="menu" class="hide">
+  <div id="menuHead"><h2 id="menuTitle">Meny</h2><button id="menuClose">Stäng</button></div>
+  <div id="tabs"></div>
+  <div id="panel"></div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
