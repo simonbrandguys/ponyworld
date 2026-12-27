@@ -10,13 +10,23 @@ export const Z = {
   pasture: { x: -150, z: -72, hw: 56, hd: 40, h: 6.5 },
   lake: { x: -262, z: 118, r: 78 },
   hill: { x: 292, z: -252, r: 130, h: 34 },
-  barn: { x: -4, z: -19, hw: 9, hd: 4.5 },
+  barn: { x: -4, z: -23, hw: 15, hd: 6 },
   feed: { x: 9, z: -12 },
   mount: { x: 430, z: 430, r: 300, h: 112, top: 118 },
   mill: { x: -380, z: -330 },
   meadow: { x: -350, z: -265, r: 150 },
-  cabin: { x: 441, z: 440, hw: 3, hd: 2.2 },
 };
+// Stugor man kan gå in i. Dörren sitter på sidan mot minus z.
+export const CABINS = [
+  { id: 'fjall', name: 'Fjällstugan', x: 441, z: 440, hw: 3, hd: 2.2, col: '#8f2a22' },
+  { id: 'sjo', name: 'Sjöstugan', x: -172, z: 30, hw: 3, hd: 2.2, col: '#2f5f8a' },
+  { id: 'ang', name: 'Ängsstugan', x: -318, z: -292, hw: 3, hd: 2.2, col: '#c9962a' },
+];
+// Rummen ligger långt utanför kartan. Man flyttas dit när dörren öppnas.
+export const ROOMS = [
+  { id: 'stable', name: 'Stallet', out: { x: Z.barn.x, z: Z.barn.z + Z.barn.hd + 1.4, yaw: 0 }, ox: 3000, oz: 0, hw: 11, hd: 6, shop: { x: 2992, z: -3.1 } },
+  ...CABINS.map((c, i) => ({ id: c.id, name: c.name, out: { x: c.x - 1, z: c.z - c.hd - 1.3, yaw: Math.PI }, ox: 3100 + i * 100, oz: 0, hw: 3.6, hd: 3 })),
+];
 export const PATHS = [
   [[0, 4], [50, -18], [92, -34]],
   [[0, 4], [-6, 80], [-10, 150], [-10, 190]],
@@ -94,10 +104,12 @@ const onBridge = (x, z) => Math.abs(x - BRIDGE.x) < BRIDGE.hw && Math.abs(z - BR
 BRIDGE.y = Math.max(terrainAt(BRIDGE.x, BRIDGE.z - BRIDGE.hl), terrainAt(BRIDGE.x, BRIDGE.z + BRIDGE.hl)) + 0.1;
 // Höjden man står på: marken, eller bron där den finns.
 export function heightAt(x, z) {
+  if (x > 2000) return 0;
   const h = terrainAt(x, z);
   return onBridge(x, z) ? Math.max(h, BRIDGE.y) : h;
 }
 export function surfaceAt(x, z, h) {
+  if (x > 2000) return 'dirt';
   if (h === undefined) h = heightAt(x, z);
   if (onBridge(x, z)) return 'dirt';
   if (h < WATER_Y - 0.1) return 'water';
@@ -117,9 +129,9 @@ function mkJump(id, x, z, ang, kind, order, h) {
   return { id, x, z, nx: Math.sin(ang), nz: Math.cos(ang), hw: kind === 'arena' ? 2.5 : 2.3, h, kind, order };
 }
 export const JUMPS = [
-  mkJump(0, 108, -46, Math.PI / 2, 'arena', 1, 0.65), mkJump(1, 136, -46, Math.PI / 2, 'arena', 2, 0.75),
-  mkJump(2, 154, -34, 0, 'arena', 3, 0.7), mkJump(3, 140, -22, Math.PI / 2, 'arena', 4, 0.8),
-  mkJump(4, 116, -22, Math.PI / 2, 'arena', 5, 0.75), mkJump(5, 101, -34, 0, 'arena', 6, 0.85),
+  mkJump(0, 108, -46, Math.PI / 2, 'arena', 1, 0.75), mkJump(1, 136, -46, Math.PI / 2, 'arena', 2, 0.9),
+  mkJump(2, 154, -34, 0, 'arena', 3, 0.85), mkJump(3, 140, -22, Math.PI / 2, 'arena', 4, 1.0),
+  mkJump(4, 116, -22, Math.PI / 2, 'arena', 5, 0.95), mkJump(5, 101, -34, 0, 'arena', 6, 1.1),
   mkJump(6, 150, -88, Math.atan2(0.8, -0.6), 'log', 0, 0.7),
   mkJump(7, -80, 140, Math.atan2(-0.99, -0.14), 'log', 0, 0.7),
   mkJump(8, 236, -181, Math.atan2(0.62, -0.78), 'log', 0, 0.7),
@@ -149,8 +161,14 @@ for (const f of FENCES) for (let i = 0; i < f.pts.length - 1; i++) SEGS.push({ x
   for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r: 0.3 });
 }
 for (const s of [-1, 1]) SEGS.push({ x1: BRIDGE.x + s * BRIDGE.hw, z1: BRIDGE.z - BRIDGE.hl + 1, x2: BRIDGE.x + s * BRIDGE.hw, z2: BRIDGE.z + BRIDGE.hl - 1, r: 0.2 });
-{
-  const b = Z.cabin, c = [[b.x - b.hw, b.z - b.hd], [b.x + b.hw, b.z - b.hd], [b.x + b.hw, b.z + b.hd], [b.x - b.hw, b.z + b.hd]];
+const rectSegs = (x, z, hw, hd, r = 0.25) => { const c = [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]; for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r }); };
+for (const r of ROOMS) {
+  rectSegs(r.ox, r.oz, r.hw + 0.25, r.hd + 0.25);
+  if (r.id === 'stable') { rectSegs(r.ox, r.oz + 3.9, 11, 2.1); rectSegs(r.ox - 8, r.oz - 1.6, 1.7, 0.45); rectSegs(r.ox + 9.2, r.oz - 4.4, 1.5, 1.2); }
+  else { rectSegs(r.ox + 2.4, r.oz + 1.8, 1.1, 1.05); rectSegs(r.ox - 2.1, r.oz + 0.4, 0.75, 0.75); rectSegs(r.ox - 0.3, r.oz + 2.7, 1.1, 0.3); }
+}
+for (const b of CABINS) {
+  const c = [[b.x - b.hw, b.z - b.hd], [b.x + b.hw, b.z - b.hd], [b.x + b.hw, b.z + b.hd], [b.x - b.hw, b.z + b.hd]];
   for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r: 0.3 });
 }
 for (const j of JUMPS) SEGS.push({ x1: j.x - j.nz * j.hw, z1: j.z + j.nx * j.hw, x2: j.x + j.nz * j.hw, z2: j.z - j.nx * j.hw, r: 0.25, jump: j.id });
@@ -163,6 +181,7 @@ function clearOfZones(x, z, pad) {
   if (Math.hypot(x - Z.mill.x, z - Z.mill.z) < pad + 6 || Math.hypot(x - Z.mount.x, z - Z.mount.z) < 36) return false;
   const rv = riverAt(x, z);
   if (rv && rv.d < 8) return false;
+  for (const c of CABINS) if (Math.hypot(x - c.x, z - c.z) < 9) return false;
   return true;
 }
 // Träden bestäms av ett fast frö, så skogen ser likadan ut för alla.
@@ -476,34 +495,67 @@ function buildExtras(scene, waterMat) {
     const sail = MOB(new THREE.BoxGeometry(1.3, 5.2, 0.05), white, arm); sail.position.set(0.7, 4.2, 0); sail.castShadow = true;
   }
   scene.add(mill);
-  const c = Z.cabin, cy = terrainAt(c.x, c.z), cab = new THREE.Group();
-  cab.position.set(c.x, cy, c.z);
-  const body = MOB(new THREE.BoxGeometry(c.hw * 2, 2.6, c.hd * 2), red, cab); body.position.y = 1.3; body.castShadow = true;
-  for (const s of [-1, 1]) { const r = MOB(new THREE.BoxGeometry(c.hw * 2 + 0.6, 0.18, 3.1), dark, cab); r.position.set(0, 3.25, s * 1.2); r.rotation.x = s * 0.6; r.castShadow = true; }
-  const cd = MOB(new THREE.BoxGeometry(0.9, 1.8, 0.1), dark, cab); cd.position.set(-1, 0.9, -c.hd - 0.02);
-  scene.add(cab);
+  for (const c of CABINS) {
+    const cy = terrainAt(c.x, c.z), cab = new THREE.Group(), wall = new THREE.MeshLambertMaterial({ color: c.col });
+    cab.position.set(c.x, cy, c.z);
+    const body = MOB(new THREE.BoxGeometry(c.hw * 2, 2.7, c.hd * 2), wall, cab); body.position.y = 1.35; body.castShadow = true;
+    const fnd = MOB(new THREE.BoxGeometry(c.hw * 2 + 0.3, 0.5, c.hd * 2 + 0.3), new THREE.MeshLambertMaterial({ color: '#8f8f8a' }), cab); fnd.position.y = -0.1;
+    for (const s of [-1, 1]) {
+      const r = MOB(new THREE.BoxGeometry(c.hw * 2 + 0.7, 0.18, 3.2), dark, cab); r.position.set(0, 3.4, s * 1.22); r.rotation.x = s * 0.62; r.castShadow = true;
+      const sh = new THREE.Shape(); sh.moveTo(-c.hd, 0); sh.lineTo(c.hd, 0); sh.lineTo(0, 1.6); sh.lineTo(-c.hd, 0);
+      const gb = MOB(new THREE.ShapeGeometry(sh), new THREE.MeshLambertMaterial({ color: c.col, side: THREE.DoubleSide }), cab); gb.rotation.y = Math.PI / 2; gb.position.set(s * (c.hw - 0.01), 2.7, 0);
+      const cn = MOB(new THREE.BoxGeometry(0.16, 2.8, 0.16), white, cab); cn.position.set(s * c.hw, 1.4, -c.hd);
+    }
+    const ch = MOB(new THREE.BoxGeometry(0.7, 1.8, 0.7), new THREE.MeshLambertMaterial({ color: '#8f8f8a' }), cab); ch.position.set(1.6, 4, 0.6); ch.castShadow = true;
+    const cd = MOB(new THREE.BoxGeometry(0.95, 1.95, 0.1), dark, cab); cd.position.set(-1, 0.98, -c.hd - 0.02);
+    const fr = MOB(new THREE.BoxGeometry(1.2, 0.14, 0.14), white, cab); fr.position.set(-1, 2.02, -c.hd - 0.03);
+    const step = MOB(new THREE.BoxGeometry(1.6, 0.18, 0.8), wood, cab); step.position.set(-1, 0.05, -c.hd - 0.45);
+    const win = MOB(new THREE.BoxGeometry(1.1, 0.9, 0.08), new THREE.MeshBasicMaterial({ color: '#ffd98a' }), cab); win.position.set(1.3, 1.6, -c.hd - 0.02);
+    const wf = MOB(new THREE.BoxGeometry(1.3, 0.1, 0.12), white, cab); wf.position.set(1.3, 2.1, -c.hd - 0.03);
+    const wf2 = MOB(new THREE.BoxGeometry(1.3, 0.1, 0.12), white, cab); wf2.position.set(1.3, 1.1, -c.hd - 0.03);
+    scene.add(cab);
+  }
   const pole = MOB(new THREE.CylinderGeometry(0.06, 0.08, 7, 6), white, scene); pole.position.set(Z.mount.x + 6, terrainAt(Z.mount.x + 6, Z.mount.z - 4) + 3.5, Z.mount.z - 4);
   const flag = MOB(new THREE.BoxGeometry(1.8, 1.1, 0.04), new THREE.MeshLambertMaterial({ color: '#e0a92b' }), scene); flag.position.set(Z.mount.x + 6.95, pole.position.y + 2.9, Z.mount.z - 4);
   return { blades };
 }
+function signTexture(text) {
+  if (typeof document === 'undefined') return null;
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#f3efe6'; c.fillRect(0, 0, 512, 128); c.strokeStyle = '#3a2a1c'; c.lineWidth = 10; c.strokeRect(5, 5, 502, 118);
+  c.fillStyle = '#3a2a1c'; c.font = '900 76px Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, 68);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 function buildStable(scene) {
-  const b = Z.barn, y = Z.stable.h, g = new THREE.Group();
+  const b = Z.barn, y = Z.stable.h, g = new THREE.Group(), L = c => new THREE.MeshLambertMaterial({ color: c });
   g.position.set(b.x, y, b.z);
-  const red = new THREE.MeshLambertMaterial({ color: '#8f2a22' }), white = new THREE.MeshLambertMaterial({ color: '#f3efe6' });
-  const roof = new THREE.MeshLambertMaterial({ color: '#3b3a3d' }), dark = new THREE.MeshLambertMaterial({ color: '#2a1d14' });
-  const body = MOB(new THREE.BoxGeometry(b.hw * 2, 4.2, b.hd * 2), red, g); body.position.y = 2.1; body.castShadow = body.receiveShadow = true;
+  const red = L('#8f2a22'), white = L('#f3efe6'), roof = L('#3b3a3d'), dark = L('#2a1d14'), glass = L('#2f4a63');
+  const lamp = new THREE.MeshBasicMaterial({ color: '#ffd98a' }), W = 5.2, rise = 4.2, F = b.hd;
+  const box = (w, h, d, m, x, yy, z) => { const o = MOB(new THREE.BoxGeometry(w, h, d), m, g); o.position.set(x, yy, z); o.castShadow = true; return o; };
+  box(b.hw * 2, W, b.hd * 2, red, 0, W / 2, 0).receiveShadow = true;
+  const slope = Math.atan2(rise, b.hd + 0.6), len = Math.hypot(rise, b.hd + 0.6) + 0.5;
   for (const s of [-1, 1]) {
-    const r = MOB(new THREE.BoxGeometry(b.hw * 2 + 1, 0.22, 5.9), roof, g);
-    r.position.set(0, 5.45, s * 2.4); r.rotation.x = s * 0.56; r.castShadow = true;
-    const gable = MOB(new THREE.CylinderGeometry(0.01, 5.2, 2.6, 4, 1), red, g);
-    gable.rotation.y = Math.PI / 4; gable.scale.set(0.02, 1, 0.86); gable.position.set(s * (b.hw - 0.05), 5.5, 0);
+    const r = box(b.hw * 2 + 1.4, 0.24, len, roof, 0, W + rise / 2, s * (b.hd + 0.6) / 2); r.rotation.x = s * slope;
+    const sh = new THREE.Shape(); sh.moveTo(-b.hd, 0); sh.lineTo(b.hd, 0); sh.lineTo(0, rise - 0.3); sh.lineTo(-b.hd, 0);
+    const gb = MOB(new THREE.ShapeGeometry(sh), new THREE.MeshLambertMaterial({ color: '#8f2a22', side: THREE.DoubleSide }), g);
+    gb.rotation.y = Math.PI / 2; gb.position.set(s * (b.hw - 0.01), W, 0);
+    box(0.25, W + 0.1, 0.25, white, s * b.hw, W / 2, F); box(0.25, W + 0.1, 0.25, white, s * b.hw, W / 2, -F);
   }
-  for (const dx of [-5, 0, 5]) {
-    const door = MOB(new THREE.BoxGeometry(2.4, 2.9, 0.12), dark, g); door.position.set(dx, 1.45, b.hd + 0.02);
-    const top = MOB(new THREE.BoxGeometry(2.8, 0.2, 0.16), white, g); top.position.set(dx, 3.0, b.hd + 0.04);
-    for (const s of [-1, 1]) { const tr = MOB(new THREE.BoxGeometry(0.2, 3, 0.16), white, g); tr.position.set(dx + s * 1.3, 1.5, b.hd + 0.04); }
+  box(2.2, 1.5, 2.2, white, 0, W + rise + 0.5, 0); const cup = MOB(new THREE.ConeGeometry(1.9, 1.5, 4), roof, g); cup.position.set(0, W + rise + 2, 0); cup.rotation.y = Math.PI / 4;
+  // Stora porten i mitten, med lyktor och skylt
+  box(3.6, 3.8, 0.14, dark, 0, 1.9, F + 0.02); box(4.2, 0.24, 0.2, white, 0, 3.92, F + 0.05);
+  for (const s of [-1, 1]) { box(0.24, 4, 0.2, white, s * 1.95, 2, F + 0.05); box(0.08, 3.7, 0.16, white, s * 0.02, 1.85, F + 0.06); const lm = MOB(new THREE.BoxGeometry(0.28, 0.42, 0.28), lamp, g); lm.position.set(s * 2.7, 2.9, F + 0.3); }
+  const st = signTexture('STALLET');
+  if (st) { const sg = MOB(new THREE.PlaneGeometry(3.4, 0.85), new THREE.MeshBasicMaterial({ map: st }), g); sg.position.set(0, 4.62, F + 0.09); }
+  for (const dx of [-11.5, -7.5, 7.5, 11.5]) {
+    box(1.7, 1.5, 0.1, glass, dx, 2.5, F + 0.02); box(2, 0.14, 0.16, white, dx, 3.3, F + 0.05); box(2, 0.14, 0.16, white, dx, 1.7, F + 0.05);
+    for (const s of [-1, 1]) box(0.14, 1.7, 0.16, white, dx + s * 0.93, 2.5, F + 0.05);
+    box(0.08, 1.5, 0.14, white, dx, 2.5, F + 0.05);
+    box(1.9, 0.3, 0.36, L('#6b4a2e'), dx, 1.42, F + 0.24);
+    for (let k = 0; k < 5; k++) { const fl = MOB(new THREE.SphereGeometry(0.13, 6, 5), L(['#e58fb0', '#f2c230', '#f4f1ea', '#c93a2e'][k % 4]), g); fl.position.set(dx - 0.72 + k * 0.36, 1.66, F + 0.26); }
   }
-  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const c = MOB(new THREE.BoxGeometry(0.25, 4.3, 0.25), white, g); c.position.set(sx * b.hw, 2.15, sz * b.hd); }
   scene.add(g);
   const hay = new THREE.MeshLambertMaterial({ color: '#d9b65a' });
   for (const [dx, dz, dy, rot] of [[0, 0, 0.6, 0], [1.5, 0.3, 0.6, 0.4], [0.7, 0.2, 1.75, 1.2]]) {

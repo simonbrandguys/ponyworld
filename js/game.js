@@ -1,17 +1,24 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
 import { clamp, lerp, angDiff, dayNumber } from './util.js';
-import { Z, LIMIT, JUMPS, heightAt, surfaceAt, collide, hitInfo, trackDist, rectDist, dailyShoes } from './world.js';
+import { Z, LIMIT, JUMPS, ROOMS, heightAt, surfaceAt, collide, hitInfo, trackDist, rectDist, dailyShoes } from './world.js';
 import { bondLevel } from './data.js';
 
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
 const SPEED = [0, 1.8, 4.6, 9.2], TURN = [1.3, 1.7, 1.25, 0.95];
+// Hoppet laddas genom att hålla in knappen. Mitt i ringen ger högst hopp.
+export const CHARGE_T = 0.9;
+export function chargePower(c) {
+  const u = c / CHARGE_T;
+  if (c < 0.12 || u > 1) return 0.12;
+  return clamp(1 - Math.abs(u - 0.5) * 2.3, 0.12, 1);
+}
 export const fmtTime = t => { const m = Math.floor(t / 60), s = t - m * 60; return (m ? m + ':' + (s < 10 ? '0' : '') : '') + s.toFixed(1) + (m ? '' : ' s'); };
 
 export function createGame(save, cb) {
   const S = { mode: 'ride', x: save.pos.x, z: save.pos.z, y: 0, yaw: save.pos.yaw, speed: 0, gait: 0, steer: 0, jump: null, slope: 0, surface: 'grass',
     fx: 0, fz: 0, fy: 0, fyaw: 0, fspeed: 0, called: false, callT: 0, react: null, wave: -1, time: 0,
-    streak: 0, streakT: 0, course: { active: false, next: 1, t: 0, faults: 0 }, lap: { active: false, cp: false, t: 0 }, shoes: [], prevX: save.pos.x, distAcc: 0, dayT: 0 };
+    streak: 0, streakT: 0, charge: -1, inside: null, ret: null, ft: null, course: { active: false, next: 1, t: 0, faults: 0 }, lap: { active: false, cp: false, t: 0 }, shoes: [], prevX: save.pos.x, distAcc: 0, dayT: 0 };
   const msgT = {}, careT = {}, st = save.stats;
   const say = (key, msg, cool = 4) => { if (S.time - (msgT[key] ?? -99) < cool) return; msgT[key] = S.time; cb.toast(msg); };
   { // Startplatsen måste vara giltig, annars börjar vi vid stallet.
@@ -33,7 +40,21 @@ export function createGame(save, cb) {
     if (after > before) { save.shoes += 2; cb.sfx('good'); say('lvl' + after, `Bandet till ${save.horseName} nådde nivå ${after}. +2 hästskor`, 0); cb.saveSoon(); }
   }
   const nearHorse = () => Math.hypot(S.fx - S.x, S.fz - S.z) < 2.9;
-  const nearFeed = () => S.mode === 'foot' && Math.hypot(S.fx - Z.feed.x, S.fz - Z.feed.z) < 4.4;
+  const nearFeed = () => S.mode === 'foot' && !S.inside && Math.hypot(S.fx - Z.feed.x, S.fz - Z.feed.z) < 4.4;
+  // Dörren man står vid: utanför ett hus, eller dörren ut när man är inne.
+  const nearDoor = () => {
+    if (S.mode !== 'foot') return null;
+    if (S.inside) return Math.hypot(S.fx - S.inside.ox, S.fz - (S.inside.oz - S.inside.hd + 0.6)) < 2 ? S.inside : null;
+    return ROOMS.find(r => Math.hypot(S.fx - r.out.x, S.fz - r.out.z) < 2.4) || null;
+  };
+  const nearShop = () => S.inside && S.inside.shop && Math.hypot(S.fx - S.inside.shop.x, S.fz - S.inside.shop.z) < 2.3;
+  function doJump(power) {
+    if (S.mode !== 'ride' || S.jump) return false;
+    if (S.speed < 3.6) { say('slowj', 'Hästen behöver trav eller galopp för att hoppa.', 4); return false; }
+    S.jump = { t: 0, dur: 0.58 + 0.34 * power, v: S.speed, peak: 0.5 + 1.4 * power, power, crossed: false };
+    cb.jumped(power);
+    return true;
+  }
   function blockedAt(x, z, fromH) {
     const h = heightAt(x, z);
     if (Math.hypot(x, z) > LIMIT) return 'edge';
@@ -51,14 +72,14 @@ export function createGame(save, cb) {
     save.jumps++; S.jump.crossed = true;
     if (clean) {
       S.streak++; S.streakT = 0;
-      const perfect = Math.abs(t - 0.5) < 0.13, mult = Math.min(3, 1 + 0.25 * (S.streak - 1));
-      const pts = Math.round((10 + (perfect ? 5 : 0) + Math.round((j.h - 0.6) * 20)) * mult);
+      const perfect = S.jump.power >= 0.9, mult = Math.min(3, 1 + 0.25 * (S.streak - 1));
+      const pts = Math.round((10 + (perfect ? 8 : S.jump.power >= 0.6 ? 3 : 0) + Math.round((j.h - 0.6) * 20)) * mult);
       addPoints(pts); addXp(1);
       if (S.streak > save.bestStreak) save.bestStreak = S.streak;
       cb.sfx(perfect ? 'good' : 'shoe'); cb.points(pts, perfect, S.streak);
     } else {
       S.streak = 0; S.jump.v *= 0.6; cb.sfx('no'); cb.knock(j.id);
-      say('knock', j.kind === 'arena' ? 'Rivning! Hoppa lite närmare hindret nästa gång.' : 'Hästen slog i hindret. Inga poäng den här gången.', 2);
+      say('knock', j.kind === 'arena' ? 'Rivning! Ladda hoppet närmare mitten av ringen för att komma högre.' : 'Hästen slog i hindret. Ladda hoppet närmare mitten av ringen.', 2);
     }
     const c = S.course;
     if (j.kind !== 'arena') return;
@@ -118,7 +139,7 @@ export function createGame(save, cb) {
     if (collide(p, 0.75)) {
       if (hitInfo.jump >= 0 && S.speed > 1.2) {
         S.speed = 0; S.gait = 0; S.streak = 0; cb.sfx('snort');
-        say('refuse', 'Hästen stannade framför hindret. Tryck på hoppa strax innan ni är framme.', 4);
+        say('refuse', 'Hästen stannade framför hindret. Håll in hoppa och släpp strax innan ni är framme.', 4);
       } else S.speed -= S.speed * Math.min(1, dt * 3);
     }
     const b = blockedAt(p.x, p.z);
@@ -130,6 +151,7 @@ export function createGame(save, cb) {
   }
   function foot(dt, input, camYaw) {
     const len = Math.hypot(input.mx, input.my), busy = !!S.react;
+    if (busy && S.ft) { const k = Math.min(1, dt * 7); S.fx = lerp(S.fx, S.ft.x, k); S.fz = lerp(S.fz, S.ft.z, k); S.fyaw += angDiff(S.fyaw, S.ft.yaw) * k; }
     const sp = len > 0.1 && !busy ? (input.run ? 3.6 : 1.7) * Math.min(1, len) : 0;
     S.fspeed = lerp(S.fspeed, sp, Math.min(1, dt * 10));
     if (sp > 0) {
@@ -138,8 +160,8 @@ export function createGame(save, cb) {
       const p = { x: S.fx + Math.sin(S.fyaw) * S.fspeed * dt, z: S.fz + Math.cos(S.fyaw) * S.fspeed * dt };
       collide(p, 0.35);
       const hd = Math.hypot(p.x - S.x, p.z - S.z);
-      if (hd < 1.0) { p.x = S.x + ((p.x - S.x) / (hd || 1)) * 1.0; p.z = S.z + ((p.z - S.z) / (hd || 1)) * 1.0; }
-      if (!blockedAt(p.x, p.z)) { S.fx = p.x; S.fz = p.z; }
+      if (!S.inside && hd < 1.0) { p.x = S.x + ((p.x - S.x) / (hd || 1)) * 1.0; p.z = S.z + ((p.z - S.z) / (hd || 1)) * 1.0; }
+      if (S.inside || !blockedAt(p.x, p.z)) { S.fx = p.x; S.fz = p.z; }
     }
     S.fy = heightAt(S.fx, S.fz);
     // Hästen står still, eller kommer när man ropar.
@@ -194,6 +216,7 @@ export function createGame(save, cb) {
     st.clean = clamp(st.clean + (surf === 'water' ? 1.5 : moving ? (surf === 'dirt' ? -0.07 : -0.03) : 0) * dt, 0, 100);
   }
   function pickups() {
+    if (S.inside) return;
     const px = S.mode === 'ride' ? S.x : S.fx, pz = S.mode === 'ride' ? S.z : S.fz;
     for (let i = S.shoes.length - 1; i >= 0; i--) {
       const s = S.shoes[i];
@@ -214,12 +237,10 @@ export function createGame(save, cb) {
     },
     gaitDown() { if (S.mode === 'ride' && !S.jump) S.gait = Math.max(0, S.gait - 1); },
     halt() { if (S.mode === 'ride' && !S.jump) S.gait = 0; },
-    jump() {
-      if (S.mode !== 'ride' || S.jump) return false;
-      if (S.speed < 3.6) { say('slowj', 'Hästen behöver trav eller galopp för att hoppa.', 4); return false; }
-      S.jump = { t: 0, dur: 0.78, v: S.speed, peak: 1.3, crossed: false };
-      return true;
-    },
+    nearDoor, nearShop,
+    chargeStart() { if (S.mode === 'ride' && !S.jump && S.charge < 0) S.charge = 0; },
+    chargeRelease() { if (S.charge < 0) return false; const c = S.charge; S.charge = -1; return doJump(chargePower(c)); },
+    jump(power = 1) { return doJump(power); },
     action(kind) {
       if (kind === 'wave') { S.wave = 0; return true; }
       if (kind === 'toggle') {
@@ -236,6 +257,22 @@ export function createGame(save, cb) {
         return true;
       }
       if (S.mode !== 'foot') return false;
+      if (kind === 'door') {
+        const r = nearDoor();
+        if (!r) return false;
+        if (S.inside) { S.fx = S.ret.x; S.fz = S.ret.z; S.fyaw = S.ret.yaw; S.inside = null; cb.enter(null); }
+        else { S.ret = { x: r.out.x, z: r.out.z, yaw: r.out.yaw }; S.inside = r; S.fx = r.ox; S.fz = r.oz - r.hd + 1.4; S.fyaw = 0; S.called = false; S.react = null; cb.enter(r); }
+        S.fy = heightAt(S.fx, S.fz); S.fspeed = 0;
+        return true;
+      }
+      if (kind === 'shop') {
+        if (!nearShop()) return false;
+        if (save.carrots >= 10) { say('shopfull', 'Du har redan tio morötter med dig.', 2); return false; }
+        if (save.shoes < 1) { say('shoppoor', 'Fem morötter kostar en hästsko. Leta efter hästskor ute i världen.', 2); cb.sfx('no'); return false; }
+        save.shoes--; save.carrots = Math.min(10, save.carrots + 5); cb.sfx('good'); say('shopok' + save.carrots, 'Du köpte fem morötter för en hästsko.', 0); cb.saveSoon();
+        return true;
+      }
+      if (S.inside) return false;
       if (kind === 'call') { if (!nearHorse()) { S.called = true; S.callT = 0; cb.sfx('whistle'); } return true; }
       if (kind === 'carrots') {
         if (!nearFeed()) return false;
@@ -244,18 +281,28 @@ export function createGame(save, cb) {
       if (!['pat', 'feed', 'brush'].includes(kind) || S.react) return false;
       if (!nearHorse()) { say('far', 'Gå närmare hästen, eller ropa på den.', 3); return false; }
       if (kind === 'feed' && save.carrots < 1) { say('nocar', 'Morötterna är slut. Hämta fler vid höbalarna utanför stallet.', 3); cb.sfx('no'); return false; }
-      S.react = { kind, t: 0, dur: 2.4 }; S.called = false;
-      S.fyaw = Math.atan2(S.x - S.fx, S.z - S.fz);
+      S.react = { kind, t: 0, dur: kind === 'brush' ? 3.2 : 2.8 }; S.called = false;
+      {
+        // Ryttaren ställer sig på rätt plats: framför mulen, vid halsen eller vid sidan.
+        const f = { x: Math.sin(S.yaw), z: Math.cos(S.yaw) }, l = { x: Math.cos(S.yaw), z: -Math.sin(S.yaw) };
+        const [a, b, c] = kind === 'feed' ? [2.25, 0.3, 1.6] : kind === 'pat' ? [1.0, 0.85, 0.85] : [-0.1, 0.95, -0.1];
+        const x = S.x + f.x * a + l.x * b, z = S.z + f.z * a + l.z * b;
+        S.ft = { x, z, yaw: Math.atan2(S.x + f.x * c - x, S.z + f.z * c - z) };
+      }
       if (kind === 'pat') st.mood = clamp(st.mood + 12, 0, 100);
       if (kind === 'feed') { save.carrots--; st.energy = clamp(st.energy + 28, 0, 100); st.mood = clamp(st.mood + 6, 0, 100); }
       if (kind === 'brush') { st.clean = clamp(st.clean + 40, 0, 100); st.mood = clamp(st.mood + 8, 0, 100); }
       if (S.time - (careT[kind] ?? -99) > 40) { careT[kind] = S.time; addXp(4); }
-      cb.sfx(kind === 'pat' ? 'snort' : 'soft'); cb.care(kind); cb.saveSoon();
+      cb.sfx(kind === 'pat' ? 'snort' : kind === 'feed' ? 'crunch' : 'brush'); cb.care(kind); cb.saveSoon();
       return true;
     },
     update(dt, input, camYaw) {
       S.time += dt;
-      if (S.mode === 'ride') ride(dt, input); else foot(dt, input, camYaw);
+      if (S.charge >= 0) { S.charge += dt; if (S.mode !== 'ride' || S.jump) S.charge = -1; else if (S.charge > CHARGE_T * 1.5) { S.charge = -1; doJump(0.12); } }
+      if (S.mode === 'ride') {
+        ride(dt, input);
+        if (ROOMS.some(r => Math.hypot(S.x - r.out.x, S.z - r.out.z) < 3.2)) say('doorride', 'Sitt av för att gå in. Hästen väntar utanför.', 25);
+      } else foot(dt, input, camYaw);
       tickStats(dt); activities(dt); pickups();
       if (S.react) { S.react.t += dt / S.react.dur; if (S.react.t >= 1) S.react = null; }
       if (S.wave >= 0) { S.wave += dt / 1.6; if (S.wave > 1) S.wave = -1; }

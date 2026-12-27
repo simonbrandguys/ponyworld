@@ -4,7 +4,8 @@ import { clamp, lerp, angDiff, rng } from './util.js';
 import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW } from './world.js';
 import { buildHorse } from './horse.js';
 import { buildRider, HIP } from './rider.js';
-import { createGame, fmtTime } from './game.js';
+import { createGame, fmtTime, CHARGE_T } from './game.js';
+import { buildInteriors } from './interiors.js';
 import { OPTIONS, TABS, defaultSave, bondLevel, bondNext } from './data.js';
 import { initAccount, claimUsername, saveGame, accountMode, validName } from './save.js';
 import { initAudio, resumeAudio, setSound, hoof, sfx, ambience } from './audio.js';
@@ -52,7 +53,7 @@ if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
 resize();
 
-const world = buildWorld(scene, q);
+const world = buildWorld(scene, q), interiors = buildInteriors(scene);
 const horse = buildHorse(), rider = buildRider(), riderHolder = new THREE.Group();
 riderHolder.add(rider.root); scene.add(horse.root); horse.seat.add(riderHolder);
 let save = defaultSave(), game = null, playing = false, menuOpen = false, net = null;
@@ -115,11 +116,25 @@ const hearts = [];
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
   const c = cv.getContext('2d'); c.fillStyle = '#ff6f91'; c.beginPath(); c.moveTo(32, 56); c.bezierCurveTo(4, 34, 8, 10, 22, 10); c.bezierCurveTo(28, 10, 32, 15, 32, 20); c.bezierCurveTo(32, 15, 36, 10, 42, 10); c.bezierCurveTo(56, 10, 60, 34, 32, 56); c.fill();
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  for (let i = 0; i < 5; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); s.visible = false; s.scale.setScalar(0.4); scene.add(s); hearts.push({ s, t: 1 }); }
+  const cv2 = document.createElement('canvas'); cv2.width = cv2.height = 64;
+  const c2 = cv2.getContext('2d'); c2.fillStyle = '#fffbe6'; c2.beginPath();
+  for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4, r = k % 2 ? 7 : 30; c2.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); }
+  c2.fill();
+  const tex2 = new THREE.CanvasTexture(cv2); tex2.colorSpace = THREE.SRGBColorSpace;
+  hearts.tex = { heart: tex, spark: tex2 };
+  for (let i = 0; i < 7; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); s.visible = false; s.scale.setScalar(0.4); scene.add(s); hearts.push({ s, t: 1 }); }
 }
-function spawnHearts() {
-  const S = game.S;
-  hearts.forEach((h, i) => { h.t = -i * 0.18; h.x = S.x + Math.sin(S.yaw) * 0.9 + (Math.random() - 0.5) * 0.7; h.z = S.z + Math.cos(S.yaw) * 0.9 + (Math.random() - 0.5) * 0.7; h.y = S.y + 1.9; });
+// Klappa ger hjärtan vid halsen, mata ger några hjärtan vid mulen och borsta ger glitter längs kroppen.
+function spawnFx(kind) {
+  const S = game.S, spark = kind === 'brush', n = kind === 'feed' ? 3 : 7, delay = kind === 'feed' ? 1.2 : 0.3;
+  hearts.forEach((h, i) => {
+    if (i >= n) { h.t = 1; return; }
+    const along = spark ? -0.7 + Math.random() * 1.5 : kind === 'feed' ? 1.7 : 0.9, side = spark ? 0.38 : 0;
+    h.s.material.map = spark ? hearts.tex.spark : hearts.tex.heart; h.s.scale.setScalar(spark ? 0.28 : 0.4);
+    h.t = -(delay + i * (spark ? 0.36 : 0.22)) / 1.5;
+    h.x = S.x + Math.sin(S.yaw) * along + Math.cos(S.yaw) * side + (Math.random() - 0.5) * 0.4; h.z = S.z + Math.cos(S.yaw) * along - Math.sin(S.yaw) * side + (Math.random() - 0.5) * 0.4;
+    h.y = S.y + (spark ? 1.2 + Math.random() * 0.5 : 1.9);
+  });
 }
 
 // ---------- Ljud och återkoppling ----------
@@ -133,7 +148,9 @@ function pop(pts, perfect, streak) {
   e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); popT = 1.6;
 }
 const cb = { toast, sfx, shoes: showShoes, saveSoon() { saveSoonT = 1.2; }, points: pop, knock(id) { world.knock(id); },
-  care() { spawnHearts(); if (save.tut === 3) { save.tut = 4; tutT = 0; } } };
+  care(kind) { spawnFx(kind); if (save.tut === 3) { save.tut = 4; tutT = 0; } },
+  jumped() { sfx('hop'); },
+  enter() { sfx('door'); cam.pos.set(0, 0, 0); cam.tgt.set(0, 0, 0); cam.pitch = Math.max(cam.pitch, 0.34); const f = $('#fade'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); hudT = 0; } };
 
 // ---------- Styrning ----------
 const keys = {}, input = { steer: 0, mx: 0, my: 0, run: false }, joy = { x: 0, y: 0, id: null, up: false, down: false };
@@ -154,16 +171,17 @@ addEventListener('keydown', e => {
   const ride = game.S.mode === 'ride';
   if (ride && (k === 'w' || k === 'arrowup')) game.gaitUp();
   else if (ride && (k === 's' || k === 'arrowdown')) game.gaitDown();
-  else if (k === ' ') game.jump();
+  else if (k === ' ') game.chargeStart();
   else if (k === 'x') game.halt();
-  else if (k === 'e') act('toggle');
+  else if (k === 'e') act(game.nearDoor() && !(game.nearHorse() && !game.S.inside) ? 'door' : 'toggle');
+  else if (k === 'q') act('door');
   else if (k === 'f') act('pat');
-  else if (k === 'g') act(feedOrCarrots());
+  else if (k === 'g') act(game.nearShop() ? 'shop' : feedOrCarrots());
   else if (k === 'b') act('brush');
   else if (k === 'r') act('call');
   else if (k === 'v') act('wave');
 });
-addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; if (e.key === ' ' && playing) game.chargeRelease(); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function readInput() {
   const kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), ky = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
@@ -187,7 +205,10 @@ function readInput() {
   j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end);
   $('#gUp').addEventListener('click', () => { initAudio(); resumeAudio(); game && game.gaitUp(); });
   $('#gDown').addEventListener('click', () => game && game.gaitDown());
-  $('#gJump').addEventListener('click', () => { initAudio(); resumeAudio(); game && game.jump(); });
+  const gj = $('#gJump'), rel = e => { if (game) game.chargeRelease(); e.preventDefault(); };
+  gj.addEventListener('pointerdown', e => { initAudio(); resumeAudio(); gj.setPointerCapture(e.pointerId); game && game.chargeStart(); e.preventDefault(); });
+  gj.addEventListener('pointerup', rel); gj.addEventListener('pointercancel', rel);
+  gj.addEventListener('contextmenu', e => e.preventDefault());
   const fs = $('#btnFull');
   if (!document.fullscreenEnabled) fs.classList.add('hide');
   fs.addEventListener('click', () => {
@@ -213,12 +234,14 @@ function readInput() {
 // ---------- Skärmens paneler ----------
 let hudT = 0, actSig = '', tutT = 0;
 const HINTS = touch
-  ? ['Tryck ▲ för att börja skritta. Styr med spaken till vänster.', 'Tryck ▲ igen för trav, och en gång till för galopp. ▼ saktar ner.', 'Tryck Hoppa i trav eller galopp. Felfria hopp över hinder ger poäng.', 'Stanna och tryck Sitt av. Sedan kan du klappa, mata och borsta din häst.', 'Tolv gyllene hästskor göms i världen varje dag. Leta efter ljuspelarna.']
-  : ['Tryck W för att börja skritta. Styr med A och D.', 'Tryck W igen för trav, och en gång till för galopp. S saktar ner.', 'Tryck mellanslag för att hoppa i trav eller galopp. Felfria hopp över hinder ger poäng.', 'Stanna och tryck E för att sitta av. Sedan kan du klappa, mata och borsta din häst.', 'Tolv gyllene hästskor göms i världen varje dag. Leta efter ljuspelarna.'];
+  ? ['Tryck ▲ för att börja skritta. Styr med spaken till vänster.', 'Tryck ▲ igen för trav, och en gång till för galopp. ▼ saktar ner.', 'Håll in Hoppa i trav eller galopp och släpp när ringen är halvfull. Då hoppar hästen högst.', 'Stanna och tryck Sitt av. Sedan kan du klappa, mata och borsta din häst.', 'Tolv gyllene hästskor göms i världen varje dag. Leta efter ljuspelarna.']
+  : ['Tryck W för att börja skritta. Styr med A och D.', 'Tryck W igen för trav, och en gång till för galopp. S saktar ner.', 'Håll in mellanslag i trav eller galopp och släpp när ringen är halvfull. Då hoppar hästen högst.', 'Stanna och tryck E för att sitta av. Sedan kan du klappa, mata och borsta din häst.', 'Tolv gyllene hästskor göms i världen varje dag. Leta efter ljuspelarna.'];
 function actionList() {
   const S = game.S;
   if (S.mode === 'ride') return [{ id: 'toggle', label: 'Sitt av', key: 'E', dim: S.speed > 0.4 }, { id: 'wave', label: 'Vinka', key: 'V' }];
-  const out = [];
+  const out = [], door = game.nearDoor();
+  if (door) out.push({ id: 'door', label: S.inside ? 'Gå ut' : `Öppna dörren till ${door.name.toLowerCase()}`, key: 'Q' });
+  if (S.inside) { if (game.nearShop()) out.push({ id: 'shop', label: 'Köp 5 morötter · 1 hästsko', key: 'G', dim: save.shoes < 1 }); return out; }
   if (game.nearHorse()) out.push({ id: 'toggle', label: 'Sitt upp', key: 'E' }, { id: 'pat', label: 'Klappa', key: 'F' }, { id: 'feed', label: `Mata (${save.carrots})`, key: 'G', dim: save.carrots < 1 }, { id: 'brush', label: 'Borsta', key: 'B' });
   else out.push({ id: 'call', label: 'Ropa på hästen', key: 'R' });
   if (game.nearFeed()) out.push({ id: 'carrots', label: 'Hämta morötter', key: game.nearHorse() && save.carrots > 0 ? '' : 'G' });
@@ -348,14 +371,14 @@ function renderPanel() {
     const snd = el('button', 'sm alt', soundOn ? 'Ljud: på' : 'Ljud: av');
     snd.addEventListener('click', () => { soundOn = !soundOn; setPref('ponyworld.sound', soundOn ? '1' : '0'); setSound(soundOn); snd.textContent = soundOn ? 'Ljud: på' : 'Ljud: av'; });
     f2.append(sel, snd); kids.push(f2);
-    kids.push(el('p', 'note', touch ? 'Dra på skärmen för att se dig omkring.' : 'Dra med musen för att se dig omkring. Rulla för att zooma. Mellanslag hoppar, X stannar hästen.'));
+    kids.push(el('p', 'note', touch ? 'Dra på skärmen för att se dig omkring.' : 'Dra med musen för att se dig omkring. Rulla för att zooma. Håll in mellanslag för att ladda ett hopp, X stannar hästen, Q öppnar dörrar.'));
   }
   p.replaceChildren(...kids); p.scrollTop = sc;
 }
 $('#btnMenu').addEventListener('click', () => (menuOpen ? closeMenu() : openMenu()));
 $('#btnMap').addEventListener('click', () => openMenu('map'));
 $('#menuClose').addEventListener('click', closeMenu);
-$('#keys').replaceChildren(...[['W S', 'gångart'], ['A D', 'styr'], ['Mellanslag', 'hoppa'], ['E', 'sitt av / upp'], ['M', 'karta'], ['Esc', 'meny']].flatMap(([k, t]) => [el('b', '', k), document.createTextNode(' ' + t), el('br')]));
+$('#keys').replaceChildren(...[['W S', 'gångart'], ['A D', 'styr'], ['Mellanslag', 'håll in och hoppa'], ['E', 'sitt av / upp'], ['M', 'karta'], ['Esc', 'meny']].flatMap(([k, t]) => [el('b', '', k), document.createTextNode(' ' + t), el('br')]));
 
 // ---------- Andra ryttare ----------
 const ghosts = new Map();
@@ -398,11 +421,13 @@ function sendPresence() {
   if (!net) return;
   const S = game.S, r = v => Math.round(v * 100) / 100;
   if (S.wave >= 0 && S.wave < 0.1) waveStamp = Math.floor(S.time * 10);
-  net.send({ x: r(S.x), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.fx), fz: r(S.fz), fyaw: r(S.fyaw), wt: waveStamp, n: save.username, l: save.look });
+  net.send({ x: r(S.x), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, n: save.username, l: save.look });
 }
 
 // ---------- Bildruta för bildruta ----------
 const demo = { mode: 'ride', x: 2, z: 9, y: heightAt(2, 9), yaw: 0.4, speed: 0, steer: 0, jump: null, slope: 0, react: null, wave: -1, fx: 0, fz: 0, fy: 0, fyaw: 0, fspeed: 0 };
+let chargeOn = false;
+const chargeArc = $('#chargeArc');
 let T = 0, tod = 0.2, lastMode = 'ride', fpsAcc = 0, fpsN = 0, fpsDone = false, saveT = 0;
 const focus = new THREE.Vector3(), want = new THREE.Vector3();
 function tick(dt) {
@@ -429,7 +454,8 @@ function tick(dt) {
     const home = menuOpen ? 2.45 : 0;
     if (!cam.drag && (menuOpen || (cam.idle > 1.8 && S.speed > 0.5))) cam.off += angDiff(cam.off, home) * Math.min(1, dt * 2);
     cam.yaw = S.yaw + cam.off; dist = (menuOpen ? 5.4 : 6.6 * cam.zoom) + S.speed * 0.1;
-  } else dist = (menuOpen ? 5 : 4.6 * cam.zoom);
+  } else if (S.inside) { dist = 3.4 * cam.zoom; pitch = Math.max(pitch, 0.3); }
+  else dist = (menuOpen ? 5 : 4.6 * cam.zoom);
   const px = ride ? S.x : S.fx, pz = ride ? S.z : S.fz, py = ride ? S.y : S.fy;
   focus.set(px, py, pz);
   cam.tgt.lerp(want.set(px, py + (ride ? 1.9 : 1.45), pz), cam.tgt.lengthSq() ? 1 - Math.exp(-dt * 14) : 1);
@@ -440,6 +466,12 @@ function tick(dt) {
   const fov = 55 + (ride ? S.speed * 0.9 : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 3)); camera.updateProjectionMatrix(); }
   world.update(dt, tod, focus, camera.position);
+  interiors.update(dt, playing ? S.inside : null);
+  {
+    const ch = playing ? S.charge : -1, ring = $('#charge');
+    if ((ch >= 0) !== chargeOn) { chargeOn = ch >= 0; ring.classList.toggle('on', chargeOn); }
+    if (chargeOn) { const u = Math.min(1, ch / CHARGE_T); chargeArc.style.strokeDasharray = `${276.5 * u} 276.5`; chargeArc.style.stroke = Math.abs(u - 0.5) < 0.045 ? '#7bd35a' : u >= 1 ? '#e06a4a' : '#ffffff'; }
+  }
   updateNpcs(dt, px, pz);
   shoeGroup.children.forEach((g, i) => { g.rotation.y = T * 1.6 + i; g.children[0].position.y = Math.sin(T * 2 + i) * 0.12; });
   for (const h of hearts) { h.t += dt / 1.5; const v = h.t > 0 && h.t < 1; h.s.visible = v; if (v) { h.s.position.set(h.x, h.y + h.t * 1.3, h.z); h.s.material.opacity = 1 - h.t * h.t; } }

@@ -45,6 +45,10 @@ export function sfx(name) {
   else if (name === 'soft') tone(520, 0, 0.2, 0.1);
   else if (name === 'snort') { burst(500, 0.8, 0.35, 0.3, 'lowpass'); burst(180, 2, 0.25, 0.25); }
   else if (name === 'land') burst(90, 1, 0.16, 0.9);
+  else if (name === 'crunch') { for (let i = 0; i < 4; i++) setTimeout(() => { burst(1400, 2, 0.06, 0.5); burst(500, 2, 0.05, 0.3); }, 700 + i * 330); }
+  else if (name === 'brush') { for (let i = 0; i < 6; i++) setTimeout(() => burst(3200, 0.8, 0.16, 0.22, 'highpass'), 300 + i * 420); }
+  else if (name === 'door') { burst(160, 2, 0.12, 0.5); tone(180, 0.05, 0.25, 0.08, 'triangle', 0.7); }
+  else if (name === 'hop') burst(240, 1.2, 0.08, 0.35);
   else if (name === 'no') tone(220, 0, 0.2, 0.12, 'triangle', 0.7);
   else if (name === 'whistle') { tone(1500, 0, 0.18, 0.12, 'sine', 1.5); tone(2200, 0.2, 0.25, 0.12, 'sine', 0.8); }
 }

@@ -31,10 +31,23 @@ export function buildRider() {
   const pony = add(g.tail, M.hair, headG, 0, -0.05, -0.1); pony.rotation.x = -0.5;
   const braid = add(g.tail, M.hair, headG, 0, -0.06, -0.09, 0.8, 1.7, 0.8); braid.rotation.x = -0.2;
   const arms = [], legs = [];
+  let items = null;
   for (const s of [1, -1]) {
     const ua = grp(torso, s * 0.2, 0.44, 0); add(g.uarm, M.top, ua);
     const la = grp(ua, 0, -0.28, 0); add(g.larm, M.top, la); add(g.sphere, M.glove, la, 0, -0.28, 0, 0.042);
     arms.push({ ua, la, s });
+    if (s === 1) {
+      // Det ryttaren håller i handen: en morot eller en borste.
+      const hand = grp(la, 0, -0.3, 0.02);
+      const car = new THREE.Group(); car.rotation.x = -1.2; hand.add(car);
+      const cc = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.24, 8), mat({ color: '#f0812a' })); cc.rotation.x = Math.PI; cc.position.y = 0.12; car.add(cc);
+      const top = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.1, 6), mat({ color: '#4f9a3a' })); top.position.y = -0.04; car.add(top);
+      const br = new THREE.Group(); hand.add(br);
+      const bb = new THREE.Mesh(g.box, mat({ color: '#8a5a30' })); bb.scale.set(0.09, 0.035, 0.17); br.add(bb);
+      const bs = new THREE.Mesh(g.box, mat({ color: '#f1e3b8' })); bs.scale.set(0.085, 0.05, 0.16); bs.position.y = -0.04; br.add(bs);
+      const st = new THREE.Mesh(g.box, mat({ color: '#c93a2e' })); st.scale.set(0.1, 0.012, 0.05); st.position.y = 0.025; br.add(st);
+      car.visible = br.visible = false; items = { car, br };
+    }
     const th = grp(root, s * 0.09, -0.04, 0); add(g.thigh, M.pants, th);
     const sh = grp(th, 0, -0.42, 0); add(g.shin, M.boots, sh); add(g.box, M.boots, sh, 0, -0.42, 0.05, 0.09, 0.075, 0.22);
     legs.push({ th, sh, s });
@@ -68,12 +81,19 @@ export function buildRider() {
           const d = i ? -1 : 1;
           let ux = s1 * d * sw * 0.9, lx = -0.15 - sw * 0.5, uz = -ar.s * 0.08;
           if (i === 0 && a) {
-            if (a.kind === 'pat') { ux = -1.35 * e + Math.sin(T * 9) * 0.12 * e; lx = -0.5 * e; }
-            else if (a.kind === 'feed') { ux = -1.0 * e; lx = -0.6 * e; }
-            else if (a.kind === 'brush') { ux = -1.2 * e + Math.sin(T * 8) * 0.25 * e; lx = -0.7 * e + Math.cos(T * 8) * 0.2 * e; }
+            const hold = Math.min(1, e * 2.2);
+            if (a.kind === 'pat') { ux = (-1.5 + Math.sin(T * 4.5) * 0.22) * hold; lx = (-0.35 + Math.sin(T * 4.5 + 1) * 0.2) * hold; }
+            else if (a.kind === 'feed') { ux = -1.3 * hold; lx = -0.2 * hold; }
+            else if (a.kind === 'brush') { ux = (-1.15 + Math.sin(T * 7) * 0.32) * hold; lx = (-0.45 + Math.cos(T * 7) * 0.3) * hold; uz = -ar.s * 0.08 + Math.sin(T * 3.5) * 0.25 * hold; }
           }
           set(ar.ua, ux, 0, uz, k); set(ar.la, lx, 0, 0, k);
         });
+      }
+      if (items) {
+        const a = !st.mounted && st.action;
+        items.car.visible = !!a && a.kind === 'feed' && a.t < 0.78;
+        if (items.car.visible) items.car.scale.set(1, Math.max(0.25, 1 - Math.floor(Math.max(0, a.t - 0.3) * 8) * 0.25), 1);
+        items.br.visible = !!a && a.kind === 'brush' && a.t > 0.08 && a.t < 0.95;
       }
       if (waveArm > 0.01) { const a = arms[0]; a.ua.rotation.x = lerp(a.ua.rotation.x, -2.7, waveArm); a.ua.rotation.z = -0.3 * waveArm; a.la.rotation.x = -0.4 + Math.sin(T * 11) * 0.5 * waveArm; }
     } };

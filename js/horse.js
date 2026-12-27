@@ -156,7 +156,7 @@ export function buildHorse() {
       if (r) {
         const e = Math.sin(Math.PI * clamp(r.t, 0, 1));
         if (r.kind === 'pat') { nx -= e * (0.1 + 0.08 * Math.sin(S.t * 7)); hx += e * 0.15; }
-        else if (r.kind === 'feed') { nx += e * 0.55; hx -= e * 0.25 + e * 0.06 * Math.sin(S.t * 11); }
+        else if (r.kind === 'feed') { nx += e * 0.5; hx -= e * 0.2 + (r.t > 0.3 ? e * 0.09 * Math.sin(S.t * 13) : 0); }
         else if (r.kind === 'brush') { nx += e * 0.28; tailSw += e * 0.35; }
       }
       const k = Math.min(1, dt * (st.mode === 'graze' ? 1.5 : 7));
