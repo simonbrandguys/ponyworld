@@ -4,7 +4,7 @@ import { clamp, lerp, angDiff, rng, smooth } from './util.js';
 import { HOME as YARDPOS } from './world.js';
 import { buildHome, YARD } from './home.js';
 import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable } from './world.js';
-import { buildHorse } from './horse.js';
+import { buildHorse, HORSE_OPT } from './horse.js';
 import { buildRider, HIP } from './rider.js';
 import { createGame, fmtTime, CHARGE_T } from './game.js';
 import { buildInteriors } from './interiors.js';
@@ -69,6 +69,7 @@ resize();
 if (!touch || qName === 'high') { post = buildPost(renderer, scene, camera); if (post) post.setSize(vw, vh, pixelRatio); }
 const draw = () => (post ? post.render() : renderer.render(scene, camera));
 const weather = buildWeather(scene, touch ? 500 : 1100);
+HORSE_OPT.blob = !q.shadow;
 const world = buildWorld(scene, q), interiors = buildInteriors(scene), birds = buildBirds(scene, touch ? 6 : 10), animals = buildAnimals(scene);
 const horse = buildHorse(), rider = buildRider(), riderHolder = new THREE.Group();
 riderHolder.add(rider.root); scene.add(horse.root); horse.seat.add(riderHolder);

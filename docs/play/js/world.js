@@ -1106,11 +1106,12 @@ export function buildWorld(scene, q) {
   scene.add(hemi, sun, sun.target);
   if (q.shadow) {
     sun.castShadow = true; sun.shadow.mapSize.set(q.shadow, q.shadow);
-    const c = sun.shadow.camera, e = q.shadow >= 4096 ? 58 : 38; c.left = c.bottom = -e; c.right = c.top = e; c.near = 1; c.far = 300; sun.shadow.radius = 2.5;
-    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
+    // Skuggkartan täcker ett mindre område tätt kring ryttaren, så att ben, svans och ryttare får egna, skarpa skuggor.
+    const c = sun.shadow.camera, e = q.shadow >= 4096 ? 36 : 30; c.left = c.bottom = -e; c.right = c.top = e; c.near = 1; c.far = 300; sun.shadow.radius = q.shadow >= 4096 ? 1.6 : 1.3;
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.025;
   }
   scene.fog = new THREE.Fog('#cfe3f5', 260, q.fog);
-  const C = (a, b, t, out) => out.set(a).lerp(_c.set(b), t), _c = new THREE.Color(), _c2 = new THREE.Color(), dir = new THREE.Vector3();
+  const C = (a, b, t, out) => out.set(a).lerp(_c.set(b), t), _c = new THREE.Color(), _c2 = new THREE.Color(), dir = new THREE.Vector3(), _sf = new THREE.Vector3();
   return { terrain, water, markers, sun,
     knock(id) { if (fx[id]) fx[id].t = 0; },
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
@@ -1127,10 +1128,11 @@ export function buildWorld(scene, q) {
       }
       const k = 0.5 - 0.5 * Math.cos(tod * Math.PI * 2), elev = lerp(0.16, 0.84, k), az = 1.6 + tod * 1.25, warm = smooth(0.55, 0.18, elev);
       dir.set(Math.cos(elev) * Math.cos(az), Math.sin(elev), Math.cos(elev) * Math.sin(az));
-      sun.position.copy(focus).addScaledVector(dir, 120); sun.target.position.copy(focus);
+      { const ts = q.shadow ? ((q.shadow >= 4096 ? 36 : 30) * 2) / q.shadow * 4 : 1; _sf.set(Math.round(focus.x / ts) * ts, focus.y, Math.round(focus.z / ts) * ts); }   // skuggkartan flyttas i små steg, så att kanterna inte flimrar
+      sun.position.copy(_sf).addScaledVector(dir, 120); sun.target.position.copy(_sf);
       // Varm sol och blåare skuggor: himlens ljus är svalare och svagare, så att skuggorna får färg och djup.
-      C('#fff0d2', '#ffc27c', warm, sun.color); sun.intensity = lerp(4.5, 3.6, warm);
-      C('#a9c8ff', '#ffd9b8', warm * 0.8, hemi.color); hemi.intensity = lerp(1.45, 1.5, warm);
+      C('#fff0d2', '#ffc27c', warm, sun.color); sun.intensity = lerp(4.1, 3.4, warm);
+      C('#a9c8ff', '#ffd9b8', warm * 0.8, hemi.color); hemi.intensity = lerp(1.95, 1.9, warm);   // himlen lyser upp skuggorna, så att de blir blågrå i stället för svarta
       const u = skyO.mat.uniforms;
       C('#2f74c8', '#4f84cf', warm, u.uTop.value); C('#c4ddf2', '#f6dcbc', warm, u.uHor.value);
       C('#fff6e0', '#ffcf8a', warm, u.uSunCol.value); u.uSun.value.copy(dir);

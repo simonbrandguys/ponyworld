@@ -103,6 +103,8 @@ vRest = position; vRN = normal; vPart = part; vDuv = uv;
   return m;
 }
 let _bg = null, _bm = null;
+// Den runda skuggfläcken under hästen används bara när riktiga skuggor är avstängda.
+export const HORSE_OPT = { blob: true };
 const blobGeo = () => _bg || (_bg = new THREE.CircleGeometry(1, 20));
 function blobMat() {
   if (_bm) return _bm;
@@ -179,7 +181,7 @@ export function buildHorse() {
   const grp = (par, x = 0, y = 0, z = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); par.add(o); return o; };
   const root = new THREE.Group(), tilt = grp(root), body = grp(tilt);
   // En mjuk skugga på marken under hästen, så att den står i världen även utan riktiga skuggor.
-  const blob = new THREE.Mesh(blobGeo(), blobMat()); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.04; blob.scale.set(1.5, 2.7, 1); blob.renderOrder = 1; root.add(blob);
+  const blob = new THREE.Mesh(blobGeo(), blobMat()); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.04; blob.scale.set(1.5, 2.7, 1); blob.renderOrder = 1; blob.visible = HORSE_OPT.blob; root.add(blob);
   const br = add(g.barrel, M.coat, body, 0, 1.32, -0.02, 1, 1, 1.1); br.rotation.x = Math.PI / 2;
   add(g.sphere, M.coat, body, 0, 1.3, 0.42, 0.313, 0.38, 0.323);
   add(g.sphere, M.coat, body, 0, 1.34, -0.48, 0.353, 0.39, 0.378);
@@ -359,7 +361,7 @@ export function buildHorse() {
       const pitchJ = jm ? -0.42 * Math.cos(Math.PI * jt) * Math.pow(Math.sin(Math.PI * jt), 0.4) : 0;
 let rear = 0;
       if (S.trick) { S.trick.t += dt / (S.trick.kind === 'stegra' ? 2 : 1.3); if (S.trick.t >= 1) S.trick = null; else if (S.trick.kind === 'stegra') rear = Math.min(1, Math.sin(Math.PI * S.trick.t) * 1.6); }
-      S.rear = rear; blob.visible = jt < 0;
+      S.rear = rear; blob.visible = HORSE_OPT.blob && jt < 0;
       body.position.y = B[8] + Math.sin(rear * 0.72) * 0.55; body.position.z = -(1 - Math.cos(rear * 0.72)) * 0.55; body.rotation.x = B[9] + pitchJ - rear * 0.72;
       tilt.rotation.x = lerp(tilt.rotation.x, clamp(-(st.slope || 0), -0.35, 0.35), Math.min(1, dt * 6));
       tilt.rotation.z = lerp(tilt.rotation.z, clamp((st.steer || 0) * sp * 0.014, -0.16, 0.16), Math.min(1, dt * 5));
