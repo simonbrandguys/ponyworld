@@ -16,6 +16,18 @@ export const Z = {
   mill: { x: -380, z: -330 },
   meadow: { x: -350, z: -265, r: 150 },
 };
+// Hemliga platser, ridleder med skyltar och gläntan som bara nås genom att hoppa en stock.
+export const PLACES = [
+  { id: 'cave', name: 'Grottan bakom vattenfallet', x: 323.5, z: 298.5, r: 4.2 },
+  { id: 'mill', name: 'Den övergivna kvarnen', x: -520, z: 380, r: 11 },
+  { id: 'glade', name: 'Den hemliga gläntan', x: 520, z: -120, r: 9 },
+];
+export const GLADE = { x: 520, z: -120, r: 15, dx: -0.974, dz: 0.225 };
+export const TRAILS = [
+  { id: 'sjo', name: 'Sjöslingan', col: '#2f62b8', pay: 3, pts: [[-8, 100], [-190, 126], [-90, -72]] },
+  { id: 'terrang', name: 'Terrängslingan', col: '#2f8a4a', pay: 5, pts: [[180, -110], [330, 30], [370, 130], [335, 300]] },
+  { id: 'fjall', name: 'Fjälleden', col: '#c93a2e', pay: 8, pts: [[340, 306], [430, 424], [292, -252], [-372, -322]] },
+];
 // Stugor man kan gå in i. Dörren sitter på sidan mot minus z.
 export const CABINS = [
   { id: 'fjall', name: 'Fjällstugan', x: 441, z: 440, hw: 3, hd: 2.2, col: '#8f2a22' },
@@ -137,6 +149,7 @@ export const JUMPS = [
   mkJump(8, 236, -181, Math.atan2(0.62, -0.78), 'log', 0, 0.7),
   mkJump(9, 215, -80, Math.atan2(70, 60), 'hedge', 0, 0.8), mkJump(10, 290, -10, Math.atan2(80, 80), 'wall', 0, 0.7),
   mkJump(11, 350, 80, Math.atan2(40, 100), 'log', 0, 0.7), mkJump(12, 345, 180, Math.atan2(-50, 100), 'hedge', 0, 0.85),
+  mkJump(13, GLADE.x + GLADE.dx * GLADE.r, GLADE.z + GLADE.dz * GLADE.r, Math.atan2(GLADE.dx, GLADE.dz), 'log', 0, 0.8),
 ];
 function stadium(R, n) {
   const t = Z.track, pts = [[t.x - t.half, t.z - R], [t.x + t.half, t.z - R]];
@@ -193,6 +206,11 @@ for (const b of CABINS) {
   const c = [[b.x - b.hw, b.z - b.hd], [b.x + b.hw, b.z - b.hd], [b.x + b.hw, b.z + b.hd], [b.x - b.hw, b.z + b.hd]];
   for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r: 0.3 });
 }
+{
+  // Stenringen runt gläntan. Öppningen spärras av stocken.
+  const a0 = Math.atan2(GLADE.dz, GLADE.dx), n = 22, pt = a => [GLADE.x + Math.cos(a) * GLADE.r, GLADE.z + Math.sin(a) * GLADE.r];
+  for (let k = 0; k < n; k++) { const a = a0 + 0.17 + ((Math.PI * 2 - 0.34) * k) / n, b = a0 + 0.17 + ((Math.PI * 2 - 0.34) * (k + 1)) / n, p = pt(a), q2 = pt(b); SEGS.push({ x1: p[0], z1: p[1], x2: q2[0], z2: q2[1], r: 1.1 }); }
+}
 for (const j of JUMPS) SEGS.push({ x1: j.x - j.nz * j.hw, z1: j.z + j.nx * j.hw, x2: j.x + j.nz * j.hw, z2: j.z - j.nx * j.hw, r: 0.25, jump: j.id });
 
 function clearOfZones(x, z, pad) {
@@ -204,6 +222,7 @@ function clearOfZones(x, z, pad) {
   const rv = riverAt(x, z);
   if (rv && rv.d < 8) return false;
   for (const c of CABINS) if (Math.hypot(x - c.x, z - c.z) < 9) return false;
+  if (Math.hypot(x - GLADE.x, z - GLADE.z) < GLADE.r + 3 || Math.hypot(x - PLACES[1].x, z - PLACES[1].z) < 13) return false;
   return true;
 }
 // Träden bestäms av ett fast frö, så skogen ser likadan ut för alla.
@@ -235,6 +254,23 @@ function addCollider(x, z, r) {
   GRID.get(k).push({ x, z, s: r / 0.3 });
 }
 addCollider(Z.mill.x, Z.mill.z, 2.8);
+addCollider(PLACES[1].x, PLACES[1].z, 3.2);
+// Sakerna till samlarboken ligger på fasta platser: fjädrar, svampar och blommor.
+const FIND_NAMES = { fjader: ['Skatfjäder', 'Duvfjäder', 'Ugglefjäder', 'Hökfjäder', 'Svanfjäder', 'Gökfjäder'], svamp: ['Kantarell', 'Karljohan', 'Flugsvamp', 'Trattkantarell', 'Champinjon', 'Blåsopp'], blomma: ['Blåklocka', 'Prästkrage', 'Smörblomma', 'Vallmo', 'Förgätmigej', 'Midsommarblomster'] };
+let _finds = null;
+export function collectList() {
+  if (_finds) return _finds;
+  const R = rng(4242), out = [];
+  ['fjader', 'svamp', 'blomma'].forEach((kind, ki) => {
+    for (let i = 0; i < 6; i++) for (let t = 0; t < 400; t++) {
+      const a = R() * 6.28, r = 60 + Math.sqrt(R()) * (LIMIT - 130), x = Math.cos(a) * r, z = Math.sin(a) * r, h = heightAt(x, z), f = forestAt(x, z);
+      if (h < 1.5 || h > 100 || surfaceAt(x, z, h) !== 'grass' || (kind === 'svamp' && f < 0.56) || (kind === 'blomma' && f > 0.48)) continue;
+      if (collide({ x, z }, 1) || out.some(o => Math.hypot(o.x - x, o.z - z) < 70)) continue;
+      out.push({ id: ki * 6 + i, kind, name: FIND_NAMES[kind][i], x, z, y: h }); break;
+    }
+  });
+  return (_finds = out);
+}
 export const hitInfo = { jump: -1 };
 // Skjuter ut en cirkel ur staket, väggar, hinder och träd. Returnerar true om något tog emot.
 export function collide(p, rad, skipJumps) {
@@ -539,7 +575,49 @@ function buildExtras(scene, waterMat) {
   }
   const pole = MOB(new THREE.CylinderGeometry(0.06, 0.08, 7, 6), white, scene); pole.position.set(Z.mount.x + 6, terrainAt(Z.mount.x + 6, Z.mount.z - 4) + 3.5, Z.mount.z - 4);
   const flag = MOB(new THREE.BoxGeometry(1.8, 1.1, 0.04), new THREE.MeshLambertMaterial({ color: '#e0a92b' }), scene); flag.position.set(Z.mount.x + 6.95, pole.position.y + 2.9, Z.mount.z - 4);
-  return { blades };
+  // Vattenfallet vid bäckens källa, med en grotta bakom
+  const src = RS[0], fx = 0.63, fz = 0.77, rock = new THREE.MeshLambertMaterial({ color: '#6f7074', flatShading: true }), R2 = rng(88);
+  const rk = (x, y, z, s, sy = s) => { const m = MOB(new THREE.IcosahedronGeometry(1, 0), rock, scene); m.position.set(x, y, z); m.scale.set(s, sy, s); m.rotation.set(R2() * 3, R2() * 3, R2() * 3); m.castShadow = true; return m; };
+  const by = src.bed, cx = src.x + fx * 5.5, cz = src.z + fz * 5.5;
+  for (const s of [-1, 1]) { rk(cx - fz * s * 5.2, by + 3, cz + fx * s * 5.2, 3.6, 5.5); rk(cx - fz * s * 4.4 + fx * 4, by + 4, cz + fx * s * 4.4 + fz * 4, 4, 6); }
+  rk(cx + fx * 1.5, by + 10, cz + fz * 1.5, 6.5, 2.6); rk(cx + fx * 8, by + 5, cz + fz * 8, 6, 7);
+  for (let k = 0; k < 4; k++) { const cr = MOB(new THREE.ConeGeometry(0.22, 0.9 + k * 0.2, 5), new THREE.MeshBasicMaterial({ color: ['#7fe3ff', '#b08bff', '#7fffd0', '#ffe27a'][k] }), scene); cr.position.set(cx + fx * 3 + (k - 1.5) * 0.7, by + 0.6, cz + fz * 3 + (k % 2) * 0.6); }
+  let fall = null;
+  if (typeof document !== 'undefined') {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256; const c = cv.getContext('2d');
+    c.fillStyle = 'rgba(190,225,240,0.55)'; c.fillRect(0, 0, 64, 256);
+    for (let k = 0; k < 90; k++) { c.fillStyle = `rgba(255,255,255,${0.25 + R2() * 0.5})`; c.fillRect(R2() * 64, R2() * 256, 1.5 + R2() * 2, 20 + R2() * 50); }
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+    fall = MOB(new THREE.PlaneGeometry(6.4, 11), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false }), scene);
+    fall.position.set(src.x + fx * 2.2, by + 5.2, src.z + fz * 2.2); fall.rotation.y = Math.atan2(fx, fz);
+  }
+  // Den övergivna kvarnen: en ruin med fallna vingar
+  const ru = PLACES[1], ry = terrainAt(ru.x, ru.z), stone = new THREE.MeshLambertMaterial({ color: '#8d8b84', flatShading: true });
+  const tw = MOB(new THREE.CylinderGeometry(2.5, 3.1, 5.5, 9, 1, true), stone, scene); tw.material.side = THREE.DoubleSide; tw.position.set(ru.x, ry + 2.6, ru.z); tw.castShadow = true;
+  for (let k = 0; k < 6; k++) rk(ru.x + Math.cos(k * 1.3) * (3.6 + (k % 2)), ry + 0.3, ru.z + Math.sin(k * 1.3) * (3.6 + (k % 2)), 0.6 + (k % 3) * 0.25);
+  for (const [dx, dz, rot] of [[5, 2, 0.4], [3.5, -4.5, 1.9]]) { const bl = MOB(new THREE.BoxGeometry(0.2, 0.12, 6.5), dark, scene); bl.position.set(ru.x + dx, ry + 0.15, ru.z + dz); bl.rotation.y = rot; const sl = MOB(new THREE.BoxGeometry(1.2, 0.05, 4.8), new THREE.MeshLambertMaterial({ color: '#b9b2a0' }), scene); sl.position.set(ru.x + dx + 0.5, ry + 0.1, ru.z + dz); sl.rotation.y = rot; }
+  for (let k = 0; k < 5; k++) { const iv = MOB(new THREE.IcosahedronGeometry(0.8, 0), new THREE.MeshLambertMaterial({ color: '#3f7a3a', flatShading: true }), scene); iv.position.set(ru.x + Math.cos(k * 1.4) * 2.7, ry + 1 + (k % 3), ru.z + Math.sin(k * 1.4) * 2.7); }
+  // Gläntan: en ring av stora stenar och en lysande sten i mitten
+  for (let k = 0; k < 30; k++) { const a = Math.atan2(GLADE.dz, GLADE.dx) + 0.2 + ((Math.PI * 2 - 0.4) * k) / 29, x = GLADE.x + Math.cos(a) * (GLADE.r + 0.6), z = GLADE.z + Math.sin(a) * (GLADE.r + 0.6); rk(x, terrainAt(x, z) + 0.9, z, 1.7 + R2() * 0.8, 2 + R2() * 1.4); }
+  const gy = terrainAt(GLADE.x, GLADE.z), gs = MOB(new THREE.IcosahedronGeometry(0.7, 0), new THREE.MeshBasicMaterial({ color: '#c9f2ff' }), scene); gs.position.set(GLADE.x, gy + 0.9, GLADE.z);
+  for (let k = 0; k < 9; k++) { const a = k * 0.7, m = MOB(new THREE.SphereGeometry(0.16, 7, 5), new THREE.MeshLambertMaterial({ color: k % 2 ? '#c93a2e' : '#f4f1ea' }), scene); m.scale.y = 0.6; m.position.set(GLADE.x + Math.cos(a) * 2.4, terrainAt(GLADE.x + Math.cos(a) * 2.4, GLADE.z + Math.sin(a) * 2.4) + 0.2, GLADE.z + Math.sin(a) * 2.4); }
+  // Ledskyltar: en stolpe med färgad skylt och nummer vid varje hållpunkt
+  for (const t of TRAILS) t.pts.forEach(([x, z], i) => {
+    const sx = x + 3.2, y = heightAt(sx, z), post = MOB(new THREE.BoxGeometry(0.14, 2.4, 0.14), wood, scene); post.position.set(sx, y + 1.2, z); post.castShadow = true;
+    const bd = MOB(new THREE.BoxGeometry(1.3, 0.5, 0.08), new THREE.MeshLambertMaterial({ color: t.col }), scene); bd.position.set(sx, y + 2.1, z);
+    const sp = numberSprite(i + 1); if (sp) { sp.position.set(sx, y + 2.9, z); scene.add(sp); }
+  });
+  // Sakerna till samlarboken
+  const finds = {};
+  for (const f of collectList()) {
+    const g = new THREE.Group(); g.position.set(f.x, f.y, f.z);
+    if (f.kind === 'svamp') { const st = MOB(new THREE.CylinderGeometry(0.06, 0.08, 0.26, 7), white, g); st.position.y = 0.13; const cp = MOB(new THREE.SphereGeometry(0.2, 9, 6, 0, 6.3, 0, 1.6), new THREE.MeshLambertMaterial({ color: ['#e8a52a', '#8a5a30', '#c93a2e', '#c9a04a', '#f1ede2', '#5a6f9a'][f.id % 6] }), g); cp.position.y = 0.24; }
+    else if (f.kind === 'blomma') { const st = MOB(new THREE.CylinderGeometry(0.015, 0.02, 0.5, 5), new THREE.MeshLambertMaterial({ color: '#3f8a3a' }), g); st.position.y = 0.25; const hd = MOB(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshLambertMaterial({ color: ['#5a7fe0', '#f4f1ea', '#f2c230', '#d9362b', '#8fc0ff', '#c95a9a'][f.id % 6] }), g); hd.position.y = 0.52; }
+    else { const fe = MOB(new THREE.PlaneGeometry(0.14, 0.5), new THREE.MeshLambertMaterial({ color: ['#2a2a30', '#b9bcc4', '#a8875a', '#6f5a44', '#ffffff', '#8f9aa6'][f.id % 6], side: THREE.DoubleSide }), g); fe.position.y = 0.45; fe.rotation.z = 0.5; }
+    const gl = MOB(new THREE.SphereGeometry(0.09, 6, 5), new THREE.MeshBasicMaterial({ color: '#fff6c9' }), g); gl.position.y = 1.15;
+    g.scale.setScalar(1.5); scene.add(g); finds[f.id] = g;
+  }
+  return { blades, fall, finds };
 }
 export function signTexture(text) {
   if (typeof document === 'undefined') return null;
@@ -678,8 +756,11 @@ export function buildWorld(scene, q) {
   const C = (a, b, t, out) => out.set(a).lerp(_c.set(b), t), _c = new THREE.Color(), dir = new THREE.Vector3();
   return { terrain, water, markers, sun,
     knock(id) { if (fx[id]) fx[id].t = 0; },
+    hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
     update(dt, tod, focus, camPos) {
       extras.blades.rotation.z += dt * 0.5;
+      if (extras.fall) extras.fall.material.map.offset.y += dt * 0.9;
+      for (const k in extras.finds) extras.finds[k].children[extras.finds[k].children.length - 1].position.y = 1.15 + Math.sin(tod * 4000 + k) * 0.08;
       for (const f of fx) if (f && f.t >= 0) {
         f.t += dt;
         const k = Math.min(1, f.t / 0.35);

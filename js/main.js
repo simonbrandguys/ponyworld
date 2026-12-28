@@ -1,7 +1,7 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
 import { clamp, lerp, angDiff, rng } from './util.js';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, inStable } from './world.js';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable } from './world.js';
 import { buildHorse } from './horse.js';
 import { buildRider, HIP } from './rider.js';
 import { createGame, fmtTime, CHARGE_T } from './game.js';
@@ -160,6 +160,7 @@ function pop(pts, perfect, streak) {
 const cb = { toast, sfx, shoes: showShoes, saveSoon() { saveSoonT = 1.2; }, points: pop, knock(id) { world.knock(id); },
   care(kind) { spawnFx(kind); if (save.tut === 3) { save.tut = 4; tutT = 0; } },
   jumped() { sfx('hop'); },
+  find(id) { world.hideFind(id); },
   menu(tab) { openMenu(tab); },
   enter() { sfx('door'); cam.pos.set(0, 0, 0); cam.tgt.set(0, 0, 0); cam.pitch = Math.max(cam.pitch, 0.34); const f = $('#fade'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); hudT = 0; } };
 
@@ -176,6 +177,7 @@ addEventListener('keydown', e => {
   keys[k] = true;
   if (!playing) return;
   initAudio(); resumeAudio();
+  if (photo) { if (k === 'escape' || k === 'k') exitPhoto(); return; }
   if (k === 'escape') return menuOpen ? closeMenu() : openMenu();
   if (k === 'm') return menuOpen && curTab === 'map' ? closeMenu() : openMenu('map');
   if (menuOpen) return;
@@ -195,6 +197,7 @@ addEventListener('keydown', e => {
   else if (k === 'r') act('call');
   else if (k === 'v') act('wave');
   else if (k === 'c') nextCam();
+  else if (k === 'k') enterPhoto();
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; if (e.key === ' ' && playing) game.chargeRelease(); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -237,12 +240,13 @@ function readInput() {
     const d = cam.drag;
     if (!d || d.id !== e.pointerId) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY;
+    if (photo) { photo.yaw += dx * 0.006; photo.pitch = clamp(photo.pitch + dy * 0.004, -0.12, 1.25); return; }
     if (game.S.mode === 'ride') cam.off += dx * 0.006; else cam.yaw += dx * 0.006;
     cam.pitch = clamp(cam.pitch + dy * 0.004, -0.05, 1.1); cam.idle = 0;
   });
   const up = e => { if (cam.drag && cam.drag.id === e.pointerId) cam.drag = null; };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('wheel', e => { cam.zoom = clamp(cam.zoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.6, 1.9); e.preventDefault(); }, { passive: false });
+  canvas.addEventListener('wheel', e => { if (photo) photo.dist = clamp(photo.dist * (e.deltaY > 0 ? 1.1 : 0.9), 2, 30); cam.zoom = clamp(cam.zoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.6, 1.9); e.preventDefault(); }, { passive: false });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 }
 
@@ -314,7 +318,7 @@ function updateHud(dt) {
   h.classList.toggle('hide', save.tut > 4 || menuOpen);
   if (save.tut <= 4 && h.textContent !== HINTS[save.tut]) h.textContent = HINTS[save.tut];
 }
-const MENU = [['horse', 'Hästen'], ['tack', 'Utrustning'], ['rider', 'Ryttare'], ['map', 'Karta'], ['more', 'Mer']];
+const MENU = [['horse', 'Hästen'], ['tack', 'Utrustning'], ['rider', 'Ryttare'], ['map', 'Karta'], ['book', 'Ridbok'], ['more', 'Mer']];
 let curTab = 'horse', pendingBuy = null;
 const owned = (key, it) => !it.cost || save.owned.includes(key + ':' + it.id) || save.look[key] === it.id;
 function openMenu(tab) {
@@ -345,6 +349,7 @@ function drawMap(cv) {
   c.fillStyle = '#8f2a22'; c.fillRect(X(Z.barn.x - Z.barn.hw) - 2, X(Z.barn.z - Z.barn.hd) - 2, S(Z.barn.hw * 2) + 4, S(Z.barn.hd * 2) + 4);
   c.font = '800 19px Nunito, sans-serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = 'rgba(255,250,240,.85)'; c.fillStyle = '#3a2a1c';
   for (const [t, x, z] of [['Stallet', 0, -34], ['Hinderbanan', 200, -30], ['Travbanan', -10, 236], ['Hagen', -150, -72], ['Sjön', -262, 118], ['Utsikten', 292, -262], ['Fjället', 430, 400], ['Kvarnen', -380, -356], ['Blomsterängen', -350, -230], ['Terrängbanan', 400, 60], ['Bron', 40, 104]]) { c.strokeText(t, X(x), X(z)); c.fillText(t, X(x), X(z)); }
+  for (const t of TRAILS) { c.fillStyle = t.col; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(X(t.pts[0][0]), X(t.pts[0][1]), 6, 0, 7); c.fill(); c.stroke(); }
   const G = game.S, px = X(G.mode === 'ride' ? G.x : G.fx), pz = X(G.mode === 'ride' ? G.z : G.fz), yaw = G.mode === 'ride' ? G.yaw : G.fyaw;
   c.save(); c.translate(px, pz); c.rotate(-yaw + Math.PI); c.fillStyle = '#c93a2e'; c.strokeStyle = '#fff'; c.lineWidth = 2.5;
   c.beginPath(); c.moveTo(0, -17); c.lineTo(12, 13); c.lineTo(0, 6); c.lineTo(-12, 13); c.closePath(); c.fill(); c.stroke(); c.restore();
@@ -382,6 +387,16 @@ function renderPanel() {
     const cv = el('canvas'); cv.id = 'mapC'; kids.push(cv);
     kids.push(el('p', 'note', `Den röda pilen är du. ${game.S.shoes.length} av dagens tolv hästskor finns kvar att hitta.`));
     setTimeout(() => drawMap(cv), 0);
+  } else if (curTab === 'book') {
+    kids.push(el('h3', '', 'Ridleder'));
+    for (const t of TRAILS) kids.push(row(`${t.name} · ${t.pts.length} skyltar`, save.stamps[t.id] ? `${save.stamps[t.id]} stämpl${save.stamps[t.id] > 1 ? 'ar' : 'el'}` : 'Inte riden än'));
+    kids.push(el('p', 'note', 'Rid förbi skyltarna i nummerordning. Första skylten för varje led syns på kartan som en färgad prick.'));
+    kids.push(el('h3', '', `Hemliga platser · ${save.places.length} av ${PLACES.length}`));
+    for (const p of PLACES) kids.push(row(save.places.includes(p.id) ? p.name : '???', save.places.includes(p.id) ? 'Hittad' : 'Inte hittad'));
+    kids.push(el('h3', '', `Samlarbok · ${save.found.length} av 18`));
+    const g = el('div', 'grid');
+    for (const f of collectList()) { const has = save.found.includes(f.id), b = el('div', 'opt' + (has ? ' on' : '')); b.append(el('span', '', has ? f.name : '?')); g.append(b); }
+    kids.push(g, el('p', 'note', 'Fjädrar, svampar och blommor ligger gömda i världen. Svampar växer i skogen och blommor på öppna fält. Leta efter en liten ljus prick som svävar.'));
   } else {
     kids.push(el('h3', '', 'Rekord'));
     kids.push(row('Hinderbanan', save.best.course ? fmtTime(save.best.course) : 'Inte riden än'), row('Travbanan, ett varv', save.best.lap ? fmtTime(save.best.lap) : 'Inte riden än'),
@@ -393,6 +408,8 @@ function renderPanel() {
     inp.maxLength = 16; inp.value = save.horseName; inp.setAttribute('aria-label', 'Hästens namn');
     sv.addEventListener('click', () => { const v = inp.value.trim().slice(0, 16); if (!v) return; save.horseName = v; $('#horseName').textContent = v; cb.saveSoon(); toast(`Din häst heter nu ${v}.`); });
     f.append(inp, sv); kids.push(el('p', 'note', 'Hästens namn'), f);
+    const ph = el('button', 'sm', 'Fotoläge'); ph.addEventListener('click', enterPhoto);
+    const pf = el('div', 'field'); pf.append(ph); kids.push(el('h3', '', 'Foto'), pf, el('p', 'note', 'Fryser bilden och gömmer knapparna. Dra för att välja vinkel och spara sedan bilden.'));
     kids.push(el('h3', '', 'Inställningar'));
     const f2 = el('div', 'field'), sel = el('select');
     for (const [v, t] of [['auto', 'Grafik: automatisk'], ['low', 'Grafik: låg'], ['med', 'Grafik: medel'], ['high', 'Grafik: hög']]) { const o = el('option', '', t); o.value = v; sel.append(o); }
@@ -409,6 +426,28 @@ $('#btnMenu').addEventListener('click', () => (menuOpen ? closeMenu() : openMenu
 $('#btnMap').addEventListener('click', () => openMenu('map'));
 $('#menuClose').addEventListener('click', closeMenu);
 $('#keys').replaceChildren(...[['W S', 'gångart'], ['A D', 'styr'], ['Mellanslag', 'håll in och hoppa'], ['E', 'sitt av / upp'], ['C', 'byt vy'], ['M', 'karta'], ['Esc', 'meny']].flatMap(([k, t]) => [el('b', '', k), document.createTextNode(' ' + t), el('br')]));
+
+// ---------- Fotoläge ----------
+let photo = null;
+function enterPhoto() {
+  if (!playing) return;
+  closeMenu(); game.halt();
+  photo = { yaw: cam.yaw + 2.6, pitch: 0.18, dist: 6 };
+  $('#hud').classList.add('hide'); $('#photoBar').classList.remove('hide');
+}
+function exitPhoto() { photo = null; $('#hud').classList.remove('hide'); $('#photoBar').classList.add('hide'); cam.pos.set(0, 0, 0); }
+$('#photoDone').addEventListener('click', exitPhoto);
+$('#photoSave').addEventListener('click', () => {
+  renderer.render(scene, camera);
+  canvas.toBlob(async b => {
+    try {
+      const d = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+      if (!d || !b) { $('#photoMsg').textContent = 'Det går inte att spara här. Ta en skärmbild i stället.'; return; }
+      await d.save({ filename: 'ponyworld.jpg', data: b });
+      $('#photoMsg').textContent = 'Bilden är sparad.';
+    } catch (e) { $('#photoMsg').textContent = 'Bilden sparades inte. Ta en skärmbild i stället.'; }
+  }, 'image/jpeg', 0.92);
+});
 
 // ---------- Andra ryttare ----------
 const ghosts = new Map();
@@ -461,8 +500,9 @@ const chargeArc = $('#chargeArc');
 let T = 0, tod = 0.03, lastMode = 'ride', fpsAcc = 0, fpsN = 0, fpsDone = false, saveT = 0;
 const focus = new THREE.Vector3(), want = new THREE.Vector3();
 function tick(dt) {
+  if (photo) dt = 0;
   T += dt; tod = (tod + dt / 1500) % 1;
-  if (playing) { readInput(); game.update(dt, input, cam.yaw); }
+  if (playing && !photo) { readInput(); game.update(dt, input, cam.yaw); }
   const S = playing ? game.S : demo, ride = S.mode === 'ride';
   if (S.mode !== lastMode) {
     lastMode = S.mode;
@@ -519,6 +559,12 @@ function tick(dt) {
   }
   const fov = 55 + (ride ? S.speed * 0.9 : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 3)); camera.updateProjectionMatrix(); }
+  if (photo) {
+    const c = Math.cos(photo.pitch);
+    camera.position.set(px - Math.sin(photo.yaw) * photo.dist * c, py + 1.4 + photo.dist * Math.sin(photo.pitch), pz - Math.cos(photo.yaw) * photo.dist * c);
+    camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 0.4);
+    camera.lookAt(px, py + 1.3, pz); riderHolder.visible = true;
+  }
   // Kameran nickar lite i hoppet: uppåt i avstampet och nedåt i landningen.
   if (playing && S.jump && !care) { camera.rotateX(0.06 * Math.cos(Math.PI * S.jump.t) * Math.sin(Math.PI * Math.min(1, S.jump.t * 1.2))); camera.position.y += Math.sin(Math.PI * S.jump.t) * 0.12; }
   world.update(dt, tod, focus, camera.position);
@@ -534,7 +580,7 @@ function tick(dt) {
   shoeGroup.children.forEach((g, i) => { g.rotation.y = T * 1.6 + i; g.children[0].position.y = Math.sin(T * 2 + i) * 0.12; });
   for (const h of hearts) { h.t += dt / 1.5; const v = h.t > 0 && h.t < 1; h.s.visible = v; if (v) { h.s.position.set(h.x, h.y + h.t * 1.3, h.z); h.s.material.opacity = 1 - h.t * h.t; } }
   if (playing) {
-    updateHud(dt); ambience(dt, ride ? S.speed : 0); updateGhosts(dt); sendPresence();
+    if (!photo) updateHud(dt); ambience(dt, ride ? S.speed : 0); updateGhosts(dt); sendPresence();
     saveT += dt;
     if (saveSoonT > 0) { saveSoonT -= dt; if (saveSoonT <= 0) saveNow(); }
     if (saveT > 20) saveNow();
@@ -561,6 +607,7 @@ function begin(data) {
   $('#horseName').textContent = save.horseName;
   initAudio(); resumeAudio(); canvas.focus(); saveNow();
   createNet().then(n => { net = n; });
+  for (const id of save.found) world.hideFind(id);
   toast(`Välkommen, ${save.username}! ${save.horseName} väntar på dig.`);
 }
 async function boot(hotData) {

@@ -109,6 +109,8 @@ body.touch #gJump{display:block}
 #charge .cz{stroke:var(--gold);stroke-width:14;stroke-dasharray:24.9 276.5;stroke-dashoffset:-125.8}
 #chargeArc{stroke:#fff;stroke-linecap:butt;stroke-dasharray:0 276.5}
 body.touch #charge{left:auto;margin:0;width:164px;height:164px;right:max(48px,calc(env(safe-area-inset-right) + 38px));bottom:max(56px,calc(env(safe-area-inset-bottom) + 42px))}
+#photoBar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:10px 12px 10px 16px;border-radius:18px;background:var(--panel);box-shadow:0 6px 20px rgba(30,20,10,.3);font-size:14px;max-width:calc(100% - 20px)}
+#tabs button{font-size:13px!important;padding:0 4px!important}
 #fade{position:fixed;inset:0;background:#1b140d;opacity:0;pointer-events:none}
 #fade.go{animation:fade .45s ease-out}
 @keyframes fade{0%{opacity:1}100%{opacity:0}}
@@ -174,6 +176,7 @@ body.touch #stats{width:150px;padding:8px 10px} body.touch .count{padding:0 8px;
 #mapC{width:100%;aspect-ratio:1;border-radius:14px;display:block;margin-top:12px}
 @media (max-width:640px) and (orientation:portrait){#menu{top:auto;width:100%;height:58%;border-radius:22px 22px 0 0}}
 </style>
+<div id="photoBar" class="hide"><span id="photoMsg">Dra för att välja vinkel.</span><button id="photoSave" class="sm">Spara bild</button><button id="photoDone" class="sm alt">Klar</button></div>
 <div id="fade"></div>
 <div id="menu" class="hide">
   <div id="menuHead"><h2 id="menuTitle">Meny</h2><button id="menuClose">Stäng</button></div>

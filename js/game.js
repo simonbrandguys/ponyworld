@@ -1,7 +1,7 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
 import { clamp, lerp, angDiff, dayNumber } from './util.js';
-import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, inStable, heightAt, surfaceAt, collide, hitInfo, trackDist, rectDist, dailyShoes } from './world.js';
+import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, trackDist, rectDist, dailyShoes } from './world.js';
 import { bondLevel } from './data.js';
 
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -18,7 +18,7 @@ export const fmtTime = t => { const m = Math.floor(t / 60), s = t - m * 60; retu
 export function createGame(save, cb) {
   const S = { mode: 'ride', x: save.pos.x, z: save.pos.z, y: 0, yaw: save.pos.yaw, speed: 0, gait: 0, steer: 0, jump: null, slope: 0, surface: 'grass',
     fx: 0, fz: 0, fy: 0, fyaw: 0, fspeed: 0, called: false, callT: 0, react: null, wave: -1, time: 0,
-    streak: 0, streakT: 0, charge: -1, inside: null, ret: null, ft: null, hmove: null, fj: -1, swim: false, course: { active: false, next: 1, t: 0, faults: 0 }, lap: { active: false, cp: false, t: 0 }, shoes: [], prevX: save.pos.x, distAcc: 0, dayT: 0 };
+    streak: 0, streakT: 0, charge: -1, inside: null, ret: null, ft: null, hmove: null, fj: -1, swim: false, tr: { sjo: 0, terrang: 0, fjall: 0 }, finds: collectList().filter(f => !save.found.includes(f.id)), course: { active: false, next: 1, t: 0, faults: 0 }, lap: { active: false, cp: false, t: 0 }, shoes: [], prevX: save.pos.x, distAcc: 0, dayT: 0 };
   const msgT = {}, careT = {}, st = save.stats;
   const say = (key, msg, cool = 4) => { if (S.time - (msgT[key] ?? -99) < cool) return; msgT[key] = S.time; cb.toast(msg); };
   { // Startplatsen måste vara giltig, annars börjar vi vid stallet.
@@ -244,6 +244,28 @@ export function createGame(save, cb) {
   }
   function pickups() {
     if (S.inside) return;
+    {
+      const qx = S.mode === 'ride' ? S.x : S.fx, qz = S.mode === 'ride' ? S.z : S.fz;
+      for (let i = S.finds.length - 1; i >= 0; i--) {
+        const f = S.finds[i];
+        if (Math.hypot(qx - f.x, qz - f.z) > 2.3) continue;
+        S.finds.splice(i, 1); save.found.push(f.id); save.shoes++;
+        const all = save.found.length >= 18; if (all) save.shoes += 5;
+        cb.sfx('good'); cb.find(f.id); cb.saveSoon();
+        say('find' + f.id, all ? `${f.name}! Samlarboken är full. +6 hästskor` : `Du hittade en ${f.name.toLowerCase()} till samlarboken. +1 hästsko`, 0);
+      }
+      for (const p of PLACES) if (!save.places.includes(p.id) && Math.hypot(qx - p.x, qz - p.z) < p.r) { save.places.push(p.id); save.shoes += 5; cb.sfx('good'); cb.saveSoon(); say('pl' + p.id, `Du har hittat en hemlig plats: ${p.name}. +5 hästskor`, 0); }
+      if (S.mode === 'ride') for (const t of TRAILS) {
+        const i = S.tr[t.id], pt = t.pts[i];
+        if (Math.hypot(qx - pt[0], qz - pt[1]) > 12) continue;
+        if (i + 1 < t.pts.length) { S.tr[t.id] = i + 1; cb.sfx('soft'); say('tr' + t.id + i, `${t.name}: skylt ${i + 1} av ${t.pts.length}. Rid vidare till nästa skylt.`, 0); }
+        else {
+          S.tr[t.id] = 0; save.stamps[t.id] = (save.stamps[t.id] || 0) + 1;
+          const d = dayNumber(), first = save.stampDay[t.id] !== d; save.stampDay[t.id] = d; if (first) save.shoes += t.pay;
+          cb.sfx('good'); addXp(6); cb.saveSoon(); say('trd' + t.id + S.time, `${t.name} är riden! Du fick en stämpel i ridboken${first ? ` och ${t.pay} hästskor` : ''}.`, 0);
+        }
+      }
+    }
     const px = S.mode === 'ride' ? S.x : S.fx, pz = S.mode === 'ride' ? S.z : S.fz;
     for (let i = S.shoes.length - 1; i >= 0; i--) {
       const s = S.shoes[i];
