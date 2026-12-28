@@ -166,6 +166,7 @@ export function buildRider() {
       if (handG) { handG.position.set(0, 0, 0); inner.add(handG); }
       for (const o of proc) o.visible = false;
       rig = { kind, b, obj, bones, bm, hairMesh };
+      pose();   // så att figuren inte står med armarna rakt ut innan nästa uppdatering
     }
     const U = rig.bm.userData.U, sk = new THREE.Color(colorOf('skin', look.skin));
     U.uSkin.value.setRGB(sk.r / rig.b.avg.r, sk.g / rig.b.avg.g, sk.b / rig.b.avg.b);

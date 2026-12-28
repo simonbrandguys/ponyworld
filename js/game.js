@@ -4,6 +4,7 @@ import { clamp, lerp, angDiff, dayNumber } from './util.js';
 import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, trackDist, rectDist, dailyShoes } from './world.js';
 import { bondLevel, BOX, boxPool } from './data.js';
 
+export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
 const SPEED = [0, 1.8, 4.6, 9.2], TURN = [1.3, 1.7, 1.25, 0.95];
 // Hoppet laddas genom att hålla in knappen. Mitt i ringen ger högst hopp.
@@ -182,12 +183,11 @@ export function createGame(save, cb) {
   function foot(dt, input, camYaw) {
     const len = Math.hypot(input.mx, input.my), busy = !!S.react;
     if (busy && S.ft) { const k = Math.min(1, dt * 7); S.fx = lerp(S.fx, S.ft.x, k); S.fz = lerp(S.fz, S.ft.z, k); S.fyaw += angDiff(S.fyaw, S.ft.yaw) * k; }
-    // Till fots styr man som på hästen: framåt går man, åt sidan svänger man, bakåt backar man. Kameran följer efter.
-    const fw = input.my > 0.1 ? Math.min(1, Math.max(input.my, len * 0.8)) : input.my < -0.3 ? input.my * 0.5 : Math.abs(input.mx) > 0.3 ? 0.3 : 0;
-    const sp = len > 0.1 && !busy ? (input.run ? 3.6 : 1.7) * fw : 0;
+    const sp = len > 0.1 && !busy ? (input.run ? 3.6 : 1.7) * Math.min(1, len) : 0;
     S.fspeed = lerp(S.fspeed, sp, Math.min(1, dt * 10));
-    if (len > 0.1 && !busy) {
-      S.fyaw -= input.mx * (input.my < -0.3 ? -1 : 1) * 2.5 * dt;
+    if (sp > 0) {
+      const s = Math.sin(camYaw), c = Math.cos(camYaw), dx = s * input.my - c * input.mx, dz = c * input.my + s * input.mx;
+      S.fyaw += angDiff(S.fyaw, Math.atan2(dx, dz)) * Math.min(1, dt * 12);
       const p = { x: S.fx + Math.sin(S.fyaw) * S.fspeed * dt, z: S.fz + Math.cos(S.fyaw) * S.fspeed * dt };
       collide(p, 0.35);
       const hd = Math.hypot(p.x - S.x, p.z - S.z);
@@ -279,11 +279,14 @@ export function createGame(save, cb) {
       }
     }
     const px = S.mode === 'ride' ? S.x : S.fx, pz = S.mode === 'ride' ? S.z : S.fz;
+    // Äppellunden: en gång om dagen kan man plocka äpplen till hästen.
+    { const o = PLACES[5]; if (o && !save.q.apples && Math.hypot(px - o.x, pz - o.z) < o.r - 4) { save.q.apples = 1; save.carrots = Math.min(10, save.carrots + 4); st.mood = Math.min(100, st.mood + 10); cb.sfx('good'); say('apples', 'Du plockade äpplen till hästen. +4 godbitar', 0); cb.saveSoon(); } }
     for (let i = S.shoes.length - 1; i >= 0; i--) {
       const s = S.shoes[i];
       if (Math.hypot(px - s.x, pz - s.z) < 2.6) {
-        S.shoes.splice(i, 1); save.collected.push(s.id); save.shoes++; save.shoesFound++;
-        cb.sfx('shoe'); say('shoe' + s.id, S.shoes.length ? `En gyllene hästsko! ${S.shoes.length} till ligger gömda just nu.` : 'Du har hittat alla hästskor för stunden. Snart dyker nya upp på nya ställen.', 0);
+        S.shoes.splice(i, 1); save.collected.push(s.id); save.shoes += s.v; save.shoesFound++;
+        cb.sfx(s.v >= 10 ? 'good' : 'shoe'); cb.pick(s);
+        say('shoe' + s.id, `${SHOE_NAME[s.v] || 'En hästsko'}! +${s.v}`, 0);
         cb.shoes(S.shoes); cb.saveSoon();
       }
     }
@@ -313,6 +316,8 @@ export function createGame(save, cb) {
       else { const o = pool[Math.floor(rnd() * pool.length)]; save.owned.push(o.key + ':' + o.it.id); res = { tier, T, kind: 'item', key: o.key, it: o.it }; }
       cb.saveSoon(); return res;
     },
+    // En sko som någon annan plockat och som nu har hunnit försvinna.
+    expireShoe(id) { const i = S.shoes.findIndex(s => s.id === id); if (i >= 0) { S.shoes.splice(i, 1); save.collected.push(id); cb.shoes(S.shoes); } },
     nearDoor, nearShop, nearStation,
     nearNpc,
     chargeStart() { if (S.mode === 'foot') { if (S.fj < 0 && !S.react) S.fj = 0; return; } if (S.mode === 'ride' && !S.jump && S.charge < 0) S.charge = 0; },
@@ -320,6 +325,8 @@ export function createGame(save, cb) {
     jump(power = 1) { return doJump(power); },
     action(kind) {
       if (kind === 'wave') { S.wave = 0; return true; }
+      // Avbryt en pågående bana eller ett varv.
+      if (kind === 'abort') { if (S.course.active) { S.course.active = false; say('ccancel', 'Banan avbröts.', 0); } if (S.lap.active) { S.lap.active = false; say('lcancel', 'Varvet avbröts.', 0); } return true; }
       if (kind === 'toggle') {
         if (S.mode === 'ride') {
           if (S.swim) { say('swimoff', 'Rid upp på land innan du sitter av.', 3); return false; }
@@ -424,7 +431,7 @@ export function createGame(save, cb) {
       if (S.wave >= 0) { S.wave += dt / 1.6; if (S.wave > 1) S.wave = -1; }
       if (S.streak > 0) { S.streakT += dt; if (S.streakT > 30) S.streak = 0; }
       S.dayT += dt;
-      if (S.dayT > 30) { S.dayT = 0; if (save.day !== Math.floor(Date.now() / 900e3)) { refreshShoes(); say('newshoes', 'Nya gyllene hästskor har dykt upp ute i världen.', 60); } }
+      if (S.dayT > 30) { S.dayT = 0; if (save.day !== Math.floor(Date.now() / 900e3)) { refreshShoes(); say('newshoes', 'Nya hästskor har dykt upp ute i världen.', 60); } }
     },
     syncSave() { save.pos = { x: Math.round(S.x * 10) / 10, z: Math.round(S.z * 10) / 10, yaw: Math.round(S.yaw * 100) / 100 }; },
   };

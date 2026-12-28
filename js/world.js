@@ -21,6 +21,9 @@ export const PLACES = [
   { id: 'cave', name: 'Grottan bakom vattenfallet', x: 323.5, z: 298.5, r: 4.2 },
   { id: 'mill', name: 'Den övergivna kvarnen', x: -520, z: 380, r: 11 },
   { id: 'glade', name: 'Den hemliga gläntan', x: 520, z: -120, r: 9 },
+  { id: 'arch', name: 'Hästskoporten', x: 60, z: -430, r: 7 },
+  { id: 'foals', name: 'Fölhagen', x: -560, z: -60, r: 26 },
+  { id: 'orchard', name: 'Äppellunden', x: -120, z: 470, r: 24 },
 ];
 export const GLADE = { x: 520, z: -120, r: 15, dx: -0.974, dz: 0.225 };
 export const TRAILS = [
@@ -70,6 +73,10 @@ export function pathDist(x, z) {
 // Terrängen utan bäck och gränsberg. Bäcken räknas ut från den här.
 function rawAt(x, z) {
   let h = 1.4 + 24 * Math.pow(fbm(x * 0.0034 + 11.3, z * 0.0034 + 4.7, 4), 1.6) + (noise(x * 0.03, z * 0.03) - 0.5) * 1.6;
+  // Kullar och åsar som gör landskapet böljande: breda höjder att rida upp på och mindre knölar emellan.
+  // Kullarna planar ut mot ån, så att vattnet rinner i en dal och inte över höjderna.
+  let rd = 1e9; for (let i = 0; i < RIVER.length - 1; i++) { const ax = RIVER[i][0], az = RIVER[i][1], bx = RIVER[i + 1][0] - ax, bz = RIVER[i + 1][1] - az, t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz), 0, 1); rd = Math.min(rd, Math.hypot(x - ax - bx * t, z - az - bz * t)); }
+  h += (17 * smooth(0.4, 0.78, fbm(x * 0.0085 + 3.3, z * 0.0085 + 8.1, 3)) + 5.5 * smooth(0.48, 0.9, noise(x * 0.021 + 1.7, z * 0.021 + 9.2))) * smooth(16, 85, rd);
   const hl = Z.hill, m = Z.mount, dm = Math.hypot(x - m.x, z - m.z);
   h += hl.h * smooth(hl.r, 0, Math.hypot(x - hl.x, z - hl.z));
   h += m.h * Math.pow(smooth(m.r, 0, dm), 1.25);
@@ -211,6 +218,13 @@ for (const b of CABINS) {
   const a0 = Math.atan2(GLADE.dz, GLADE.dx), n = 22, pt = a => [GLADE.x + Math.cos(a) * GLADE.r, GLADE.z + Math.sin(a) * GLADE.r];
   for (let k = 0; k < n; k++) { const a = a0 + 0.17 + ((Math.PI * 2 - 0.34) * k) / n, b = a0 + 0.17 + ((Math.PI * 2 - 0.34) * (k + 1)) / n, p = pt(a), q2 = pt(b); SEGS.push({ x1: p[0], z1: p[1], x2: q2[0], z2: q2[1], r: 1.1 }); }
 }
+// Naturhinder utspridda i hela världen: stockar, häckar och stenmurar att hoppa när man rider ut.
+{ const JR = rng(2024); let id = JUMPS.length;
+  for (let i = 0; i < 6000 && id < 36; i++) {
+    const a = JR() * 6.2832, r = 110 + Math.sqrt(JR()) * 560, x = Math.cos(a) * r, z = Math.sin(a) * r, ang = JR() * 6.2832, hh = 0.62 + JR() * 0.3;
+    if (!clearOfZones(x, z, 24) || JUMPS.some(j => Math.hypot(j.x - x, j.z - z) < 75)) continue;
+    const h = heightAt(x, z); if (h < 2.5 || h > 62 || Math.abs(heightAt(x + 4, z) - h) + Math.abs(heightAt(x, z + 4) - h) > 1.3) continue;
+    JUMPS.push(mkJump(id, x, z, ang, ['log', 'hedge', 'wall', 'log'][id % 4], 0, hh)); id++; } }
 for (const j of JUMPS) SEGS.push({ x1: j.x - j.nz * j.hw, z1: j.z + j.nx * j.hw, x2: j.x + j.nz * j.hw, z2: j.z - j.nx * j.hw, r: 0.25, jump: j.id });
 
 function clearOfZones(x, z, pad) {
@@ -222,6 +236,8 @@ function clearOfZones(x, z, pad) {
   const rv = riverAt(x, z);
   if (rv && rv.d < 8) return false;
   for (const c of CABINS) if (Math.hypot(x - c.x, z - c.z) < 9) return false;
+  for (const pl of PLACES.slice(3)) if (Math.hypot(x - pl.x, z - pl.z) < pl.r + 5) return false;
+  for (const j of JUMPS) if (j.id > 13 && Math.hypot(x - j.x, z - j.z) < 7) return false;
   if (Math.hypot(x - GLADE.x, z - GLADE.z) < GLADE.r + 3 || Math.hypot(x - PLACES[1].x, z - PLACES[1].z) < 13) return false;
   return true;
 }
@@ -255,6 +271,10 @@ function addCollider(x, z, r) {
 }
 addCollider(Z.mill.x, Z.mill.z, 2.8);
 addCollider(PLACES[1].x, PLACES[1].z, 3.2);
+// Äppellunden: träd i rader, med plats att rida emellan.
+export const ORCHARD = [];
+{ const OR = rng(77), o = PLACES[5];
+  for (let ix = -2; ix <= 2; ix++) for (let iz = -2; iz <= 2; iz++) { if (!ix && !iz) continue; const x = o.x + ix * 8.5 + (OR() - 0.5) * 1.5, z = o.z + iz * 8.5 + (OR() - 0.5) * 1.5; ORCHARD.push({ x, z, h: heightAt(x, z), s: 0.9 + OR() * 0.3, rot: OR() * 6 }); addCollider(x, z, 0.45); } }
 // Buskar i skogsbrynen och blomtuvor på ängen.
 export const BUSHES = [], FLOWERS = [], ROCKS = [];
 {
@@ -338,16 +358,24 @@ export function walkable(x, z) {
   return h > -1.1 && Math.hypot(x, z) < LIMIT;
 }
 // Dagens tolv hästskor. Samma platser för alla spelare samma dag.
+// Hästskorna för en omgång. De vanliga ligger lite överallt. Ju mer en sko är värd, desto färre finns det och
+// desto svårare ligger den: högt upp, långt från vägarna eller på en hemlig plats. Regnbågsskon (50) finns bara ibland.
 export function dailyShoes(day) {
   const R = rng(day * 7919 + 17), out = [];
-  for (let i = 0; i < 6000 && out.length < 16; i++) {
+  const ok = (x, z, h) => !(h < 1.2 || h > 125 || surfaceAt(x, z, h) === 'water' || rectDist(x, z, { ...Z.barn, hw: Z.barn.hw + 2, hd: Z.barn.hd + 2 }) < 0 || collide({ x, z }, 1.2));
+  const place = (v, want, gap, test) => { let n = 0; for (let i = 0; i < 9000 && n < want; i++) {
     const a = R() * Math.PI * 2, r = 30 + Math.sqrt(R()) * (LIMIT - 75), x = Math.cos(a) * r, z = Math.sin(a) * r, h = heightAt(x, z);
-    if (h < 1.2 || h > 125 || surfaceAt(x, z, h) === 'water') continue;
-    if (rectDist(x, z, { ...Z.barn, hw: Z.barn.hw + 2, hd: Z.barn.hd + 2 }) < 0) continue;
-    const p = { x, z };
-    if (collide(p, 1.2)) continue;
-    if (out.some(o => Math.hypot(o.x - x, o.z - z) < 85)) continue;
-    out.push({ id: out.length, x, z, y: h });
+    if (!ok(x, z, h) || (test && !test(x, z, h)) || out.some(o => Math.hypot(o.x - x, o.z - z) < gap)) continue;
+    out.push({ id: out.length, x, z, y: h, v }); n++; } };
+  place(1, 24, 55);
+  place(3, 6, 70, (x, z) => pathDist(x, z) > 25);
+  place(5, 3, 90, (x, z, h) => h > 28 || forestAt(x, z) > 0.6);
+  place(10, 1, 90, (x, z, h) => h > 58 || pathDist(x, z) > 150);
+  if (R() < 0.08) {
+    const pick = Math.floor(R() * 4), c = PLACES[0], g = PLACES[2];
+    if (pick === 0) out.push({ id: out.length, x: c.x, z: c.z, y: heightAt(c.x, c.z), v: 50 });
+    else if (pick === 1) out.push({ id: out.length, x: g.x + (R() - 0.5) * 6, z: g.z + (R() - 0.5) * 6, y: heightAt(g.x, g.z), v: 50 });
+    else place(50, 1, 40, (x, z, h) => (pick === 2 ? h > 96 : h > 40 && Math.hypot(x, z) > 640));
   }
   return out;
 }
@@ -795,6 +823,18 @@ void main(){
 #include <colorspace_fragment>
 }` });
 }
+// Platser att upptäcka: Hästskoporten på en kulle och Äppellunden med röda äpplen.
+function buildLandmarks(scene) {
+  const stone = new THREE.MeshLambertMaterial({ color: '#8d9197' }), a = PLACES[3], ay = heightAt(a.x, a.z);
+  const arch = MOB(new THREE.TorusGeometry(4.6, 0.85, 7, 22, Math.PI * 1.3), stone, scene); arch.position.set(a.x, ay + 4.3, a.z); arch.rotation.z = -Math.PI * 0.15; arch.castShadow = true;
+  for (let i = 0; i < 9; i++) { const an = (i / 9) * 6.283, s = MOB(new THREE.DodecahedronGeometry(0.7 + (i % 3) * 0.25, 0), stone, scene); s.position.set(a.x + Math.cos(an) * 9, heightAt(a.x + Math.cos(an) * 9, a.z + Math.sin(an) * 9) + 0.3, a.z + Math.sin(an) * 9); s.rotation.set(i, i * 2, i * 3); s.castShadow = true; }
+  const o = new THREE.Object3D(), n = ORCHARD.length, tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.24, 2, 7), new THREE.MeshLambertMaterial({ color: '#6a4a30' }), n),
+    cr = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1, 1), new THREE.MeshLambertMaterial({ color: '#4f9440' }), n), ap = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 7, 6), new THREE.MeshLambertMaterial({ color: '#d6282a' }), n * 12), R = rng(5);
+  ORCHARD.forEach((t, i) => { o.rotation.set(0, t.rot, 0); o.scale.setScalar(t.s); o.position.set(t.x, t.h + 1 * t.s, t.z); o.updateMatrix(); tr.setMatrixAt(i, o.matrix);
+    o.position.y = t.h + 3.3 * t.s; o.scale.set(t.s, t.s * 0.8, t.s); o.updateMatrix(); cr.setMatrixAt(i, o.matrix);
+    for (let k = 0; k < 12; k++) { const an = R() * 6.283, el = R() * 1.9 - 0.75, rr = 2.05 * t.s; o.scale.setScalar(1); o.position.set(t.x + Math.cos(an) * Math.cos(el) * rr, t.h + 3.3 * t.s + Math.sin(el) * rr * 0.8, t.z + Math.sin(an) * Math.cos(el) * rr); o.updateMatrix(); ap.setMatrixAt(i * 12 + k, o.matrix); } });
+  tr.castShadow = cr.castShadow = true; scene.add(tr, cr, ap);
+}
 // Vass i strandkanten runt sjön.
 function buildReeds(scene) {
   const R = rng(515), pos = [], col = [], idx = [];
@@ -947,7 +987,7 @@ export function buildWorld(scene, q) {
   const water = MOB(wg, waterMaterial(0), scene); water.position.set(Z.lake.x, WATER_Y, Z.lake.z);
   const treeBase = buildTrees(scene, q.trees), treeChunks = [];
   loadModels(scene, treeBase, treeChunks, q);
-  buildFences(scene); buildStable(scene); buildReeds(scene); buildMountains(scene);
+  buildFences(scene); buildStable(scene); buildReeds(scene); buildMountains(scene); buildLandmarks(scene);
   const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 2048), tufts = buildTufts(scene, q.tufts), tall = buildTall(scene, q.tall);
   const hemi = new THREE.HemisphereLight('#a9c8ff', '#8f8a5a', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
   scene.add(hemi, sun, sun.target);

@@ -81,3 +81,14 @@ Ryttarna (`rider_f`, `rider_m`) och frisyrerna (`hair_*`) kommer från Quaterniu
 Characters (CC0 1.0). Filerna är rensade på material och texturer som spelet inte använder. Kläderna finns
 inte i modellerna: spelet målar tröja, ridbyxor, stövlar och handskar direkt på kroppen i `js/rider.js`
 och formar om bålen till en ledig tröja.
+
+## Hemsidan
+
+Mappen `site/` är spelets hemsida: en startsida med en stor Spela-knapp och undersidor för sök, på svenska
+och engelska. Sidorna byggs av `tools/site.py`:
+
+    python3 tools/site.py site /play/ https://din-adress.se
+
+Första värdet är mappen, andra är adressen till spelet och tredje är sajtens egen adress, som används i
+sitemap, hreflang och strukturerad data. Lägg hemsidan i roten på domänen och spelet under `/play/`.
+Nya språk läggs till som en ny post i tabellen `T` överst i skriptet.

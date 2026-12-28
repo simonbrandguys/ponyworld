@@ -60,7 +60,7 @@ export const OPTIONS = {
 };
 // Pony Box: köps för hästskor som man hittar i världen. Chanserna visas öppet i spelet.
 // Går aldrig att köpa för riktiga pengar. Var tionde box ger minst något sällsynt.
-export const BOX = { cost: 10, pity: 10,
+export const BOX = { cost: 25, pity: 10,
   tiers: [['c', 'Vanlig', 55, '#8a8f98', 3], ['u', 'Ovanlig', 28, '#3f9a4a', 5], ['r', 'Sällsynt', 12, '#2f6fd0', 10], ['e', 'Episk', 4.4, '#8b46c9', 20], ['l', 'Legendarisk', 0.6, '#e0a92b', 50]] };
 export const boxPool = tier => Object.keys(OPTIONS).flatMap(key => OPTIONS[key].items.filter(it => it.box === tier).map(it => ({ key, it })));
 export const TABS = {
@@ -105,7 +105,7 @@ export function normalizeSave(raw) {
   out.places = Array.isArray(raw.places) ? raw.places.filter(s => typeof s === 'string').slice(0, 10) : [];
   out.stamps = raw.stamps && typeof raw.stamps === 'object' ? { sjo: +raw.stamps.sjo || 0, terrang: +raw.stamps.terrang || 0, fjall: +raw.stamps.fjall || 0 } : {};
   out.stampDay = raw.stampDay && typeof raw.stampDay === 'object' ? { sjo: +raw.stampDay.sjo || 0, terrang: +raw.stampDay.terrang || 0, fjall: +raw.stampDay.fjall || 0 } : {};
-  out.q = raw.q && typeof raw.q === 'object' ? { day: +raw.q.day || 0, cj: +raw.q.cj || 0, dist: +raw.q.dist || 0, cares: +raw.q.cares || 0, sf: +raw.q.sf || 0, tog: +raw.q.tog || 0, done: Array.isArray(raw.q.done) ? raw.q.done.filter(s => typeof s === 'string').slice(0, 8) : [] } : { day: 0 };
+  out.q = raw.q && typeof raw.q === 'object' ? { day: +raw.q.day || 0, cj: +raw.q.cj || 0, dist: +raw.q.dist || 0, cares: +raw.q.cares || 0, sf: +raw.q.sf || 0, apples: +raw.q.apples || 0, done: Array.isArray(raw.q.done) ? raw.q.done.filter(s => typeof s === 'string').slice(0, 8) : [] } : { day: 0 };
   for (const k of ['boxes', 'pity', 'shoesFound', 'shoes', 'carrots', 'bondXp', 'dist', 'jumps', 'points', 'bestStreak', 'cleanJumps', 'cares', 'day', 'tut']) out[k] = Number.isFinite(+out[k]) ? +out[k] : d[k];
   out.username = String(out.username || '').slice(0, 16);
   out.horseName = String(out.horseName || d.horseName).slice(0, 16);

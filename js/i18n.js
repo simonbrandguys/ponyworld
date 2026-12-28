@@ -88,6 +88,13 @@ const EN = [
   ['Knappar', 'Controls'], ['Fortare och saktare', 'Faster and slower'], ['Styr', 'Steer'], ['Håll in och släpp för att hoppa', 'Hold and let go to jump'], ['Stanna hästen', 'Stop the horse'], ['Sitt av och sitt upp', 'Dismount and mount'], ['Mata', 'Feed'],
   ['Öppna dörrar', 'Open doors'], ['Använd en station i stallet', 'Use a station in the stable'], ['Prata med personer', 'Talk to people'], ['Chatt och emotes', 'Chat and emotes'], ['Spring till fots', 'Run on foot'], ['Mus', 'Mouse'],
   ['Dra för att se dig omkring, rulla för att zooma', 'Drag to look around, scroll to zoom'], ['Öppna och stäng menyn', 'Open and close the menu'], ['Mellanslag', 'Space'],
+  ['En hästsko! +{}', 'A horseshoe! +{1}'], ['En gyllene hästsko! +{}', 'A golden horseshoe! +{1}'], ['En blå hästsko! +{}', 'A blue horseshoe! +{1}'], ['En lila hästsko! +{}', 'A purple horseshoe! +{1}'], ['En regnbågshästsko! +{}', 'A rainbow horseshoe! +{1}'],
+  ['Den röda pilen är du. {} hästskor ligger ute just nu. De flyttar sig var femtonde minut.', 'The red arrow is you. {1} horseshoes are out right now. They move every fifteen minutes.'],
+  ['Hästskor dyker upp överallt i världen. Färgen visar värdet. Samla dem och byt mot en Pony Box.', 'Horseshoes pop up all over the world. The colour shows the value. Collect them and trade for a Pony Box.'],
+  ['Hästskor hittar du ute i världen: silver är värd 1, guld 3, blå 5, lila 10 och den sällsynta regnbågsskon 50. Saker du redan har kommer aldrig igen, och var tionde box ger minst något sällsynt.', 'You find horseshoes out in the world: silver is worth 1, gold 3, blue 5, purple 10 and the rare rainbow shoe 50. Things you already have never come again, and every tenth box gives at least something rare.'],
+  ['Nya hästskor har dykt upp ute i världen.', 'New horseshoes have popped up out in the world.'], ['Hästskor', 'Horseshoes'],
+  ['Avbryt banan', 'Stop the course'], ['Avbryt varvet', 'Stop the lap'], ['Avbryt en bana eller ett varv', 'Stop a course or a lap'],
+  ['Hästskoporten', 'The Horseshoe Gate'], ['Fölhagen', 'The foal meadow'], ['Äppellunden', 'The apple orchard'], ['Du plockade äpplen till hästen. +4 godbitar', 'You picked apples for your horse. +4 treats'],
   // Tillsammans
   ['Vinka', 'Wave'], ['Jubla', 'Cheer'], ['Dansa', 'Dance'], ['Tummen upp', 'Thumbs up'], ['Hjärta', 'Heart'], ['Stegra', 'Rear'], ['Snurra', 'Spin'], ['Hej!', 'Hi!'], ['Ska vi rida ihop?', 'Shall we ride together?'], ['Ska vi hoppa?', 'Shall we jump?'],
   ['Följ mig!', 'Follow me!'], ['Snyggt hopp!', 'Nice jump!'], ['Fin häst!', 'Lovely horse!'], ['Tack!', 'Thanks!'], ['Hej då!', 'Bye!'], ['Skicka', 'Send'], ['Skriv något snällt', 'Write something kind'], ['Meddelande', 'Message'], ['Ryttare', 'Rider'], ['Du', 'You'],
