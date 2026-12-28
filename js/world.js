@@ -441,7 +441,52 @@ function buildTrees(scene, max) {
   const pm = new THREE.MeshLambertMaterial({ flatShading: true }); pm.userData.kind = 'pine';
   const lm = new THREE.MeshLambertMaterial({ flatShading: true }); lm.userData.kind = 'leaf';
   const tm = new THREE.MeshLambertMaterial(); tm.userData.kind = 'trunk';
-  mk(pineGeo, pines, pm); mk(leafGeo, leafy, lm); mk(trunkGeo, list, tm);
+  mk(pineGeo, pines, pm);
+  const leafMesh = mk(leafGeo, leafy, lm), trunkMesh = mk(trunkGeo, list, tm);
+  return { leafMesh, trunkMesh, list, leafy };
+}
+// Riktiga trädmodeller (björk och lönn, fria modeller av Quaternius). De läses in efter start och ersätter
+// de enkla lövträden. Träden delas upp i rutor så att bara de som syns ritas.
+async function loadTreeModels(scene, base, chunks) {
+  if (typeof document === 'undefined' || typeof fetch === 'undefined') return;
+  const TYPES = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array }, SIZE_OF = { SCALAR: 1, VEC2: 2, VEC3: 3 };
+  const loader = new THREE.TextureLoader(), tex = (u, rep) => { const t = loader.load('assets/' + u); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  async function model(name) {
+    const g = await (await fetch('assets/' + name + '.gltf')).json(), bin = await (await fetch('assets/' + g.buffers[0].uri)).arrayBuffer();
+    const acc = i => { const a = g.accessors[i], v = g.bufferViews[a.bufferView], T = TYPES[a.componentType]; return new T(bin.slice((v.byteOffset || 0) + (a.byteOffset || 0), (v.byteOffset || 0) + (a.byteOffset || 0) + a.count * SIZE_OF[a.type] * T.BYTES_PER_ELEMENT)); };
+    return g.meshes[0].primitives.map(p => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(acc(p.attributes.POSITION), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(acc(p.attributes.NORMAL), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(acc(p.attributes.TEXCOORD_0), 2));
+      geo.setIndex(new THREE.BufferAttribute(acc(p.indices), 1));
+      return geo;
+    });
+  }
+  try {
+    const kinds = [['birch', 2.0], ['maple', 2.3]], o = new THREE.Object3D(), col = new THREE.Color(), R = rng(606);
+    for (let k = 0; k < 2; k++) {
+      const [name, sc] = kinds[k], [barkGeo, leafGeo] = await model(name), lt = tex(name + '_leaves.png');
+      const bark = new THREE.MeshLambertMaterial({ map: tex(name + '_bark.jpg', true) }), leaf = new THREE.MeshLambertMaterial({ map: lt, alphaTest: 0.5, side: THREE.DoubleSide });
+      const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: lt, alphaTest: 0.5 });
+      const cells = new Map();
+      base.leafy.forEach((t, i) => { if (i % 2 !== k) return; const key = Math.floor(t.x / 220) + ',' + Math.floor(t.z / 220); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); });
+      for (const arr of cells.values()) {
+        const bm = new THREE.InstancedMesh(barkGeo, bark, arr.length), lm = new THREE.InstancedMesh(leafGeo, leaf, arr.length);
+        let cx = 0, cz = 0;
+        arr.forEach((t, i) => {
+          o.position.set(t.x, t.h - 0.15, t.z); o.rotation.y = t.rot; o.scale.setScalar(t.s * sc); o.updateMatrix(); bm.setMatrixAt(i, o.matrix); lm.setMatrixAt(i, o.matrix);
+          const v = R(); if (k === 0 && v > 0.86) col.setRGB(0.86, 0.78, 0.3, THREE.SRGBColorSpace); else col.setRGB(0.3 + v * 0.2, 0.6 + v * 0.16, 0.22 + v * 0.1, THREE.SRGBColorSpace); lm.setColorAt(i, col);
+          cx += t.x / arr.length; cz += t.z / arr.length;
+        });
+        bm.castShadow = lm.castShadow = true; lm.customDepthMaterial = depth; bm.computeBoundingSphere(); lm.computeBoundingSphere();
+        scene.add(bm, lm); chunks.push({ x: cx, z: cz, a: bm, b: lm });
+      }
+    }
+    // De enkla lövträden och deras stammar göms när modellerna är på plats.
+    base.leafMesh.visible = false;
+    const z = new THREE.Matrix4().makeScale(0, 0, 0);
+    base.list.forEach((t, i) => { if (!t.pine) base.trunkMesh.setMatrixAt(i, z); });
+    base.trunkMesh.instanceMatrix.needsUpdate = true;
+  } catch (e) { /* modellerna gick inte att läsa: de enkla träden står kvar */ }
 }
 function buildFences(scene) {
   const posts = [], rails = [];
@@ -743,7 +788,9 @@ export function buildWorld(scene, q) {
   scene.add(terrain);
   const water = MOB(new THREE.CircleGeometry(Z.lake.r + 30, 48), new THREE.MeshStandardMaterial({ color: '#3d7f93', transparent: true, opacity: 0.8, roughness: 0.12, metalness: 0.15 }), scene);
   water.rotation.x = -Math.PI / 2; water.position.set(Z.lake.x, WATER_Y, Z.lake.z);
-  buildTrees(scene, q.trees); buildFences(scene); buildStable(scene);
+  const treeBase = buildTrees(scene, q.trees), treeChunks = [];
+  loadTreeModels(scene, treeBase, treeChunks);
+  buildFences(scene); buildStable(scene);
   const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene), tufts = buildTufts(scene, q.tufts), tall = buildTall(scene, q.tall);
   const hemi = new THREE.HemisphereLight('#cfe2ff', '#7d8a55', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
   scene.add(hemi, sun, sun.target);
@@ -759,6 +806,7 @@ export function buildWorld(scene, q) {
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
     update(dt, tod, focus, camPos) {
       extras.blades.rotation.z += dt * 0.5;
+      for (const c of treeChunks) c.a.visible = c.b.visible = Math.hypot(c.x - focus.x, c.z - focus.z) < q.fog * 0.75 + 160;
       if (extras.fall) extras.fall.material.map.offset.y += dt * 0.9;
       for (const k in extras.finds) extras.finds[k].children[extras.finds[k].children.length - 1].position.y = 1.15 + Math.sin(tod * 4000 + k) * 0.08;
       for (const f of fx) if (f && f.t >= 0) {

@@ -65,3 +65,7 @@ resten av spelet ändras.
 - Egen webbplats och spelserver, så att spelare utan Claude-konto kan vara med
 - Konton med vårdnadshavares samtycke för spelare under 13 år
 - Fler områden, fler aktiviteter och inspelade ljud
+
+## Modeller
+
+Björk och lönn i `assets/` kommer från Quaternius och är fria att använda (CC0 1.0).
