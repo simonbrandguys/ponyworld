@@ -95,6 +95,7 @@ const EN = [
   ['Nya hästskor har dykt upp ute i världen.', 'New horseshoes have popped up out in the world.'], ['Hästskor', 'Horseshoes'],
   ['Avbryt banan', 'Stop the course'], ['Avbryt varvet', 'Stop the lap'], ['Avbryt en bana eller ett varv', 'Stop a course or a lap'],
   ['Hästskoporten', 'The Horseshoe Gate'], ['Fölhagen', 'The foal meadow'], ['Äppellunden', 'The apple orchard'], ['Du plockade äpplen till hästen. +4 godbitar', 'You picked apples for your horse. +4 treats'],
+  ['Skogen', 'The forest'], ['Ny plats upptäckt', 'New place discovered'],
   // Tillsammans
   ['Vinka', 'Wave'], ['Jubla', 'Cheer'], ['Dansa', 'Dance'], ['Tummen upp', 'Thumbs up'], ['Hjärta', 'Heart'], ['Stegra', 'Rear'], ['Snurra', 'Spin'], ['Hej!', 'Hi!'], ['Ska vi rida ihop?', 'Shall we ride together?'], ['Ska vi hoppa?', 'Shall we jump?'],
   ['Följ mig!', 'Follow me!'], ['Snyggt hopp!', 'Nice jump!'], ['Fin häst!', 'Lovely horse!'], ['Tack!', 'Thanks!'], ['Hej då!', 'Bye!'], ['Skicka', 'Send'], ['Skriv något snällt', 'Write something kind'], ['Meddelande', 'Message'], ['Ryttare', 'Rider'], ['Du', 'You'],

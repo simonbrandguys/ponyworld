@@ -139,6 +139,7 @@ body.touch #stats{width:150px;padding:8px 10px} body.touch .count{padding:0 8px;
   <div id="timer" class="pill hide"><span id="timerT"></span><small id="timerL"></small></div>
   <div id="toast" class="pill" role="status"></div>
   <div id="pop"></div>
+  <div id="area"></div>
   <div id="hint" class="pill hide"></div>
   <div id="gait" class="pill"><span>Halt</span><span>Skritt</span><span>Trav</span><span>Galopp</span></div>
   <div id="keys" class="pill"></div>
@@ -176,6 +177,9 @@ body.touch #stats{width:150px;padding:8px 10px} body.touch .count{padding:0 8px;
 @keyframes boxshake{0%,100%{transform:rotate(0) scale(1)}15%{transform:rotate(-12deg)}30%{transform:rotate(12deg)}45%{transform:rotate(-14deg) scale(1.1)}60%{transform:rotate(14deg) scale(1.15)}80%{transform:rotate(-8deg) scale(1.3)}}
 @keyframes boxpop{0%{transform:scale(.7);opacity:0}100%{transform:scale(1);opacity:1}}
 #top .pill.count{cursor:pointer}
+#area{position:absolute;left:50%;top:22%;transform:translateX(-50%);text-align:center;color:#fff;pointer-events:none;opacity:0;transition:opacity 1.2s;text-shadow:0 2px 14px rgba(0,0,0,.55),0 0 2px rgba(0,0,0,.5)}
+#area.on{opacity:1}#area b{display:block;font-size:clamp(30px,5vw,54px);font-weight:900;letter-spacing:.06em}#area span{display:block;font-size:15px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#ffe9a8;min-height:20px}
+@media (max-height:480px){#area{top:16%}#area b{font-size:28px}}
 body.touch #gbtn.ride,body.touch #gait{display:none!important}
 #btnChat{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 150px);width:48px;height:48px;font-size:22px;padding:0;pointer-events:auto}
 #social{position:absolute;left:max(68px,calc(env(safe-area-inset-left) + 68px));top:calc(max(12px,env(safe-area-inset-top)) + 150px);width:min(340px,calc(100vw - 90px));background:var(--panel);border-radius:18px;padding:10px;box-shadow:0 6px 24px rgba(0,0,0,.22);pointer-events:auto;z-index:6}

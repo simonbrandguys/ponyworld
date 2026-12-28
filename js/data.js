@@ -78,7 +78,7 @@ export function defaultSave() {
     look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
       rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga',
       helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a', body: 'tjej' },
-    owned: [], friends: [], muted: [], shoes: 0, carrots: 3,
+    owned: [], friends: [], muted: [], seen: [], shoes: 0, carrots: 3,
     stats: { energy: 100, mood: 80, clean: 90 },
     bondXp: 0, dist: 0, jumps: 0, points: 0, boxes: 0, pity: 0, shoesFound: 0, bestStreak: 0, cleanJumps: 0, cares: 0, q: { day: 0 }, found: [], places: [], stamps: {}, stampDay: {},
     best: { course: 0, lap: 0 },
@@ -100,6 +100,7 @@ export function normalizeSave(raw) {
   out.settings = { ...d.settings, ...(raw.settings || {}) };
   out.owned = Array.isArray(raw.owned) ? raw.owned.filter(s => typeof s === 'string').slice(0, 400) : [];
   for (const k of ['friends', 'muted']) out[k] = Array.isArray(raw[k]) ? raw[k].filter(s => typeof s === 'string' && /^[A-Za-z0-9_åäöÅÄÖ]{1,16}$/.test(s)).slice(0, 60) : [];
+  out.seen = Array.isArray(raw.seen) ? raw.seen.filter(s => typeof s === 'string').slice(0, 30) : [];
   out.collected = Array.isArray(raw.collected) ? raw.collected.filter(n => Number.isInteger(n)).slice(0, 40) : [];
   out.found = Array.isArray(raw.found) ? raw.found.filter(n => Number.isInteger(n)).slice(0, 40) : [];
   out.places = Array.isArray(raw.places) ? raw.places.filter(s => typeof s === 'string').slice(0, 10) : [];

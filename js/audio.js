@@ -1,5 +1,5 @@
 // Ljud gjorda med kod: hovslag, vind, fåglar och små signaler.
-let ctx = null, master = null, noiseBuf = null, wind = null, on = true;
+let ctx = null, master = null, noiseBuf = null, wind = null, water = null, on = true;
 
 export function initAudio() {
   if (ctx || typeof window === 'undefined') return;
@@ -14,6 +14,10 @@ export function initAudio() {
     src.buffer = noiseBuf; src.loop = true; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0.035;
     src.connect(f).connect(g).connect(master); src.start();
     wind = { f, g };
+    // Vatten: ett ljusare brus som hörs nära sjön och ån.
+    const ws = ctx.createBufferSource(), wf = ctx.createBiquadFilter(), wg = ctx.createGain();
+    ws.buffer = noiseBuf; ws.loop = true; wf.type = 'bandpass'; wf.frequency.value = 1100; wf.Q.value = 0.6; wg.gain.value = 0;
+    ws.connect(wf).connect(wg).connect(master); ws.start(); water = wg;
   } catch (e) { ctx = null; }
 }
 export function setSound(v) { on = v; if (master) master.gain.value = v ? 0.9 : 0; }
@@ -53,17 +57,24 @@ export function sfx(name) {
   else if (name === 'wash') { for (let i = 0; i < 16; i++) setTimeout(() => burst(2600 + Math.random() * 1500, 0.6, 0.3, 0.14, 'highpass'), i * 250); }
   else if (name === 'flutter') { for (let i = 0; i < 7; i++) setTimeout(() => burst(1800 + Math.random() * 900, 1.2, 0.05, 0.16, 'highpass'), i * 55); }
   else if (name === 'no') tone(220, 0, 0.2, 0.12, 'triangle', 0.7);
+  else if (name === 'whinny') { for (let i = 0; i < 9; i++) tone((i < 3 ? 700 + i * 170 : 1250 - i * 95) * (0.97 + Math.random() * 0.06), i * 0.085, 0.13, 0.07, 'sawtooth', i % 2 ? 0.9 : 1.08); }
   else if (name === 'whistle') { tone(1500, 0, 0.18, 0.12, 'sine', 1.5); tone(2200, 0.2, 0.25, 0.12, 'sine', 0.8); }
 }
-let birdT = 4;
-export function ambience(dt, speed) {
+let birdT = 4, cricketT = 2;
+// env: { water: 0..1 nära vatten, dusk: 0..1 skymning, forest: sant i skog }
+export function ambience(dt, speed, env = {}) {
   if (!ctx || !on) return;
   if (wind) { wind.g.gain.value = 0.03 + Math.min(0.09, speed * 0.008); wind.f.frequency.value = 380 + speed * 60; }
+  if (water) water.gain.value += ((env.water || 0) * 0.075 - water.gain.value) * Math.min(1, dt * 2);
+  const dusk = env.dusk || 0;
   birdT -= dt;
   if (birdT < 0) {
-    birdT = 3 + Math.random() * 7;
+    birdT = (env.forest ? 1.5 : 3) + Math.random() * (env.forest ? 4 : 7) + dusk * 14;
     const base = 2200 + Math.random() * 1800, n = 2 + ((Math.random() * 4) | 0);
     for (let i = 0; i < n; i++) tone(base * (0.9 + Math.random() * 0.3), i * 0.11, 0.08, 0.035, 'sine', 1.15 + Math.random() * 0.3);
   }
+  // Syrsor när solen går ner.
+  cricketT -= dt;
+  if (dusk > 0.4 && cricketT < 0) { cricketT = 0.5 + Math.random() * 0.7; for (let i = 0; i < 3; i++) tone(4300 + Math.random() * 200, i * 0.055, 0.035, 0.018 * dusk, 'square'); }
 }
 export function resumeAudio() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); }

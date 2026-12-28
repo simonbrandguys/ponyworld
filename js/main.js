@@ -1,6 +1,6 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
-import { clamp, lerp, angDiff, rng } from './util.js';
+import { clamp, lerp, angDiff, rng, smooth } from './util.js';
 import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable } from './world.js';
 import { buildHorse } from './horse.js';
 import { buildRider, HIP } from './rider.js';
@@ -11,6 +11,8 @@ import { OPTIONS, TABS, defaultSave, bondLevel, bondNext, BOX, boxPool } from '.
 import { initAccount, claimUsername, saveGame, accountMode, validName } from './save.js';
 import { initAudio, resumeAudio, setSound, hoof, sfx, ambience } from './audio.js';
 import { createNet } from './net.js';
+import { buildAlive } from './alive.js';
+import { forestAt, riverAt } from './world.js';
 import { tr, setLang, getLang, LANGS, trDom } from './i18n.js';
 import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js';
 
@@ -175,7 +177,22 @@ for (const n of NPCS) {
 }
 
 // ---------- Ljud och återkoppling ----------
-horse.onHoof = (i, g) => { if (playing) hoof(game.S.surface, g); };
+const alive = buildAlive(scene);
+horse.onHoof = (i, g) => { if (!playing) return; const S = game.S, sf = S.surface; hoof(sf, g);
+  if (sf === 'water' || sf === 'sand' || sf === 'dirt' || g >= 3) { const hind = i > 1, o = hind ? -0.55 : 0.5, sd = i % 2 ? -0.2 : 0.2;
+    alive.puff(S.x + Math.sin(S.yaw) * o + Math.cos(S.yaw) * sd, S.y, S.z + Math.cos(S.yaw) * o - Math.sin(S.yaw) * sd, sf === 'water' ? 'water' : sf === 'sand' || sf === 'dirt' ? 'dust' : 'grass'); } };
+// Platsnamn som tonas fram när man rider in i ett nytt område.
+const AREAS = [['Stallet', 0, -10, 55], ['Hinderbanan', Z.arena.x, Z.arena.z, 50], ['Travbanan', Z.track.x, Z.track.z, 95], ['Hagen', Z.pasture.x, Z.pasture.z, 60], ['Sjön', Z.lake.x, Z.lake.z, Z.lake.r + 35],
+  ['Utsikten', Z.hill.x, Z.hill.z, 60], ['Fjället', Z.mount.x, Z.mount.z, 150], ['Kvarnen', Z.mill.x, Z.mill.z, 50], ['Blomsterängen', Z.meadow.x, Z.meadow.z, Z.meadow.r], ['Hästskoporten', 60, -430, 40], ['Fölhagen', -560, -60, 45], ['Äppellunden', -120, 470, 40]];
+let areaNow = '', areaT = 0;
+function updateArea(dt, px, pz) {
+  let name = ''; for (const [n, x, z, r] of AREAS) if (Math.hypot(px - x, pz - z) < r) { name = n; break; }
+  if (!name) name = forestAt(px, pz) > 0.6 ? 'Skogen' : '';
+  if (name && name !== areaNow) { const e = $('#area'), first = !save.seen.includes(name); e.replaceChildren(el('b', '', name), el('span', '', first ? 'Ny plats upptäckt' : '')); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); areaT = 3.6;
+    if (first) { save.seen.push(name); cb.saveSoon(); } }
+  if (name) areaNow = name;
+  if (areaT > 0) { areaT -= dt; if (areaT <= 0) $('#area').classList.remove('on'); }
+}
 let toastT = 0, saveSoonT = -1;
 function toast(msg) { const t = $('#toast'); t.textContent = tr(msg); t.classList.add('on'); toastT = 4; }
 let popT = 0;
@@ -187,7 +204,7 @@ function pop(pts, perfect, streak) {
   horse.emote(perfect ? 'proud' : 'happy', perfect ? 1.6 : 1.1); camKick = perfect ? 1 : 0.55; if (perfect) { spawnFx('brush'); sfx('good'); }
 }
 let camKick = 0, camShake = 0, wasWalking = false;
-const cb = { toast, sfx(n) { sfx(n); if (n === 'snort') { horse.emote('annoyed', 1.6); camShake = 0.5; } }, shoes: showShoes, pick(s) { fades.delete(s.id); startFade(s, true); pickId = s.id; pickStamp = Date.now(); if (s.v >= 5) spawnFx('brush'); }, saveSoon() { saveSoonT = 1.2; }, points: pop, knock(id) { world.knock(id); horse.emote('annoyed', 1.5); camShake = 1; },
+const cb = { toast, sfx(n) { sfx(n); if (n === 'whistle') setTimeout(() => sfx('whinny'), 750); if (n === 'snort') { horse.emote('annoyed', 1.6); camShake = 0.5; } }, shoes: showShoes, pick(s) { fades.delete(s.id); startFade(s, true); pickId = s.id; pickStamp = Date.now(); if (s.v >= 5) spawnFx('brush'); }, saveSoon() { saveSoonT = 1.2; }, points: pop, knock(id) { world.knock(id); horse.emote('annoyed', 1.5); camShake = 1; },
   care(kind) { spawnFx(kind); horse.emote('happy', 2.2); if (save.tut === 3) { save.tut = 4; tutT = 0; } },
   jumped() { sfx('hop'); },
   find(id) { world.hideFind(id); },
@@ -695,6 +712,8 @@ function tick(dt) {
   if (playing && inStable(px, pz)) { want.x = clamp(want.x, -28.3, 16.6); want.z = clamp(want.z, -32.3, -17.7); want.y = Math.min(want.y, 10.6); }
   cam.pos.lerp(want, cam.pos.lengthSq() ? 1 - Math.exp(-dt * 10) : 1);
   camera.position.copy(cam.pos); camera.lookAt(cam.tgt);
+  // Kameran lutar sig lite in i svängen och gungar med i hästens steg.
+  if (playing && ride && !menuOpen) { camera.rotateZ(clamp(S.steer * Math.min(S.speed, 9) * 0.0065, -0.06, 0.06)); camera.position.y += horse.body.position.y * 0.6; }
   // Närbild över axeln när man klappar, matar eller borstar.
   const care = playing && !ride && S.react && !menuOpen;
   if (care) {
@@ -740,7 +759,11 @@ function tick(dt) {
   updateFades(dt, T);
   for (const h of hearts) { h.t += dt / 1.5; const v = h.t > 0 && h.t < 1; h.s.visible = v; if (v) { h.s.position.set(h.x, h.y + h.t * 1.3, h.z); h.s.material.opacity = 1 - h.t * h.t; } }
   if (playing) {
-    if (!photo) updateHud(dt); ambience(dt, ride ? S.speed : 0); updateGhosts(dt); sendPresence();
+    if (!photo) updateHud(dt); { const px = ride ? S.x : S.fx, pz = ride ? S.z : S.fz, rv = S.inside ? null : riverAt(px, pz), dusk = smooth(0.8, 0.93, tod), fo = forestAt(px, pz);
+      const wat = S.inside ? 0 : Math.max(1 - smooth(Z.lake.r - 5, Z.lake.r + 45, Math.hypot(px - Z.lake.x, pz - Z.lake.z)), rv ? 1 - smooth(4, 40, rv.d) : 0);
+      ambience(dt, ride ? S.speed : 0, { water: wat, dusk, forest: fo > 0.58 });
+      if (!S.inside) { alive.update(dt, camera.position, { forest: fo, dusk, meadow: Math.hypot(px - Z.meadow.x, pz - Z.meadow.z) < Z.meadow.r + 20 }, T); if (!photo) updateArea(dt, px, pz); } }
+    updateGhosts(dt); sendPresence();
     saveT += dt;
     if (saveSoonT > 0) { saveSoonT -= dt; if (saveSoonT <= 0) saveNow(); }
     if (saveT > 20) saveNow();
