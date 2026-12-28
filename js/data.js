@@ -10,7 +10,7 @@ export const OPTIONS = {
     { id: 'svart', n: 'Svart', c: '#191513', cost: 0 }, { id: 'brun', n: 'Brun', c: '#4a2b16', cost: 0 },
     { id: 'rod', n: 'Rödbrun', c: '#7a3e1c', cost: 0 }, { id: 'ljus', n: 'Ljus', c: '#e6d3a4', cost: 0 },
     { id: 'gra', n: 'Grå', c: '#9a9895', cost: 0 }, { id: 'vit', n: 'Vit', c: '#f1eee7', cost: 6 } ] },
-  maneStyle: { label: 'Manens längd', items: [ { id: 'kort', n: 'Kort', cost: 0 }, { id: 'lang', n: 'Lång', cost: 0 } ] },
+  maneStyle: { label: 'Manens längd', items: [ { id: 'kort', n: 'Kort', cost: 0 }, { id: 'lang', n: 'Lång', cost: 0 }, { id: 'flatad', n: 'Flätad', cost: 0 } ] },
   blaze: { label: 'Tecken i ansiktet', items: [ { id: 'ingen', n: 'Inget', cost: 0 }, { id: 'stjarn', n: 'Stjärn', cost: 0 }, { id: 'blas', n: 'Bläs', cost: 0 } ] },
   legs: { label: 'Ben', items: [ { id: 'pals', n: 'Som pälsen', cost: 0 }, { id: 'morka', n: 'Mörka', cost: 0 }, { id: 'strumpor', n: 'Vita strumpor', cost: 0 } ] },
   saddle: { label: 'Sadel', items: [
@@ -21,6 +21,7 @@ export const OPTIONS = {
     { id: 'rod', n: 'Röd', c: '#b3261e', cost: 5 }, { id: 'gron', n: 'Grön', c: '#2f6b3c', cost: 5 },
     { id: 'rosa', n: 'Rosa', c: '#e58fb0', cost: 8 }, { id: 'lila', n: 'Lila', c: '#6d4aa8', cost: 8 },
     { id: 'gul', n: 'Gul', c: '#e8b92e', cost: 8 }, { id: 'turkos', n: 'Turkos', c: '#2aa7a1', cost: 10 } ] },
+  rug: { label: 'Täcke', items: [ { id: 'inget', n: 'Inget', cost: 0 }, { id: 'bla', n: 'Blått', c: '#27498f', cost: 5 }, { id: 'rott', n: 'Rött', c: '#a8262a', cost: 5 }, { id: 'gront', n: 'Grönt', c: '#2f6b3c', cost: 5 }, { id: 'rosa', n: 'Rosa', c: '#e58fb0', cost: 8 } ] },
   bridle: { label: 'Träns', items: [ { id: 'brun', n: 'Brun', c: '#4d2c17', cost: 0 }, { id: 'svart', n: 'Svart', c: '#1a1817', cost: 0 } ] },
   wraps: { label: 'Benskydd', items: [
     { id: 'inga', n: 'Inga', cost: 0 }, { id: 'vita', n: 'Vita', c: '#f2efe8', cost: 5 },
@@ -47,7 +48,7 @@ export const OPTIONS = {
 };
 export const TABS = {
   horse: ['coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs'],
-  tack: ['saddle', 'pad', 'bridle', 'wraps'],
+  tack: ['saddle', 'pad', 'bridle', 'wraps', 'rug'],
   rider: ['helmet', 'top', 'pants', 'boots', 'hair', 'hairStyle', 'skin'],
 };
 export const colorOf = (key, id) => {
@@ -58,11 +59,11 @@ export function defaultSave() {
   return {
     v: 1, username: '', horseName: 'Stjärna', created: Date.now(), lastSeen: Date.now(),
     look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
-      saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga',
+      rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga',
       helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a' },
     owned: [], shoes: 0, carrots: 3,
     stats: { energy: 100, mood: 80, clean: 90 },
-    bondXp: 0, dist: 0, jumps: 0, points: 0, bestStreak: 0,
+    bondXp: 0, dist: 0, jumps: 0, points: 0, bestStreak: 0, cleanJumps: 0, cares: 0, q: { day: 0 },
     best: { course: 0, lap: 0 },
     pos: { x: 2, z: 9, yaw: 0.4 },
     day: 0, collected: [], tut: 0,
@@ -82,7 +83,8 @@ export function normalizeSave(raw) {
   out.settings = { ...d.settings, ...(raw.settings || {}) };
   out.owned = Array.isArray(raw.owned) ? raw.owned.filter(s => typeof s === 'string').slice(0, 400) : [];
   out.collected = Array.isArray(raw.collected) ? raw.collected.filter(n => Number.isInteger(n)).slice(0, 40) : [];
-  for (const k of ['shoes', 'carrots', 'bondXp', 'dist', 'jumps', 'points', 'bestStreak', 'day', 'tut']) out[k] = Number.isFinite(+out[k]) ? +out[k] : d[k];
+  out.q = raw.q && typeof raw.q === 'object' ? { day: +raw.q.day || 0, cj: +raw.q.cj || 0, dist: +raw.q.dist || 0, cares: +raw.q.cares || 0, done: Array.isArray(raw.q.done) ? raw.q.done.filter(s => typeof s === 'string').slice(0, 8) : [] } : { day: 0 };
+  for (const k of ['shoes', 'carrots', 'bondXp', 'dist', 'jumps', 'points', 'bestStreak', 'cleanJumps', 'cares', 'day', 'tut']) out[k] = Number.isFinite(+out[k]) ? +out[k] : d[k];
   out.username = String(out.username || '').slice(0, 16);
   out.horseName = String(out.horseName || d.horseName).slice(0, 16);
   return out;

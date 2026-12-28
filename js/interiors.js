@@ -1,6 +1,6 @@
 // Inredningen i stallet och stugorna. Rummen byggs en gång och ligger långt utanför kartan.
 import * as THREE from 'three';
-import { ROOMS, CABINS } from './world.js';
+import { ROOMS, CABINS, signTexture } from './world.js';
 import { buildHorse } from './horse.js';
 import { defaultSave } from './data.js';
 
@@ -13,22 +13,64 @@ export function buildInteriors(scene) {
   scene.add(light);
   for (const r of ROOMS) {
     const g = new THREE.Group(), stable = r.id === 'stable', H = stable ? 5 : 2.9;
-    g.position.set(r.ox, 0, r.oz);
+    g.position.set(r.ox, stable ? 6 : 0, r.oz);
     const box = (w, h, d, m, x, y, z, par = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof m === 'string' ? L(m) : m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; par.add(o); return o; };
     const cyl = (rt, rb, h, m, x, y, z, seg = 10) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), typeof m === 'string' ? L(m) : m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
-    // Skalet syns bara inifrån, så kameran kan stå utanför väggen och ändå se in.
-    const shell = new THREE.Mesh(new THREE.BoxGeometry(r.hw * 2, H, r.hd * 2), new THREE.MeshLambertMaterial({ color: stable ? '#c9a57a' : '#d8b98c', side: THREE.BackSide }));
-    shell.position.y = H / 2; shell.receiveShadow = true; g.add(shell);
-    const floor = box(r.hw * 2, 0.1, r.hd * 2, stable ? '#8a6a48' : '#9a7350', 0, 0.0, 0); floor.castShadow = false;
-    for (let x = -r.hw + 1; x < r.hw; x += 1) box(0.03, 0.02, r.hd * 2, '#6f5338', x, 0.055, 0).castShadow = false;
-    for (let x = -r.hw + 2; x < r.hw; x += stable ? 3.6 : 2.4) box(0.22, 0.26, r.hd * 2, '#6b4a2e', x, H - 0.16, 0);
-    box(r.hw * 2, 0.9, 0.06, stable ? '#8a5f3a' : '#a9804f', 0, 0.45, r.hd - 0.04); box(0.06, 0.9, r.hd * 2, stable ? '#8a5f3a' : '#a9804f', -r.hw + 0.04, 0.45, 0); box(0.06, 0.9, r.hd * 2, stable ? '#8a5f3a' : '#a9804f', r.hw - 0.04, 0.45, 0);
-    // Dörren ut och en matta innanför
-    // Dörren är en plan yta som bara syns inifrån, så att den inte skymmer när kameran står utanför väggen.
     const plane = (w, h, c, x, y, z) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), L(c)); o.position.set(x, y, z); g.add(o); return o; };
-    plane(stable ? 3.2 : 1.0, stable ? 3.6 : 2.0, '#3a2a1c', 0, stable ? 1.8 : 1.0, -r.hd + 0.03);
-    plane(stable ? 3.6 : 1.3, 0.16, '#f3efe6', 0, stable ? 3.7 : 2.1, -r.hd + 0.04);
-    box(stable ? 3 : 1.4, 0.03, 1.1, '#7a8f5a', 0, 0.065, -r.hd + 0.9).castShadow = false;
+    if (!stable) {
+      // Stugans skal syns bara inifrån, så kameran kan stå utanför väggen och ändå se in.
+      const shell = new THREE.Mesh(new THREE.BoxGeometry(r.hw * 2, H, r.hd * 2), new THREE.MeshLambertMaterial({ color: '#d8b98c', side: THREE.BackSide }));
+      shell.position.y = H / 2; shell.receiveShadow = true; g.add(shell);
+      box(r.hw * 2, 0.1, r.hd * 2, '#9a7350', 0, 0.0, 0).castShadow = false;
+      for (let x = -r.hw + 1; x < r.hw; x += 1) box(0.03, 0.02, r.hd * 2, '#6f5338', x, 0.055, 0).castShadow = false;
+      for (let x = -r.hw + 2; x < r.hw; x += 2.4) box(0.22, 0.26, r.hd * 2, '#6b4a2e', x, H - 0.16, 0);
+      box(r.hw * 2, 0.9, 0.06, '#a9804f', 0, 0.45, r.hd - 0.04); box(0.06, 0.9, r.hd * 2, '#a9804f', -r.hw + 0.04, 0.45, 0); box(0.06, 0.9, r.hd * 2, '#a9804f', r.hw - 0.04, 0.45, 0);
+      plane(1.0, 2.0, '#3a2a1c', 0, 1.0, -r.hd + 0.03); plane(1.3, 0.16, '#f3efe6', 0, 2.1, -r.hd + 0.04);
+      box(1.4, 0.03, 1.1, '#7a8f5a', 0, 0.065, -r.hd + 0.9).castShadow = false;
+    } else {
+      // Stallet står i världen som ett riktigt hus: 46 meter långt, med en stor öppen port på östra gaveln.
+      const X1 = -17, X2 = 29, CX = (X1 + X2) / 2, LEN = X2 - X1, WH = 5.2, RISE = 3.6, red = L('#8f2a22'), wood = L('#c9a57a'), white = L('#f3efe6'), roofM = L('#3b3a3d');
+      const fl = box(LEN, 0.12, 16, '#8a6a48', CX, 0.0, 0); fl.castShadow = false;
+      for (let x = X1 + 1; x < X2; x += 1) box(0.03, 0.02, 16, '#6f5338', x, 0.066, 0).castShadow = false;
+      const wall = (w, h, d, x, y, z, out) => { box(w, h, d, wood, x, y, z); box(w + (out.x ? 0 : 0.3), h, d + (out.z ? 0 : 0.3), red, x + out.x * 0.13, y, z + out.z * 0.13); };
+      wall(LEN, WH, 0.12, CX, WH / 2, -8.06, { x: 0, z: -1 }); wall(LEN, WH, 0.12, CX, WH / 2, 8.06, { x: 0, z: 1 });
+      wall(0.12, WH, 16, X1 - 0.06, WH / 2, 0, { x: -1, z: 0 });
+      wall(0.12, WH, 4.6, X2 + 0.06, WH / 2, -5.7, { x: 1, z: 0 }); wall(0.12, WH, 4.6, X2 + 0.06, WH / 2, 5.7, { x: 1, z: 0 }); wall(0.12, 0.8, 6.8, X2 + 0.06, WH - 0.4, 0, { x: 1, z: 0 });
+      for (const sgn of [-1, 1]) {
+        box(0.3, 4.5, 0.3, white, X2 + 0.2, 2.25, sgn * 3.4); const lm = box(0.3, 0.45, 0.3, GLOW('#ffd98a'), X2 + 0.45, 3.3, sgn * 4.1); lm.castShadow = false;
+        const slope = Math.atan2(RISE, 8.6), len = Math.hypot(RISE, 8.6) + 0.6;
+        const rf = box(LEN + 1.6, 0.24, len, roofM, CX, WH + RISE / 2, sgn * 4.3); rf.rotation.x = sgn * slope;
+        const sh = new THREE.Shape(); sh.moveTo(-8.2, 0); sh.lineTo(8.2, 0); sh.lineTo(0, RISE - 0.2); sh.lineTo(-8.2, 0);
+        const gb = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshLambertMaterial({ color: '#8f2a22', side: THREE.DoubleSide })); gb.rotation.y = Math.PI / 2; gb.position.set(sgn < 0 ? X1 - 0.2 : X2 + 0.2, WH, 0); g.add(gb);
+      }
+      box(0.3, 0.3, 7.1, white, X2 + 0.2, 4.5, 0);
+      for (let x = X1 + 2; x < X2; x += 3.6) box(0.22, 0.26, 16, '#6b4a2e', x, WH - 0.16, 0);
+      const st = signTexture('STALLET');
+      if (st) {
+        const sm = new THREE.MeshBasicMaterial({ map: st });
+        const s1 = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), sm); s1.position.set(X2 + 0.36, 5.6, 0); s1.rotation.y = Math.PI / 2; g.add(s1);
+        const s2 = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), sm); s2.position.set(CX, 4.3, 8.36); g.add(s2);
+      }
+      // Fönster med blomlådor på långsidan mot gårdsplanen
+      for (let x = X1 + 4; x < X2 - 2; x += 6) {
+        if (Math.abs(x - CX) < 2.5) continue;
+        box(1.7, 1.4, 0.06, '#2f4a63', x, 2.6, 8.36); box(2, 0.14, 0.1, white, x, 3.36, 8.38); box(2, 0.14, 0.1, white, x, 1.84, 8.38); box(0.1, 1.4, 0.1, white, x, 2.6, 8.38);
+        box(1.9, 0.3, 0.36, '#6b4a2e', x, 1.56, 8.55);
+        for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 5), L(['#e58fb0', '#f2c230', '#f4f1ea', '#c93a2e'][k % 4])); f.position.set(x - 0.72 + k * 0.36, 1.8, 8.57); g.add(f); }
+      }
+      // Hovslagaren: städ, ässja och hästskor på väggen
+      const sg2 = (t, x, z, ry) => { const tx = signTexture(t); if (!tx) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.75), new THREE.MeshBasicMaterial({ map: tx })); m.position.set(x, 3.1, z); m.rotation.y = ry; g.add(m); };
+      sg2('HOVSLAGARE', 23, 7.9, Math.PI); sg2('VETERINÄR', 23, -7.9, 0);
+      cyl(0.32, 0.36, 0.6, '#6b4a2e', 21, 0.3, 6.6); box(0.7, 0.22, 0.3, '#3b3a3d', 21, 0.72, 6.6); box(0.3, 0.14, 0.2, '#3b3a3d', 21.45, 0.74, 6.6);
+      box(1.4, 1.1, 1.0, '#8f8f8a', 18.6, 0.55, 7.2); const em = box(0.9, 0.12, 0.6, GLOW('#ff8a3c'), 18.6, 1.12, 7.2); em.castShadow = false; fires.push(em);
+      for (let k = 0; k < 5; k++) { const hs = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 5, 12, Math.PI * 1.3), L('#9a9da3')); hs.position.set(24.2 + k * 0.6, 2.2, 7.92); hs.rotation.z = Math.PI * 0.85; g.add(hs); }
+      box(4.6, 0.04, 2.6, '#4a4f55', 24, 0.075, 5).castShadow = false;
+      // Veterinären: skåp med grönt kors, undersökningsbord och väska
+      box(1.6, 2.2, 0.5, '#f1f1ee', 19, 1.1, -7.7); box(0.5, 0.16, 0.04, '#2f8a4a', 19, 1.6, -7.43); box(0.16, 0.5, 0.04, '#2f8a4a', 19, 1.6, -7.43);
+      box(1.6, 0.08, 0.8, '#dfe6ea', 21.4, 0.95, -7.4); box(0.08, 0.95, 0.08, '#9a9da3', 20.7, 0.47, -7.4); box(0.08, 0.95, 0.08, '#9a9da3', 22.1, 0.47, -7.4);
+      box(0.5, 0.3, 0.3, '#b3261e', 21.4, 1.14, -7.4); cyl(0.05, 0.05, 0.25, '#7fb0c9', 21.9, 1.1, -7.3);
+      box(4.6, 0.04, 2.6, '#a9bfcc', 24, 0.075, -5.2).castShadow = false;
+    }
     if (stable) {
       const sign = (text, x, y, z, ry = 0) => {
         if (typeof document === 'undefined') return;
@@ -127,8 +169,8 @@ export function buildInteriors(scene) {
     t += dt;
     if (!room) { light.intensity = 0; return; }
     const stable = room.id === 'stable';
-    light.position.set(room.ox + (stable ? 0 : -0.3), stable ? 4 : 1.4, room.oz + (stable ? 0 : 1.6));
-    light.distance = stable ? 46 : 30;
+    light.position.set(room.ox + (stable ? 6 : -0.3), stable ? 10 : 1.4, room.oz + (stable ? 0 : 1.6));
+    light.distance = stable ? 60 : 30;
     light.intensity = (stable ? 110 : 22) * (stable ? 1 : 0.9 + Math.sin(t * 9) * 0.07 + Math.sin(t * 23) * 0.04);
     for (const f of fires) { f.scale.y = 1 + Math.sin(t * 11 + f.position.x * 9) * 0.18; f.scale.x = 1 + Math.sin(t * 7) * 0.1; }
     if (stable) for (const h of horses) h.update(dt, { speed: 0, steer: 0, jump: -1, mode: 'idle', react: null, slope: 0 });

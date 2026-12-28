@@ -16,6 +16,7 @@ function geos() {
     hoof: new THREE.CylinderGeometry(0.058, 0.072, 0.1, 10),
     tail1: cyl(0.07, 0.045, 0.35, 0.175, 8), tail2: cyl(0.095, 0.07, 0.4, 0.2, 8), tail3: cyl(0.07, 0.095, 0.42, 0.21, 8),
     pad: new THREE.CylinderGeometry(0.325, 0.325, 0.62, 20, 1, true, Math.PI - 1.7, 3.4),
+    rug: new THREE.CylinderGeometry(0.375, 0.375, 1.5, 22, 1, true, Math.PI - 2.25, 4.5),
     girth: new THREE.TorusGeometry(0.335, 0.018, 6, 24), ring: new THREE.TorusGeometry(1, 0.1, 6, 18),
     rein: cyl(0.008, 0.008, 1, 0.5, 5),
   };
@@ -119,6 +120,8 @@ export function buildHorse() {
   const reins = [add(g.rein, M.bridle, body), add(g.rein, M.bridle, body)];
   reins.forEach(r => (r.castShadow = false));
   const seat = grp(body, 0, 1.75, -0.05);
+  M.rug = std({ roughness: 0.95, side: THREE.DoubleSide });
+  const rug = add(g.rug, M.rug, body, 0, 1.33, -0.05, 1.02, 1, 1.12); rug.rotation.x = Math.PI / 2;
 
   const S = { ph: 0, gFrom: 0, gTo: 0, blend: 1, neckX: 0.82, headX: 1.05, t: Math.random() * 10, prev: [0, 0, 0, 0], dirt: 0 };
   const A = new Float32Array(11), B = new Float32Array(11), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), coatBase = new THREE.Color(), mud = new THREE.Color('#5a4630'), mudTint = new THREE.Color('#a08a6c');
@@ -128,10 +131,13 @@ export function buildHorse() {
       M.mane.color.set(colorOf('mane', l.mane));
       if (l.legs === 'strumpor') M.lower.color.set('#f4f1ea'); else if (l.legs === 'morka') M.lower.color.set('#1b1715'); else M.lower.color.copy(coatBase);
       star.visible = l.blaze === 'stjarn'; blaze.visible = l.blaze === 'blas';
-      const deep = l.maneStyle === 'lang' ? 0.19 : 0.08;
-      maneBits.forEach((m, i) => { const y = 0.05 + i * 0.1, r = 0.225 - (0.1 * y) / 0.82; m.scale.set(0.05, 0.13, deep); m.position.set(0, y, -(r + deep / 2 - 0.03)); });
+      const braid = l.maneStyle === 'flatad', deep = l.maneStyle === 'lang' ? 0.19 : braid ? 0.075 : 0.08;
+      maneBits.forEach((m, i) => { const y = 0.05 + i * 0.1, r = 0.225 - (0.1 * y) / 0.82; m.scale.set(braid ? 0.075 : 0.05, braid ? 0.07 : 0.13, deep); m.position.set(0, y, -(r + deep / 2 - 0.03)); });
+      // Täcket ligger på när ryttaren har suttit av. Då göms sadeln under det.
+      rug.visible = withTack && !riderHands && l.rug && l.rug !== 'inget';
+      if (rug.visible) M.rug.color.set(colorOf('rug', l.rug));
       tail.scale.setScalar(l.maneStyle === 'lang' ? 1 : 0.86);
-      tack.visible = bridle.visible = withTack; reins.forEach(r => (r.visible = withTack && riderHands));
+      tack.visible = withTack && !rug.visible; bridle.visible = withTack; reins.forEach(r => (r.visible = withTack && riderHands));
       M.saddle.color.set(colorOf('saddle', l.saddle)); M.pad.color.set(colorOf('pad', l.pad)); M.bridle.color.set(colorOf('bridle', l.bridle));
       const w = l.wraps;
       legs.forEach(lg => (lg.wrap.visible = withTack && w !== 'inga'));

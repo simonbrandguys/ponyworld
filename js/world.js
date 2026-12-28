@@ -4,13 +4,13 @@ import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js';
 
 export const SIZE = 2000, LIMIT = 765, EDGE = 715, MAPW = 1640, WATER_Y = 0;
 export const Z = {
-  stable: { x: 0, z: 0, r: 36, h: 6 },
+  stable: { x: 0, z: 0, r: 48, h: 6 },
   arena: { x: 128, z: -34, hw: 36, hd: 24, h: 6 },
   track: { x: -10, z: 236, half: 66, r: 40, w: 13, h: 6.5 },
   pasture: { x: -150, z: -72, hw: 56, hd: 40, h: 6.5 },
   lake: { x: -262, z: 118, r: 78 },
   hill: { x: 292, z: -252, r: 130, h: 34 },
-  barn: { x: -4, z: -23, hw: 15, hd: 6 },
+  barn: { x: -6, z: -25, hw: 23.3, hd: 8.3 },
   feed: { x: 9, z: -12 },
   mount: { x: 430, z: 430, r: 300, h: 112, top: 118 },
   mill: { x: -380, z: -330 },
@@ -24,7 +24,7 @@ export const CABINS = [
 ];
 // Rummen ligger långt utanför kartan. Man flyttas dit när dörren öppnas.
 export const ROOMS = [
-  { id: 'stable', name: 'Stallet', out: { x: Z.barn.x, z: Z.barn.z + Z.barn.hd + 1.4, yaw: 0 }, ox: 3000, oz: 0, hw: 17, hd: 8, shop: { x: 2989, z: -3.3 } },
+  { id: 'stable', name: 'Stallet', open: true, out: { x: 1e6, z: 1e6, yaw: 0 }, ox: -12, oz: -25, hw: 17, hd: 8, shop: { x: -23, z: -28.3 } },
   ...CABINS.map((c, i) => ({ id: c.id, name: c.name, out: { x: c.x - 1, z: c.z - c.hd - 1.3, yaw: Math.PI }, ox: 3100 + i * 100, oz: 0, hw: 3.6, hd: 3 })),
 ];
 export const PATHS = [
@@ -109,7 +109,7 @@ export function heightAt(x, z) {
   return onBridge(x, z) ? Math.max(h, BRIDGE.y) : h;
 }
 export function surfaceAt(x, z, h) {
-  if (x > 2000) return 'dirt';
+  if (x > 2000 || inStable(x, z)) return 'dirt';
   if (h === undefined) h = heightAt(x, z);
   if (onBridge(x, z)) return 'dirt';
   if (h < WATER_Y - 0.1) return 'water';
@@ -155,24 +155,38 @@ export const FENCES = [
   { pts: [...inner, inner[0]], h: 0.95 },
 ];
 // Stationerna i stallet. p är var man själv står, h är var hästen ställs.
+const SO = (dx, dz, yaw) => ({ x: -12 + dx, z: -25 + dz, yaw });
 export const STATIONS = [
-  { id: 'groom', name: 'Putsplatsen', p: { x: 3000, z: -1.4 }, h: { x: 3000, z: 0.7, yaw: Math.PI / 2 } },
-  { id: 'wash', name: 'Spolspiltan', p: { x: 3011, z: -3 }, h: { x: 3014.2, z: -5.6, yaw: 0 } },
-  { id: 'hay', name: 'Foderbordet', p: { x: 3008.4, z: -4.6 }, h: { x: 3006.5, z: -4.9, yaw: Math.PI } },
-  { id: 'tack', name: 'Sadelkammaren', p: { x: 2995, z: -6.2 } },
-  { id: 'style', name: 'Stylinghörnan', p: { x: 2985.2, z: -0.6 } },
+  { id: 'groom', name: 'Putsplatsen', p: SO(0, -1.4), h: SO(0, 0.7, Math.PI / 2) },
+  { id: 'wash', name: 'Spolspiltan', p: SO(11, -3), h: SO(14.2, -5.6, 0) },
+  { id: 'hay', name: 'Foderbordet', p: SO(8.4, -4.6), h: SO(6.5, -4.9, Math.PI) },
+  { id: 'tack', name: 'Sadelkammaren', p: SO(-5, -6.2) },
+  { id: 'style', name: 'Stylinghörnan', p: SO(-14.8, -0.6) },
+  { id: 'farrier', name: 'Hovslagaren', p: SO(21.5, 3.4), h: SO(24, 5, -Math.PI / 2) },
+  { id: 'vet', name: 'Veterinären', p: SO(21.5, -3.6), h: SO(24, -5.2, -Math.PI / 2) },
 ];
+// Personerna i världen. De ger var sitt litet uppdrag varje dag.
+export const NPCS = [
+  { id: 'owner', name: 'Stallägaren', ...SO(-11, -5.9, 0), look: { top: 'gron', pants: 'gra', hair: 'rod', hairStyle: 'flata', skin: 'a', helmet: 'brun' } },
+  { id: 'farrier', name: 'Hovslagaren', ...SO(27, 6.4, -2.2), look: { top: 'svart', pants: 'marin', hair: 'svart', hairStyle: 'kort', skin: 'c', helmet: 'svart' } },
+  { id: 'vet', name: 'Veterinären', ...SO(27, -6.6, -0.9), look: { top: 'vit', pants: 'marin', hair: 'blond', hairStyle: 'svans', skin: 'b', helmet: 'vit' } },
+  { id: 'trainer', name: 'Tränaren', x: 88.5, z: -27, yaw: -1.2, look: { top: 'rod', pants: 'vit', hair: 'brun', hairStyle: 'svans', skin: 'd', helmet: 'marin' } },
+];
+export const inStable = (x, z) => x > -29 && x < 17 && Math.abs(z + 25) < 8;
 export const SEGS = [];
 for (const f of FENCES) for (let i = 0; i < f.pts.length - 1; i++) SEGS.push({ x1: f.pts[i][0], z1: f.pts[i][1], x2: f.pts[i + 1][0], z2: f.pts[i + 1][1], r: 0.18 });
 {
-  const b = Z.barn, c = [[b.x - b.hw, b.z - b.hd], [b.x + b.hw, b.z - b.hd], [b.x + b.hw, b.z + b.hd], [b.x - b.hw, b.z + b.hd]];
+  const b = { x: 0, z: 1e5, hw: 1, hd: 1 }, c = [[b.x - b.hw, b.z - b.hd], [b.x + b.hw, b.z - b.hd], [b.x + b.hw, b.z + b.hd], [b.x - b.hw, b.z + b.hd]];
   for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r: 0.3 });
 }
 for (const s of [-1, 1]) SEGS.push({ x1: BRIDGE.x + s * BRIDGE.hw, z1: BRIDGE.z - BRIDGE.hl + 1, x2: BRIDGE.x + s * BRIDGE.hw, z2: BRIDGE.z + BRIDGE.hl - 1, r: 0.2 });
 const rectSegs = (x, z, hw, hd, r = 0.25) => { const c = [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]; for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r }); };
 for (const r of ROOMS) {
-  rectSegs(r.ox, r.oz, r.hw + 0.25, r.hd + 0.25);
-  if (r.id === 'stable') { rectSegs(r.ox, r.oz + 5.95, 17, 2.05); rectSegs(r.ox - 11, r.oz - 4.6, 1.7, 0.45); rectSegs(r.ox + 11.6, r.oz - 5.9, 0.1, 2.1); rectSegs(r.ox + 6.5, r.oz - 7.5, 1.3, 0.4); }
+  if (r.id !== 'stable') rectSegs(r.ox, r.oz, r.hw + 0.25, r.hd + 0.25);
+  if (r.id === 'stable') {
+    // Stallets väggar, med den stora öppna porten på östra gaveln.
+    const W = (x1, z1, x2, z2) => SEGS.push({ x1, z1, x2, z2, r: 0.3 });
+    W(-29.2, -33.2, 17.2, -33.2); W(-29.2, -16.8, 17.2, -16.8); W(-29.2, -33.2, -29.2, -16.8); W(17.2, -33.2, 17.2, -28.5); W(17.2, -21.5, 17.2, -16.8); rectSegs(r.ox, r.oz + 5.95, 17, 2.05); rectSegs(r.ox - 11, r.oz - 4.6, 1.7, 0.45); rectSegs(r.ox + 11.6, r.oz - 5.9, 0.1, 2.1); rectSegs(r.ox + 6.5, r.oz - 7.5, 1.3, 0.4); }
   else { rectSegs(r.ox + 2.4, r.oz + 1.8, 1.1, 1.05); rectSegs(r.ox - 2.1, r.oz + 0.4, 0.75, 0.75); rectSegs(r.ox - 0.3, r.oz + 2.7, 1.1, 0.3); }
 }
 for (const b of CABINS) {
@@ -527,7 +541,7 @@ function buildExtras(scene, waterMat) {
   const flag = MOB(new THREE.BoxGeometry(1.8, 1.1, 0.04), new THREE.MeshLambertMaterial({ color: '#e0a92b' }), scene); flag.position.set(Z.mount.x + 6.95, pole.position.y + 2.9, Z.mount.z - 4);
   return { blades };
 }
-function signTexture(text) {
+export function signTexture(text) {
   if (typeof document === 'undefined') return null;
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
   const c = cv.getContext('2d');
@@ -537,34 +551,7 @@ function signTexture(text) {
   return t;
 }
 function buildStable(scene) {
-  const b = Z.barn, y = Z.stable.h, g = new THREE.Group(), L = c => new THREE.MeshLambertMaterial({ color: c });
-  g.position.set(b.x, y, b.z);
-  const red = L('#8f2a22'), white = L('#f3efe6'), roof = L('#3b3a3d'), dark = L('#2a1d14'), glass = L('#2f4a63');
-  const lamp = new THREE.MeshBasicMaterial({ color: '#ffd98a' }), W = 5.2, rise = 4.2, F = b.hd;
-  const box = (w, h, d, m, x, yy, z) => { const o = MOB(new THREE.BoxGeometry(w, h, d), m, g); o.position.set(x, yy, z); o.castShadow = true; return o; };
-  box(b.hw * 2, W, b.hd * 2, red, 0, W / 2, 0).receiveShadow = true;
-  const slope = Math.atan2(rise, b.hd + 0.6), len = Math.hypot(rise, b.hd + 0.6) + 0.5;
-  for (const s of [-1, 1]) {
-    const r = box(b.hw * 2 + 1.4, 0.24, len, roof, 0, W + rise / 2, s * (b.hd + 0.6) / 2); r.rotation.x = s * slope;
-    const sh = new THREE.Shape(); sh.moveTo(-b.hd, 0); sh.lineTo(b.hd, 0); sh.lineTo(0, rise - 0.3); sh.lineTo(-b.hd, 0);
-    const gb = MOB(new THREE.ShapeGeometry(sh), new THREE.MeshLambertMaterial({ color: '#8f2a22', side: THREE.DoubleSide }), g);
-    gb.rotation.y = Math.PI / 2; gb.position.set(s * (b.hw - 0.01), W, 0);
-    box(0.25, W + 0.1, 0.25, white, s * b.hw, W / 2, F); box(0.25, W + 0.1, 0.25, white, s * b.hw, W / 2, -F);
-  }
-  box(2.2, 1.5, 2.2, white, 0, W + rise + 0.5, 0); const cup = MOB(new THREE.ConeGeometry(1.9, 1.5, 4), roof, g); cup.position.set(0, W + rise + 2, 0); cup.rotation.y = Math.PI / 4;
-  // Stora porten i mitten, med lyktor och skylt
-  box(3.6, 3.8, 0.14, dark, 0, 1.9, F + 0.02); box(4.2, 0.24, 0.2, white, 0, 3.92, F + 0.05);
-  for (const s of [-1, 1]) { box(0.24, 4, 0.2, white, s * 1.95, 2, F + 0.05); box(0.08, 3.7, 0.16, white, s * 0.02, 1.85, F + 0.06); const lm = MOB(new THREE.BoxGeometry(0.28, 0.42, 0.28), lamp, g); lm.position.set(s * 2.7, 2.9, F + 0.3); }
-  const st = signTexture('STALLET');
-  if (st) { const sg = MOB(new THREE.PlaneGeometry(3.4, 0.85), new THREE.MeshBasicMaterial({ map: st }), g); sg.position.set(0, 4.62, F + 0.09); }
-  for (const dx of [-11.5, -7.5, 7.5, 11.5]) {
-    box(1.7, 1.5, 0.1, glass, dx, 2.5, F + 0.02); box(2, 0.14, 0.16, white, dx, 3.3, F + 0.05); box(2, 0.14, 0.16, white, dx, 1.7, F + 0.05);
-    for (const s of [-1, 1]) box(0.14, 1.7, 0.16, white, dx + s * 0.93, 2.5, F + 0.05);
-    box(0.08, 1.5, 0.14, white, dx, 2.5, F + 0.05);
-    box(1.9, 0.3, 0.36, L('#6b4a2e'), dx, 1.42, F + 0.24);
-    for (let k = 0; k < 5; k++) { const fl = MOB(new THREE.SphereGeometry(0.13, 6, 5), L(['#e58fb0', '#f2c230', '#f4f1ea', '#c93a2e'][k % 4]), g); fl.position.set(dx - 0.72 + k * 0.36, 1.66, F + 0.26); }
-  }
-  scene.add(g);
+  const y = Z.stable.h;
   const hay = new THREE.MeshLambertMaterial({ color: '#d9b65a' });
   for (const [dx, dz, dy, rot] of [[0, 0, 0.6, 0], [1.5, 0.3, 0.6, 0.4], [0.7, 0.2, 1.75, 1.2]]) {
     const h = MOB(new THREE.CylinderGeometry(0.62, 0.62, 1.2, 14), hay, scene);
@@ -699,7 +686,7 @@ export function buildWorld(scene, q) {
         f.top.position.set(0, -f.drop * k * k, 0.5 * k); f.top.rotation.y = 0.18 * k;
         if (f.t > 7) { f.t = -1; f.top.position.set(0, 0, 0); f.top.rotation.y = 0; }
       }
-      const k = 0.5 - 0.5 * Math.cos(tod * Math.PI * 2), elev = lerp(0.16, 0.84, k), az = 2.2 + tod * 1.3, warm = smooth(0.55, 0.18, elev);
+      const k = 0.5 - 0.5 * Math.cos(tod * Math.PI * 2), elev = lerp(0.16, 0.84, k), az = 1.6 + tod * 1.25, warm = smooth(0.55, 0.18, elev);
       dir.set(Math.cos(elev) * Math.cos(az), Math.sin(elev), Math.cos(elev) * Math.sin(az));
       sun.position.copy(focus).addScaledVector(dir, 120); sun.target.position.copy(focus);
       C('#fff7ea', '#ffc98c', warm, sun.color); sun.intensity = lerp(3.9, 3.3, warm);
@@ -707,7 +694,10 @@ export function buildWorld(scene, q) {
       const u = skyO.mat.uniforms;
       C('#3f86d8', '#5a8fd6', warm, u.uTop.value); C('#cfe6f8', '#f6dcbc', warm, u.uHor.value);
       C('#fff6e0', '#ffcf8a', warm, u.uSunCol.value); u.uSun.value.copy(dir);
+      if (tod > 0.82) u.uHor.value.lerp(_c.set('#f7965a'), smooth(0.82, 0.97, tod) * 0.7);
       scene.fog.color.copy(u.uHor.value);
+      // Morgondimma som lättar under förmiddagen.
+      { const mist = smooth(0.15, 0.03, tod); scene.fog.near = lerp(260, 25, mist); scene.fog.far = lerp(q.fog, 230, mist); }
       C('#ffffff', '#ffe2c4', warm, skyO.cm.color);
       skyO.sky.position.copy(camPos); skyO.clouds.rotation.y += dt * 0.004;
       if (tufts) tufts.update(focus.x, focus.z);

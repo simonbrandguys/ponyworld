@@ -81,3 +81,49 @@ export function buildBirds(scene, flocks = 9) {
     }
   } };
 }
+
+// Vilda djur: rådjur och harar som springer undan, ankor på sjön och en räv som bara visar sig i skymningen.
+export function buildAnimals(scene) {
+  const R = rng(55), L = c => new THREE.MeshLambertMaterial({ color: c }), list = [], ducks = [];
+  const mk = (kind) => {
+    const g = new THREE.Group(), part = (geo, c, x, y, z, sx = 1, sy = sx, sz = sx) => { const m = new THREE.Mesh(geo, L(c)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
+    const sph = new THREE.SphereGeometry(1, 10, 8), legs = [];
+    const P = { deer: { c: '#a9774a', h: 0.85, len: 0.5, r: 0.2, leg: 0.75, sp: 11, d: 24 }, hare: { c: '#9a8468', h: 0.2, len: 0.16, r: 0.1, leg: 0.16, sp: 8.5, d: 10 }, fox: { c: '#c9632a', h: 0.34, len: 0.3, r: 0.12, leg: 0.3, sp: 9, d: 16 } }[kind];
+    part(sph, P.c, 0, P.h, 0, P.r, P.r * 1.05, P.len);
+    if (kind === 'deer') { const n = part(new THREE.CylinderGeometry(0.07, 0.1, 0.5, 7), P.c, 0, 1.2, 0.42); n.rotation.x = 0.5; part(sph, P.c, 0, 1.45, 0.6, 0.08, 0.09, 0.15); part(sph, '#f4f1ea', 0, 0.95, -0.5, 0.07); for (const s of [-1, 1]) part(new THREE.ConeGeometry(0.04, 0.14, 5), P.c, s * 0.07, 1.58, 0.52); }
+    else if (kind === 'hare') { part(sph, P.c, 0, 0.3, 0.16, 0.07); for (const s of [-1, 1]) part(sph, P.c, s * 0.03, 0.44, 0.13, 0.02, 0.09, 0.03); part(sph, '#f4f1ea', 0, 0.22, -0.17, 0.045); }
+    else { part(sph, P.c, 0, 0.46, 0.32, 0.09, 0.09, 0.12); part(new THREE.ConeGeometry(0.04, 0.12, 5), '#2a2320', 0, 0.44, 0.47).rotation.x = Math.PI / 2; for (const s of [-1, 1]) part(new THREE.ConeGeometry(0.04, 0.1, 4), P.c, s * 0.06, 0.58, 0.28); const t = part(sph, P.c, 0, 0.36, -0.42, 0.07, 0.07, 0.2); part(sph, '#f4f1ea', 0, 0.36, -0.6, 0.05); }
+    for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const lp = new THREE.Group(); lp.position.set(x * P.r * 0.6, P.h, z * P.len * 0.7); const lm = new THREE.Mesh(new THREE.CylinderGeometry(P.r * 0.22, P.r * 0.16, P.leg, 5), L(P.c)); lm.position.y = -P.leg / 2; lp.add(lm); g.add(lp); legs.push(lp); }
+    scene.add(g);
+    return { g, legs, P, kind, x: 0, z: 0, yaw: R() * 6, run: 0, ph: R() * 6 };
+  };
+  const place = (a, near, min, max) => { const s = spot(R, near, min, max); a.x = s.x; a.z = s.z; };
+  for (let i = 0; i < 6; i++) { const a = mk('deer'); place(a, i % 2 ? list[list.length - 1] : null, i % 2 ? 3 : 150, i % 2 ? 8 : LIMIT - 120); list.push(a); }
+  for (let i = 0; i < 6; i++) { const a = mk('hare'); place(a, null, 60, LIMIT - 150); list.push(a); }
+  for (let i = 0; i < 2; i++) { const a = mk('fox'); place(a, null, 120, LIMIT - 200); list.push(a); }
+  for (let i = 0; i < 6; i++) {
+    const g = new THREE.Group(), b = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), L(i % 2 ? '#7a5a3c' : '#e9e7e1')); b.scale.set(0.11, 0.09, 0.19); g.add(b);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), L(i % 2 ? '#2f6a4a' : '#e9e7e1')); h.position.set(0, 0.13, 0.15); g.add(h);
+    const bk = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.08, 4), L('#e0a92b')); bk.rotation.x = Math.PI / 2; bk.position.set(0, 0.12, 0.24); g.add(bk);
+    scene.add(g); ducks.push({ g, a: R() * 6, r: 18 + R() * 40, sp: 0.02 + R() * 0.03 });
+  }
+  let T = 0;
+  return { update(dt, px, pz, speed, tod, lake) {
+    T += dt;
+    for (const d of ducks) { const a = d.a + T * d.sp; d.g.position.set(lake.x + Math.cos(a) * d.r, 0.02 + Math.sin(T * 2 + d.a) * 0.015, lake.z + Math.sin(a) * d.r); d.g.rotation.y = -a + Math.PI; }
+    for (const a of list) {
+      const dx = a.x - px, dz = a.z - pz, d = Math.hypot(dx, dz);
+      a.g.visible = a.kind !== 'fox' || tod > 0.8;
+      if (d > 260 || !a.g.visible) continue;
+      if (a.run <= 0 && d < a.P.d + speed) { a.run = 4 + Math.random() * 2; a.yaw = Math.atan2(dx, dz) + (Math.random() - 0.5); }
+      if (a.run > 0) {
+        a.run -= dt;
+        const nx = a.x + Math.sin(a.yaw) * a.P.sp * dt, nz = a.z + Math.cos(a.yaw) * a.P.sp * dt, h = heightAt(nx, nz);
+        if (h < 0.3 || Math.hypot(nx, nz) > LIMIT - 30 || nx > 1500) a.yaw += 1.4; else { a.x = nx; a.z = nz; }
+        const sw = Math.sin(T * 16 + a.ph) * 0.9; a.legs[0].rotation.x = a.legs[1].rotation.x = sw; a.legs[2].rotation.x = a.legs[3].rotation.x = -sw;
+        a.g.position.y = heightAt(a.x, a.z) + Math.abs(Math.sin(T * 16 + a.ph)) * a.P.h * 0.35;
+      } else { for (const l of a.legs) l.rotation.x = 0; a.g.position.y = heightAt(a.x, a.z); a.yaw += Math.sin(T * 0.3 + a.ph) * dt * 0.2; }
+      a.g.position.x = a.x; a.g.position.z = a.z; a.g.rotation.y = a.yaw;
+    }
+  } };
+}
