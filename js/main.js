@@ -21,9 +21,9 @@ const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* i
 
 // ---------- Grafiknivå ----------
 const QUAL = {
-  low: { pr: 1, shadow: 0, tall: 2200, tufts: 1400, fog: 900, tex: 2048, aa: false },
-  med: { pr: 1.5, shadow: 2048, tall: 4500, tufts: 2600, fog: 1250, tex: 2048, aa: true },
-  high: { pr: 2, shadow: 4096, tall: 8000, tufts: 4200, fog: 1600, tex: 4096, aa: true },
+  low: { pr: 1, shadow: 0, treeDist: 330, tall: 2200, tufts: 1400, fog: 760, tex: 2048, aa: false },
+  med: { pr: 1.5, shadow: 2048, treeDist: 520, tall: 4500, tufts: 2600, fog: 1250, tex: 2048, aa: true },
+  high: { pr: 2, shadow: 4096, treeDist: 950, tall: 8000, tufts: 4200, fog: 1600, tex: 4096, aa: true },
 };
 let qPref = pref('ponyworld.quality', 'auto');
 const qName = QUAL[qPref] ? qPref : !touch ? 'high' : (navigator.deviceMemory || 4) <= 4 || (navigator.hardwareConcurrency || 4) <= 4 ? 'low' : 'med';
