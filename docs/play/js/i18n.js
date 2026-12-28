@@ -96,6 +96,13 @@ const EN = [
   ['Avbryt banan', 'Stop the course'], ['Avbryt varvet', 'Stop the lap'], ['Avbryt en bana eller ett varv', 'Stop a course or a lap'],
   ['Hästskoporten', 'The Horseshoe Gate'], ['Fölhagen', 'The foal meadow'], ['Äppellunden', 'The apple orchard'], ['Du plockade äpplen till hästen. +4 godbitar', 'You picked apples for your horse. +4 treats'],
   ['Skogen', 'The forest'], ['Ny plats upptäckt', 'New place discovered'],
+  ['Utforskat', 'Explored'], ['Kartan tänds där du har ridit. Det mörka har du inte sett än.', 'The map lights up where you have ridden. The dark parts you have not seen yet.'], ['Rekord', 'Record'],
+  ['Om {}', 'About {1}'], ['Ni har känt varandra', 'You have known each other'], ['{} dag', '{1} day'], ['{} dagar', '{1} days'], ['Favoritgodis', 'Favourite treat'], ['Älskar', 'Loves'], ['Egenhet', 'Quirk'],
+  ['Äpplen', 'Apples'], ['Morötter', 'Carrots'], ['Hö', 'Hay'], ['Frustar belåtet efter varje hopp', 'Snorts happily after every jump'], ['Vill alltid hälsa på andra hästar', 'Always wants to greet other horses'], ['Blir pigg av kvällsluft', 'Perks up in the evening air'],
+  ['Älskar att bli borstad länge', 'Loves a long brushing'], ['Nyfiken på allt som rör sig', 'Curious about everything that moves'], ['{} älskar {}. Humöret stiger.', '{1} loves {2}. Mood is rising.'], ['Möten med Månhästen', 'Meetings with the Moon Horse'],
+  ['Du mötte Månhästen, och den lät dig komma nära. +10 hästskor', 'You met the Moon Horse, and it let you come close. +10 horseshoes'],
+  ['Månhästen är skygg och försvann. Stärk bandet till din häst, så vågar den stanna nästa gång.', 'The Moon Horse is shy and vanished. Strengthen the bond with your horse, and it will dare to stay next time.'],
+  ['För helskärm på iPhone: tryck på Dela och välj Lägg till på hemskärmen.', 'For full screen on iPhone: tap Share and choose Add to Home Screen.'],
   // Tillsammans
   ['Vinka', 'Wave'], ['Jubla', 'Cheer'], ['Dansa', 'Dance'], ['Tummen upp', 'Thumbs up'], ['Hjärta', 'Heart'], ['Stegra', 'Rear'], ['Snurra', 'Spin'], ['Hej!', 'Hi!'], ['Ska vi rida ihop?', 'Shall we ride together?'], ['Ska vi hoppa?', 'Shall we jump?'],
   ['Följ mig!', 'Follow me!'], ['Snyggt hopp!', 'Nice jump!'], ['Fin häst!', 'Lovely horse!'], ['Tack!', 'Thanks!'], ['Hej då!', 'Bye!'], ['Skicka', 'Send'], ['Skriv något snällt', 'Write something kind'], ['Meddelande', 'Message'], ['Ryttare', 'Rider'], ['Du', 'You'],

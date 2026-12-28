@@ -78,7 +78,7 @@ export function defaultSave() {
     look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
       rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga',
       helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a', body: 'tjej' },
-    owned: [], friends: [], muted: [], seen: [], shoes: 0, carrots: 3,
+    owned: [], friends: [], muted: [], seen: [], fog: [], moons: 0, shoes: 0, carrots: 3,
     stats: { energy: 100, mood: 80, clean: 90 },
     bondXp: 0, dist: 0, jumps: 0, points: 0, boxes: 0, pity: 0, shoesFound: 0, bestStreak: 0, cleanJumps: 0, cares: 0, q: { day: 0 }, found: [], places: [], stamps: {}, stampDay: {},
     best: { course: 0, lap: 0 },
@@ -100,17 +100,28 @@ export function normalizeSave(raw) {
   out.settings = { ...d.settings, ...(raw.settings || {}) };
   out.owned = Array.isArray(raw.owned) ? raw.owned.filter(s => typeof s === 'string').slice(0, 400) : [];
   for (const k of ['friends', 'muted']) out[k] = Array.isArray(raw[k]) ? raw[k].filter(s => typeof s === 'string' && /^[A-Za-z0-9_åäöÅÄÖ]{1,16}$/.test(s)).slice(0, 60) : [];
+  out.fog = Array.isArray(raw.fog) ? raw.fog.slice(0, 28).map(n => (Number.isInteger(n) ? n >>> 0 : 0)) : [];
   out.seen = Array.isArray(raw.seen) ? raw.seen.filter(s => typeof s === 'string').slice(0, 30) : [];
   out.collected = Array.isArray(raw.collected) ? raw.collected.filter(n => Number.isInteger(n)).slice(0, 40) : [];
   out.found = Array.isArray(raw.found) ? raw.found.filter(n => Number.isInteger(n)).slice(0, 40) : [];
   out.places = Array.isArray(raw.places) ? raw.places.filter(s => typeof s === 'string').slice(0, 10) : [];
   out.stamps = raw.stamps && typeof raw.stamps === 'object' ? { sjo: +raw.stamps.sjo || 0, terrang: +raw.stamps.terrang || 0, fjall: +raw.stamps.fjall || 0 } : {};
   out.stampDay = raw.stampDay && typeof raw.stampDay === 'object' ? { sjo: +raw.stampDay.sjo || 0, terrang: +raw.stampDay.terrang || 0, fjall: +raw.stampDay.fjall || 0 } : {};
-  out.q = raw.q && typeof raw.q === 'object' ? { day: +raw.q.day || 0, cj: +raw.q.cj || 0, dist: +raw.q.dist || 0, cares: +raw.q.cares || 0, sf: +raw.q.sf || 0, apples: +raw.q.apples || 0, done: Array.isArray(raw.q.done) ? raw.q.done.filter(s => typeof s === 'string').slice(0, 8) : [] } : { day: 0 };
-  for (const k of ['boxes', 'pity', 'shoesFound', 'shoes', 'carrots', 'bondXp', 'dist', 'jumps', 'points', 'bestStreak', 'cleanJumps', 'cares', 'day', 'tut']) out[k] = Number.isFinite(+out[k]) ? +out[k] : d[k];
+  out.q = raw.q && typeof raw.q === 'object' ? { day: +raw.q.day || 0, cj: +raw.q.cj || 0, dist: +raw.q.dist || 0, cares: +raw.q.cares || 0, sf: +raw.q.sf || 0, apples: +raw.q.apples || 0, moon: +raw.q.moon || 0, fav: +raw.q.fav || 0, done: Array.isArray(raw.q.done) ? raw.q.done.filter(s => typeof s === 'string').slice(0, 8) : [] } : { day: 0 };
+  for (const k of ['moons', 'boxes', 'pity', 'shoesFound', 'shoes', 'carrots', 'bondXp', 'dist', 'jumps', 'points', 'bestStreak', 'cleanJumps', 'cares', 'day', 'tut']) out[k] = Number.isFinite(+out[k]) ? +out[k] : d[k];
   out.username = String(out.username || '').slice(0, 16);
   out.horseName = String(out.horseName || d.horseName).slice(0, 16);
   return out;
 }
 export const bondLevel = xp => Math.floor(Math.sqrt(Math.max(0, xp) / 20)) + 1;
 export const bondNext = lvl => lvl * lvl * 20;
+
+// Varje häst har sin egen personlighet: favoritgodis, en plats den älskar och en egenhet.
+// Den bestäms av användarnamnet och dagen hästen kom, så den är alltid densamma för samma häst.
+export function horseTraits(save) {
+  let h = 2166136261; for (const ch of (save.username || 'x') + ':' + Math.floor((save.created || 0) / 864e5)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const pick = (arr, k) => arr[((h >>> k) & 0xffff) % arr.length];
+  return { treat: pick(['Äpplen', 'Morötter', 'Hö'], 0), place: pick(['Sjön', 'Blomsterängen', 'Utsikten', 'Skogen', 'Travbanan', 'Äppellunden'], 5),
+    quirk: pick(['Frustar belåtet efter varje hopp', 'Vill alltid hälsa på andra hästar', 'Blir pigg av kvällsluft', 'Älskar att bli borstad länge', 'Nyfiken på allt som rör sig'], 11),
+    days: Math.max(1, Math.floor((Date.now() - (save.created || Date.now())) / 864e5) + 1) };
+}

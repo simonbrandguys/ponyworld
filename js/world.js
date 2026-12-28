@@ -547,6 +547,9 @@ async function loadModels(scene, base, chunks, q) {
       geo.setAttribute('position', new THREE.BufferAttribute(acc(p.attributes.POSITION), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(acc(p.attributes.NORMAL), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(acc(p.attributes.TEXCOORD_0), 2));
       geo.setIndex(new THREE.BufferAttribute(acc(p.indices), 1));
       const t = tex(file), mat = bark ? new THREE.MeshLambertMaterial({ map: t }) : new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide });
+      // Vind: löv och buskar vajar, mer ju högre upp de sitter.
+      if (!bark) mat.onBeforeCompile = s => { s.uniforms.uWind = WIND; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float wph = instanceMatrix[3][0] * 0.31 + instanceMatrix[3][2] * 0.17;\n#else\n float wph = 0.0;\n#endif\n float wk = max(0.0, position.y) * 0.035; transformed.x += sin(uWind * 1.5 + wph + position.y * 0.7) * wk; transformed.z += cos(uWind * 1.1 + wph * 1.3 + position.x) * wk * 0.7;'); };
       return { geo, mat, tint: !bark && !!TEXMAP[uri], depth: bark ? null : new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5 }) };
     });
   }
@@ -796,6 +799,7 @@ export function weatherWood(mat, base = 0, plank = 0.21) {
   };
   return mat;
 }
+const WIND = { value: 0 };   // tiden som driver vinden i löven
 // Vatten som speglar himlen: färgen blandas mellan djupet och himlen beroende på vinkeln man ser det ur,
 // små vågor rör ytan, solen glittrar och kanten mot stranden tonas ut.
 const WU = { uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 } };
@@ -874,9 +878,9 @@ function buildSky(scene, detail) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, defines: { OCT: detail ? 5 : 3 },
     uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
-      uLit: { value: new THREE.Color() }, uDark: { value: new THREE.Color() }, uTime: { value: 0 }, uCover: { value: 0.5 } },
+      uLit: { value: new THREE.Color() }, uDark: { value: new THREE.Color() }, uTime: { value: 0 }, uCover: { value: 0.5 }, uNight: { value: 0 } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol, uLit, uDark; uniform float uTime, uCover; varying vec3 vDir;
+    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol, uLit, uDark; uniform float uTime, uCover, uNight; varying vec3 vDir;
 float hash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -886,6 +890,13 @@ void main(){
   vec3 c = mix(uHor, uTop, 1.0 - exp(-h * 3.4));
   c = mix(c, uHor * 1.04, exp(-h * 14.0) * 0.6);                          // dis vid horisonten
   c += uSunCol * (pow(s, 900.0) * 3.0 + pow(s, 60.0) * 0.28 + pow(s, 6.0) * 0.16);
+  float starA = 0.0;
+  if (uNight > 0.01 && d.y > 0.0) {   // stjärnor, och ibland ett stjärnfall
+    vec2 su = d.xz / (d.y + 0.35) * 150.0, cell = floor(su); float hs = hash(cell);
+    starA = step(0.985, hs) * smoothstep(0.45, 0.1, length(fract(su) - 0.5)) * (0.6 + 0.4 * sin(uTime * 2.0 + hs * 90.0)) * smoothstep(0.03, 0.3, d.y);
+    float ft = fract(uTime / 27.0), fk = floor(uTime / 27.0); vec2 fa = vec2(hash(vec2(fk, 1.0)) - 0.5, hash(vec2(fk, 7.0)) - 0.5) * 1.6, sv = d.xz / (d.y + 0.35);
+    if (ft < 0.035) { float q = ft / 0.035; for (int i = 0; i < 6; i++) { vec2 sp = fa + vec2(0.9, 0.35) * (q - float(i) * 0.02); starA += smoothstep(0.022, 0.0, length(sv - sp)) * (1.0 - float(i) * 0.15) * 1.6; } }
+  }
   if (d.y > 0.0) {
     vec2 uv = d.xz / (d.y + 0.14) * 0.9 + uTime * vec2(0.008, 0.003);
     float n = fbm(uv) + 0.22 * fbm(uv * 3.7 - uTime * 0.006) - 0.11;
@@ -895,7 +906,9 @@ void main(){
     vec3 cc = mix(uDark, uLit, lit) + uSunCol * pow(s, 5.0) * 0.22;
     cc = mix(uHor, cc, smoothstep(0.0, 0.22, d.y));                        // molnen bleknar bort mot horisonten
     c = mix(c, cc, cov * smoothstep(0.015, 0.1, d.y) * 0.94);
+    starA *= 1.0 - cov;
   }
+  c += vec3(0.9, 0.93, 1.0) * starA * uNight;
   gl_FragColor = vec4(c, 1.0);
 #include <colorspace_fragment>
 }`,
@@ -1022,7 +1035,15 @@ export function buildWorld(scene, q) {
       C('#2f74c8', '#4f84cf', warm, u.uTop.value); C('#c4ddf2', '#f6dcbc', warm, u.uHor.value);
       C('#fff6e0', '#ffcf8a', warm, u.uSunCol.value); u.uSun.value.copy(dir);
       if (tod > 0.82) u.uHor.value.lerp(_c.set('#f7965a'), smooth(0.82, 0.97, tod) * 0.7);
-      scene.fog.color.copy(u.uHor.value).lerp(_c.set('#9dbde6'), 0.3 * (1 - warm));   // blått dis på avstånd
+      // Natten: en kort stund mellan skymning och gryning med månljus, stjärnor och mörkblå himmel.
+      const night = clamp(smooth(0.955, 0.985, tod) + smooth(0.035, 0.008, tod), 0, 1);
+      if (night > 0) {
+        sun.color.lerp(_c.set('#9db4ff'), night); sun.intensity *= 1 - 0.6 * night; hemi.color.lerp(_c.set('#5570b8'), night); hemi.intensity = lerp(hemi.intensity, 1.25, night);
+        u.uTop.value.lerp(_c.set('#040817'), night); u.uHor.value.lerp(_c.set('#1a2748'), night); u.uSunCol.value.lerp(_c.set('#cfdcff'), night);
+        u.uLit.value.lerp(_c.set('#3b4668'), night); u.uDark.value.lerp(_c.set('#141a30'), night);
+      }
+      u.uNight.value = night; WIND.value += dt;
+      scene.fog.color.copy(u.uHor.value).lerp(_c.set('#9dbde6'), 0.3 * (1 - warm) * (1 - night));   // blått dis på avstånd
       WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSun.value.copy(dir); WU.uSunCol.value.copy(u.uSunCol.value); WU.uTime.value += dt;
       // Morgondimma som lättar under förmiddagen.
       { const mist = smooth(0.15, 0.03, tod); scene.fog.near = lerp(170, 25, mist); scene.fog.far = lerp(q.fog, 230, mist); }

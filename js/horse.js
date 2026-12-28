@@ -274,7 +274,8 @@ export function buildHorse() {
       else if (emo.kind === 'annoyed') { earBack = e; shake = 0.3 * e * Math.sin(emo.t * 22); tailSw += 0.9 * e; }
       else if (emo.kind === 'alert') { earFwd = e; toss = -0.12 * e; }
     }
-    for (const n of ['neck001', 'neck002', 'neck003', 'neck004']) { rx(n, (dn + toss) / 4); ryz(n, steer, 0); }
+    S.look = lerp(S.look || 0, graze ? 0 : st.look || 0, Math.min(1, dt * 3));   // hästen vänder huvudet mot den den ser på
+    for (const n of ['neck001', 'neck002', 'neck003', 'neck004']) { rx(n, (dn + toss) / 4); ryz(n, steer + S.look / 4, 0); }
     rx('head', dh); if (shake) ryz('neck004', shake, shake * 0.5);
     const flick = Math.max(0, Math.sin(S.t * 1.3 + 2) - 0.9) * 5, flick2 = Math.max(0, Math.sin(S.t * 0.9) - 0.93) * 6;
     rx('earL', -1.05 * earBack + 0.3 * earFwd - flick * 0.35); rx('earR', -1.05 * earBack + 0.3 * earFwd - flick2 * 0.35);

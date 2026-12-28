@@ -2,7 +2,7 @@
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
 import { clamp, lerp, angDiff, dayNumber } from './util.js';
 import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, trackDist, rectDist, dailyShoes } from './world.js';
-import { bondLevel, BOX, boxPool } from './data.js';
+import { bondLevel, BOX, boxPool, horseTraits } from './data.js';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -280,7 +280,7 @@ export function createGame(save, cb) {
     }
     const px = S.mode === 'ride' ? S.x : S.fx, pz = S.mode === 'ride' ? S.z : S.fz;
     // Äppellunden: en gång om dagen kan man plocka äpplen till hästen.
-    { const o = PLACES[5]; if (o && !save.q.apples && Math.hypot(px - o.x, pz - o.z) < o.r - 4) { save.q.apples = 1; save.carrots = Math.min(10, save.carrots + 4); st.mood = Math.min(100, st.mood + 10); cb.sfx('good'); say('apples', 'Du plockade äpplen till hästen. +4 godbitar', 0); cb.saveSoon(); } }
+    { const o = PLACES[5]; if (o && !save.q.apples && Math.hypot(px - o.x, pz - o.z) < o.r - 4) { save.q.apples = 1; save.carrots = Math.min(10, save.carrots + 4); st.mood = Math.min(100, st.mood + (horseTraits(save).treat === 'Äpplen' ? 30 : 10)); cb.sfx('good'); say('apples', 'Du plockade äpplen till hästen. +4 godbitar', 0); cb.saveSoon(); } }
     for (let i = S.shoes.length - 1; i >= 0; i--) {
       const s = S.shoes[i];
       if (Math.hypot(px - s.x, pz - s.z) < 2.6) {
