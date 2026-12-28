@@ -11,6 +11,7 @@ import { OPTIONS, TABS, defaultSave, bondLevel, bondNext, BOX, boxPool } from '.
 import { initAccount, claimUsername, saveGame, accountMode, validName } from './save.js';
 import { initAudio, resumeAudio, setSound, hoof, sfx, ambience } from './audio.js';
 import { createNet } from './net.js';
+import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -198,7 +199,8 @@ addEventListener('keydown', e => {
   else if (k === 'h') act('hoof');
   else if (k === 'b') act('brush');
   else if (k === 'r') act('call');
-  else if (k === 'v') act('wave');
+  else if (k === 'v') doEmote('hej');
+  else if (k === 'enter') { social.btn.click(); const i = $('#social input'); if (i) i.focus(); }
   else if (k === 'c') nextCam();
   else if (k === 'k') enterPhoto();
 });
@@ -208,6 +210,19 @@ function readInput() {
   const kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), ky = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
   if (menuOpen) { input.steer = input.mx = input.my = 0; input.run = false; return; }
   input.steer = input.mx = clamp(kx + joy.x, -1, 1); input.my = clamp(ky - joy.y, -1, 1);
+  // Följ efter: hästen styr själv mot den man följer och håller samma fart. Egen styrning avbryter.
+  const S = game.S, fd = follow && net ? net.peers.get(follow) : null;
+  if (follow && (!fd || Math.abs(input.steer) > 0.3 || S.mode !== 'ride')) { if (fd && S.mode === 'ride') toast('Du följer ingen längre.'); follow = null; }
+  else if (fd) {
+    const dx = (fd.m ? fd.x : fd.fx) - S.x, dz = (fd.m ? fd.z : fd.fz) - S.z, dist = Math.hypot(dx, dz);
+    input.steer = dist > 3 ? clamp(-angDiff(S.yaw, Math.atan2(dx, dz)) * 1.6, -1, 1) : 0;
+    if (!S.jump) S.gait = dist > 26 ? 3 : dist > 11 ? 2 : dist > 4.5 ? 1 : 0;
+  }
+  // Rider man nära någon annan en stund får man en hästsko. Högst åtta om dagen.
+  if (net && S.mode === 'ride' && S.speed > 1.5) {
+    let near = false; for (const d of net.peers.values()) if (d.m && d.sp > 1 && Math.hypot(d.x - S.x, d.z - S.z) < 16) near = true;
+    if (near) { togetherT += 1 / 60; if (togetherT > 45) { togetherT = 0; if ((save.q.tog || 0) < 8) { save.q.tog = (save.q.tog || 0) + 1; save.shoes++; sfx('good'); spawnFx('pat'); toast('Ni rider ihop! +1 hästsko'); cb.saveSoon(); } } }
+  }
   input.run = !!keys.shift || Math.hypot(joy.x, joy.y) > 0.92;
   if (game.S.mode === 'ride') {
     if (joy.y < -0.75 && !joy.up) { joy.up = true; game.gaitUp(); } else if (joy.y > -0.4) joy.up = false;
@@ -269,7 +284,7 @@ const HINTS = touch
   : ['Tryck W för att börja skritta. Styr med A och D.', 'Tryck W igen för trav, och en gång till för galopp. S saktar ner.', 'Håll in mellanslag i trav eller galopp och släpp när ringen är halvfull. Då hoppar hästen högst.', 'Stanna och tryck E för att sitta av. Sedan kan du klappa, mata och borsta din häst.', 'Tolv gyllene hästskor göms i världen varje dag. Leta efter ljuspelarna.'];
 function actionList() {
   const S = game.S;
-  if (S.mode === 'ride') return [{ id: 'toggle', label: 'Sitt av', key: 'E', dim: S.speed > 0.4 }, { id: 'wave', label: 'Vinka', key: 'V' }];
+  if (S.mode === 'ride') return [{ id: 'toggle', label: 'Sitt av', key: 'E', dim: S.speed > 0.4 }];
   const out = [], door = game.nearDoor();
   if (door) out.push({ id: 'door', label: S.inside ? 'Gå ut' : `Öppna dörren till ${door.name.toLowerCase()}`, key: 'Q' });
   if (S.inside) return out;
@@ -321,7 +336,7 @@ function updateHud(dt) {
   h.classList.toggle('hide', save.tut > 4 || menuOpen);
   if (save.tut <= 4 && h.textContent !== HINTS[save.tut]) h.textContent = HINTS[save.tut];
 }
-const MENU = [['horse', 'Hästen'], ['tack', 'Utrustning'], ['rider', 'Ryttare'], ['map', 'Karta'], ['box', 'Box'], ['book', 'Ridbok'], ['more', 'Mer']];
+const MENU = [['horse', 'Hästen'], ['tack', 'Utrustning'], ['rider', 'Ryttare'], ['map', 'Karta'], ['box', 'Box'], ['friends', 'Vänner'], ['book', 'Ridbok'], ['more', 'Mer']];
 let curTab = 'horse', pendingBuy = null;
 let boxRes = null;
 const owned = (key, it) => !it.cost || save.owned.includes(key + ':' + it.id) || save.look[key] === it.id;
@@ -329,7 +344,7 @@ function openMenu(tab) {
   if (!playing) return;
   menuOpen = true; game.halt(); if (tab) curTab = tab; pendingBuy = null;
   $('#menu').classList.remove('hide');
-  $('#tabs').replaceChildren(...MENU.map(([id, label]) => { const b = el('button', id === curTab ? 'on' : '', label); b.addEventListener('click', () => openMenu(id)); return b; }));
+  $('#tabs').replaceChildren(...MENU.filter(t => t[0] !== 'map').map(([id, label]) => { const b = el('button', id === curTab ? 'on' : '', label); b.addEventListener('click', () => openMenu(id)); return b; }));
   renderPanel();
 }
 function closeMenu() { menuOpen = false; $('#menu').classList.add('hide'); canvas.focus(); }
@@ -389,6 +404,28 @@ function renderPanel() {
       }
       kids.push(g);
     }
+  } else if (curTab === 'friends') {
+    const here = net ? [...net.peers.entries()].filter(([, d]) => d.n) : [];
+    kids.push(el('h3', '', 'Här just nu'));
+    if (!here.length) kids.push(el('p', 'note', 'Ingen annan är inne just nu. När någon är det syns de här och ute i världen.'));
+    const line = (name, id) => { const r = el('div', 'row prow'), bx = el('span');
+      const dot = el('span', 'dot'); dot.style.background = id ? 'var(--green)' : 'var(--line)'; const nm = el('span'); nm.append(dot, document.createTextNode(' ' + name)); r.append(nm);
+      const mk = (label, fn) => { const b = el('button', 'sm alt mini', label); b.addEventListener('click', () => { fn(); renderPanel(); }); bx.append(b); };
+      if (id) mk(follow === id ? 'Sluta följa' : 'Följ', () => { setFollow(follow === id ? null : id); closeMenu(); });
+      mk(save.friends.includes(name) ? 'Ta bort' : 'Kompis', () => toggleList('friends', name));
+      if (id) mk(save.muted.includes(name) ? 'Tystad' : 'Tysta', () => toggleList('muted', name));
+      r.append(bx); return r; };
+    for (const [id, d] of here) kids.push(line(d.n, id));
+    kids.push(el('h3', '', 'Stallkompisar'));
+    if (!save.friends.length) kids.push(el('p', 'note', 'Tryck på en ryttare ute i världen och välj Bli stallkompis, eller skriv ett användarnamn här.'));
+    for (const n of save.friends) kids.push(line(n, peerByName(n)));
+    const f = el('div', 'field'), inp = el('input'), add = el('button', 'sm', 'Lägg till'); inp.maxLength = 16; inp.placeholder = 'Användarnamn'; inp.setAttribute('aria-label', 'Användarnamn');
+    add.addEventListener('click', () => { const v = inp.value.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16); if (v && v !== save.username && !save.friends.includes(v)) { toggleList('friends', v); renderPanel(); } });
+    f.append(inp, add); kids.push(f);
+    kids.push(el('h3', '', 'Chatt'));
+    const cf = el('div', 'field'), cbn = el('button', 'sm alt', chatOn ? 'Fri chatt: på' : 'Fri chatt: av');
+    cbn.addEventListener('click', () => { chatOn = !chatOn; setPref('ponyworld.chat', chatOn ? '1' : '0'); social.build(chatOn); renderPanel(); }); cf.append(cbn); kids.push(cf);
+    kids.push(el('p', 'note', 'Fula ord, telefonnummer, länkar och namn på andra appar tas bort automatiskt. Berätta aldrig var du bor eller vad du heter på riktigt. Emotes och färdiga hälsningar fungerar även när chatten är av.'));
   } else if (curTab === 'box') {
     // Pony Box: öppnas för hästskor. Chanserna står alltid utskrivna.
     const can = save.shoes >= BOX.cost, card = el('div', 'boxcard' + (boxRes ? ' got' : ''));
@@ -476,6 +513,50 @@ $('#photoSave').addEventListener('click', () => {
 });
 
 // ---------- Andra ryttare ----------
+// ---------- Tillsammans: emotes, hälsningar, chatt, följa och stallkompisar ----------
+let chatOn = pref('ponyworld.chat', '1') !== '0', myEmote = null, emoteStamp = 0, chatStamp = 0, chatText = '', chatQ = -1, lastChat = 0, follow = null, togetherT = 0;
+const myBubble = makeBubble(); scene.add(myBubble.sprite);
+const social = initSocialUI($('#hud') || document.body, { tr: s => s,
+  onEmote: id => doEmote(id), onQuick: i => sayChat(QUICK[i], i), onChat: v => sayChat(v, -1) });
+social.build(chatOn);
+function doEmote(id) {
+  if (!playing || menuOpen) return;
+  const S = game.S, E = EMOTES.find(e => e[0] === id); if (!E) return;
+  if (id === 'hej') game.action('wave');
+  if ((id === 'stegra' || id === 'snurra') && S.mode === 'ride') { if (S.speed > 1 || S.jump) { toast('Stanna hästen först.'); return; } horse.trick(id); if (id === 'stegra') sfx('snort'); }
+  if (id === 'hjarta') spawnFx('pat');
+  myEmote = { kind: id, t: 0 }; emoteStamp = Date.now(); myBubble.show(E[1], true, 2.6);
+}
+function sayChat(text, q) {
+  if (!playing) return;
+  const now = Date.now(); if (now - lastChat < 2000) { toast('Vänta lite mellan meddelandena.'); return; }
+  const t = q >= 0 ? QUICK[q] : cleanChat(text); if (!t) return;
+  if (q < 0 && !chatOn) return;
+  lastChat = now; chatStamp = now; chatText = q >= 0 ? '' : t; chatQ = q; myBubble.show(t, false); social.line(save.username || 'Du', t);
+}
+const peerByName = n => { if (net) for (const [id, d] of net.peers) if (d.n === n) return id; return null; };
+function toggleList(key, name) { const a = save[key], i = a.indexOf(name); if (i >= 0) a.splice(i, 1); else if (a.length < 60) a.push(name); cb.saveSoon(); }
+function setFollow(id) { follow = id; const d = id && net && net.peers.get(id); toast(d ? `Du följer ${d.n}. Styr själv för att sluta.` : 'Du följer ingen längre.'); }
+// Kortet som visas när man trycker på en annan ryttare.
+const pcard = el('div', 'hide'); pcard.id = 'pcard'; ($('#hud') || document.body).append(pcard);
+function showCard(id) {
+  const d = net && net.peers.get(id); if (!d || !d.n) { pcard.classList.add('hide'); return; }
+  const b = (label, fn, alt) => { const x = el('button', 'sm' + (alt ? ' alt' : ''), label); x.addEventListener('click', () => { fn(); pcard.classList.add('hide'); }); return x; };
+  pcard.replaceChildren(el('b', '', d.n),
+    b(follow === id ? 'Sluta följa' : 'Följ efter', () => setFollow(follow === id ? null : id)),
+    b(save.friends.includes(d.n) ? 'Ta bort stallkompis' : 'Bli stallkompis', () => { toggleList('friends', d.n); toast(save.friends.includes(d.n) ? `${d.n} är nu din stallkompis.` : `${d.n} är borttagen.`); }, true),
+    b(save.muted.includes(d.n) ? 'Sluta tysta' : 'Tysta', () => toggleList('muted', d.n), true), b('Stäng', () => {}, true));
+  pcard.classList.remove('hide');
+}
+{ let dn = null; const rc = new THREE.Raycaster(), v = new THREE.Vector2(), c = new THREE.Vector3();
+  canvas.addEventListener('pointerdown', e => { dn = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  canvas.addEventListener('pointerup', e => {
+    if (!dn || !playing || !net || Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > 8 || performance.now() - dn.t > 450) return;
+    const r = canvas.getBoundingClientRect(); v.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); rc.setFromCamera(v, camera);
+    let best = null, bd = 1.7;
+    for (const [id, g] of ghosts) { c.copy(g.tag.position); c.y -= 1.3; const dd = rc.ray.distanceToPoint(c); if (dd < bd) { bd = dd; best = id; } }
+    if (best) showCard(best); else pcard.classList.add('hide');
+  }); }
 const ghosts = new Map();
 function nameTag(name) {
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
@@ -487,27 +568,33 @@ function nameTag(name) {
 }
 function updateGhosts(dt) {
   if (!net) return;
-  for (const [id, g] of ghosts) if (!net.peers.has(id)) { scene.remove(g.h.root, g.holder, g.tag); ghosts.delete(id); }
+  for (const [id, g] of ghosts) if (!net.peers.has(id)) { scene.remove(g.h.root, g.holder, g.tag, g.bub.sprite); ghosts.delete(id); if (follow === id) follow = null; }
   for (const [id, d] of net.peers) {
     let g = ghosts.get(id);
     if (!g) {
       if (ghosts.size >= 6) continue;
-      g = { h: buildHorse(), r: buildRider(), holder: new THREE.Group(), tag: nameTag(d.n || 'Ryttare'), x: d.x, z: d.z, yaw: d.yaw, fx: d.fx, fz: d.fz, fyaw: d.fyaw, name: d.n, lookSig: '', wt: d.wt, wave: -1 };
-      g.holder.add(g.r.root); scene.add(g.h.root, g.tag); ghosts.set(id, g);
+      g = { h: buildHorse(), r: buildRider(), holder: new THREE.Group(), tag: nameTag(d.n || 'Ryttare'), bub: makeBubble(), et: d.et, ct: d.ct, emote: null, x: d.x, z: d.z, yaw: d.yaw, fx: d.fx, fz: d.fz, fyaw: d.fyaw, name: d.n, lookSig: '', wt: d.wt, wave: -1 };
+      g.holder.add(g.r.root); scene.add(g.h.root, g.tag, g.bub.sprite); ghosts.set(id, g);
     }
     const sig = JSON.stringify(d.look);
     if (sig !== g.lookSig) { g.lookSig = sig; g.h.setLook(d.look, true, !!d.m); g.r.setLook(d.look); }
     if (d.wt !== g.wt) { g.wt = d.wt; g.wave = 0; }
+    const muted = save.muted.includes(d.n);
+    if (d.et !== g.et) { g.et = d.et; const E = EMOTES[d.e]; if (E && !muted) { g.emote = { kind: E[0], t: 0 }; g.bub.show(E[1], true, 2.6); if (E[0] === 'stegra' || E[0] === 'snurra') g.h.trick(E[0]); } }
+    if (d.ct !== g.ct) { g.ct = d.ct; const t = d.q >= 0 ? QUICK[d.q] : chatOn ? d.c : ''; if (t && !muted) { g.bub.show(t, false); social.line(d.n || 'Ryttare', t); } }
+    if (g.emote) { g.emote.t += dt / 2.2; if (g.emote.t >= 1) g.emote = null; }
+    g.bub.update(dt);
     if (g.wave >= 0) { g.wave += dt / 1.6; if (g.wave > 1) g.wave = -1; }
     const k = Math.min(1, dt * 6);
     g.x = lerp(g.x, d.x, k); g.z = lerp(g.z, d.z, k); g.yaw += angDiff(g.yaw, d.yaw) * k;
     g.fx = lerp(g.fx, d.fx, k); g.fz = lerp(g.fz, d.fz, k); g.fyaw += angDiff(g.fyaw, d.fyaw) * k;
     const y = heightAt(g.x, g.z);
-    g.h.root.position.set(g.x, y, g.z); g.h.root.rotation.y = g.yaw;
+    g.h.root.position.set(g.x, y, g.z); g.h.root.rotation.y = g.yaw + g.h.spin();
     g.h.update(dt, { speed: d.sp, steer: 0, jump: -1, mode: 'idle', react: null, slope: 0 });
     if (d.m) { if (g.holder.parent !== g.h.seat) { g.h.seat.add(g.holder); g.holder.position.set(0, 0, 0); g.holder.rotation.y = 0; } }
     else { if (g.holder.parent !== scene) scene.add(g.holder); g.holder.position.set(g.fx, heightAt(g.fx, g.fz) + HIP, g.fz); g.holder.rotation.y = g.fyaw; }
-    g.r.update(dt, { mounted: !!d.m, speed: d.m ? d.sp : 0.8, gait: g.h.state.gTo, stride: g.h.state.ph, action: null, wave: g.wave, jump: -1 });
+    g.r.update(dt, { mounted: !!d.m, speed: d.m ? d.sp : 0.8, gait: g.h.state.gTo, stride: g.h.state.ph, action: null, wave: g.wave, jump: -1, emote: g.emote });
+    g.bub.sprite.position.set(d.m ? g.x : g.fx, (d.m ? y : heightAt(g.fx, g.fz)) + (d.m ? 3.9 : 3.0), d.m ? g.z : g.fz);
     g.tag.position.set(d.m ? g.x : g.fx, (d.m ? y : heightAt(g.fx, g.fz)) + (d.m ? 3.1 : 2.2), d.m ? g.z : g.fz);
   }
 }
@@ -516,7 +603,7 @@ function sendPresence() {
   if (!net) return;
   const S = game.S, r = v => Math.round(v * 100) / 100;
   if (S.wave >= 0 && S.wave < 0.1) waveStamp = Math.floor(S.time * 10);
-  net.send({ x: r(S.x), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, n: save.username, l: save.look });
+  net.send({ x: r(S.x), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, n: save.username, l: save.look, e: Math.max(0, EMOTES.findIndex(e => myEmote && e[0] === myEmote.kind)), et: emoteStamp, q: chatQ, c: chatText, ct: chatStamp });
 }
 
 // ---------- Bildruta för bildruta ----------
@@ -536,11 +623,13 @@ function tick(dt) {
     else scene.add(riderHolder);
     horse.setLook(save.look, true, ride);
   }
-  horse.root.position.set(S.x, S.y, S.z); horse.root.rotation.y = S.yaw;
+  horse.root.position.set(S.x, S.y, S.z); horse.root.rotation.y = S.yaw + horse.spin();
   horse.update(dt, { speed: S.speed, steer: S.steer, jump: S.jump ? S.jump.t : -1, mode: 'idle', react: S.react, slope: S.slope });
   if (!ride) { riderHolder.position.set(S.fx, S.fy + HIP, S.fz); riderHolder.rotation.y = S.fyaw; }
   if (!ride && S.fj >= 0) rider.root.rotation.x = -Math.sin(Math.PI * S.fj) * 0.25; else rider.root.rotation.x = 0;
-  rider.update(dt, { mounted: ride, speed: S.fspeed, gait: horse.state.gTo, stride: horse.state.ph, action: S.react, wave: S.wave, jump: S.jump ? S.jump.t : -1 });
+  rider.update(dt, { mounted: ride, speed: S.fspeed, gait: horse.state.gTo, stride: horse.state.ph, action: S.react, wave: S.wave, jump: S.jump ? S.jump.t : -1, emote: myEmote });
+  if (myEmote) { myEmote.t += dt / 2.2; if (myEmote.t >= 1) myEmote = null; }
+  myBubble.update(dt); social.update(dt); myBubble.sprite.position.set(ride ? S.x : S.fx, (ride ? S.y + 3.9 : S.fy + 3.0), ride ? S.z : S.fz);
   if (playing) horse.setDirt((100 - save.stats.clean) / 100);
   if (blob) { blob.position.set(S.x, heightAt(S.x, S.z) + 0.04, S.z); blob.rotation.z = S.yaw; blob.visible = !S.jump; }
   // Kamera
@@ -674,5 +763,5 @@ async function boot(hotData) {
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot((hot && hot.data) || {});
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
-window.__pw = { get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
+window.__pw = { ghosts, horse, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
   stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { renderer.render(scene, camera); }, setTod(v) { tod = v; } };

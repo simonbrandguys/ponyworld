@@ -232,6 +232,19 @@ export function buildRider() {
         items.br.visible = !!a && a.kind === 'brush' && a.t > 0.08 && a.t < 0.95;
       }
       if (waveArm > 0.01) { const a = arms[0]; a.ua.rotation.x = lerp(a.ua.rotation.x, -2.7, waveArm); a.ua.rotation.z = -0.3 * waveArm; a.la.rotation.x = -0.4 + Math.sin(T * 11) * 0.5 * waveArm; }
+      // Emotes: rörelser man kan visa för andra.
+      const em = st.emote;
+      if (em && em.t < 1) {
+        const e = Math.min(1, Math.sin(Math.PI * clamp(em.t, 0, 1)) * 2.5), kd = em.kind, L = arms[0], Rr = arms[1];
+        const arm = (a, ux, lx, uz) => { a.ua.rotation.x = lerp(a.ua.rotation.x, ux, e); a.la.rotation.x = lerp(a.la.rotation.x, lx, e); a.ua.rotation.z = lerp(a.ua.rotation.z, uz, e); };
+        if (kd === 'jubel') for (const a of arms) arm(a, -2.75 + Math.sin(T * 11) * 0.18, -0.25, -a.s * 0.3);
+        else if (kd === 'dans') { for (const a of arms) arm(a, -1.5 + a.s * Math.sin(T * 8) * 0.9, -0.9, -a.s * 0.2); torso.rotation.z = Math.sin(T * 8) * 0.13 * e; root.position.y += Math.abs(Math.sin(T * 8)) * 0.04 * e; }
+        else if (kd === 'klapp') for (const a of arms) arm(a, -1.05, -1.25, a.s * (0.28 + 0.2 * Math.sin(T * 17)));
+        else if (kd === 'tumme') arm(Rr, -1.55, -0.5, 0.15);
+        else if (kd === 'hjarta') for (const a of arms) arm(a, -2.6, -1.1, a.s * 0.45);
+        else if (kd === 'stegra') for (const a of arms) arm(a, -0.9, -1.2, -a.s * 0.1);
+        if (kd !== 'dans') torso.rotation.z = lerp(torso.rotation.z, 0, 0.3);
+      } else torso.rotation.z = lerp(torso.rotation.z, 0, 0.2);
       if (rig) pose();
     } };
 }
