@@ -31,7 +31,7 @@ setLang(pref('ponyworld.lang', /^sv/i.test(navigator.language || 'sv') ? 'sv' : 
 
 // ---------- Grafiknivå ----------
 const QUAL = {
-  low: { pr: 1, shadow: 0, grass: [9000, 9000], treeDist: 330, tall: 2200, tufts: 1400, fog: 760, tex: 2048, aa: false },
+  low: { pr: 1.5, shadow: 1024, lite: true, grass: [9000, 9000], treeDist: 330, tall: 2200, tufts: 1400, fog: 760, tex: 2048, aa: false },
   med: { pr: 1.5, shadow: 2048, grass: [22000, 26000], treeDist: 520, tall: 4500, tufts: 2600, fog: 1250, tex: 2048, aa: true },
   high: { pr: 2, shadow: 4096, grass: [42000, 52000], treeDist: 950, tall: 8000, tufts: 4200, fog: 1600, tex: 4096, aa: true },
 };
@@ -48,7 +48,7 @@ try { renderer = new THREE.WebGLRenderer({ canvas, antialias: q.aa, powerPrefere
 catch (e) { $('#acctLoading').textContent = 'Den här enheten kan inte visa 3D-grafik i webbläsaren.'; throw e; }
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
-renderer.shadowMap.enabled = !!q.shadow; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = !!q.shadow; renderer.shadowMap.type = q.lite ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 let pixelRatio = Math.min(devicePixelRatio || 1, q.pr);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.3, 2800);
 // Ritytan följer alltid den yta sidan faktiskt har, även när mobilen vrids.
@@ -1038,7 +1038,7 @@ function tick(dt) {
     saveT += dt;
     if (saveSoonT > 0) { saveSoonT -= dt; if (saveSoonT <= 0) saveNow(); }
     if (saveT > 20) saveNow();
-    if (!fpsDone && T > 3) { fpsAcc += dt; fpsN++; if (fpsN > 240) { fpsDone = true; if (fpsN / fpsAcc < 27 && (pixelRatio > 1 || q.shadow)) { pixelRatio = Math.min(pixelRatio, 1); resize(); world.sun.castShadow = false; } else if (fpsN / fpsAcc < 22) { pixelRatio = 0.75; resize(); } } }
+    if (!fpsDone && T > 3) { fpsAcc += dt; fpsN++; if (fpsN > 240) { fpsDone = true; if (fpsN / fpsAcc < 27 && (pixelRatio > 1 || q.shadow)) { HORSE_OPT.blob = true; pixelRatio = Math.min(pixelRatio, 1); resize(); world.sun.castShadow = false; } else if (fpsN / fpsAcc < 22) { pixelRatio = 0.75; resize(); } } }
   }
 }
 function saveNow() { if (!game) return; saveT = 0; saveSoonT = -1; game.syncSave(); saveGame(save); }

@@ -603,7 +603,7 @@ function buildTrees(scene, max) {
       else col.set(t.pine ? '#4a3524' : '#cfc8b8');
       im.setColorAt(i, col);
     });
-    im.castShadow = true; im.receiveShadow = false;
+    im.castShadow = !LITE; im.receiveShadow = false;
     scene.add(im); return im;
   };
   const pm = new THREE.MeshLambertMaterial({ flatShading: true }); pm.userData.kind = 'pine';
@@ -640,7 +640,7 @@ async function loadModels(scene, base, chunks, q) {
     const cells = new Map();
     for (const t of items) { const key = Math.floor(t.x / 200) + ',' + Math.floor(t.z / 200); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); }
     for (const arr of cells.values()) {
-      const ms = prims.map(p => { const m = new THREE.InstancedMesh(p.geo, p.mat, arr.length); m.castShadow = shadow; if (p.depth) m.customDepthMaterial = p.depth; return m; });
+      const ms = prims.map(p => { const m = new THREE.InstancedMesh(p.geo, p.mat, arr.length); m.castShadow = shadow && !LITE; if (p.depth) m.customDepthMaterial = p.depth; return m; });
       let cx = 0, cz = 0;
       arr.forEach((t, i) => {
         o.position.set(t.x, t.h + lift * t.s, t.z); o.rotation.y = t.rot; o.scale.setScalar(t.s); o.updateMatrix();
@@ -689,7 +689,7 @@ function buildFences(scene) {
   posts.forEach((q, i) => { o.position.set(q.p.x, q.p.y + q.h / 2, q.p.z); o.rotation.set((FR() - 0.5) * 0.07, FR() * 0.3, (FR() - 0.5) * 0.07); o.scale.set(1, q.h + 0.1 + FR() * 0.06, 1); o.updateMatrix(); pim.setMatrixAt(i, o.matrix); pim.setColorAt(i, tone()); });
   const rim = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.11, 1), mat, rails.length);
   rails.forEach(([a, b], i) => { o.position.copy(a).add(b).multiplyScalar(0.5); o.scale.set(1, 1, a.distanceTo(b)); o.lookAt(b); o.updateMatrix(); rim.setMatrixAt(i, o.matrix); rim.setColorAt(i, tone()); });
-  pim.castShadow = rim.castShadow = true;
+  pim.castShadow = rim.castShadow = !LITE;
   scene.add(pim, rim);
 }
 function numberSprite(n) {
@@ -1091,7 +1091,10 @@ function buildTall(scene, count) {
   } };
 }
 
+// På svagare enheter kastar bara hästar, ryttare och enstaka föremål nära ryttaren skugga. Träd och staket gör det inte.
+let LITE = false;
 export function buildWorld(scene, q) {
+  LITE = !!q.lite;
   const terrain = buildTerrain(q);
   scene.add(terrain);
   // Sjön: ett rutnät som vet hur djupt det är i varje punkt, så att kanten mot stranden blir mjuk.
@@ -1107,7 +1110,7 @@ export function buildWorld(scene, q) {
   if (q.shadow) {
     sun.castShadow = true; sun.shadow.mapSize.set(q.shadow, q.shadow);
     // Skuggkartan täcker ett mindre område tätt kring ryttaren, så att ben, svans och ryttare får egna, skarpa skuggor.
-    const c = sun.shadow.camera, e = q.shadow >= 4096 ? 36 : 30; c.left = c.bottom = -e; c.right = c.top = e; c.near = 1; c.far = 300; sun.shadow.radius = q.shadow >= 4096 ? 1.6 : 1.3;
+    const c = sun.shadow.camera, e = q.lite ? 9 : q.shadow >= 4096 ? 36 : 30; c.left = c.bottom = -e; c.right = c.top = e; c.near = 1; c.far = 300; sun.shadow.radius = q.shadow >= 4096 ? 1.6 : 1.3; if (q.lite) { c.near = 60; c.far = 190; }
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.025;
   }
   scene.fog = new THREE.Fog('#cfe3f5', 260, q.fog);
@@ -1128,7 +1131,7 @@ export function buildWorld(scene, q) {
       }
       const k = 0.5 - 0.5 * Math.cos(tod * Math.PI * 2), elev = lerp(0.16, 0.84, k), az = 1.6 + tod * 1.25, warm = smooth(0.55, 0.18, elev);
       dir.set(Math.cos(elev) * Math.cos(az), Math.sin(elev), Math.cos(elev) * Math.sin(az));
-      { const ts = q.shadow ? ((q.shadow >= 4096 ? 36 : 30) * 2) / q.shadow * 4 : 1; _sf.set(Math.round(focus.x / ts) * ts, focus.y, Math.round(focus.z / ts) * ts); }   // skuggkartan flyttas i små steg, så att kanterna inte flimrar
+      { const ts = q.shadow ? ((q.lite ? 9 : q.shadow >= 4096 ? 36 : 30) * 2) / q.shadow * 4 : 1; _sf.set(Math.round(focus.x / ts) * ts, focus.y, Math.round(focus.z / ts) * ts); }   // skuggkartan flyttas i små steg, så att kanterna inte flimrar
       sun.position.copy(_sf).addScaledVector(dir, 120); sun.target.position.copy(_sf);
       // Varm sol och blåare skuggor: himlens ljus är svalare och svagare, så att skuggorna får färg och djup.
       C('#fff0d2', '#ffc27c', warm, sun.color); sun.intensity = lerp(4.1, 3.4, warm);
