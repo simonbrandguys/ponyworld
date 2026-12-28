@@ -74,7 +74,10 @@ input,select{font:inherit;color:inherit}
 #hud{position:fixed;inset:0;pointer-events:none}
 #hud>*{pointer-events:auto}
 .pill{background:var(--panel);border-radius:var(--r);box-shadow:0 4px 14px rgba(30,20,10,.18);backdrop-filter:blur(6px)}
-#stats{position:absolute;left:max(10px,env(safe-area-inset-left));top:10px;padding:10px 12px;width:178px}
+#statsBtn{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));width:52px;height:52px;padding:0;display:grid;place-items:center;color:var(--ink,#3a2a1c);pointer-events:auto;cursor:pointer}
+#statsBtn[aria-expanded="true"]{outline:3px solid var(--green)}
+#statsDot{position:absolute;right:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#d8452f;border:2px solid #fff;display:none}#statsDot.on{display:block}
+#stats{position:absolute;left:calc(max(12px,env(safe-area-inset-left)) + 62px);top:max(12px,env(safe-area-inset-top));padding:10px 12px;width:190px}#stats.hide{display:none}
 #horseName{font-size:17px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #bond,#pts{font-size:12px;color:var(--soft)}#pts{margin-bottom:6px}
 #pop{position:absolute;left:50%;top:30%;transform:translate(-50%,0) scale(.6);font-size:34px;font-weight:900;color:#fff;text-shadow:0 2px 0 #3a2a1c,0 0 14px rgba(224,169,43,.9);opacity:0;pointer-events:none;white-space:nowrap}
@@ -128,11 +131,12 @@ body.touch #charge{left:auto;margin:0;width:164px;height:164px;right:max(48px,ca
 #keys b{color:var(--ink)}
 body.touch #joy{display:block} body.touch #gbtn.ride{display:flex} body.touch #keys{display:none} body.touch .act kbd{display:none}
 body.touch #gait{bottom:auto;top:158px;left:max(10px,env(safe-area-inset-left));transform:none} body.touch #gait span{padding:4px 7px;font-size:11px}
-body.touch #stats{width:150px;padding:8px 10px} body.touch .count{padding:0 8px;font-size:14px;gap:4px} body.touch #top{gap:4px} body.touch .ib{width:42px} body.touch #toast{top:112px;font-size:14px} body.touch #hint{bottom:auto;top:160px;font-size:13px}
-@media (max-height:480px){body.touch #stats .bar{display:none} body.touch #gait{top:84px} body.touch #toast{top:62px;max-width:calc(100% - 440px);font-size:13px;padding:8px 12px} body.touch #hint{top:auto;bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100% - 400px)} body.touch #pop{top:36%;font-size:26px}}
+body.touch #stats{width:170px;padding:8px 10px} body.touch #statsBtn{width:46px;height:46px} body.touch .count{padding:0 8px;font-size:14px;gap:4px} body.touch #top{gap:4px} body.touch .ib{width:42px} body.touch #toast{top:112px;font-size:14px} body.touch #hint{bottom:auto;top:160px;font-size:13px}
+@media (max-height:480px){body.touch #gait{top:84px} body.touch #toast{top:62px;max-width:calc(100% - 440px);font-size:13px;padding:8px 12px} body.touch #hint{top:auto;bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100% - 400px)} body.touch #pop{top:36%;font-size:26px}}
 </style>
 <div id="hud" class="hide">
-  <div id="stats" class="pill">
+  <button id="statsBtn" class="pill" aria-label="Hästens mående" aria-expanded="false"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M20.2 3.2l1.5 3.9c3.3 1.7 5.3 4.9 5.6 8.9l.5 9.6c.1 1.5-1 2.6-2.5 2.6h-9.6c-.9 0-1.5-.7-1.3-1.6l.9-4.3-4.4 3.6c-.9.8-2.2.8-3.1.1l-2.3-1.9c-.9-.8-1-2-.3-2.9l6.600-8.300c.5-2.500 1.900-4.600 4-6l.5-3.900c.1-.7 1-.9 1.400-.3l1.200 1.800.3-.9c.2-.6.8-.700 1.000-.400z"/><circle cx="16.300" cy="11.800" r="1.200" fill="#fff"/></svg><span id="statsDot"></span></button>
+  <div id="stats" class="pill hide">
     <div id="horseName"></div><div id="bond"></div><div id="pts"></div>
     <div class="bar">Energi<i><b id="bEnergy"></b></i></div>
     <div class="bar">Humör<i><b id="bMood"></b></i></div>
@@ -193,17 +197,17 @@ body.touch #stats{width:150px;padding:8px 10px} body.touch .count{padding:0 8px;
 #area.on{opacity:1}#area b{display:block;font-size:clamp(30px,5vw,54px);font-weight:900;letter-spacing:.06em}#area span{display:block;font-size:15px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#ffe9a8;min-height:20px}
 @media (max-height:480px){#area{top:16%}#area b{font-size:28px}}
 body.touch #gbtn.ride,body.touch #gait{display:none!important}
-#btnChat{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 150px);width:48px;height:48px;font-size:22px;padding:0;pointer-events:auto}
-#social{position:absolute;left:max(68px,calc(env(safe-area-inset-left) + 68px));top:calc(max(12px,env(safe-area-inset-top)) + 150px);width:min(340px,calc(100vw - 90px));background:var(--panel);border-radius:18px;padding:10px;box-shadow:0 6px 24px rgba(0,0,0,.22);pointer-events:auto;z-index:6}
+#btnChat{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 62px);width:48px;height:48px;font-size:22px;padding:0;pointer-events:auto}
+#social{position:absolute;left:max(68px,calc(env(safe-area-inset-left) + 68px));top:calc(max(12px,env(safe-area-inset-top)) + 62px);width:min(340px,calc(100vw - 90px));background:var(--panel);border-radius:18px;padding:10px;box-shadow:0 6px 24px rgba(0,0,0,.22);pointer-events:auto;z-index:6}
 #social .srow{display:flex;gap:6px;margin-bottom:8px}#social .srow.wrap{flex-wrap:wrap}#social form.srow{margin-bottom:0}
 #social .em{flex:1 1 0;height:42px;border-radius:12px;background:rgba(127,110,90,.12);font-size:21px;padding:0}
 #social .qk{height:36px;padding:0 11px;border-radius:11px;background:rgba(127,110,90,.12);font-size:13px;font-weight:800;color:var(--ink)}
 #social input{flex:1 1 auto;min-width:0;height:44px;border-radius:12px;border:2px solid var(--line);background:transparent;color:var(--ink);padding:0 12px;font:inherit;font-size:15px;user-select:text;-webkit-user-select:text}
-#chatlog{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 206px);max-width:min(320px,60vw);display:flex;flex-direction:column;gap:4px;pointer-events:none}
+#chatlog{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 120px);max-width:min(320px,60vw);display:flex;flex-direction:column;gap:4px;pointer-events:none}
 #chatlog .cl{background:var(--panel);border-radius:11px;padding:5px 10px;font-size:13px;font-weight:700;width:fit-content;max-width:100%}
 #pcard{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);background:var(--panel);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:210px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.3);pointer-events:auto;z-index:7}
 .sm.mini{height:34px;padding:0 10px;font-size:12px;margin-left:4px}.prow .dot{display:inline-block;width:10px;height:10px;border-radius:50%}
-@media (max-height:520px){#btnChat{top:calc(max(8px,env(safe-area-inset-top)) + 112px);width:42px;height:42px}#social{top:60px}#chatlog{display:none}}
+@media (max-height:520px){#btnChat{top:calc(max(8px,env(safe-area-inset-top)) + 58px);width:42px;height:42px}#social{top:60px}#chatlog{display:none}}
 #keys{display:none!important}
 .row kbd{background:rgba(127,110,90,.16);border-radius:7px;padding:2px 8px;font:inherit;font-size:12px;font-weight:900}
 .row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}

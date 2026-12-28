@@ -491,6 +491,10 @@ function nextCam() {
   cam.pos.set(0, 0, 0); toast(CAMS[cam.mode]);
 }
 $('#btnCam').addEventListener('click', nextCam);
+// Hästikonen uppe till vänster: tryck för att se hur hästen mår. En röd prick visar att något behöver ses till.
+{ const sb = $('#statsBtn'), box = $('#stats'), set = on => { box.classList.toggle('hide', !on); sb.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+  sb.addEventListener('click', e => { e.stopPropagation(); set(box.classList.contains('hide')); });
+  canvas.addEventListener('pointerdown', () => set(false)); }
 
 // ---------- Skärmens paneler ----------
 let hudT = 0, actSig = '', tutT = 0;
@@ -523,6 +527,7 @@ function updateHud(dt) {
   if (hudT > 0) return;
   hudT = 0.12;
   const S = game.S, st = save.stats, lvl = bondLevel(save.bondXp);
+  $('#statsDot').classList.toggle('on', Math.min(st.energy, st.mood, st.clean) < 30);
   $('#bEnergy').style.width = st.energy + '%'; $('#bMood').style.width = st.mood + '%'; $('#bClean').style.width = st.clean + '%';
   $('#nShoes').textContent = save.shoes; $('#nCarrots').textContent = save.carrots;
   $('#bond').textContent = tr(`Band nivå ${lvl} · ${Math.floor(save.bondXp)}/${bondNext(lvl)}`);
