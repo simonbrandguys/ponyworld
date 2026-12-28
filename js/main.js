@@ -31,9 +31,9 @@ setLang(pref('ponyworld.lang', /^sv/i.test(navigator.language || 'sv') ? 'sv' : 
 
 // ---------- Grafiknivå ----------
 const QUAL = {
-  low: { pr: 1, shadow: 0, treeDist: 330, tall: 2200, tufts: 1400, fog: 760, tex: 2048, aa: false },
-  med: { pr: 1.5, shadow: 2048, treeDist: 520, tall: 4500, tufts: 2600, fog: 1250, tex: 2048, aa: true },
-  high: { pr: 2, shadow: 4096, treeDist: 950, tall: 8000, tufts: 4200, fog: 1600, tex: 4096, aa: true },
+  low: { pr: 1, shadow: 0, grass: [9000, 9000], treeDist: 330, tall: 2200, tufts: 1400, fog: 760, tex: 2048, aa: false },
+  med: { pr: 1.5, shadow: 2048, grass: [22000, 26000], treeDist: 520, tall: 4500, tufts: 2600, fog: 1250, tex: 2048, aa: true },
+  high: { pr: 2, shadow: 4096, grass: [42000, 52000], treeDist: 950, tall: 8000, tufts: 4200, fog: 1600, tex: 4096, aa: true },
 };
 let qPref = pref('ponyworld.quality', 'auto');
 const qName = QUAL[qPref] ? qPref : !touch ? 'high' : (navigator.deviceMemory || 4) <= 4 || (navigator.hardwareConcurrency || 4) <= 4 ? 'low' : 'med';
@@ -68,7 +68,7 @@ resize();
 // Efterbehandlingen kostar en del, så den körs på datorer och på mobiler som klarar högsta grafiknivån.
 if (!touch || qName === 'high') { post = buildPost(renderer, scene, camera); if (post) post.setSize(vw, vh, pixelRatio); }
 const draw = () => (post ? post.render() : renderer.render(scene, camera));
-const weather = buildWeather(scene, touch ? 700 : 1600);
+const weather = buildWeather(scene, touch ? 500 : 1100);
 const world = buildWorld(scene, q), interiors = buildInteriors(scene), birds = buildBirds(scene, touch ? 6 : 10), animals = buildAnimals(scene);
 const horse = buildHorse(), rider = buildRider(), riderHolder = new THREE.Group();
 riderHolder.add(rider.root); scene.add(horse.root); horse.seat.add(riderHolder);
@@ -1002,7 +1002,7 @@ function tick(dt) {
   // Kameran nickar lite i hoppet: uppåt i avstampet och nedåt i landningen.
   if (playing && S.jump && !care) { camera.rotateX(0.06 * Math.cos(Math.PI * S.jump.t) * Math.sin(Math.PI * Math.min(1, S.jump.t * 1.2))); camera.position.y += Math.sin(Math.PI * S.jump.t) * 0.12; }
   const wx = weather.state(), indoors = !!(game && game.S.inside);
-  world.update(dt, tod, focus, camera.position, wx); weather.update(dt, camera.position, indoors ? 0 : wx.rain);
+  world.update(dt, tod, focus, camera.position, wx); weather.update(dt, camera.position, Math.min(1, world.sun.intensity / 3), wx.haze, indoors, renderer.getPixelRatio() * vh / 620, world.sun.color);
   interiors.update(dt, playing ? S.inside || (Math.hypot(px + 6, pz + 25) < 60 ? ROOMS[0] : null) : null);
   {
     const ch = playing ? S.charge : -1, ring = $('#charge');
@@ -1018,7 +1018,7 @@ function tick(dt) {
   if (playing) {
     if (!photo) updateHud(dt); { const px = ride ? S.x : S.fx, pz = ride ? S.z : S.fz, rv = S.inside ? null : riverAt(px, pz), dusk = smooth(0.8, 0.93, tod), fo = forestAt(px, pz);
       const wat = S.inside ? 0 : Math.max(1 - smooth(Z.lake.r - 5, Z.lake.r + 45, Math.hypot(px - Z.lake.x, pz - Z.lake.z)), rv ? 1 - smooth(4, 40, rv.d) : 0);
-      ambience(dt, ride ? S.speed : 0, { water: wat, dusk, forest: fo > 0.58, rain: S.inside ? wx.rain * 0.4 : wx.rain });
+      ambience(dt, ride ? S.speed : 0, { water: wat, dusk, forest: fo > 0.58 });
       updateHome(dt, px, pz, T);
       if (!S.inside) { alive.update(dt, camera.position, { forest: fo, dusk, water: wat, meadow: Math.hypot(px - Z.meadow.x, pz - Z.meadow.z) < Z.meadow.r + 20 }, T); if (!photo) updateArea(dt, px, pz); updateMoon(dt, px, pz); fogT -= dt; if (fogT <= 0) { fogT = 0.6; reveal(px, pz); updateBoards(); } } }
     updateGhosts(dt); sendPresence();

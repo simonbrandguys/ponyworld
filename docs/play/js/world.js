@@ -1,5 +1,6 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
+import { buildGrass } from './grass.js';
 import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js';
 
 export const SIZE = 2000, LIMIT = 765, EDGE = 715, MAPW = 1640, WATER_Y = 0;
@@ -490,6 +491,7 @@ function paintGround(W) {
     c.strokeStyle = col; c.lineWidth = S(wd);
     for (const p of PATHS) { c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(X(q[0]), X(q[1])) : c.moveTo(X(q[0]), X(q[1])))); c.stroke(); }
   }
+  { const H = Z.home; c.fillStyle = '#b3a383'; c.beginPath(); c.arc(X(H.x), X(H.z + 4), S(13.5), 0, 7); c.fill(); c.fillRect(X(H.x - 17.5), X(H.z - 31), S(35), S(14)); c.fillRect(X(H.x - 3.5), X(H.z + 12), S(7), S(24)); }
   let g = c.createRadialGradient(X(0), X(0), S(8), X(0), X(0), S(26));
   g.addColorStop(0, '#927651'); g.addColorStop(1, 'rgba(146,118,81,0)');
   c.fillStyle = g; c.beginPath(); c.arc(X(0), X(0), S(26), 0, 7); c.fill();
@@ -548,13 +550,13 @@ function buildTerrain(q) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(idx); geo.computeVertexNormals();
-  const map = paintGround(q.tex || 2048), det = detailTexture();
+  const map = paintGround(q.tex || 2048), det = detailTexture(); GROUND.map = map; GROUND.det = det; GROUND.n = n; GROUND.h = new Float32Array(n * n); for (let k = 0; k < n * n; k++) GROUND.h[k] = pos[k * 3 + 1];
   const mat = new THREE.MeshLambertMaterial(map ? { map } : { color: '#6f9a46' });
   if (map && det) {
     mat.onBeforeCompile = s => {
-      s.uniforms.uDet = { value: det }; s.uniforms.uCl = WIND; s.uniforms.uWet = WET;
+      s.uniforms.uDet = { value: det }; s.uniforms.uCl = WIND;
       s.fragmentShader = s.fragmentShader
-        .replace('void main() {', 'uniform sampler2D uDet; uniform float uCl, uWet; vec3 gBump;\nvoid main() {')
+        .replace('void main() {', 'uniform sampler2D uDet; uniform float uCl; vec3 gBump;\nvoid main() {')
         .replace('#include <map_fragment>', `#include <map_fragment>
  // Vad är det för mark här? Grönt är gräs, resten är jord, grus och sand. Varje sort får sitt eget mönster och sin egen relief.
  float grassy = smoothstep(0.015, 0.09, diffuseColor.g - max(diffuseColor.r, diffuseColor.b) * 0.96);
@@ -568,8 +570,7 @@ function buildTerrain(q) {
  gBump = vec3(-hx, 0.0, hz) * mix(2.2, 3.4, grassy) * nearK;
  diffuseColor.rgb *= mix(0.72 + 0.62 * hS, 0.6 + 0.9 * hG, grassy) * (0.86 + 0.28 * big);
  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.04, 0.72), grassy * smoothstep(0.55, 0.8, texture2D( uDet, vMapUv * 91.0 ).b) * 0.5);   // gulnade fläckar i gräset
- diffuseColor.rgb *= 1.0 - 0.28 * uWet * (1.0 - 0.5 * grassy);   // regn gör jord och grus mörkare
- float cs = smoothstep(0.42, 0.62, texture2D( uDet, vMapUv * 0.31 + uCl * vec2(0.0011, 0.0004) ).b * 0.6 + texture2D( uDet, vMapUv * 0.12 - uCl * vec2(0.0003, 0.0007) ).b * 0.4); diffuseColor.rgb *= 1.0 - 0.24 * cs * (1.0 - 0.7 * uWet);   // molnskuggor som driver över marken`)
+ float cs = smoothstep(0.42, 0.62, texture2D( uDet, vMapUv * 0.31 + uCl * vec2(0.0011, 0.0004) ).b * 0.6 + texture2D( uDet, vMapUv * 0.12 - uCl * vec2(0.0003, 0.0007) ).b * 0.4); diffuseColor.rgb *= 1.0 - 0.24 * cs;   // molnskuggor som driver över marken`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(gBump, 0.0)).xyz);');
     };
   }
@@ -879,7 +880,7 @@ export function weatherWood(mat, base = 0, plank = 0.21) {
   };
   return mat;
 }
-export const WET = { value: 0 };   // hur blött det är, 0 till 1
+const GROUND = { map: null, det: null, h: null, n: 0 };   // det gräset behöver veta om marken
 const WIND = { value: 0 };   // tiden som driver vinden i löven
 // Vatten som speglar himlen: färgen blandas mellan djupet och himlen beroende på vinkeln man ser det ur,
 // små vågor rör ytan, solen glittrar och kanten mot stranden tonas ut.
@@ -1008,7 +1009,7 @@ void main(){
   scene.add(sky);
   return { sky, mat };
 }
-function buildTufts(scene, count) {
+function buildTufts(scene, count, dense) {
   if (!count) return null;
   const v = [], R = rng(3);
   for (let b = 0; b < 7; b++) {
@@ -1033,8 +1034,8 @@ function buildTufts(scene, count) {
     lx = px; lz = pz;
     for (let i = 0; i < count; i++) {
       const b = base[i], x = px + ((((b[0] - px) % 80) + 120) % 80) - 40, z = pz + ((((b[1] - pz) % 80) + 120) % 80) - 40, h = heightAt(x, z);
-      const fade = smooth(40, 30, Math.hypot(x - px, z - pz)), ok = surfaceAt(x, z, h) === 'grass' ? 1 : 0;
-      const fl = b[4] < 0.5 && Math.hypot(x - Z.meadow.x, z - Z.meadow.z) < Z.meadow.r;
+      const fade = smooth(40, 30, Math.hypot(x - px, z - pz));
+      const fl = b[4] < 0.5 && Math.hypot(x - Z.meadow.x, z - Z.meadow.z) < Z.meadow.r, ok = fl || !dense ? (surfaceAt(x, z, h) === 'grass' ? 1 : 0) : 0;   // med det täta gräset behövs bara blommorna
       o.position.set(x, h, z); o.rotation.y = b[2]; o.scale.setScalar(Math.max(0.0001, b[3] * fade * ok * (fl ? 1.25 : 1))); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
       im.setColorAt(i, fl ? FL[b[5]] : cols[i]);
     }
@@ -1091,7 +1092,7 @@ export function buildWorld(scene, q) {
   const treeBase = buildTrees(scene, q.trees), treeChunks = [];
   loadModels(scene, treeBase, treeChunks, q);
   buildFences(scene); buildStable(scene); buildReeds(scene); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
-  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 2048), tufts = buildTufts(scene, q.tufts), tall = buildTall(scene, q.tall);
+  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 2048), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { map: GROUND.map, det: GROUND.det, heights: GROUND.h, n: GROUND.n, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1] }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
   const hemi = new THREE.HemisphereLight('#a9c8ff', '#8f8a5a', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
   scene.add(hemi, sun, sun.target);
   if (q.shadow) {
@@ -1100,11 +1101,11 @@ export function buildWorld(scene, q) {
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
   }
   scene.fog = new THREE.Fog('#cfe3f5', 260, q.fog);
-  const C = (a, b, t, out) => out.set(a).lerp(_c.set(b), t), _c = new THREE.Color(), dir = new THREE.Vector3();
+  const C = (a, b, t, out) => out.set(a).lerp(_c.set(b), t), _c = new THREE.Color(), _c2 = new THREE.Color(), dir = new THREE.Vector3();
   return { terrain, water, markers, sun,
     knock(id) { if (fx[id]) fx[id].t = 0; },
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
-    update(dt, tod, focus, camPos, wx = { cover: 0.3, rain: 0 }) {
+    update(dt, tod, focus, camPos, wx = { cover: 0.3, haze: 0 }) {
       extras.blades.rotation.z += dt * 0.5;
       for (const c of treeChunks) { const v = Math.hypot(c.x - focus.x, c.z - focus.z) < c.far + 150; for (const m of c.ms) m.visible = v; }
       if (extras.fall) extras.fall.material.map.offset.y += dt * 0.9;
@@ -1139,16 +1140,18 @@ export function buildWorld(scene, q) {
       { const mist = smooth(0.15, 0.03, tod); scene.fog.near = lerp(170, 25, mist); scene.fog.far = lerp(q.fog, 230, mist); }
       C('#ffffff', '#ffd9b0', warm, u.uLit.value); C('#9fb2cc', '#b98f8c', warm, u.uDark.value);
       u.uTime.value += dt;
-      // Vädret: moln som tätnar, ljus som blir mjukare och gråare, och dis som kryper närmare när det regnar.
-      { const cv = wx.cover, over = smooth(0.55, 0.95, cv), wet = wx.rain;
-        u.uCover.value = lerp(0.62, 0.2, cv);
-        sun.intensity *= 1 - 0.86 * over; hemi.intensity *= 1 + 0.75 * over; sun.color.lerp(_c.set('#dfe6ee'), over * 0.7); hemi.color.lerp(_c.set('#c3cbd6'), over * 0.6);
-        u.uTop.value.lerp(_c.set('#7f8b9a').multiplyScalar(1 - 0.75 * night), over * 0.8); u.uHor.value.lerp(_c.set('#b9c1cb').multiplyScalar(1 - 0.75 * night), over * 0.8);
-        u.uLit.value.lerp(_c.set('#c9ced6').multiplyScalar(1 - 0.7 * night), over * 0.75); u.uDark.value.lerp(_c.set('#6f7884').multiplyScalar(1 - 0.7 * night), over * 0.6); u.uSunCol.value.multiplyScalar(1 - 0.85 * over);
-        scene.fog.color.lerp(u.uHor.value, over * 0.8); scene.fog.near = lerp(scene.fog.near, 20, wet * 0.8); scene.fog.far = lerp(scene.fog.far, 420, wet * 0.75);
-        WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSunCol.value.copy(u.uSunCol.value);
-        WET.value += (wet - WET.value) * Math.min(1, dt * 0.25); }
+      // Vädret: moln som kommer och går, och ibland ett mjukt dis som lägger sig över landskapet och ger djup.
+      { const cv = wx.cover, over = smooth(0.55, 0.95, cv), hz = wx.haze || 0;
+        u.uCover.value = lerp(0.62, 0.3, cv);
+        sun.intensity *= 1 - 0.5 * over - 0.18 * hz; hemi.intensity *= 1 + 0.4 * over + 0.2 * hz; sun.color.lerp(_c.set('#dfe6ee'), over * 0.5); hemi.color.lerp(_c.set('#c3cbd6'), over * 0.4);
+        u.uTop.value.lerp(_c.set('#8a96a6').multiplyScalar(1 - 0.75 * night), over * 0.55); u.uHor.value.lerp(_c.set('#c2cad3').multiplyScalar(1 - 0.75 * night), over * 0.55);
+        u.uLit.value.lerp(_c.set('#d3d8de').multiplyScalar(1 - 0.7 * night), over * 0.5); u.uDark.value.lerp(_c.set('#7b8490').multiplyScalar(1 - 0.7 * night), over * 0.45); u.uSunCol.value.multiplyScalar(1 - 0.6 * over);
+        // Diset: ljust och lite varmt i solen, tätare ju längre bort man tittar.
+        u.uHor.value.lerp(_c.copy(u.uSunCol.value).lerp(_c2.set('#e8eef2'), 0.75).multiplyScalar(1 - 0.8 * night), hz * 0.55); u.uTop.value.lerp(u.uHor.value, hz * 0.3);
+        scene.fog.color.lerp(u.uHor.value, Math.max(over * 0.8, hz)); scene.fog.near = lerp(scene.fog.near, 12, hz * 0.9); scene.fog.far = lerp(scene.fog.far, 520, hz * 0.85);
+        WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSunCol.value.copy(u.uSunCol.value); }
       skyO.sky.position.copy(camPos);
+      if (grass) grass.update(focus, focus, HOME.on.bana ? { x: HOME.x + 27, z: HOME.z + 3, hw: 11, hd: 19 } : null);
       if (tufts) tufts.update(focus.x, focus.z);
       if (tall) { tall.update(focus.x, focus.z); tall.uni.uT.value += dt; tall.uni.uP.value.copy(focus); }
     } };
