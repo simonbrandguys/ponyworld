@@ -103,6 +103,10 @@ const EN = [
   ['Du mötte Månhästen, och den lät dig komma nära. +10 hästskor', 'You met the Moon Horse, and it let you come close. +10 horseshoes'],
   ['Månhästen är skygg och försvann. Stärk bandet till din häst, så vågar den stanna nästa gång.', 'The Moon Horse is shy and vanished. Strengthen the bond with your horse, and it will dare to stay next time.'],
   ['För helskärm på iPhone: tryck på Dela och välj Lägg till på hemskärmen.', 'For full screen on iPhone: tap Share and choose Add to Home Screen.'],
+  ['Djupskogen', 'The deep forest'], ['Spegeltjärnen', 'The mirror tarn'], ['Näckrosdammen', 'The lily pond'], ['Jätteeken', 'The giant oak'], ['Rida till {}?', 'Ride to {1}?'], ['Ja, rid dit', 'Yes, ride there'], ['Nej', 'No'],
+  ['Tryck på en plats du har varit på, så rider hästen dit på vägarna.', 'Tap a place you have been to, and your horse rides there along the roads.'], ['Sitt upp på hästen först.', 'Mount your horse first.'],
+  ['{} rider till {}. Styr själv för att avbryta.', '{1} is riding to {2}. Steer yourself to stop.'], ['Du styr själv igen.', 'You are steering again.'], ['Framme vid {}.', 'Arrived at {1}.'],
+  ['Hästen hittar inte fram härifrån. Rid en bit själv och försök igen.', 'The horse cannot find the way from here. Ride a little yourself and try again.'],
   // Tillsammans
   ['Vinka', 'Wave'], ['Jubla', 'Cheer'], ['Dansa', 'Dance'], ['Tummen upp', 'Thumbs up'], ['Hjärta', 'Heart'], ['Stegra', 'Rear'], ['Snurra', 'Spin'], ['Hej!', 'Hi!'], ['Ska vi rida ihop?', 'Shall we ride together?'], ['Ska vi hoppa?', 'Shall we jump?'],
   ['Följ mig!', 'Follow me!'], ['Snyggt hopp!', 'Nice jump!'], ['Fin häst!', 'Lovely horse!'], ['Tack!', 'Thanks!'], ['Hej då!', 'Bye!'], ['Skicka', 'Send'], ['Skriv något snällt', 'Write something kind'], ['Meddelande', 'Message'], ['Ryttare', 'Rider'], ['Du', 'You'],

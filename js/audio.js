@@ -58,6 +58,7 @@ export function sfx(name) {
   else if (name === 'flutter') { for (let i = 0; i < 7; i++) setTimeout(() => burst(1800 + Math.random() * 900, 1.2, 0.05, 0.16, 'highpass'), i * 55); }
   else if (name === 'no') tone(220, 0, 0.2, 0.12, 'triangle', 0.7);
   else if (name === 'whinny') { for (let i = 0; i < 9; i++) tone((i < 3 ? 700 + i * 170 : 1250 - i * 95) * (0.97 + Math.random() * 0.06), i * 0.085, 0.13, 0.07, 'sawtooth', i % 2 ? 0.9 : 1.08); }
+  else if (name === 'boost') { burst(1800, 0.7, 0.45, 0.16, 'highpass'); tone(520, 0, 0.22, 0.05, 'sine', 1.9); }
   else if (name === 'whistle') { tone(1500, 0, 0.18, 0.12, 'sine', 1.5); tone(2200, 0.2, 0.25, 0.12, 'sine', 0.8); }
 }
 let birdT = 4, cricketT = 2;

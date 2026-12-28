@@ -12,7 +12,7 @@ import { initAccount, claimUsername, saveGame, accountMode, validName } from './
 import { initAudio, resumeAudio, setSound, hoof, sfx, ambience } from './audio.js';
 import { createNet } from './net.js';
 import { buildAlive } from './alive.js';
-import { forestAt, riverAt } from './world.js';
+import { forestAt, riverAt, JUMPS } from './world.js';
 import { tr, setLang, getLang, LANGS, trDom } from './i18n.js';
 import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js';
 
@@ -184,7 +184,7 @@ horse.onHoof = (i, g) => { if (!playing) return; const S = game.S, sf = S.surfac
     alive.puff(S.x + Math.sin(S.yaw) * o + Math.cos(S.yaw) * sd, S.y, S.z + Math.cos(S.yaw) * o - Math.sin(S.yaw) * sd, sf === 'water' ? 'water' : sf === 'sand' || sf === 'dirt' ? 'dust' : 'grass'); } };
 // Platsnamn som tonas fram när man rider in i ett nytt område.
 const AREAS = [['Stallet', 0, -10, 55], ['Hinderbanan', Z.arena.x, Z.arena.z, 50], ['Travbanan', Z.track.x, Z.track.z, 95], ['Hagen', Z.pasture.x, Z.pasture.z, 60], ['Sjön', Z.lake.x, Z.lake.z, Z.lake.r + 35],
-  ['Utsikten', Z.hill.x, Z.hill.z, 60], ['Fjället', Z.mount.x, Z.mount.z, 150], ['Kvarnen', Z.mill.x, Z.mill.z, 50], ['Blomsterängen', Z.meadow.x, Z.meadow.z, Z.meadow.r], ['Hästskoporten', 60, -430, 40], ['Fölhagen', -560, -60, 45], ['Äppellunden', -120, 470, 40]];
+  ['Utsikten', Z.hill.x, Z.hill.z, 60], ['Fjället', Z.mount.x, Z.mount.z, 150], ['Kvarnen', Z.mill.x, Z.mill.z, 50], ['Blomsterängen', Z.meadow.x, Z.meadow.z, Z.meadow.r], ['Hästskoporten', 60, -430, 40], ['Fölhagen', -560, -60, 45], ['Äppellunden', -120, 470, 40], ['Djupskogen', -250, -520, 125], ['Spegeltjärnen', 440, -335, 40]];
 let areaNow = '', areaT = 0;
 // Upptäcktskartan: världen är delad i rutor som tänds när man har varit i närheten.
 const FG = 28, fogCell = v => clamp(Math.floor((v / MAPW + 0.5) * FG), 0, FG - 1);
@@ -228,6 +228,35 @@ function updateMoon(dt, px, pz) {
   }
 }
 let greetT = 0, wasFar = true;
+// Rida till en plats via kartan: hästen följer vägarna dit av sig själv. Egen styrning avbryter.
+const TRAVEL = [['Stallet', 10, 14], ['Hinderbanan', Z.arena.x - Z.arena.hw - 7, Z.arena.z], ['Travbanan', -10, 190], ['Hagen', -94, -72], ['Sjön', -198, 122], ['Utsikten', 292, -252], ['Fjället', 430, 424], ['Kvarnen', Z.mill.x + 16, Z.mill.z - 12],
+  ['Blomsterängen', -372, -322], ['Hästskoporten', 60, -416], ['Fölhagen', -528, -60], ['Äppellunden', -120, 440], ['Djupskogen', -240, -545], ['Spegeltjärnen', 440, -305]];
+const NODES = [], ADJ = [];
+{ const link = (a, b) => { const d = Math.hypot(NODES[a].x - NODES[b].x, NODES[a].z - NODES[b].z); ADJ[a].push([b, d]); ADJ[b].push([a, d]); };
+  for (const path of PATHS) { let prev = -1; for (let i = 0; i < path.length; i++) { const steps = i ? Math.max(1, Math.round(Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]) / 22)) : 1;
+    for (let k = 1; k <= steps; k++) { const t = k / steps, x = i ? lerp(path[i - 1][0], path[i][0], t) : path[0][0], z = i ? lerp(path[i - 1][1], path[i][1], t) : path[0][1]; NODES.push({ x, z }); ADJ.push([]); const id = NODES.length - 1; if (prev >= 0) link(prev, id); prev = id; } } }
+  for (let a = 0; a < NODES.length; a++) for (let b = a + 1; b < NODES.length; b++) if (!ADJ[a].some(e => e[0] === b) && Math.hypot(NODES[a].x - NODES[b].x, NODES[a].z - NODES[b].z) < 3) link(a, b); }
+function routeTo(fx, fz, tx, tz) {
+  const near = (x, z) => { let b = 0, bd = 1e9; NODES.forEach((n, i) => { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; b = i; } }); return b; };
+  const a = near(fx, fz), b = near(tx, tz), dist = NODES.map(() => 1e9), prev = NODES.map(() => -1), done = new Set(); dist[a] = 0;
+  for (;;) { let u = -1; for (let i = 0; i < NODES.length; i++) if (!done.has(i) && dist[i] < 1e9 && (u < 0 || dist[i] < dist[u])) u = i; if (u < 0 || u === b) break; done.add(u); for (const [v, d] of ADJ[u]) if (dist[u] + d < dist[v]) { dist[v] = dist[u] + d; prev[v] = u; } }
+  const pts = []; for (let u = b; u >= 0; u = prev[u]) pts.unshift(NODES[u]); pts.push({ x: tx, z: tz }); return pts;
+}
+let auto = null, pendingTravel = null;
+function startTravel(t) { const S = game.S; if (S.mode !== 'ride') { toast('Sitt upp på hästen först.'); return; } follow = null; auto = { name: t[0], pts: routeTo(S.x, S.z, t[1], t[2]), i: 0, stuck: 0 }; closeMenu(); toast(`${save.horseName} rider till ${t[0]}. Styr själv för att avbryta.`); }
+function driveAuto() {
+  const S = game.S; if (!auto) return;
+  if (S.mode !== 'ride' || Math.abs(input.steer) > 0.3) { auto = null; toast('Du styr själv igen.'); return; }
+  let t = auto.pts[auto.i]; const last = () => auto.i >= auto.pts.length - 1;
+  while (!last() && Math.hypot(t.x - S.x, t.z - S.z) < 7) t = auto.pts[++auto.i];
+  const dx = t.x - S.x, dz = t.z - S.z, d = Math.hypot(dx, dz), ang = angDiff(S.yaw, Math.atan2(dx, dz));
+  if (last() && d < 5) { S.gait = 0; toast(`Framme vid ${auto.name}.`); sfx('good'); auto = null; return; }
+  input.steer = clamp(-ang * 1.7, -1, 1);
+  if (!S.jump) S.gait = Math.abs(ang) > 0.9 ? 1 : last() && d < 16 ? 1 : d > 18 && Math.abs(ang) < 0.5 ? 3 : 2;
+  // Hinder på vägen hoppar hästen själv.
+  if (!S.jump && S.speed > 4) for (const j of JUMPS) { const ax = j.x - S.x, az = j.z - S.z, f = ax * Math.sin(S.yaw) + az * Math.cos(S.yaw), sd = Math.abs(ax * Math.cos(S.yaw) - az * Math.sin(S.yaw)); if (f > 2.6 && f < 5.2 && sd < j.hw + 0.4) { game.jump(0.9); break; } }
+  auto.stuck = S.speed < 0.6 ? auto.stuck + 1 / 60 : 0; if (auto.stuck > 6) { auto = null; S.gait = 0; toast('Hästen hittar inte fram härifrån. Rid en bit själv och försök igen.'); }
+}
 function updateArea(dt, px, pz) {
   let name = ''; for (const [n, x, z, r] of AREAS) if (Math.hypot(px - x, pz - z) < r) { name = n; break; }
   if (!name) name = forestAt(px, pz) > 0.6 ? 'Skogen' : '';
@@ -247,8 +276,8 @@ function pop(pts, perfect, streak) {
   // Ett fint hopp ska kännas: hästen blir stolt, kameran ger en liten knuff och det gnistrar.
   horse.emote(perfect ? 'proud' : 'happy', perfect ? 1.6 : 1.1); camKick = perfect ? 1 : 0.55; if (perfect) { spawnFx('brush'); sfx('good'); }
 }
-let camKick = 0, camShake = 0, wasWalking = false;
-const cb = { toast, sfx(n) { sfx(n); if (n === 'whistle') setTimeout(() => sfx('whinny'), 750); if (n === 'snort') { horse.emote('annoyed', 1.6); camShake = 0.5; } }, shoes: showShoes, pick(s) { fades.delete(s.id); startFade(s, true); pickId = s.id; pickStamp = Date.now(); if (s.v >= 5) spawnFx('brush'); }, saveSoon() { saveSoonT = 1.2; }, points: pop, knock(id) { world.knock(id); horse.emote('annoyed', 1.5); camShake = 1; },
+let camKick = 0, camShake = 0, wasWalking = false, leanS = 0;
+const cb = { toast, sfx(n) { sfx(n); if (n === 'boost') camKick = 0.5; if (n === 'whistle') setTimeout(() => sfx('whinny'), 750); if (n === 'snort') { horse.emote('annoyed', 1.6); camShake = 0.5; } }, shoes: showShoes, pick(s) { fades.delete(s.id); startFade(s, true); pickId = s.id; pickStamp = Date.now(); if (s.v >= 5) spawnFx('brush'); }, saveSoon() { saveSoonT = 1.2; }, points: pop, knock(id) { world.knock(id); horse.emote('annoyed', 1.5); camShake = 1; },
   care(kind) { spawnFx(kind); horse.emote('happy', 2.2); if (save.tut === 3) { save.tut = 4; tutT = 0; } },
   jumped() { sfx('hop'); },
   find(id) { world.hideFind(id); },
@@ -300,7 +329,8 @@ function readInput() {
   input.steer = input.mx = clamp(kx + joy.x, -1, 1); input.my = clamp(ky - joy.y, -1, 1);
   { const mv = Math.hypot(input.mx, input.my) > 0.1; if (mv && !wasWalking && game.S.mode === 'foot') cam.yaw = game.S.fyaw; wasWalking = mv; }
   // På pekskärm bestämmer spaken farten: lite är skritt, mer är trav och ända ut i kanten är galopp. Släpper man stannar hästen.
-  if (touch && game.S.mode === 'ride' && !game.S.jump && !follow) {
+  driveAuto();
+  if (touch && game.S.mode === 'ride' && !game.S.jump && !follow && !auto) {
     const mag = Math.hypot(joy.x, joy.y);
     game.S.gait = joy.id == null ? 0 : joy.y > 0.55 && Math.abs(joy.x) < 0.5 ? 0 : mag > 0.85 ? 3 : mag > 0.5 ? 2 : mag > 0.18 ? 1 : 0;
   }
@@ -461,6 +491,7 @@ function drawMap(cv) {
   { const fc = document.createElement('canvas'); fc.width = fc.height = FG; const f = fc.getContext('2d'); f.fillStyle = '#3c4a44';
     for (let j = 0; j < FG; j++) for (let i = 0; i < FG; i++) if (!((save.fog[j] || 0) & (1 << i))) f.fillRect(i, j, 1, 1);
     c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.globalAlpha = 0.93; c.drawImage(fc, 0, 0, N, N); c.restore(); }
+  for (const t of TRAVEL) if (t[0] === 'Stallet' || save.seen.includes(t[0])) { c.fillStyle = '#fff'; c.strokeStyle = '#3a2a1c'; c.lineWidth = 2.5; c.beginPath(); c.arc(X(t[1]), X(t[2]), 8, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#5b8a3a'; c.beginPath(); c.arc(X(t[1]), X(t[2]), 3.5, 0, 7); c.fill(); }
   const G = game.S, px = X(G.mode === 'ride' ? G.x : G.fx), pz = X(G.mode === 'ride' ? G.z : G.fz), yaw = G.mode === 'ride' ? G.yaw : G.fyaw;
   c.save(); c.translate(px, pz); c.rotate(-yaw + Math.PI); c.fillStyle = '#c93a2e'; c.strokeStyle = '#fff'; c.lineWidth = 2.5;
   c.beginPath(); c.moveTo(0, -17); c.lineTo(12, 13); c.lineTo(0, 6); c.lineTo(-12, 13); c.closePath(); c.fill(); c.stroke(); c.restore();
@@ -540,7 +571,13 @@ function renderPanel() {
     for (const t of BOX.tiers) { const n = boxPool(t[0]), have = n.filter(o => save.owned.includes(o.key + ':' + o.it.id)).length, r = row(t[1], `${String(t[2]).replace('.', ',')} % · ${have} av ${n.length}`); r.firstChild.style.color = t[3]; kids.push(r); }
     kids.push(row('Öppnade boxar', String(save.boxes)));
   } else if (curTab === 'map') {
+    if (pendingTravel) { const t = pendingTravel, box = el('div'), btns = el('div'); box.id = 'buy'; box.append(el('span', '', `Rida till ${t[0]}?`));
+      const y = el('button', 'sm', 'Ja, rid dit'); y.addEventListener('click', () => { pendingTravel = null; startTravel(t); }); const n = el('button', 'sm alt', 'Nej'); n.addEventListener('click', () => { pendingTravel = null; renderPanel(); }); btns.append(y, n); box.append(btns); kids.push(box); }
     const cv = el('canvas'); cv.id = 'mapC'; kids.push(cv);
+    cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(), wx = ((e.clientX - r.left) / r.width - 0.5) * MAPW, wz = ((e.clientY - r.top) / r.height - 0.5) * MAPW; let best = null, bd = 75;
+      for (const t of TRAVEL) { if (t[0] !== 'Stallet' && !save.seen.includes(t[0])) continue; const d = Math.hypot(t[1] - wx, t[2] - wz); if (d < bd) { bd = d; best = t; } }
+      if (best) { pendingTravel = best; renderPanel(); $('#panel').scrollTop = 0; } });
+    kids.push(el('p', 'note', 'Tryck på en plats du har varit på, så rider hästen dit på vägarna.'));
     kids.push(el('p', 'note', `Den röda pilen är du. ${game.S.shoes.length} hästskor ligger ute just nu. De flyttar sig var femtonde minut.`));
     kids.push(row('Utforskat', explored() + ' %')); kids.push(el('p', 'note', 'Kartan tänds där du har ridit. Det mörka har du inte sett än.'));
     setTimeout(() => drawMap(cv), 0);
@@ -773,7 +810,7 @@ function tick(dt) {
   cam.pos.lerp(want, cam.pos.lengthSq() ? 1 - Math.exp(-dt * 10) : 1);
   camera.position.copy(cam.pos); camera.lookAt(cam.tgt);
   // Kameran lutar sig lite in i svängen och gungar med i hästens steg.
-  if (playing && ride && !menuOpen) { camera.rotateZ(clamp(S.steer * Math.min(S.speed, 9) * 0.0065, -0.06, 0.06)); camera.position.y += horse.body.position.y * 0.6; }
+  if (playing && ride && !menuOpen) { leanS = lerp(leanS, clamp(S.steer * Math.min(S.speed, 9) * 0.0032, -0.028, 0.028), Math.min(1, dt * 1.6)); camera.rotateZ(leanS); camera.position.y += horse.body.position.y * 0.6; }
   // Närbild över axeln när man klappar, matar eller borstar.
   const care = playing && !ride && S.react && !menuOpen;
   if (care) {
@@ -822,7 +859,7 @@ function tick(dt) {
     if (!photo) updateHud(dt); { const px = ride ? S.x : S.fx, pz = ride ? S.z : S.fz, rv = S.inside ? null : riverAt(px, pz), dusk = smooth(0.8, 0.93, tod), fo = forestAt(px, pz);
       const wat = S.inside ? 0 : Math.max(1 - smooth(Z.lake.r - 5, Z.lake.r + 45, Math.hypot(px - Z.lake.x, pz - Z.lake.z)), rv ? 1 - smooth(4, 40, rv.d) : 0);
       ambience(dt, ride ? S.speed : 0, { water: wat, dusk, forest: fo > 0.58 });
-      if (!S.inside) { alive.update(dt, camera.position, { forest: fo, dusk, meadow: Math.hypot(px - Z.meadow.x, pz - Z.meadow.z) < Z.meadow.r + 20 }, T); if (!photo) updateArea(dt, px, pz); updateMoon(dt, px, pz); fogT -= dt; if (fogT <= 0) { fogT = 0.6; reveal(px, pz); updateBoards(); } } }
+      if (!S.inside) { alive.update(dt, camera.position, { forest: fo, dusk, water: wat, meadow: Math.hypot(px - Z.meadow.x, pz - Z.meadow.z) < Z.meadow.r + 20 }, T); if (!photo) updateArea(dt, px, pz); updateMoon(dt, px, pz); fogT -= dt; if (fogT <= 0) { fogT = 0.6; reveal(px, pz); updateBoards(); } } }
     updateGhosts(dt); sendPresence();
     saveT += dt;
     if (saveSoonT > 0) { saveSoonT -= dt; if (saveSoonT <= 0) saveNow(); }

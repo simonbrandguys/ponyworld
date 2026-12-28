@@ -18,6 +18,7 @@ export function buildAlive(scene) {
     const gy = heightAt(p.x, p.z), q = Math.random();
     p.vx = p.vy = p.vz = 0; p.ph = Math.random() * 6.28;
     if (env.dusk > 0.4 && q < 0.75 * env.dusk) { p.k = 3; p.y = gy + 0.4 + Math.random() * 2.2; p.max = 5 + Math.random() * 5; p.r = 1; p.g = 0.95; p.b = 0.45; }
+    else if (env.water > 0.35 && q < 0.35) { p.k = 6; p.y = gy + 0.5 + Math.random() * 1.2; p.max = 6 + Math.random() * 5; p.r = 0.25; p.g = 0.75; p.b = 0.95; }
     else if (env.forest > 0.56 && q < 0.5) { p.k = 1; p.y = gy + 4 + Math.random() * 5; p.max = 7; const y = Math.random(); p.r = 0.5 + y * 0.45; p.g = 0.62 + y * 0.1; p.b = 0.16; p.vy = -0.7 - Math.random() * 0.5; }
     else if (env.meadow && q < 0.4) { p.k = 2; p.y = gy + 0.5 + Math.random() * 1.2; p.max = 8 + Math.random() * 6; const w = Math.random() < 0.5; p.r = 1; p.g = w ? 1 : 0.85; p.b = w ? 1 : 0.3; }
     else { p.k = 0; p.y = gy + 0.3 + Math.random() * 3.5; p.max = 6 + Math.random() * 6; p.r = 1; p.g = 0.98; p.b = 0.85; }
@@ -41,6 +42,7 @@ export function buildAlive(scene) {
         else if (p.k === 1) { p.y += p.vy * dt; p.x += Math.sin(T * 1.7 + p.ph) * 0.9 * dt; p.z += Math.cos(T * 1.3 + p.ph) * 0.6 * dt; if (p.y < heightAt(p.x, p.z) + 0.05) p.life = 0; a = 0.9 * f; s = 0.09; }
         else if (p.k === 2) { p.x += Math.sin(T * 0.9 + p.ph) * 1.2 * dt; p.z += Math.cos(T * 0.7 + p.ph * 2) * 1.2 * dt; p.y += Math.sin(T * 6 + p.ph) * 0.5 * dt; a = 0.95 * f; s = 0.07 * (0.6 + 0.4 * Math.abs(Math.sin(T * 14 + p.ph))); }
         else if (p.k === 3) { p.x += Math.sin(T * 0.6 + p.ph) * 0.5 * dt; p.z += Math.cos(T * 0.5 + p.ph * 1.7) * 0.5 * dt; p.y += Math.sin(T * 0.9 + p.ph) * 0.2 * dt; a = f * Math.max(0, Math.sin(T * 2.2 + p.ph * 3)) * env.dusk; s = 0.075; }
+        else if (p.k === 6) { const dart = Math.sin(T * 0.9 + p.ph) > 0.6 ? 4 : 0.6; p.x += Math.sin(T * 2.3 + p.ph * 3) * dart * dt; p.z += Math.cos(T * 1.9 + p.ph * 2) * dart * dt; a = 0.9 * f; s = 0.055; }
         else if (p.life > 0) { p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.k === 5) p.vy -= 9 * dt; else p.vy *= 1 - 2 * dt; const k = p.life / p.max; a = (p.k === 5 ? 0.8 : 0.4) * k; s = p.k === 5 ? 0.05 : 0.12 + (1 - k) * 0.3; }
         pos[i * 3] = p.x; pos[i * 3 + 1] = a > 0 ? p.y : -999; pos[i * 3 + 2] = p.z;
         col[i * 4] = p.r; col[i * 4 + 1] = p.g; col[i * 4 + 2] = p.b; col[i * 4 + 3] = a; size[i] = s;

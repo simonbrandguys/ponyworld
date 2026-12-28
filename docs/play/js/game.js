@@ -86,7 +86,7 @@ export function createGame(save, cb) {
   // Ett hinder har passerats i luften. Felfritt ger poäng, och flera felfria i rad ger mer.
   function scoreJump(j, clean, t) {
     save.jumps++; S.jump.crossed = true;
-    if (clean) {
+    if (clean) { S.jump.clean = true;
       S.streak++; S.streakT = 0; save.cleanJumps++;
       const perfect = S.jump.power >= 0.9, mult = Math.min(3, 1 + 0.25 * (S.streak - 1));
       const pts = Math.round((10 + (perfect ? 8 : S.jump.power >= 0.6 ? 3 : 0) + Math.round((j.h - 0.6) * 20)) * mult);
@@ -149,7 +149,8 @@ export function createGame(save, cb) {
       crossings(S.x, S.z, p.x, p.z, lift, j.t);
       move(p); S.speed = j.v;
       S.y = heightAt(S.x, S.z) + lift;
-      if (j.t >= 1) { S.jump = null; S.y = heightAt(S.x, S.z); cb.sfx('land'); }
+      // Landar man efter ett klarat hinder eller staket får hästen extra fart en kort stund.
+      if (j.t >= 1) { const ok = j.clean || j.fence; S.jump = null; S.y = heightAt(S.x, S.z); cb.sfx('land'); if (ok) { S.boost = 1.6; S.speed = Math.min(12.5, S.speed + 1.6); cb.sfx('boost'); } }
       return;
     }
     const h0 = heightAt(S.x, S.z), surf = surfaceAt(S.x, S.z, h0), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
@@ -158,6 +159,7 @@ export function createGame(save, cb) {
     let target = SPEED[S.gait] * clamp(1 - S.slope * 0.7, 0.55, 1.1);
     if (surf === 'water') target *= 0.55;
     if (S.swim) target = Math.min(target, 2.6);
+    if (S.boost > 0) { S.boost -= dt; if (S.gait >= 2) target *= 1.28; }
     S.speed += clamp(target - S.speed, -5.5 * dt, 3.2 * dt);
     S.steer = lerp(S.steer, input.steer, Math.min(1, dt * 8));
     const g = S.speed < 0.15 ? 0 : S.speed < 2.9 ? 1 : S.speed < 6.3 ? 2 : 3;
