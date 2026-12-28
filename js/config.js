@@ -1,0 +1,3 @@
+// Adressen till spelets server, till exempel 'https://ponyworld-server.dittnamn.workers.dev'.
+// Tom betyder att ingen egen server används.
+export const SERVER = '';

@@ -2,7 +2,8 @@
 // Allt som kommer från andra spelare behandlas som opålitligt och städas innan det används.
 import { clamp } from './util.js';
 import { normalizeSave } from './data.js';
-import { cleanChat } from './social.js';
+import { cleanChat } from './filter.js';
+import { SERVER } from './config.js';
 
 const num = (v, a, b, d = 0) => (typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d);
 function clean(p) {
@@ -14,7 +15,26 @@ function clean(p) {
     sh: Number.isInteger(p.sh) ? clamp(p.sh, 0, 99) : 0, sr: num(p.sr, 0, 1e9), st: num(p.st, 0, 1e15),
     look: normalizeSave({ look: p.l && typeof p.l === 'object' ? p.l : {} }).look };
 }
-// Utanför Claude finns ingen server. För test kopplas webbläsarna då direkt till varandra med biblioteket Trystero,
+// Spelets egen server: en WebSocket per ryttare till en värld med högst 40 ryttare. Är världen full provas nästa.
+// Tappas anslutningen försöker spelet igen med längre och längre mellanrum.
+function wsRoom(base) {
+  const lang = (typeof document !== 'undefined' && document.documentElement.lang) || 'sv';
+  let ws = null, cb = null, last = null, n = 1, wait = 1000, known = new Set();
+  const open = () => {
+    try { ws = new WebSocket(base.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws?world=' + lang + '-' + n); } catch (e) { return; }
+    ws.onopen = () => { wait = 1000; if (last) ws.send(JSON.stringify(last)); };
+    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; }
+      if (m.t === 'full') { n = n < 50 ? n + 1 : 1; return; }
+      if (!cb) return;
+      if (m.t === 'p') { known.add(m.id); cb({ left: [], peers: [{ peer: m.id, kind: 'viewer', isMe: false, presence: m.d }] }); }
+      else if (m.t === 'l') { known.delete(m.id); cb({ left: [{ peer: m.id }], peers: [] }); } };
+    ws.onclose = () => { if (cb && known.size) cb({ left: [...known].map(id => ({ peer: id })), peers: [] }); known = new Set(); setTimeout(open, wait); wait = Math.min(wait * 2, 15000); };
+    ws.onerror = () => { try { ws.close(); } catch (e) { /* redan stängd */ } };
+  };
+  open();
+  return { onPeers(fn) { cb = fn; }, presence(o) { last = o; if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); return Promise.resolve(); } };
+}
+// Utanför Claude och utan egen server: för test kopplas webbläsarna då direkt till varandra med biblioteket Trystero,
 // som hittar de andra via öppna reläer. Det räcker för att några testare ska se varandra, men är ingen lösning
 // för lansering: de som är inne kan se varandras nätverksadresser, och det håller inte för många spelare.
 async function p2pRoom() {
@@ -31,6 +51,7 @@ async function p2pRoom() {
 export async function createNet() {
   let room = null;
   try { room = typeof window !== 'undefined' && window.claude && window.claude.use ? await window.claude.use('room') : null; } catch (e) { room = null; }
+  if (!room && SERVER) room = wsRoom(SERVER);
   if (!room) room = await p2pRoom();
   if (!room) return null;
   const peers = new Map();
@@ -50,7 +71,7 @@ export async function createNet() {
       const now = Date.now();
       if (dead || now - last < 160) return;
       const j = JSON.stringify(obj);
-      if (j === lastJson) return;
+      if (j === lastJson && now - last < 2000) return;   // samma läge skickas om varannan sekund, så att nyanlända ser den som står still
       last = now; lastJson = j;
       room.presence(obj).catch(() => {});
     } };

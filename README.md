@@ -101,3 +101,22 @@ https://simonbrandguys.github.io/ponyworld/.
 
 Hästmodellen `assets/horse.glb` ligger inte i repot (se ovan), så den publicerade versionen visar den enkla
 hästen tills filen läggs i `docs/play/assets/`.
+
+## Servern
+
+Mappen `server/` är spelets server för Cloudflare Workers. Varje värld är ett Durable Object med högst
+40 ryttare. Servern skickar ryttarnas lägen vidare inom världen och kör ordfiltret på chatten.
+`server/src/filter.js` är en kopia av `js/filter.js` och ska uppdateras när filtret ändras.
+
+Lägg upp servern:
+
+    cd server
+    npm install
+    npx wrangler login
+    npx wrangler deploy
+
+Skriv sedan in adressen som visas, till exempel `https://ponyworld-server.dittnamn.workers.dev`,
+i `js/config.js` och bygg om testsidan med `tools/build_docs.sh <lösenord>`.
+
+Ordningen för hur spelare hittar varandra: Claudes rum om spelet körs i Claude, annars den egna servern
+om en adress står i `js/config.js`, annars direktkoppling mellan webbläsarna (endast för test).
