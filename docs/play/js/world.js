@@ -511,19 +511,29 @@ function paintGround(W) {
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   return tex;
 }
+// Markens närbild: tre mönster i samma bild. Rött = grässtrån, grönt = grus och småsten, blått = mjuka fläckar.
 function detailTexture() {
   if (typeof document === 'undefined') return null;
-  const N = 256, cv = document.createElement('canvas');
+  const N = 512, cv = document.createElement('canvas');
   cv.width = cv.height = N;
-  const c = cv.getContext('2d'), img = c.createImageData(N, N), R = rng(77);
-  for (let i = 0; i < N * N; i++) {
-    const x = i % N, y = (i / N) | 0;
-    const v = 0.5 + (noise(x * 0.11, y * 0.11) - 0.5) * 0.5 + (noise(x * 0.37, y * 0.37) - 0.5) * 0.45 + (R() - 0.5) * 0.3;
-    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = clamp(v, 0, 1) * 255; img.data[i * 4 + 3] = 255;
-  }
+  const c = cv.getContext('2d'), R = rng(77), per = (x, y, f) => { const u = (x / N) * f, v = (y / N) * f, a = noise(u, v), b2 = noise(u - f, v), c2 = noise(u, v - f), d = noise(u - f, v - f), wx = x / N, wy = y / N; return (a * (1 - wx) + b2 * wx) * (1 - wy) + (c2 * (1 - wx) + d * wx) * wy; };
+  // Blått och grundton
+  const img = c.createImageData(N, N);
+  for (let i = 0; i < N * N; i++) { const x = i % N, y = (i / N) | 0, v = 0.5 + (per(x, y, 9) - 0.5) * 0.9 + (per(x, y, 31) - 0.5) * 0.5;
+    img.data[i * 4] = 96; img.data[i * 4 + 1] = clamp(0.42 + (per(x, y, 60) - 0.5) * 0.5 + (R() - 0.5) * 0.25, 0, 1) * 255; img.data[i * 4 + 2] = clamp(v, 0, 1) * 255; img.data[i * 4 + 3] = 255; }
   c.putImageData(img, 0, 0);
+  // Grässtrån: tusentals korta streck i olika ljushet, ritade så att bilden går att lägga sida vid sida.
+  c.globalCompositeOperation = 'lighter';
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < 5200; i++) { const x = R() * N, y = R() * N, len = 5 + R() * 11, a = -Math.PI / 2 + (R() - 0.5) * 1.3, v = pass ? 40 + R() * 100 : 0;
+    c.strokeStyle = pass ? `rgba(${v | 0},0,0,0.85)` : 'rgba(0,0,0,1)'; c.globalCompositeOperation = pass ? 'lighter' : 'multiply'; if (!pass) c.strokeStyle = `rgba(${150 + R() * 105 | 0},255,255,1)`;
+    c.lineWidth = 0.8 + R() * 1.3;
+    for (const [ox, oy] of [[0, 0], [N, 0], [-N, 0], [0, N], [0, -N]]) { c.beginPath(); c.moveTo(x + ox, y + oy); c.lineTo(x + ox + Math.cos(a) * len, y + oy + Math.sin(a) * len); c.stroke(); } }
+  // Småsten i den gröna kanalen
+  for (let i = 0; i < 2600; i++) { const x = R() * N, y = R() * N, r = 0.8 + R() * R() * 4, up = R() > 0.45; c.globalCompositeOperation = up ? 'lighter' : 'multiply'; c.fillStyle = up ? `rgba(0,${30 + R() * 90 | 0},0,1)` : `rgba(255,${120 + R() * 90 | 0},255,1)`;
+    for (const [ox, oy] of [[0, 0], [N, 0], [-N, 0], [0, N], [0, -N]]) { c.beginPath(); c.ellipse(x + ox, y + oy, r, r * (0.6 + R() * 0.4), R() * 3, 0, 6.3); c.fill(); } }
+  c.globalCompositeOperation = 'source-over';
   const t = new THREE.CanvasTexture(cv);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
   return t;
 }
 function buildTerrain(q) {
@@ -542,10 +552,25 @@ function buildTerrain(q) {
   const mat = new THREE.MeshLambertMaterial(map ? { map } : { color: '#6f9a46' });
   if (map && det) {
     mat.onBeforeCompile = s => {
-      s.uniforms.uDet = { value: det }; s.uniforms.uCl = WIND;
+      s.uniforms.uDet = { value: det }; s.uniforms.uCl = WIND; s.uniforms.uWet = WET;
       s.fragmentShader = s.fragmentShader
-        .replace('void main() {', 'uniform sampler2D uDet; uniform float uCl;\nvoid main() {')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n float dn = texture2D( uDet, vMapUv * 500.0 ).r; float dn2 = texture2D( uDet, vMapUv * 68.0 ).r; diffuseColor.rgb *= 0.6 + 0.52 * dn + 0.28 * dn2;\n float cs = smoothstep(0.42, 0.62, texture2D( uDet, vMapUv * 0.31 + uCl * vec2(0.0011, 0.0004) ).r * 0.6 + texture2D( uDet, vMapUv * 0.12 - uCl * vec2(0.0003, 0.0007) ).r * 0.4); diffuseColor.rgb *= 1.0 - 0.24 * cs;   // molnskuggor som driver över marken');
+        .replace('void main() {', 'uniform sampler2D uDet; uniform float uCl, uWet; vec3 gBump;\nvoid main() {')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+ // Vad är det för mark här? Grönt är gräs, resten är jord, grus och sand. Varje sort får sitt eget mönster och sin egen relief.
+ float grassy = smoothstep(0.015, 0.09, diffuseColor.g - max(diffuseColor.r, diffuseColor.b) * 0.96);
+ vec2 dU = vMapUv * 760.0, dU2 = vMapUv * 173.0;
+ vec3 d1 = texture2D( uDet, dU ).rgb, d2 = texture2D( uDet, dU2 ).rgb; float big = texture2D( uDet, vMapUv * 37.0 ).b;
+ float hG = d1.r * 0.65 + d2.r * 0.35, hS = d1.g * 0.6 + d2.g * 0.4, hgt = mix(hS, hG, grassy);
+ float e = 1.0 / 512.0;
+ float hx = mix(texture2D( uDet, dU + vec2(e, 0.0) ).g, texture2D( uDet, dU + vec2(e, 0.0) ).r, grassy) - mix(d1.g, d1.r, grassy);
+ float hz = mix(texture2D( uDet, dU + vec2(0.0, e) ).g, texture2D( uDet, dU + vec2(0.0, e) ).r, grassy) - mix(d1.g, d1.r, grassy);
+ float nearK = smoothstep(120.0, 12.0, vViewPosition.z > 0.0 ? vViewPosition.z : -vViewPosition.z);
+ gBump = vec3(-hx, 0.0, hz) * mix(2.2, 3.4, grassy) * nearK;
+ diffuseColor.rgb *= mix(0.72 + 0.62 * hS, 0.6 + 0.9 * hG, grassy) * (0.86 + 0.28 * big);
+ diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.04, 0.72), grassy * smoothstep(0.55, 0.8, texture2D( uDet, vMapUv * 91.0 ).b) * 0.5);   // gulnade fläckar i gräset
+ diffuseColor.rgb *= 1.0 - 0.28 * uWet * (1.0 - 0.5 * grassy);   // regn gör jord och grus mörkare
+ float cs = smoothstep(0.42, 0.62, texture2D( uDet, vMapUv * 0.31 + uCl * vec2(0.0011, 0.0004) ).b * 0.6 + texture2D( uDet, vMapUv * 0.12 - uCl * vec2(0.0003, 0.0007) ).b * 0.4); diffuseColor.rgb *= 1.0 - 0.24 * cs * (1.0 - 0.7 * uWet);   // molnskuggor som driver över marken`)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(gBump, 0.0)).xyz);');
     };
   }
   const m = new THREE.Mesh(geo, mat);
@@ -854,6 +879,7 @@ export function weatherWood(mat, base = 0, plank = 0.21) {
   };
   return mat;
 }
+export const WET = { value: 0 };   // hur blött det är, 0 till 1
 const WIND = { value: 0 };   // tiden som driver vinden i löven
 // Vatten som speglar himlen: färgen blandas mellan djupet och himlen beroende på vinkeln man ser det ur,
 // små vågor rör ytan, solen glittrar och kanten mot stranden tonas ut.
@@ -1078,7 +1104,7 @@ export function buildWorld(scene, q) {
   return { terrain, water, markers, sun,
     knock(id) { if (fx[id]) fx[id].t = 0; },
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
-    update(dt, tod, focus, camPos) {
+    update(dt, tod, focus, camPos, wx = { cover: 0.3, rain: 0 }) {
       extras.blades.rotation.z += dt * 0.5;
       for (const c of treeChunks) { const v = Math.hypot(c.x - focus.x, c.z - focus.z) < c.far + 150; for (const m of c.ms) m.visible = v; }
       if (extras.fall) extras.fall.material.map.offset.y += dt * 0.9;
@@ -1112,7 +1138,16 @@ export function buildWorld(scene, q) {
       // Morgondimma som lättar under förmiddagen.
       { const mist = smooth(0.15, 0.03, tod); scene.fog.near = lerp(170, 25, mist); scene.fog.far = lerp(q.fog, 230, mist); }
       C('#ffffff', '#ffd9b0', warm, u.uLit.value); C('#9fb2cc', '#b98f8c', warm, u.uDark.value);
-      u.uTime.value += dt; u.uCover.value = 0.5 + 0.07 * Math.sin(tod * 6.28 + 1.0);
+      u.uTime.value += dt;
+      // Vädret: moln som tätnar, ljus som blir mjukare och gråare, och dis som kryper närmare när det regnar.
+      { const cv = wx.cover, over = smooth(0.55, 0.95, cv), wet = wx.rain;
+        u.uCover.value = lerp(0.62, 0.2, cv);
+        sun.intensity *= 1 - 0.86 * over; hemi.intensity *= 1 + 0.75 * over; sun.color.lerp(_c.set('#dfe6ee'), over * 0.7); hemi.color.lerp(_c.set('#c3cbd6'), over * 0.6);
+        u.uTop.value.lerp(_c.set('#7f8b9a').multiplyScalar(1 - 0.75 * night), over * 0.8); u.uHor.value.lerp(_c.set('#b9c1cb').multiplyScalar(1 - 0.75 * night), over * 0.8);
+        u.uLit.value.lerp(_c.set('#c9ced6').multiplyScalar(1 - 0.7 * night), over * 0.75); u.uDark.value.lerp(_c.set('#6f7884').multiplyScalar(1 - 0.7 * night), over * 0.6); u.uSunCol.value.multiplyScalar(1 - 0.85 * over);
+        scene.fog.color.lerp(u.uHor.value, over * 0.8); scene.fog.near = lerp(scene.fog.near, 20, wet * 0.8); scene.fog.far = lerp(scene.fog.far, 420, wet * 0.75);
+        WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSunCol.value.copy(u.uSunCol.value);
+        WET.value += (wet - WET.value) * Math.min(1, dt * 0.25); }
       skyO.sky.position.copy(camPos);
       if (tufts) tufts.update(focus.x, focus.z);
       if (tall) { tall.update(focus.x, focus.z); tall.uni.uT.value += dt; tall.uni.uP.value.copy(focus); }

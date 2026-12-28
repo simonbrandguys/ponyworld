@@ -1,5 +1,5 @@
 // Ljud gjorda med kod: hovslag, vind, fåglar och små signaler.
-let ctx = null, master = null, noiseBuf = null, wind = null, water = null, on = true;
+let ctx = null, master = null, noiseBuf = null, wind = null, water = null, rainG = null, on = true;
 
 export function initAudio() {
   if (ctx || typeof window === 'undefined') return;
@@ -18,6 +18,8 @@ export function initAudio() {
     const ws = ctx.createBufferSource(), wf = ctx.createBiquadFilter(), wg = ctx.createGain();
     ws.buffer = noiseBuf; ws.loop = true; wf.type = 'bandpass'; wf.frequency.value = 1100; wf.Q.value = 0.6; wg.gain.value = 0;
     ws.connect(wf).connect(wg).connect(master); ws.start(); water = wg;
+    // Regn: ett jämnt, ljust brus som tonas in när det börjar dugga.
+    { const rs = ctx.createBufferSource(), rf = ctx.createBiquadFilter(), rg = ctx.createGain(); rs.buffer = noiseBuf; rs.loop = true; rf.type = 'highpass'; rf.frequency.value = 2600; rg.gain.value = 0; rs.connect(rf).connect(rg).connect(master); rs.start(); rainG = rg; }
   } catch (e) { ctx = null; }
 }
 export function setSound(v) { on = v; if (master) master.gain.value = v ? 0.9 : 0; }
@@ -70,7 +72,9 @@ export function ambience(dt, speed, env = {}) {
   if (!ctx || !on) return;
   if (wind) { wind.g.gain.value = 0.03 + Math.min(0.09, speed * 0.008); wind.f.frequency.value = 380 + speed * 60; }
   if (water) water.gain.value += ((env.water || 0) * 0.075 - water.gain.value) * Math.min(1, dt * 2);
+  if (rainG) rainG.gain.value += ((env.rain || 0) * 0.05 - rainG.gain.value) * Math.min(1, dt * 1.5);
   const dusk = env.dusk || 0;
+  if (env.rain > 0.3) birdT = Math.max(birdT, 4);   // fåglarna tystnar i regn
   birdT -= dt;
   if (birdT < 0) {
     birdT = (env.forest ? 1.5 : 3) + Math.random() * (env.forest ? 4 : 7) + dusk * 14;

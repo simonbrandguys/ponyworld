@@ -1,7 +1,7 @@
 // Stallgården: varje spelares egna stall. Samma plats i världen för alla, men det som står där inne
 // byggs upp efter den vars stall man tittar på: stallplatser, färger, inredning, hage, ridbana och hästarna som är hemma.
 import * as THREE from 'three';
-import { HOME, heightAt, setHomeSegs, signTexture, JUMPS } from './world.js';
+import { HOME, heightAt, setHomeSegs, signTexture, JUMPS, weatherWood } from './world.js';
 import { STALL } from './data.js';
 import { buildHorse } from './horse.js';
 import { rng, clamp, angDiff } from './util.js';
@@ -10,6 +10,17 @@ import { rng, clamp, angDiff } from './util.js';
 export const YARD = { rowZ: -27.2, boxW: 4.2, back: -29.6, front: -24.8, hage: { x: -27, z: 2, hw: 11, hd: 20 }, bana: { x: 27, z: 3, hw: 11, hd: 19 } };
 const colOf = (kind, id) => (STALL[kind].find(a => a[0] === id) || STALL[kind][0])[2];
 const M = o => new THREE.MeshLambertMaterial(o);
+// Små ritade mönster som läggs sida vid sida: grus, löv och takpannor.
+function tile(kind, rep) {
+  if (typeof document === 'undefined') return null;
+  const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), R = rng(kind.length * 31 + 5);
+  const dots = (n, r0, r1, col) => { for (let i = 0; i < n; i++) { const x = R() * N, y = R() * N, r = r0 + R() * (r1 - r0); c.fillStyle = col(R()); for (const [ox, oy] of [[0, 0], [N, 0], [-N, 0], [0, N], [0, -N]]) { c.beginPath(); c.ellipse(x + ox, y + oy, r, r * (0.55 + R() * 0.45), R() * 3, 0, 6.3); c.fill(); } } };
+  if (kind === 'grus') { c.fillStyle = '#c9c9c9'; c.fillRect(0, 0, N, N); dots(1500, 1, 4.5, v => `rgba(${v > 0.5 ? '255,255,255' : '60,55,48'},${0.25 + v * 0.3})`); dots(500, 0.5, 1.6, () => 'rgba(40,36,30,0.5)'); }
+  else if (kind === 'lov') { c.fillStyle = '#7d7d7d'; c.fillRect(0, 0, N, N); dots(260, 6, 16, () => 'rgba(20,30,20,0.45)'); dots(1500, 2.2, 5.5, v => `rgba(${v > 0.45 ? '235,255,215' : '25,45,25'},${0.3 + v * 0.35})`); }
+  else { c.fillStyle = '#c4c4c4'; c.fillRect(0, 0, N, N); for (let y = 0; y < N; y += 32) { c.fillStyle = 'rgba(0,0,0,0.38)'; c.fillRect(0, y, N, 4); c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(0, y + 4, N, 5); for (let x = (y / 32) % 2 ? 16 : 0; x < N; x += 32) { c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(x, y, 2, 32); c.fillStyle = `rgba(${R() > 0.5 ? '255,255,255' : '0,0,0'},${R() * 0.12})`; c.fillRect(x + 2, y + 4, 30, 28); } } }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+const ground = (col, w, d) => M({ color: col, map: tile('grus', [w / 3.2, d / 3.2]) });
 
 export function buildHome(scene) {
   const Y = heightAt(HOME.x, HOME.z), root = new THREE.Group(); root.position.set(HOME.x, Y, HOME.z); scene.add(root);
@@ -20,9 +31,9 @@ export function buildHome(scene) {
   { const pts = [], hw = HOME.hw, hd = HOME.hd, gap = 4.2;
     for (let x = -hw; x <= hw; x += 2.1) { pts.push([x, -hd, 0]); if (Math.abs(x) > gap) pts.push([x, hd, 0]); }
     for (let z = -hd + 2.1; z < hd; z += 2.1) pts.push([-hw, z, 1], [hw, z, 1]);
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, 1, 1.5), M({ color: '#ffffff', flatShading: true }), pts.length), o = new THREE.Object3D(), c = new THREE.Color();
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, 1, 1.5), M({ color: '#ffffff', map: tile('lov', [1.6, 1.4]) }), pts.length), o = new THREE.Object3D(), c = new THREE.Color();
     pts.forEach(([x, z, side], i) => { const h = 2.5 + R() * 0.35; o.position.set(x + (R() - 0.5) * 0.15, h / 2, z + (R() - 0.5) * 0.15); o.rotation.set(0, side ? Math.PI / 2 : 0, 0); o.scale.set(1, h, 0.9 + R() * 0.25); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
-      im.setColorAt(i, c.setHSL(0.32 + R() * 0.03, 0.42 + R() * 0.1, 0.2 + R() * 0.07)); });
+      im.setColorAt(i, c.setHSL(0.31 + R() * 0.03, 0.5 + R() * 0.1, 0.3 + R() * 0.08)); });
     im.castShadow = true; im.receiveShadow = true; root.add(im);
     for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.5, 4.4, 0.5), wood, s * (gap + 0.2), 2.2, hd).castShadow = true; }
     add(new THREE.BoxGeometry(gap * 2 + 1.6, 0.4, 0.5), wood, 0, 4.4, hd);
@@ -30,9 +41,9 @@ export function buildHome(scene) {
     for (const s of [-1, 1]) { const leaf = new THREE.Group(); leaf.position.set(s * gap / 2, 0, hd); root.add(leaf);
       for (const y of [0.45, 0.95, 1.45]) add(new THREE.BoxGeometry(gap - 0.25, 0.12, 0.1), white, 0, y, 0, leaf);
       for (const x of [-gap / 2 + 0.2, 0, gap / 2 - 0.2]) add(new THREE.BoxGeometry(0.12, 1.6, 0.12), white, x, 0.8, 0, leaf); }
-    const gravel = add(new THREE.CircleGeometry(13, 40), M({ color: '#b9aa8c' }), 0, 0.03, 4); gravel.rotation.x = -Math.PI / 2; gravel.receiveShadow = true;
-    const strip = add(new THREE.PlaneGeometry(34, 9), M({ color: '#b9aa8c' }), 0, 0.03, -22); strip.rotation.x = -Math.PI / 2; strip.receiveShadow = true;
-    const road = add(new THREE.PlaneGeometry(6, 22), M({ color: '#b9aa8c' }), 0, 0.03, hd - 10); road.rotation.x = -Math.PI / 2; road.receiveShadow = true; }
+    const gravel = add(new THREE.CircleGeometry(13, 40), ground('#d6c7a4', 26, 26), 0, 0.03, 4); gravel.rotation.x = -Math.PI / 2; gravel.receiveShadow = true;
+    const strip = add(new THREE.PlaneGeometry(34, 9), ground('#d6c7a4', 34, 9), 0, 0.03, -22); strip.rotation.x = -Math.PI / 2; strip.receiveShadow = true;
+    const road = add(new THREE.PlaneGeometry(6, 22), ground('#d6c7a4', 6, 22), 0, 0.03, hd - 10); road.rotation.x = -Math.PI / 2; road.receiveShadow = true; }
   // Skylten över grinden, läsbar från båda håll.
   const signMat = new THREE.MeshBasicMaterial({ map: signTexture('Stallgården') });
   add(new THREE.PlaneGeometry(6.4, 1.6), signMat, 0, 5.5, HOME.hd + 0.03); add(new THREE.PlaneGeometry(6.4, 1.6), signMat, 0, 5.5, HOME.hd - 0.03).rotation.y = Math.PI;
@@ -56,7 +67,7 @@ export function buildHome(scene) {
     horses.length = 0;
     const hm = view.home, n = hm.slots, on = id => hm.on.includes(id), built = id => hm.own.includes('build:' + id), segs = [], D = dyn;
     setSign(view.own ? 'Ditt stall' : view.name.slice(0, 12) + (/[sxz]$/i.test(view.name) ? '' : 's') + ' stall');
-    const wall = M({ color: colOf('wall', hm.wall) }), roof = M({ color: colOf('roof', hm.roof) }), x0 = -((n - 1) * YARD.boxW) / 2, L = n * YARD.boxW, depth = YARD.front - YARD.back, zc = (YARD.front + YARD.back) / 2;
+    const wall = weatherWood(M({ color: colOf('wall', hm.wall) }), 0, 0.19), roof = M({ color: new THREE.Color(colOf('roof', hm.roof)).multiplyScalar(1.5), map: tile('tak', [n * 2.2, 3.5]) }), x0 = -((n - 1) * YARD.boxW) / 2, L = n * YARD.boxW, depth = YARD.front - YARD.back, zc = (YARD.front + YARD.back) / 2;
     // Stallängan: en box per stallplats, med halvdörr så att hästen kan titta ut.
     add(new THREE.BoxGeometry(L + 0.3, 3.1, 0.22), wall, 0, 1.55, YARD.back, D).castShadow = true;
     for (let i = 0; i <= n; i++) add(new THREE.BoxGeometry(0.2, 3.1, depth), wall, x0 - YARD.boxW / 2 + i * YARD.boxW, 1.55, zc, D).castShadow = true;
@@ -88,7 +99,7 @@ export function buildHome(scene) {
     if (hasHage) fence(D, [[hg.x + hg.hw, hg.z - 2], [hg.x + hg.hw, hg.z - hg.hd], [hg.x - hg.hw, hg.z - hg.hd], [hg.x - hg.hw, hg.z + hg.hd], [hg.x + hg.hw, hg.z + hg.hd], [hg.x + hg.hw, hg.z + 2]], 1.3, segs, 1.3);
     // Ridbanan: sand, staket och två hinder.
     const bn = YARD.bana, hasBana = built('bana'); HOME.on.bana = hasBana;
-    if (hasBana) { const sand = add(new THREE.PlaneGeometry(bn.hw * 2, bn.hd * 2), M({ color: '#dccb9f' }), bn.x, 0.035, bn.z, D); sand.rotation.x = -Math.PI / 2; sand.receiveShadow = true;
+    if (hasBana) { const sand = add(new THREE.PlaneGeometry(bn.hw * 2, bn.hd * 2), ground('#f1e2b6', bn.hw * 2, bn.hd * 2), bn.x, 0.035, bn.z, D); sand.rotation.x = -Math.PI / 2; sand.receiveShadow = true;
       fence(D, [[bn.x - bn.hw, bn.z + 3], [bn.x - bn.hw, bn.z + bn.hd], [bn.x + bn.hw, bn.z + bn.hd], [bn.x + bn.hw, bn.z - bn.hd], [bn.x - bn.hw, bn.z - bn.hd], [bn.x - bn.hw, bn.z - 3]], 1.1, segs, 1.1);
       JUMPS.filter(j => j.home).forEach((j, ji) => { const g = new THREE.Group(); g.position.set(j.x - HOME.x, 0, j.z - HOME.z); D.add(g); const cm = M({ color: ['#c93a2e', '#2f62b8'][ji] });
         for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.16, 1.7, 0.16), white, s * (j.hw + 0.1), 0.85, 0, g).castShadow = true;

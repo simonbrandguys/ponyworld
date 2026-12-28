@@ -14,6 +14,8 @@ import { initAccount, claimUsername, saveGame, accountMode, validName, serverAut
 import { initAudio, resumeAudio, setSound, hoof, sfx, ambience } from './audio.js';
 import { createNet } from './net.js';
 import { buildAlive } from './alive.js';
+import { buildPost } from './post.js';
+import { buildWeather } from './weather.js';
 import { forestAt, riverAt, JUMPS } from './world.js';
 import { tr, setLang, getLang, LANGS, trDom } from './i18n.js';
 import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js';
@@ -50,18 +52,23 @@ renderer.shadowMap.enabled = !!q.shadow; renderer.shadowMap.type = THREE.PCFSoft
 let pixelRatio = Math.min(devicePixelRatio || 1, q.pr);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.3, 2800);
 // Ritytan följer alltid den yta sidan faktiskt har, även när mobilen vrids.
-let vw = 0, vh = 0;
+let vw = 0, vh = 0, post = null;
 function resize() {
   const w = Math.max(1, canvas.clientWidth || innerWidth), h = Math.max(1, canvas.clientHeight || innerHeight);
   if (w === vw && h === vh && renderer.getPixelRatio() === pixelRatio) return;
   vw = w; vh = h;
   renderer.setPixelRatio(pixelRatio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (post) post.setSize(w, h, pixelRatio);
 }
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250));
 if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
 resize();
 
+// Efterbehandlingen kostar en del, så den körs på datorer och på mobiler som klarar högsta grafiknivån.
+if (!touch || qName === 'high') { post = buildPost(renderer, scene, camera); if (post) post.setSize(vw, vh, pixelRatio); }
+const draw = () => (post ? post.render() : renderer.render(scene, camera));
+const weather = buildWeather(scene, touch ? 700 : 1600);
 const world = buildWorld(scene, q), interiors = buildInteriors(scene), birds = buildBirds(scene, touch ? 6 : 10), animals = buildAnimals(scene);
 const horse = buildHorse(), rider = buildRider(), riderHolder = new THREE.Group();
 riderHolder.add(rider.root); scene.add(horse.root); horse.seat.add(riderHolder);
@@ -200,7 +207,7 @@ function reveal(px, pz) {
 function explored() { let n = 0, t = 0; for (let j = 0; j < FG; j++) for (let i = 0; i < FG; i++) { const x = ((i + 0.5) / FG - 0.5) * MAPW, z = ((j + 0.5) / FG - 0.5) * MAPW; if (Math.hypot(x, z) > 760) continue; t++; if ((save.fog[j] || 0) & (1 << i)) n++; } return Math.round((n / t) * 100); }
 // Hovspår i sand och grus: de senaste stegen ligger kvar på marken.
 const prints = [], printGeo = new THREE.CircleGeometry(0.075, 8), printMat = new THREE.MeshBasicMaterial({ color: '#4a3a26', transparent: true, opacity: 0.38, depthWrite: false }); let printI = 0;
-for (let i = 0; i < 90; i++) { const pm = new THREE.Mesh(printGeo, printMat); pm.rotation.x = -Math.PI / 2; pm.visible = false; pm.renderOrder = 1; scene.add(pm); prints.push(pm); }
+for (let i = 0; i < 240; i++) { const pm = new THREE.Mesh(printGeo, printMat); pm.rotation.x = -Math.PI / 2; pm.visible = false; pm.renderOrder = 1; scene.add(pm); prints.push(pm); }
 function hoofPrint(x, y, z) { const pm = prints[printI++ % prints.length]; pm.position.set(x, y + 0.035, z); pm.visible = true; }
 // Rekordskyltar vid banorna: ditt bästa resultat står uppsatt där.
 function board() { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
@@ -793,7 +800,7 @@ function enterPhoto() {
 function exitPhoto() { photo = null; $('#hud').classList.remove('hide'); $('#photoBar').classList.add('hide'); cam.pos.set(0, 0, 0); }
 $('#photoDone').addEventListener('click', exitPhoto);
 $('#photoSave').addEventListener('click', () => {
-  renderer.render(scene, camera);
+  draw();
   canvas.toBlob(async b => {
     try {
       const d = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
@@ -994,7 +1001,8 @@ function tick(dt) {
   }
   // Kameran nickar lite i hoppet: uppåt i avstampet och nedåt i landningen.
   if (playing && S.jump && !care) { camera.rotateX(0.06 * Math.cos(Math.PI * S.jump.t) * Math.sin(Math.PI * Math.min(1, S.jump.t * 1.2))); camera.position.y += Math.sin(Math.PI * S.jump.t) * 0.12; }
-  world.update(dt, tod, focus, camera.position);
+  const wx = weather.state(), indoors = !!(game && game.S.inside);
+  world.update(dt, tod, focus, camera.position, wx); weather.update(dt, camera.position, indoors ? 0 : wx.rain);
   interiors.update(dt, playing ? S.inside || (Math.hypot(px + 6, pz + 25) < 60 ? ROOMS[0] : null) : null);
   {
     const ch = playing ? S.charge : -1, ring = $('#charge');
@@ -1010,7 +1018,7 @@ function tick(dt) {
   if (playing) {
     if (!photo) updateHud(dt); { const px = ride ? S.x : S.fx, pz = ride ? S.z : S.fz, rv = S.inside ? null : riverAt(px, pz), dusk = smooth(0.8, 0.93, tod), fo = forestAt(px, pz);
       const wat = S.inside ? 0 : Math.max(1 - smooth(Z.lake.r - 5, Z.lake.r + 45, Math.hypot(px - Z.lake.x, pz - Z.lake.z)), rv ? 1 - smooth(4, 40, rv.d) : 0);
-      ambience(dt, ride ? S.speed : 0, { water: wat, dusk, forest: fo > 0.58 });
+      ambience(dt, ride ? S.speed : 0, { water: wat, dusk, forest: fo > 0.58, rain: S.inside ? wx.rain * 0.4 : wx.rain });
       updateHome(dt, px, pz, T);
       if (!S.inside) { alive.update(dt, camera.position, { forest: fo, dusk, water: wat, meadow: Math.hypot(px - Z.meadow.x, pz - Z.meadow.z) < Z.meadow.r + 20 }, T); if (!photo) updateArea(dt, px, pz); updateMoon(dt, px, pz); fogT -= dt; if (fogT <= 0) { fogT = 0.6; reveal(px, pz); updateBoards(); } } }
     updateGhosts(dt); sendPresence();
@@ -1028,7 +1036,7 @@ function frame(now) {
   if (!loop) return;
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (dt > 0) { tick(dt); renderer.render(scene, camera); }
+  if (dt > 0) { tick(dt); draw(); }
 }
 requestAnimationFrame(frame);
 
@@ -1102,4 +1110,4 @@ async function boot(hotData) {
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
 window.__pw = { ghosts, horse, home, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
-  stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { renderer.render(scene, camera); }, setTod(v) { tod = v; } };
+  stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = v; } };
