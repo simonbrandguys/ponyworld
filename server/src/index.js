@@ -54,7 +54,7 @@ export class World extends DurableObject {
       else { try { ws.send(`{"t":"nopick","id":${Number.isInteger(d.sh) ? d.sh : -1}}`); } catch (e) { /* stängd */ } d.st = r.st; }
     }
     // Berätta för lobbyn var ryttaren är, högst var tjugonde sekund.
-    if (d.n && now - r.lobby > 20000) { r.lobby = now; this.ctx.waitUntil(this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).fetch('https://lobby/seen?n=' + encodeURIComponent(d.n) + '&w=' + encodeURIComponent(att.world)).catch(() => {})); }
+    if (d.n && !att.world.startsWith('h-') && now - r.lobby > 20000) { r.lobby = now; this.ctx.waitUntil(this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).fetch('https://lobby/seen?n=' + encodeURIComponent(d.n) + '&w=' + encodeURIComponent(att.world)).catch(() => {})); }
     const out = JSON.stringify(d);
     this.last.set(att.id, out);
     this.others(ws, `{"t":"p","id":"${att.id}","d":${out}}`);
@@ -95,6 +95,16 @@ export class Account extends DurableObject {
       const token = rnd(32); acc.toks = [...acc.toks.slice(-4), await sha(token)]; await st.put('acc', acc);
       return json({ token, save: (await st.get('save')) || null });
     }
+    if (op === 'check') return json({ ok: await this.auth(req, acc) });
+    // Får den här besökaren komma in i stallet? Svarar i så fall med det som syns där.
+    if (op === 'access') {
+      if (!acc) return json({ ok: false });
+      const v = (new URL(req.url).searchParams.get('v') || '').toLowerCase(), own = v === acc.name.toLowerCase(), save = (await st.get('save')) || (own ? {} : null); if (!save) return json({ ok: false });
+      const open = save.home && save.home.open;
+      const friend = Array.isArray(save.friends) && save.friends.some(f => typeof f === 'string' && f.toLowerCase() === v);
+      if (!own && !(open === 2 || (open === 1 && friend))) return json({ ok: false });
+      return json({ ok: true, view: { name: acc.name, home: save.home, herd: save.herd, look: save.look, horseName: save.horseName, best: save.best, moons: save.moons, places: save.places, found: save.found, bestStreak: save.bestStreak, boxes: save.boxes } });
+    }
     if (op === 'save') {
       if (!(await this.auth(req, acc))) return json({ error: 'Logga in igen.' }, 401);
       if (req.method === 'GET') return json({ save: (await st.get('save')) || null });
@@ -113,14 +123,35 @@ export class Account extends DurableObject {
   }
 }
 
+// Ett stall är en egen värld som heter h-<ägarens namn>. Besökaren måste vara inloggad, och ägaren måste ha öppnat för den.
+async function homeAccess(env, owner, name, token) {
+  if (!NAME.test(name) || !NAME.test(owner) || !token) return null;
+  const me = env.ACCOUNT.get(env.ACCOUNT.idFromName(name.toLowerCase()));
+  const ok = await (await me.fetch('https://a/check', { headers: { authorization: 'Bearer ' + token } })).json().catch(() => ({}));
+  if (!ok.ok) return null;
+  const r = await (await env.ACCOUNT.get(env.ACCOUNT.idFromName(owner.toLowerCase())).fetch('https://a/access?v=' + encodeURIComponent(name))).json().catch(() => ({}));
+  return r.ok ? r.view : null;
+}
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (url.pathname === '/ws') {
-      const world = (url.searchParams.get('world') || 'sv-1').replace(/[^a-z0-9-]/g, '').slice(0, 12) || 'sv-1';
+      const raw = url.searchParams.get('world') || 'sv-1';
+      if (raw.startsWith('h-')) {
+        const owner = raw.slice(2), view = /^[a-z0-9_åäö]{3,16}$/.test(owner) ? await homeAccess(env, owner, url.searchParams.get('n') || '', url.searchParams.get('t') || '') : null;
+        if (!view) { if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'Stallet är stängt.' }, 403); const pair = new WebSocketPair(); pair[1].accept(); pair[1].send('{"t":"closed"}'); pair[1].close(4003, 'closed'); return new Response(null, { status: 101, webSocket: pair[0] }); }
+        const u = new URL(req.url); u.search = '?world=' + encodeURIComponent(raw);
+        return env.WORLD.get(env.WORLD.idFromName(raw)).fetch(new Request(u, req));
+      }
+      const world = raw.replace(/[^a-z0-9-]/g, '').slice(0, 12).replace(/^h-/, '') || 'sv-1';
       const u = new URL(req.url); u.searchParams.set('world', world);
       return env.WORLD.get(env.WORLD.idFromName(world)).fetch(new Request(u, req));
+    }
+    if (url.pathname === '/api/home') {
+      let name = ''; try { name = decodeURIComponent(req.headers.get('x-name') || ''); } catch (e) { name = ''; }
+      const view = await homeAccess(env, url.searchParams.get('owner') || '', name, (req.headers.get('authorization') || '').replace(/^Bearer /, ''));
+      return view ? json({ view }) : json({ error: 'Det stallet är stängt för besök, eller så finns det inte.' }, 403);
     }
     if (url.pathname === '/api/where') return env.LOBBY.get(env.LOBBY.idFromName('lobby')).fetch(new Request('https://lobby/where' + url.search));
     if (url.pathname === '/api/register' || url.pathname === '/api/login' || url.pathname === '/api/save') {

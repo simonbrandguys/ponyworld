@@ -14,6 +14,7 @@ export const Z = {
   feed: { x: 9, z: -12 },
   mount: { x: 430, z: 430, r: 300, h: 112, top: 118 },
   mill: { x: -380, z: -330 },
+  home: { x: 0, z: -222, hw: 42, hd: 33, h: 8 },   // stallgården: varje spelares egna stall
   meadow: { x: -350, z: -265, r: 150 },
 };
 // Hemliga platser, ridleder med skyltar och gläntan som bara nås genom att hoppa en stock.
@@ -54,6 +55,7 @@ export const PATHS = [
   [[180, -110], [250, -50], [330, 30], [370, 130], [320, 230], [335, 300]],
   [[335, 300], [372, 352], [404, 398], [430, 424]],
   [[-50, -40], [-70, -190], [-210, -290], [-372, -322]],
+  [[-50, -40], [-30, -110], [-6, -160], [0, -183]],   // vägen upp till stallgården
   // Stigen genom Djupskogen, förbi Näckrosdammen och Jätteeken.
   [[-210, -290], [-195, -380], [-225, -440], [-275, -490], [-240, -545], [-290, -600], [-350, -640]],
 ];
@@ -100,6 +102,8 @@ function rawAt(x, z, noPond) {
   const tr = Z.track.r + Z.track.w / 2;
   w = smooth(tr + 34, tr + 2, trackDist(x, z));
   h = lerp(h, Z.track.h, w);
+  w = smooth(30, 0, rectDist(x, z, Z.home));
+  h = lerp(h, Z.home.h, w);
   w = smooth(34, 0, rectDist(x, z, Z.pasture));
   h = lerp(h, Z.pasture.h + (noise(x * 0.02, z * 0.02) - 0.5) * 1.5, w * 0.85);
   // Dammarna: marken planas ut runt dammen och sänks en bit i mitten.
@@ -162,6 +166,8 @@ export function surfaceAt(x, z, h) {
   const rv = riverAt(x, z);
   if (rv && rv.d < 3.6) return 'water';
   if (rectDist(x, z, Z.arena) < 0) return 'sand';
+  { const lx = x - Z.home.x, lz = z - Z.home.z;   // stallgårdens grusplan och ridbana
+    if (Math.abs(lx) < Z.home.hw && Math.abs(lz) < Z.home.hd + 1) { if (lx > 16 && lx < 38 && lz > -16 && lz < 22) return 'sand'; if (Math.hypot(lx, lz - 4) < 13 || (Math.abs(lx) < 17 && lz > -26.5 && lz < -17.5) || (Math.abs(lx) < 3 && lz > 12)) return 'dirt'; } }
   if (Math.abs(trackDist(x, z) - Z.track.r) < Z.track.w / 2) return 'sand';
   if (h < 1.0 && Math.hypot(x - Z.lake.x, z - Z.lake.z) < Z.lake.r + 40) return 'sand';
   if (Math.hypot(x, z) < 20 || pathDist(x, z) < 2.2) return 'dirt';
@@ -252,13 +258,20 @@ for (const b of CABINS) {
     if (!clearOfZones(x, z, 24) || JUMPS.some(j => Math.hypot(j.x - x, j.z - z) < 75)) continue;
     const h = heightAt(x, z); if (h < 2.5 || h > 62 || Math.abs(heightAt(x + 4, z) - h) + Math.abs(heightAt(x, z + 4) - h) > 1.3) continue;
     JUMPS.push(mkJump(id, x, z, ang, ['log', 'hedge', 'wall', 'log'][id % 4], 0, hh)); id++; } }
-for (const j of JUMPS) SEGS.push({ x1: j.x - j.nz * j.hw, z1: j.z + j.nx * j.hw, x2: j.x + j.nz * j.hw, z2: j.z - j.nx * j.hw, r: 0.25, jump: j.id });
+// Stallgården är helt omgärdad av en hög häck. Man kommer in och ut genom grinden.
+// Vad som är byggt där inne skiljer sig mellan spelare, så de väggarna läggs till och tas bort medan spelet körs.
+export const HOME = { x: Z.home.x, z: Z.home.z, hw: Z.home.hw, hd: Z.home.hd, gate: { x: Z.home.x, z: Z.home.z + Z.home.hd }, on: { bana: false } };
+rectSegs(HOME.x, HOME.z, HOME.hw, HOME.hd, 0.7);
+JUMPS.push({ ...mkJump(JUMPS.length, HOME.x + 27, HOME.z - 5, 0, 'home', 0, 0.8), home: true }, { ...mkJump(JUMPS.length + 1, HOME.x + 27, HOME.z + 12, 0, 'home', 0, 0.95), home: true });
+export function setHomeSegs(list) { for (let i = SEGS.length - 1; i >= 0; i--) if (SEGS[i].dyn) SEGS.splice(i, 1); for (const q of list) SEGS.push({ r: 0.2, ...q, dyn: true }); }
+for (const j of JUMPS) SEGS.push({ home: j.home, x1: j.x - j.nz * j.hw, z1: j.z + j.nx * j.hw, x2: j.x + j.nz * j.hw, z2: j.z - j.nx * j.hw, r: 0.25, jump: j.id });
 
 function clearOfZones(x, z, pad) {
   if (Math.hypot(x, z) < Z.stable.r + pad) return false;
   if (rectDist(x, z, Z.arena) < pad) return false;
   if (trackDist(x, z) < RO + pad) return false;
   if (rectDist(x, z, Z.pasture) < pad * 0.6) return false;
+  if (rectDist(x, z, Z.home) < Math.max(pad, 7)) return false;
   if (Math.hypot(x - Z.mill.x, z - Z.mill.z) < pad + 6 || Math.hypot(x - Z.mount.x, z - Z.mount.z) < 36) return false;
   const rv = riverAt(x, z);
   if (rv && rv.d < 8) return false;
@@ -371,6 +384,7 @@ export function collide(p, rad, skipJumps, lift = 0) {
   hitInfo.jump = -1;
   for (const s of SEGS) {
     if (s.jump !== undefined && skipJumps) continue;
+    if (s.home && !HOME.on.bana) continue;
     if (s.fh !== undefined && lift > s.fh - 0.15) continue;
     const q = segDist(p.x, p.z, s), min = rad + s.r;
     if (q.d < min) {
@@ -399,7 +413,7 @@ export function walkable(x, z) {
 // desto svårare ligger den: högt upp, långt från vägarna eller på en hemlig plats. Regnbågsskon (50) finns bara ibland.
 export function dailyShoes(day) {
   const R = rng(day * 7919 + 17), out = [];
-  const ok = (x, z, h) => !(h < 1.2 || h > 125 || surfaceAt(x, z, h) === 'water' || rectDist(x, z, { ...Z.barn, hw: Z.barn.hw + 2, hd: Z.barn.hd + 2 }) < 0 || collide({ x, z }, 1.2));
+  const ok = (x, z, h) => !(h < 1.2 || h > 125 || surfaceAt(x, z, h) === 'water' || rectDist(x, z, { ...Z.barn, hw: Z.barn.hw + 2, hd: Z.barn.hd + 2 }) < 0 || rectDist(x, z, Z.home) < 4 || collide({ x, z }, 1.2));
   const place = (v, want, gap, test) => { let n = 0; for (let i = 0; i < 9000 && n < want; i++) {
     const a = R() * Math.PI * 2, r = 30 + Math.sqrt(R()) * (LIMIT - 75), x = Math.cos(a) * r, z = Math.sin(a) * r, h = heightAt(x, z);
     if (!ok(x, z, h) || (test && !test(x, z, h)) || out.some(o => Math.hypot(o.x - x, o.z - z) < gap)) continue;
@@ -661,6 +675,7 @@ function buildJumps(scene) {
   const hedgeM = new THREE.MeshLambertMaterial({ color: '#2f6a34', flatShading: true }), stoneM = new THREE.MeshLambertMaterial({ color: '#8f8f8a', flatShading: true });
   const markers = [], fx = [], R = rng(21);
   for (const j of JUMPS) {
+    if (j.home) continue;
     const g = new THREE.Group(), y = heightAt(j.x, j.z);
     g.position.set(j.x, y, j.z); g.rotation.y = Math.atan2(j.nx, j.nz);
     if (j.kind === 'log') {

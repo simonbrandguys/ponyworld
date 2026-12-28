@@ -1,7 +1,7 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
 import { clamp, lerp, angDiff, dayNumber } from './util.js';
-import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, trackDist, rectDist, dailyShoes } from './world.js';
+import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js';
 import { bondLevel, BOX, boxPool, horseTraits } from './data.js';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
@@ -114,6 +114,7 @@ export function createGame(save, cb) {
   }
   function crossings(x0, z0, x1, z1, lift, t) {
     for (const j of JUMPS) {
+      if (j.home && !HOME.on.bana) continue;
       const a0 = (x0 - j.x) * j.nx + (z0 - j.z) * j.nz, a1 = (x1 - j.x) * j.nx + (z1 - j.z) * j.nz;
       if (Math.abs(a1) > 6 || a0 > 0 === a1 > 0) continue;
       if (Math.abs((x1 - j.x) * j.nz - (z1 - j.z) * j.nx) > j.hw + 0.15) continue;

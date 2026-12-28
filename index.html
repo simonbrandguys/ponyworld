@@ -120,7 +120,7 @@ body.touch #gJump{display:block}
 #chargeArc{stroke:#fff;stroke-linecap:butt;stroke-dasharray:0 276.5}
 body.touch #charge{left:auto;margin:0;width:164px;height:164px;right:max(48px,calc(env(safe-area-inset-right) + 38px));bottom:max(56px,calc(env(safe-area-inset-bottom) + 42px))}
 #photoBar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:10px 12px 10px 16px;border-radius:18px;background:var(--panel);box-shadow:0 6px 20px rgba(30,20,10,.3);font-size:14px;max-width:calc(100% - 20px)}
-#tabs button{font-size:13px!important;padding:0 4px!important}
+#tabs button{font-size:13px!important;padding:0 8px!important}
 #fade{position:fixed;inset:0;background:#1b140d;opacity:0;pointer-events:none}
 #fade.go{animation:fade .45s ease-out}
 @keyframes fade{0%{opacity:1}100%{opacity:0}}
@@ -165,8 +165,8 @@ body.touch #stats{width:150px;padding:8px 10px} body.touch .count{padding:0 8px;
 #menuHead{display:flex;align-items:center;gap:8px;padding:12px 12px 8px 16px}
 #menuHead h2{margin:0;font-size:22px;font-weight:900;flex:1}
 #menuClose{height:44px;padding:0 14px;border-radius:12px;background:var(--line)}
-#tabs{display:flex;gap:2px;padding:0 8px 10px}
-#tabs button{flex:1 1 auto;min-width:0;height:40px;padding:0 3px;border-radius:12px;background:transparent;color:var(--soft);font-size:14px;font-weight:800}
+#tabs{display:flex;gap:4px;padding:0 8px 10px;overflow-x:auto;scrollbar-width:none}#tabs::-webkit-scrollbar{display:none}
+#tabs button{flex:1 0 auto;height:40px;padding:0 9px;border-radius:12px;background:transparent;color:var(--soft);font-size:14px;font-weight:800}
 #tabs button.on{background:var(--green);color:#fff}
 #panel{flex:1;overflow-y:auto;padding:0 16px 20px;touch-action:pan-y;user-select:text}
 #panel h3{font-size:13px;color:var(--soft);margin:16px 0 8px;font-weight:800;text-transform:uppercase;letter-spacing:.5px}

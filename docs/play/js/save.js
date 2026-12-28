@@ -16,6 +16,14 @@ export async function serverAuth(kind, name, pass) {
     return { ok: true, save: j.save ? normalizeSave(j.save) : null };
   } catch (e) { return { ok: false, reason: 'Det gick inte att nå servern. Försök igen.' }; }
 }
+export const getAuth = () => A.auth || null;
+// Hämtar någon annans stall. Servern svarar bara om man får komma in.
+export async function fetchHome(owner) {
+  if (!A.auth) return { ok: false, reason: 'Logga in för att besöka andras stall.' };
+  try { const r = await api('/api/home?owner=' + encodeURIComponent(owner), 'GET', null, A.auth), j = await r.json().catch(() => ({}));
+    return r.ok && j.view ? { ok: true, view: j.view } : { ok: false, reason: j.error || 'Det gick inte att nå servern. Försök igen.' };
+  } catch (e) { return { ok: false, reason: 'Det gick inte att nå servern. Försök igen.' }; }
+}
 export function logout() { try { localStorage.removeItem(AUTH_KEY); localStorage.removeItem(LOCAL_KEY); } catch (e) { /* lagring saknas */ } }
 
 const LOCAL_KEY = 'ponyworld.save.v1';

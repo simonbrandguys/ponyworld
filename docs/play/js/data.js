@@ -72,6 +72,38 @@ export const colorOf = (key, id) => {
   const it = OPTIONS[key].items.find(i => i.id === id) || OPTIONS[key].items[0];
   return it.c;
 };
+// Det egna stallet. Hästens egna delar av utseendet följer med hästen när man byter häst.
+export const HORSE_KEYS = ['coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs', 'rug', 'saddle', 'pad', 'bridle', 'wraps'];
+export const STALL = {
+  maxSlots: 6, slotCost: [0, 40, 90, 160, 250, 360], horseCost: 30,
+  open: ['Bara jag', 'Stallkompisar', 'Alla'],
+  wall: [['rod', 'Faluröd', '#9c2f25', 0], ['vit', 'Vit', '#efe9dc', 6], ['gul', 'Gul', '#e3b84f', 6], ['bla', 'Blå', '#3f6e9c', 8], ['gron', 'Grön', '#4d7a4a', 8], ['rosa', 'Rosa', '#e39ab4', 12], ['svart', 'Tjärsvart', '#2b2622', 12]],
+  roof: [['svart', 'Svart', '#2c2a2a', 0], ['tegel', 'Tegel', '#a4532f', 6], ['gron', 'Grön', '#3f6b4c', 8], ['bla', 'Blå', '#34557a', 8]],
+  decor: [['blommor', 'Blomlådor', 10], ['lyktor', 'Lyktor', 15], ['vimplar', 'Vimplar', 12], ['ho', 'Vattenho', 8], ['bank', 'Bänk', 8], ['hobal', 'Höbalar', 6], ['flagga', 'Flaggstång', 14]],
+  build: [['hage', 'Hage', 60, 'Hästarna som är hemma går ute och betar.'], ['bana', 'Ridbana', 120, 'En egen ridbana med två hinder att träna på.']],
+};
+const HEX = /^[a-z]{1,12}$/;
+export function normalizeHome(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {}, ids = arr => arr.map(a => a[0]);
+  const own = Array.isArray(r.own) ? r.own.filter(s => typeof s === 'string' && /^[a-z]{1,8}:[a-z]{1,12}$/.test(s)).slice(0, 60) : [];
+  const pick = (kind, v) => (ids(STALL[kind]).includes(v) && (STALL[kind].find(a => a[0] === v)[3] === 0 || own.includes(kind + ':' + v)) ? v : STALL[kind][0][0]);
+  return { slots: Number.isInteger(r.slots) ? Math.min(STALL.maxSlots, Math.max(1, r.slots)) : 1, open: [0, 1, 2].includes(r.open) ? r.open : 0, own, wall: pick('wall', r.wall), roof: pick('roof', r.roof),
+    on: Array.isArray(r.on) ? r.on.filter(s => typeof s === 'string' && HEX.test(s) && own.includes('decor:' + s)).slice(0, 20) : [] };
+}
+export function normalizeHerd(raw, max) {
+  if (!Array.isArray(raw)) return [];
+  const d = defaultSave0.look;
+  return raw.filter(h => h && typeof h === 'object').slice(0, Math.max(0, max)).map((h, i) => { const look = {}; for (const k of HORSE_KEYS) look[k] = OPTIONS[k].items.some(it => it.id === (h.look || {})[k]) ? h.look[k] : d[k];
+    const st = h.stats || {}, n = v => (typeof v === 'number' && isFinite(v) ? Math.min(100, Math.max(0, v)) : 80);
+    return { id: Number.isInteger(h.id) ? h.id : i + 1, name: String(h.name || 'Häst').replace(/[<>]/g, '').slice(0, 16), look, stats: { energy: n(st.energy), mood: n(st.mood), clean: n(st.clean) }, bondXp: typeof h.bondXp === 'number' && isFinite(h.bondXp) ? Math.max(0, h.bondXp) : 0, born: typeof h.born === 'number' ? h.born : Date.now(), t: typeof h.t === 'number' ? h.t : Date.now() }; });
+}
+const defaultSave0 = { look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor', rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga' } };
+// Rosetter man har förtjänat. De hänger på stallväggen.
+export function rosettes(save) {
+  const out = []; if (save.best && save.best.course) out.push('#c93a2e'); if (save.best && save.best.lap) out.push('#2f62b8'); if (save.moons > 0) out.push('#c9d2e0');
+  if ((save.places || []).length >= 9) out.push('#e0a92b'); if ((save.found || []).length >= 18) out.push('#2f8a4a'); if ((save.bestStreak || 0) >= 10) out.push('#8a3fb0'); if ((save.boxes || 0) >= 10) out.push('#e58ab0');
+  return out;
+}
 export function defaultSave() {
   return {
     v: 1, username: '', horseName: 'Stjärna', created: Date.now(), lastSeen: Date.now(),
@@ -84,6 +116,7 @@ export function defaultSave() {
     best: { course: 0, lap: 0 },
     pos: { x: 2, z: 9, yaw: 0.4 },
     day: 0, collected: [], tut: 0,
+    home: { slots: 1, open: 0, own: [], wall: 'rod', roof: 'svart', on: [] }, herd: [], hid: 0, hborn: 0,
     settings: { quality: 'auto', sound: true },
   };
 }
@@ -111,6 +144,7 @@ export function normalizeSave(raw) {
   for (const k of ['moons', 'boxes', 'pity', 'shoesFound', 'shoes', 'carrots', 'bondXp', 'dist', 'jumps', 'points', 'bestStreak', 'cleanJumps', 'cares', 'day', 'tut']) out[k] = Number.isFinite(+out[k]) ? +out[k] : d[k];
   out.username = String(out.username || '').slice(0, 16);
   out.horseName = String(out.horseName || d.horseName).slice(0, 16);
+  out.home = normalizeHome(raw.home); out.herd = normalizeHerd(raw.herd, out.home.slots - 1); out.hid = Number.isInteger(raw.hid) ? raw.hid : 0; out.hborn = typeof raw.hborn === 'number' ? raw.hborn : 0;
   return out;
 }
 export const bondLevel = xp => Math.floor(Math.sqrt(Math.max(0, xp) / 20)) + 1;
@@ -119,9 +153,10 @@ export const bondNext = lvl => lvl * lvl * 20;
 // Varje häst har sin egen personlighet: favoritgodis, en plats den älskar och en egenhet.
 // Den bestäms av användarnamnet och dagen hästen kom, så den är alltid densamma för samma häst.
 export function horseTraits(save) {
-  let h = 2166136261; for (const ch of (save.username || 'x') + ':' + Math.floor((save.created || 0) / 864e5)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const born = save.hid ? save.hborn || save.created : save.created;
+  let h = 2166136261; for (const ch of (save.username || 'x') + ':' + Math.floor((born || 0) / 864e5) + (save.hid ? ':' + save.hid : '')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
   const pick = (arr, k) => arr[((h >>> k) & 0xffff) % arr.length];
   return { treat: pick(['Äpplen', 'Morötter', 'Hö'], 0), place: pick(['Sjön', 'Blomsterängen', 'Utsikten', 'Skogen', 'Travbanan', 'Äppellunden'], 5),
     quirk: pick(['Frustar belåtet efter varje hopp', 'Vill alltid hälsa på andra hästar', 'Blir pigg av kvällsluft', 'Älskar att bli borstad länge', 'Nyfiken på allt som rör sig'], 11),
-    days: Math.max(1, Math.floor((Date.now() - (save.created || Date.now())) / 864e5) + 1) };
+    days: Math.max(1, Math.floor((Date.now() - (born || Date.now())) / 864e5) + 1) };
 }
