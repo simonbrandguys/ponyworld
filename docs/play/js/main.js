@@ -709,6 +709,8 @@ function renderPanel() {
       kids.push(g);
     }
   } else if (curTab === 'friends') {
+    // Var man är uppkopplad, så att två som inte ser varandra kan jämföra.
+    kids.push(el('p', 'note', !net ? 'Du är inte uppkopplad mot andra spelare just nu.' : net.kind === 'claude' ? `Du spelar inne i Claude. Här syns bara de som har öppnat samma sida i Claude. Ryttare här nu: ${net.peers.size}.` : `Du är i värld ${net.world() || '1'} på spelets server. Ryttare här nu: ${net.peers.size}.`));
     const here = net ? [...net.peers.entries()].filter(([, d]) => d.n) : [];
     kids.push(el('h3', '', 'Här just nu'));
     if (!here.length) kids.push(el('p', 'note', 'Ingen annan är inne just nu. När någon är det syns de här och ute i världen.'));

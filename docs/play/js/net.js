@@ -20,7 +20,9 @@ function clean(p) {
 // Spelets egen server: en WebSocket per ryttare till en värld med högst 40 ryttare. Är världen full provas nästa.
 // Tappas anslutningen försöker spelet igen med längre och längre mellanrum.
 function wsRoom(base, opts = {}) {
-  const lang = (typeof document !== 'undefined' && document.documentElement.lang) || 'sv';
+  // Alla hamnar i samma följd av världar, oavsett vilket språk de spelar på. Annars möts inte den som har
+  // svenska med den som har engelska. Namnet är ändå kvar som 'lang' i koden nedan.
+  const lang = 'v';
   let ws = null, cb = null, evt = null, last = null, n = 1, wait = 1000, known = new Set(), world = opts.world || '';
   // Ett eget stall är en egen värld. Dit släpper servern bara in den som har rätt, så namn och inloggning skickas med.
   const auth = () => { const a = world.startsWith('h-') && opts.auth ? opts.auth() : null; return a ? '&n=' + encodeURIComponent(a.name) + '&t=' + encodeURIComponent(a.token) : ''; };
@@ -60,15 +62,15 @@ async function p2pRoom() {
   } catch (e) { console.warn('Det gick inte att koppla ihop spelarna.', e && e.message); return null; }
 }
 export async function createNet(opts = {}) {
-  let room = null;
+  let room = null, kind = 'claude';
   try { room = typeof window !== 'undefined' && window.claude && window.claude.use ? await window.claude.use('room') : null; } catch (e) { room = null; }
   if (!room && SERVER) {
     // Finns en stallkompis inne redan hamnar man i samma värld som den.
     let world = '';
     try { const fr = (opts.friends || []).slice(0, 30); if (fr.length) { const r = await fetch(SERVER.replace(/\/$/, '') + '/api/where?names=' + encodeURIComponent(fr.join(','))); if (r.ok) { const w = Object.values(await r.json())[0]; if (typeof w === 'string') world = w; } } } catch (e) { /* ingen kompis inne */ }
-    room = wsRoom(SERVER, { world, auth: opts.auth });
+    room = wsRoom(SERVER, { world, auth: opts.auth }); kind = 'server';
   }
-  if (!room) room = await p2pRoom();
+  if (!room) { room = await p2pRoom(); kind = 'p2p'; }
   if (!room) return null;
   const peers = new Map();
   let last = 0, lastJson = '', dead = false;
@@ -82,7 +84,7 @@ export async function createNet(opts = {}) {
       }
     }, () => { dead = true; peers.clear(); });
   } catch (e) { return null; }
-  return { peers,
+  return { peers, kind,
     send(obj) {
       const now = Date.now();
       if (dead || now - last < 160) return;

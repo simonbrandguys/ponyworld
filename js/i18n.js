@@ -112,6 +112,7 @@ const EN = [
   ['Namnet är upptaget. Prova ett annat.', 'That name is taken. Try another.'], ['Fel användarnamn eller lösenord.', 'Wrong username or password.'], ['För många försök. Vänta en minut.', 'Too many attempts. Wait a minute.'],
   ['Någon annan hann före till den hästskon.', 'Someone else got to that horseshoe first.'], ['Rid till samma värld', 'Ride to the same world'], ['Du rider över till {}.', 'You are riding over to {1}.'],
   // Ditt stall
+  ['Du är inte uppkopplad mot andra spelare just nu.', 'You are not connected to other players right now.'], ['Du spelar inne i Claude. Här syns bara de som har öppnat samma sida i Claude. Ryttare här nu: {}.', 'You are playing inside Claude. Only people who opened the same page in Claude are visible here. Riders here now: {1}.'], ['Du är i värld {} på spelets server. Ryttare här nu: {}.', 'You are in world {1} on the game server. Riders here now: {2}.'],
   ['Vargar ylar uppe i bergen! {} blir rädd och vänder.', 'Wolves are howling up in the mountains! {1} gets scared and turns back.'], ['{} lugnar sig. Du styr igen.', '{1} calms down. You are in control again.'], ['Ny plats upptäckt', 'New place discovered'], ['Välkommen hem', 'Welcome home'], ['På besök', 'Visiting'],
   ['Dra för att snurra', 'Drag to rotate'],
   ['Färdigheter', 'Skills'], ['Hoppning', 'Jumping'], ['Snabbhet', 'Speed'], ['Kondition', 'Stamina'], ['Smidighet', 'Agility'], ['Hästen blir bättre på det ni tränar.', 'Your horse gets better at what you train.'],
