@@ -40,7 +40,7 @@ npx serve .
 | `js/interiors.js` | Inredningen i stallet och stugorna |
 | `js/birds.js` | Fåglar som lyfter när man kommer nära |
 | `js/horse.js` | Hästens modell och gångarter |
-| `js/rider.js` | Ryttarens modell och rörelser |
+| `js/rider.js` | Ryttarens modell, kläder och rörelser |
 | `js/data.js` | Allt som går att välja och låsa upp, samt sparningens innehåll |
 | `js/save.js` | Konto och sparning |
 | `js/net.js` | Samridning |
@@ -68,4 +68,10 @@ resten av spelet ändras.
 
 ## Modeller
 
-Björk och lönn i `assets/` kommer från Quaternius och är fria att använda (CC0 1.0).
+Träd, buskar, blommor och stenar i `assets/` kommer från Quaternius och är fria att använda (CC0 1.0).
+Stenarna är omgjorda från OBJ till glTF.
+
+Ryttarna (`rider_f`, `rider_m`) och frisyrerna (`hair_*`) kommer från Quaternius paket Universal Base
+Characters (CC0 1.0). Filerna är rensade på material och texturer som spelet inte använder. Kläderna finns
+inte i modellerna: spelet målar tröja, ridbyxor, stövlar och handskar direkt på kroppen i `js/rider.js`
+och formar om bålen till en ledig tröja.

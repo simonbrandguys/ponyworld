@@ -181,7 +181,7 @@ export const STATIONS = [
 // Personerna i världen. De ger var sitt litet uppdrag varje dag.
 export const NPCS = [
   { id: 'owner', name: 'Stallägaren', ...SO(-11, -5.9, 0), look: { top: 'gron', pants: 'gra', hair: 'rod', hairStyle: 'flata', skin: 'a', helmet: 'brun' } },
-  { id: 'farrier', name: 'Hovslagaren', ...SO(27, 6.4, -2.2), look: { top: 'svart', pants: 'marin', hair: 'svart', hairStyle: 'kort', skin: 'c', helmet: 'svart' } },
+  { id: 'farrier', name: 'Hovslagaren', ...SO(27, 6.4, -2.2), look: { top: 'svart', pants: 'marin', hair: 'svart', hairStyle: 'kort', skin: 'c', helmet: 'svart', body: 'kille' } },
   { id: 'vet', name: 'Veterinären', ...SO(27, -6.6, -0.9), look: { top: 'vit', pants: 'marin', hair: 'blond', hairStyle: 'svans', skin: 'b', helmet: 'vit' } },
   { id: 'trainer', name: 'Tränaren', x: 88.5, z: -27, yaw: -1.2, look: { top: 'rod', pants: 'vit', hair: 'brun', hairStyle: 'svans', skin: 'd', helmet: 'marin' } },
 ];
@@ -256,9 +256,19 @@ function addCollider(x, z, r) {
 addCollider(Z.mill.x, Z.mill.z, 2.8);
 addCollider(PLACES[1].x, PLACES[1].z, 3.2);
 // Buskar i skogsbrynen och blomtuvor på ängen.
-export const BUSHES = [], FLOWERS = [];
+export const BUSHES = [], FLOWERS = [], ROCKS = [];
 {
-  const R = rng(909);
+  const R = rng(909), RR = rng(414);
+  // Stenar: mest i backar och på fjället, några i skogen. De större går inte att rida igenom.
+  for (let i = 0; i < 30000 && ROCKS.length < 460; i++) {
+    const x = (RR() - 0.5) * 1500, z = (RR() - 0.5) * 1500, pick = RR(), s = 0.6 + RR() * RR() * 2.6, rot = RR() * 6;
+    if (Math.hypot(x, z) > LIMIT - 15 || !clearOfZones(x, z, 10) || pathDist(x, z) < 6) continue;
+    const h = heightAt(x, z), f = forestAt(x, z); if (h < 1.4) continue;
+    const steep = Math.abs(heightAt(x + 2, z) - h) + Math.abs(heightAt(x, z + 2) - h);
+    if (!((h > 24 && pick < 0.5) || (steep > 1.1 && pick < 0.6) || (f > 0.5 && pick < 0.012))) continue;
+    ROCKS.push({ x, z, h, s, rot, k: ROCKS.length % 3 });
+    if (s > 1.7) addCollider(x, z, 0.3 * s);
+  }
   for (let i = 0; i < 9000 && BUSHES.length < 520; i++) {
     const x = (R() - 0.5) * 1500, z = (R() - 0.5) * 1500, f = forestAt(x, z);
     if (f < 0.47 || f > 0.56 || Math.hypot(x, z) > LIMIT - 20 || !clearOfZones(x, z, 8) || pathDist(x, z) < 3.5) continue;
@@ -472,7 +482,7 @@ async function loadModels(scene, base, chunks, q) {
     const g = await (await fetch('assets/' + name + '.gltf')).json(), bin = await (await fetch('assets/' + g.buffers[0].uri)).arrayBuffer();
     const acc = i => { const a = g.accessors[i], v = g.bufferViews[a.bufferView], T = TYPES[a.componentType], o = (v.byteOffset || 0) + (a.byteOffset || 0); return new T(bin.slice(o, o + a.count * SIZE_OF[a.type] * T.BYTES_PER_ELEMENT)); };
     return g.meshes[0].primitives.map(p => {
-      const geo = new THREE.BufferGeometry(), m = g.materials[p.material], ti = m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture, uri = g.images[g.textures[ti.index].source].uri, file = TEXMAP[uri] || uri, bark = /Bark/.test(uri);
+      const geo = new THREE.BufferGeometry(), m = g.materials[p.material], ti = m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture, uri = g.images[g.textures[ti.index].source].uri, file = TEXMAP[uri] || uri, bark = /Bark|Rock/.test(uri);
       geo.setAttribute('position', new THREE.BufferAttribute(acc(p.attributes.POSITION), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(acc(p.attributes.NORMAL), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(acc(p.attributes.TEXCOORD_0), 2));
       geo.setIndex(new THREE.BufferAttribute(acc(p.indices), 1));
       const t = tex(file), mat = bark ? new THREE.MeshLambertMaterial({ map: t }) : new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide });
@@ -506,6 +516,8 @@ async function loadModels(scene, base, chunks, q) {
     scatter(bush, BUSHES.filter((b, i) => i % 3 !== 0), 300, 0.5, true, false);
     scatter(bushFl, BUSHES.filter((b, i) => i % 3 === 0), 300, 0.5, true, false);
     scatter(flower, FLOWERS, 150, 0, false, false);
+    const rocks = await Promise.all([model('Rock_1'), model('Rock_2'), model('Rock_3')]);
+    rocks.forEach((r, k) => scatter(r, ROCKS.filter(t => t.k === k), 420, -0.12, true, false));
   } catch (e) { /* modellerna gick inte att läsa: de enkla träden står kvar */ }
 }
 function buildFences(scene) {

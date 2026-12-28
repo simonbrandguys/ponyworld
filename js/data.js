@@ -41,7 +41,8 @@ export const OPTIONS = {
   hair: { label: 'Hårfärg', items: [
     { id: 'brun', n: 'Brunt', c: '#4a2e1b', cost: 0 }, { id: 'blond', n: 'Blont', c: '#d9b96a', cost: 0 },
     { id: 'svart', n: 'Svart', c: '#17130f', cost: 0 }, { id: 'rod', n: 'Rött', c: '#a3471d', cost: 0 } ] },
-  hairStyle: { label: 'Frisyr', items: [ { id: 'kort', n: 'Kort', cost: 0 }, { id: 'svans', n: 'Hästsvans', cost: 0 }, { id: 'flata', n: 'Fläta', cost: 0 } ] },
+  body: { label: 'Figur', items: [ { id: 'tjej', n: 'Tjej', cost: 0 }, { id: 'kille', n: 'Kille', cost: 0 } ] },
+  hairStyle: { label: 'Frisyr', items: [ { id: 'kort', n: 'Kort', cost: 0 }, { id: 'svans', n: 'Långt', cost: 0 }, { id: 'flata', n: 'Knutar', cost: 0 } ] },
   skin: { label: 'Hudton', items: [
     { id: 'a', n: 'Ljus', c: '#f1cdb0', cost: 0 }, { id: 'b', n: 'Mellan', c: '#d9a67e', cost: 0 },
     { id: 'c', n: 'Brun', c: '#a8744f', cost: 0 }, { id: 'd', n: 'Mörk', c: '#6b4630', cost: 0 } ] },
@@ -49,7 +50,7 @@ export const OPTIONS = {
 export const TABS = {
   horse: ['coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs'],
   tack: ['saddle', 'pad', 'bridle', 'wraps', 'rug'],
-  rider: ['helmet', 'top', 'pants', 'boots', 'hair', 'hairStyle', 'skin'],
+  rider: ['body', 'helmet', 'top', 'pants', 'boots', 'hair', 'hairStyle', 'skin'],
 };
 export const colorOf = (key, id) => {
   const it = OPTIONS[key].items.find(i => i.id === id) || OPTIONS[key].items[0];
@@ -60,7 +61,7 @@ export function defaultSave() {
     v: 1, username: '', horseName: 'Stjärna', created: Date.now(), lastSeen: Date.now(),
     look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
       rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga',
-      helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a' },
+      helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a', body: 'tjej' },
     owned: [], shoes: 0, carrots: 3,
     stats: { energy: 100, mood: 80, clean: 90 },
     bondXp: 0, dist: 0, jumps: 0, points: 0, bestStreak: 0, cleanJumps: 0, cares: 0, q: { day: 0 }, found: [], places: [], stamps: {}, stampDay: {},
