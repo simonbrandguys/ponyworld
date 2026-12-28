@@ -122,14 +122,23 @@ function updateNpcs(dt, fx, fz) {
 // Gyllene hästskor
 const shoeGroup = new THREE.Group(); scene.add(shoeGroup);
 // Hästskor i fem värden. Färgen visar värdet: silver 1, guld 3, blå 5, lila 10 och regnbåge 50.
-const shoeGeo = new THREE.TorusGeometry(0.3, 0.075, 8, 18, Math.PI * 1.3), beamGeo = new THREE.CylinderGeometry(0.5, 0.5, 9, 12, 1, true);
-const SHOE_COL = { 1: ['#d5d9df', '#5a6068'], 3: ['#f2c230', '#a06a00'], 5: ['#4f9cf0', '#0d3f8a'], 10: ['#b06cf0', '#4a148a'], 50: ['#ff7ac0', '#c01870'] }, shoeMats = {}, beamMats = {};
-for (const v in SHOE_COL) { shoeMats[v] = new THREE.MeshStandardMaterial({ color: SHOE_COL[v][0], emissive: SHOE_COL[v][1], emissiveIntensity: v > 1 ? 0.8 : 0.35, metalness: 0.7, roughness: 0.3 });
-  beamMats[v] = new THREE.MeshBasicMaterial({ color: SHOE_COL[v][0], transparent: true, opacity: v > 1 ? 0.2 : 0.1, depthWrite: false, side: THREE.DoubleSide, fog: false }); }
+// Hästskorna: riktiga skor med sömhål som svävar, snurrar och omges av ett mjukt sken som syns på håll.
+const shoeGeo = (() => { const sh = new THREE.Shape(), a0 = -Math.PI / 2 + 0.62, a1 = Math.PI * 1.5 - 0.62, R = 0.34, r = 0.2;
+  sh.absarc(0, 0, R, a0, a1, false); sh.absarc(0, 0, r, a1, a0, true); sh.closePath();
+  for (let i = 0; i < 6; i++) { const a = a0 + 0.35 + (i < 3 ? i * 0.42 : (a1 - a0) - 0.7 - (5 - i) * 0.42), h = new THREE.Path(); h.absarc(Math.cos(a) * 0.27, Math.sin(a) * 0.27, 0.022, 0, Math.PI * 2, true); sh.holes.push(h); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.018, bevelSegments: 2, curveSegments: 22 }); g.translate(0, 0, -0.035); g.scale(1, 1.14, 1); return g; })();
+const beamGeo = new THREE.CylinderGeometry(0.32, 0.32, 9, 12, 1, true);
+const glowTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'), g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.25, 'rgba(255,255,255,0.35)'); g.addColorStop(0.6, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(cv); })();
+const SHOE_COL = { 1: ['#e3e7ee', '#8a93a0'], 3: ['#f6c935', '#c98a00'], 5: ['#5aa6ff', '#1558c0'], 10: ['#bb7bff', '#6a22c8'], 50: ['#ff7ac0', '#e0248a'] }, shoeMats = {}, beamMats = {}, glowMats = {};
+for (const v in SHOE_COL) { shoeMats[v] = new THREE.MeshStandardMaterial({ color: SHOE_COL[v][0], emissive: SHOE_COL[v][1], emissiveIntensity: v > 1 ? 1.1 : 0.7, metalness: 0.75, roughness: 0.28 });
+  beamMats[v] = new THREE.MeshBasicMaterial({ color: SHOE_COL[v][0], transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
+  glowMats[v] = new THREE.SpriteMaterial({ map: glowTex, color: SHOE_COL[v][0], transparent: true, opacity: v > 1 ? 0.75 : 0.55, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }); }
 function shoeMesh(s) {
-  const g = new THREE.Group(), k = s.v >= 50 ? 1.9 : s.v >= 10 ? 1.5 : s.v >= 5 ? 1.25 : s.v >= 3 ? 1.1 : 0.9; g.position.set(s.x, s.y + 1.1, s.z); g.userData.id = s.id; g.userData.v = s.v; g.userData.k = k;
-  const m = new THREE.Mesh(shoeGeo, shoeMats[s.v] || shoeMats[1]); m.rotation.z = Math.PI * 0.85; m.scale.setScalar(k); g.add(m);
-  const b = new THREE.Mesh(beamGeo, beamMats[s.v] || beamMats[1]); b.position.y = 3.6; b.scale.set(k, s.v >= 10 ? 2.2 : 1, k); g.add(b);
+  const g = new THREE.Group(), k = s.v >= 50 ? 1.9 : s.v >= 10 ? 1.5 : s.v >= 5 ? 1.25 : s.v >= 3 ? 1.1 : 0.95; g.position.set(s.x, s.y + 1.15, s.z); g.userData.id = s.id; g.userData.v = s.v; g.userData.k = k;
+  const m = new THREE.Mesh(shoeGeo, shoeMats[s.v] || shoeMats[1]); m.scale.setScalar(k); m.rotation.x = -0.18; g.add(m);
+  const gl = new THREE.Sprite(glowMats[s.v] || glowMats[1]); gl.scale.setScalar(2.4 * k); g.add(gl);
+  if (s.v >= 10) { const b = new THREE.Mesh(beamGeo, beamMats[s.v]); b.position.y = 4.2; b.scale.set(k, s.v >= 50 ? 2.4 : 1.4, k); g.add(b); }   // bara de sällsynta har en ljuspelare
   return g;
 }
 function showShoes(list) { shoeGroup.clear(); for (const s of list) shoeGroup.add(shoeMesh(s)); }
@@ -145,7 +154,7 @@ function updateFades(dt, T) {
   for (const [id, f] of fades) {
     f.t -= dt;
     const g = f.mesh || shoeGroup.children.find(c => c.userData.id === id);
-    if (g) { const k = Math.max(0, f.t / FADE); g.children[0].scale.setScalar(g.userData.k * (0.25 + 0.75 * k) * (1 + 0.15 * Math.sin(T * 14))); g.children[1].scale.x = g.children[1].scale.z = g.userData.k * k; g.rotation.y = T * 7; }
+    if (g) { const k = Math.max(0, f.t / FADE); g.children[0].scale.setScalar(g.userData.k * (0.25 + 0.75 * k) * (1 + 0.15 * Math.sin(T * 14))); g.children[1].scale.setScalar(g.userData.k * 2.3 * k); g.children[0].rotation.y = T * 7; }
     if (f.t <= 0 || (!f.mine && !g)) { if (f.mesh) fadeGroup.remove(f.mesh); else if (game) game.expireShoe(id); fades.delete(id); }
   }
 }
@@ -1014,7 +1023,7 @@ function tick(dt) {
   updateNpcs(dt, px, pz);
   animals.update(dt, px, pz, ride ? S.speed : S.fspeed, tod, Z.lake);
   if (!playing || !S.inside) birds.update(dt, px, pz, ride ? S.speed : S.fspeed, () => playing && sfx('flutter'));
-  shoeGroup.children.forEach((g, i) => { g.rotation.y = T * 1.6 + i; g.children[0].position.y = Math.sin(T * 2 + i) * 0.12; });
+  shoeGroup.children.forEach((g, i) => { const bob = Math.sin(T * 1.8 + i) * 0.14; g.children[0].rotation.y = T * 1.5 + i; g.children[0].position.y = bob; g.children[1].position.y = bob; g.children[1].scale.setScalar(g.userData.k * (2.3 + 0.35 * Math.sin(T * 3.1 + i * 1.7))); });
   updateFades(dt, T); updateBoxFx(dt, T);
   for (const h of hearts) { h.t += dt / 1.5; const v = h.t > 0 && h.t < 1; h.s.visible = v; if (v) { h.s.position.set(h.x, h.y + h.t * 1.3, h.z); h.s.material.opacity = 1 - h.t * h.t; } }
   if (playing) {
@@ -1111,5 +1120,5 @@ async function boot(hotData) {
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot((hot && hot.data) || {});
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
-window.__pw = { ghosts, horse, home, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
+window.__pw = { ghosts, horse, home, shoeGroup, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
   stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = v; } };

@@ -12,11 +12,11 @@ function layer(scene, o, count, S, blades, bw, bh, spread) {
   const off = new Float32Array(count * 4); for (let i = 0; i < count; i++) { off[i * 4] = R() * S; off[i * 4 + 1] = R() * S; off[i * 4 + 2] = R() * 6.283; off[i * 4 + 3] = R(); }
   geo.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4)); geo.instanceCount = count;
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-  const U = { uS: { value: S }, uCam: o.uCam, uP: o.uP, uT: o.uT, uH: { value: o.height }, uG: { value: o.map }, uDetG: { value: o.det }, uNo: o.uNo, uGW: { value: new THREE.Vector3(o.size, o.grid, o.waterY) } };
+  const U = { uS: { value: S }, uCam: o.uCam, uP: o.uP, uT: o.uT, uH: { value: o.height }, uG: { value: o.map }, uDetG: { value: o.det }, uNo: o.uNo, uPonds: { value: o.ponds }, uGW: { value: new THREE.Vector3(o.size, o.grid, o.waterY) } };
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('void main() {', `attribute vec4 aOff; attribute float aTip;
-uniform float uS, uT; uniform vec3 uCam, uP, uGW; uniform vec4 uNo; uniform highp sampler2D uH; uniform sampler2D uG;
+uniform float uS, uT; uniform vec3 uCam, uP, uGW; uniform vec4 uNo; uniform vec3 uPonds[2]; uniform highp sampler2D uH; uniform sampler2D uG;
 varying vec3 vGc; varying float vTip; varying vec2 vGuv; vec3 gPos, gNrm;
 void grassCalc(){
   // Stråna ligger i ett rutnät som följer världen och viks runt kameran.
@@ -34,6 +34,7 @@ void grassCalc(){
   vec3 gc = texture2D(uG, vGuv).rgb; vGc = gc;
   float grassy = smoothstep(0.02, 0.085, gc.g - max(gc.r, gc.b) * 0.96);
   float sc = edge * grassy * (0.75 + 0.6 * aOff.w) * step(uGW.z + 0.12, h) * step(abs(w.x), uGW.x * 0.5) * step(abs(w.y), uGW.x * 0.5);
+  for (int k = 0; k < 2; k++) if (length(w - uPonds[k].xy) < uPonds[k].z) sc = 0.0;   // inget gräs i dammarna
   if (uNo.z > 0.0 && abs(w.x - uNo.x) < uNo.z && abs(w.y - uNo.y) < uNo.w) sc = 0.0;
   float cr = cos(aOff.z), sr = sin(aOff.z); vec3 p = vec3(position.x * cr - position.z * sr, position.y, position.x * sr + position.z * cr) * sc;
   // Vind, och strån som viker undan där hästen går.
@@ -58,7 +59,7 @@ void main() { grassCalc();`)
 // o: { map, det, heights (Float32Array n*n), n, size, waterY, rng, wind (delad tidsvärde), near, far }
 export function buildGrass(scene, o) {
   const ht = new THREE.DataTexture(o.heights, o.n, o.n, THREE.RedFormat, THREE.FloatType); ht.minFilter = ht.magFilter = THREE.NearestFilter; ht.needsUpdate = true;
-  const d = { rng: o.rng, uCam: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uT: o.wind, uNo: { value: new THREE.Vector4() }, height: ht, map: o.map, det: o.det, size: o.size, grid: o.n - 1, waterY: o.waterY };
+  const d = { rng: o.rng, uCam: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uT: o.wind, uNo: { value: new THREE.Vector4() }, ponds: [0, 1].map(k => (o.ponds && o.ponds[k] ? new THREE.Vector3(o.ponds[k].x, o.ponds[k].z, o.ponds[k].r) : new THREE.Vector3(0, 0, -1))), height: ht, map: o.map, det: o.det, size: o.size, grid: o.n - 1, waterY: o.waterY };
   const near = layer(scene, d, o.near, 56, 7, 0.022, 0.3, 0.32), far = layer(scene, d, o.far, 190, 4, 0.075, 0.42, 0.9);
   return { near, far, update(focus, hoof, no) { d.uCam.value.copy(focus); d.uP.value.copy(hoof); if (no) d.uNo.value.set(no.x, no.z, no.hw, no.hd); else d.uNo.value.set(0, 0, 0, 0); } };
 }

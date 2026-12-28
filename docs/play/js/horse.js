@@ -49,15 +49,21 @@ float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * 
 float vn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
+const HAIR_T = { value: 0 };   // tiden som får man och svans att röra sig
 function horseMaterial(detail) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.02 });
   const U = { uCoat: { value: new THREE.Color() }, uMane: { value: new THREE.Color() }, uPatCol: { value: new THREE.Color() }, uPat: { value: 0 }, uLegs: { value: 0 }, uBlaze: { value: 0 },
-    uWrap: { value: new THREE.Vector4(1, 1, 1, 0) }, uBridle: { value: new THREE.Vector4(0.1, 0.05, 0.03, 0) }, uDirt: { value: 0 }, uFx: { value: new THREE.Vector2(0, 0) }, uDet: { value: detail || null }, uHasDet: { value: detail ? 1 : 0 } };
+    uWrap: { value: new THREE.Vector4(1, 1, 1, 0) }, uBridle: { value: new THREE.Vector4(0.1, 0.05, 0.03, 0) }, uDirt: { value: 0 }, uFx: { value: new THREE.Vector2(0, 0) }, uDet: { value: detail || null }, uHasDet: { value: detail ? 1 : 0 }, uHT: HAIR_T, uFlow: { value: 0 } };
   m.userData.U = U;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; varying vec3 vRest; varying vec3 vRN; varying float vPart; varying vec2 vDuv;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vRN = normal; vPart = part; vDuv = uv;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; varying vec3 vRest; varying vec3 vRN; varying float vPart; varying vec2 vDuv; uniform float uHT, uFlow;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vRest = position; vRN = normal; vPart = part; vDuv = uv;
+ // Man och svans: topparna vajar lite, och i fart stryks de bakåt.
+ float hairTip = clamp((part - 1.0) / 0.42, 0.0, 1.0) * step(0.5, part) * step(part, 1.5);
+ transformed.x += sin(uHT * 2.3 + position.z * 9.0 + position.y * 5.0) * 0.018 * hairTip * (1.0 + 1.5 * uFlow);
+ transformed.z -= uFlow * 0.11 * hairTip; transformed.y += uFlow * 0.07 * hairTip * (0.6 + 0.4 * sin(uHT * 9.0 + position.z * 14.0));`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec3 vRN; varying float vPart;\nuniform vec3 uCoat, uMane, uPatCol; uniform float uPat, uLegs, uBlaze, uDirt; uniform vec4 uWrap, uBridle; uniform vec2 uFx; uniform sampler2D uDet; uniform float uHasDet; varying vec2 vDuv;' + NOISE3)
       .replace('#include <map_fragment>', `
         vec3 p = vRest, cl = uCoat;
@@ -81,7 +87,7 @@ function horseMaterial(detail) {
         if (uDirt > 0.01) cl = mix(cl, vec3(0.1, 0.075, 0.045), clamp(uDirt, 0.0, 1.0) * 0.6 * smoothstep(1.5, 0.4, p.y) * smoothstep(0.3, 0.7, vn3(p * 7.0)));
         if (uWrap.a > 0.5 && p.y > 0.14 && p.y < 0.43) cl = uWrap.rgb;
         if (uFx.y > 0.5) cl = mix(cl, vec3(1.0, 0.82, 0.35), 0.4 * smoothstep(0.55, 0.9, vn3(p * 32.0)));
-        if (vPart > 0.5 && vPart < 1.5) cl = (uFx.x > 0.5 ? 0.5 + 0.5 * cos(6.283 * (p.z * 0.9 + p.y * 0.7 + vec3(0.0, 0.33, 0.67))) : uMane) * (0.85 + 0.3 * vn3(p * vec3(30.0, 6.0, 30.0)));
+        if (vPart > 0.5 && vPart < 1.5) cl = (uFx.x > 0.5 ? 0.5 + 0.5 * cos(6.283 * (p.z * 0.9 + p.y * 0.7 + vec3(0.0, 0.33, 0.67))) : uMane) * (0.85 + 0.3 * vn3(p * vec3(30.0, 6.0, 30.0))) * (uHasDet > 0.5 ? 0.8 + 0.5 * vn3(p * vec3(90.0, 4.0, 90.0)) : 1.0);
         else if (vPart > 1.5 && vPart < 2.5) cl = vec3(0.03, 0.025, 0.022);
         else if (vPart > 2.5) cl = vec3(0.004);
         else if (uBridle.a > 0.5 && p.z > 1.1 && p.y > 1.4) {
@@ -92,7 +98,7 @@ function horseMaterial(detail) {
         }
         if (uHasDet > 0.5 && vPart < 0.5) cl *= 0.42 + 0.9 * texture2D(uDet, vDuv).g;   // muskler, veck och pälsstruktur
         diffuseColor.rgb = cl;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (vPart > 2.5) roughnessFactor = 0.15; else if (uFx.y > 0.5 && vPart < 0.5) roughnessFactor = 0.3; else if (vPart > 0.5 && vPart < 1.5) roughnessFactor = 0.85;');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (vPart > 2.5) roughnessFactor = 0.15; else if (uHasDet > 0.5 && vPart < 0.5) roughnessFactor = 0.47; else if (uFx.y > 0.5 && vPart < 0.5) roughnessFactor = 0.3; else if (vPart > 0.5 && vPart < 1.5) roughnessFactor = 0.85;');
   };
   return m;
 }
@@ -331,6 +337,7 @@ export function buildHorse() {
     setDirt(d) { S.dirt = d; if (rig) rig.U.uDirt.value = d; if (coatTex) M.coat.color.set('#ffffff').lerp(mudTint, clamp(d, 0, 1) * 0.55); else M.coat.color.copy(coatBase).lerp(mud, clamp(d, 0, 1) * 0.4); },
     // st: { speed, steer, jump (0..1 eller -1), mode: 'ride' | 'idle' | 'graze', react: {kind, t} | null, slope, mounted }
     update(dt, st) {
+      if (rig) { HAIR_T.value = performance.now() / 1000; rig.U.uFlow.value += (clamp((st.speed || 0) / 9, 0, 1) - rig.U.uFlow.value) * Math.min(1, dt * 3); }
       S.t += dt;
       const sp = Math.abs(st.speed), g = sp < 0.15 ? 0 : sp < 2.9 ? 1 : sp < 6.3 ? 2 : 3;
       if (g !== S.gTo) { S.gFrom = S.gTo; S.gTo = g; S.blend = 0; }
