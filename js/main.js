@@ -11,14 +11,17 @@ import { OPTIONS, TABS, defaultSave, bondLevel, bondNext, BOX, boxPool } from '.
 import { initAccount, claimUsername, saveGame, accountMode, validName } from './save.js';
 import { initAudio, resumeAudio, setSound, hoof, sfx, ambience } from './audio.js';
 import { createNet } from './net.js';
+import { tr, setLang, getLang, LANGS, trDom } from './i18n.js';
 import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js';
 
 const $ = s => document.querySelector(s);
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = tr(text); return e; };
 const touch = matchMedia('(pointer:coarse)').matches;
 document.body.classList.toggle('touch', touch);
 const pref = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
 const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ingen lagring */ } };
+// Språket: det man valt, annars svenska för svenska webbläsare och engelska för övriga.
+setLang(pref('ponyworld.lang', /^sv/i.test(navigator.language || 'sv') ? 'sv' : 'en')); trDom(document.body);
 
 // ---------- Grafiknivå ----------
 const QUAL = {
@@ -144,18 +147,18 @@ for (const n of NPCS) {
   const r = buildRider(), h = new THREE.Group();
   r.setLook({ ...defaultSave().look, ...n.look }); h.add(r.root); h.position.set(n.x, heightAt(n.x, n.z) + HIP, n.z); h.rotation.y = n.yaw;
   r.update(1, { mounted: false, speed: 0, gait: 0, stride: 0, action: null, wave: -1, jump: -1 });
-  const tag = nameTag(n.name); tag.position.set(n.x, heightAt(n.x, n.z) + 2.25, n.z); tag.scale.set(2, 0.5, 1);
+  const tag = nameTag(tr(n.name)); tag.position.set(n.x, heightAt(n.x, n.z) + 2.25, n.z); tag.scale.set(2, 0.5, 1);
   scene.add(h, tag);
 }
 
 // ---------- Ljud och återkoppling ----------
 horse.onHoof = (i, g) => { if (playing) hoof(game.S.surface, g); };
 let toastT = 0, saveSoonT = -1;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); toastT = 4; }
+function toast(msg) { const t = $('#toast'); t.textContent = tr(msg); t.classList.add('on'); toastT = 4; }
 let popT = 0;
 function pop(pts, perfect, streak) {
   const e = $('#pop');
-  e.textContent = `+${pts}` + (perfect ? ' Perfekt!' : ' Felfritt') + (streak > 1 ? ` · ${streak} i rad` : '');
+  e.textContent = `+${pts}` + tr(perfect ? ' Perfekt!' : ' Felfritt') + (streak > 1 ? ' · ' + tr(`${streak} i rad`) : '');
   e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); popT = 1.6;
   // Ett fint hopp ska kännas: hästen blir stolt, kameran ger en liten knuff och det gnistrar.
   horse.emote(perfect ? 'proud' : 'happy', perfect ? 1.6 : 1.1); camKick = perfect ? 1 : 0.55; if (perfect) { spawnFx('brush'); sfx('good'); }
@@ -285,8 +288,8 @@ $('#btnCam').addEventListener('click', nextCam);
 // ---------- Skärmens paneler ----------
 let hudT = 0, actSig = '', tutT = 0;
 const HINTS = touch
-  ? ['Tryck ▲ för att börja skritta. Styr med spaken till vänster.', 'Tryck ▲ igen för trav, och en gång till för galopp. ▼ saktar ner.', 'Håll in Hoppa i trav eller galopp och släpp när ringen är halvfull. Då hoppar hästen högst.', 'Stanna och tryck Sitt av. Sedan kan du klappa, mata och borsta din häst.', 'Tolv gyllene hästskor göms i världen varje dag. Leta efter ljuspelarna.']
-  : ['Tryck W för att börja skritta. Styr med A och D.', 'Tryck W igen för trav, och en gång till för galopp. S saktar ner.', 'Håll in mellanslag i trav eller galopp och släpp när ringen är halvfull. Då hoppar hästen högst.', 'Stanna och tryck E för att sitta av. Sedan kan du klappa, mata och borsta din häst.', 'Tolv gyllene hästskor göms i världen varje dag. Leta efter ljuspelarna.'];
+  ? ['Dra spaken lite för skritt, mer för trav och ända ut för galopp. Släpp för att stanna.', 'Dra spaken ända ut i kanten för galopp.', 'Håll in Hoppa i trav eller galopp och släpp när ringen är halvfull. Då hoppar hästen högst.', 'Stanna och tryck Sitt av. Sedan kan du klappa, mata och borsta din häst.', 'Gyllene hästskor dyker upp överallt i världen. Leta efter ljuspelarna och byt dem mot en Pony Box.']
+  : ['Tryck W för att börja skritta. Styr med A och D.', 'Tryck W igen för trav, och en gång till för galopp. S saktar ner.', 'Håll in mellanslag i trav eller galopp och släpp när ringen är halvfull. Då hoppar hästen högst.', 'Stanna och tryck E för att sitta av. Sedan kan du klappa, mata och borsta din häst.', 'Gyllene hästskor dyker upp överallt i världen. Leta efter ljuspelarna och byt dem mot en Pony Box.'];
 function actionList() {
   const S = game.S;
   if (S.mode === 'ride') return [{ id: 'toggle', label: 'Sitt av', key: 'E', dim: S.speed > 0.4 }];
@@ -313,14 +316,14 @@ function updateHud(dt) {
   const S = game.S, st = save.stats, lvl = bondLevel(save.bondXp);
   $('#bEnergy').style.width = st.energy + '%'; $('#bMood').style.width = st.mood + '%'; $('#bClean').style.width = st.clean + '%';
   $('#nShoes').textContent = save.shoes; $('#nCarrots').textContent = save.carrots;
-  $('#bond').textContent = `Band nivå ${lvl} · ${Math.floor(save.bondXp)}/${bondNext(lvl)}`;
-  $('#pts').textContent = `Hoppoäng ${save.points}` + (S.streak > 1 ? ` · ${S.streak} i rad` : '');
+  $('#bond').textContent = tr(`Band nivå ${lvl} · ${Math.floor(save.bondXp)}/${bondNext(lvl)}`);
+  $('#pts').textContent = tr(`Hoppoäng ${save.points}`) + (S.streak > 1 ? ' · ' + tr(`${S.streak} i rad`) : '');
   document.querySelectorAll('#gait span').forEach((s, i) => s.classList.toggle('on', S.mode === 'ride' && i === S.gait));
   $('#gait').classList.toggle('hide', S.mode !== 'ride'); $('#gbtn').classList.toggle('ride', S.mode === 'ride');
   const c = S.course, l = S.lap, tm = $('#timer');
   tm.classList.toggle('hide', !(c.active || l.active));
-  if (c.active) { $('#timerT').textContent = fmtTime(c.t); $('#timerL').textContent = `Hinder ${c.next} av 6` + (c.faults ? ` · ${c.faults} rivn.` : ''); }
-  else if (l.active) { $('#timerT').textContent = fmtTime(l.t); $('#timerL').textContent = 'Varvtid'; }
+  if (c.active) { $('#timerT').textContent = fmtTime(c.t); $('#timerL').textContent = tr(`Hinder ${c.next} av 6`) + (c.faults ? ' · ' + tr(`${c.faults} rivn.`) : ''); }
+  else if (l.active) { $('#timerT').textContent = fmtTime(l.t); $('#timerL').textContent = tr('Varvtid'); }
   world.markers.forEach((m, i) => { if (m) m.visible = c.active && i === c.next; });
   const list = actionList(), sig = list.map(a => a.id + a.label + (a.dim ? 1 : 0) + a.key).join('|');
   if (sig !== actSig) {
@@ -339,7 +342,7 @@ function updateHud(dt) {
   else if (save.tut === 4) { tutT += 0.12; if (tutT > 14) { save.tut = 5; cb.saveSoon(); } }
   const h = $('#hint');
   h.classList.toggle('hide', save.tut > 4 || menuOpen);
-  if (save.tut <= 4 && h.textContent !== HINTS[save.tut]) h.textContent = HINTS[save.tut];
+  if (save.tut <= 4 && h.textContent !== tr(HINTS[save.tut])) h.textContent = tr(HINTS[save.tut]);
 }
 const MENU = [['horse', 'Hästen'], ['tack', 'Utrustning'], ['rider', 'Ryttare'], ['map', 'Karta'], ['box', 'Box'], ['friends', 'Vänner'], ['book', 'Ridbok'], ['more', 'Mer']];
 let curTab = 'horse', pendingBuy = null;
@@ -372,7 +375,7 @@ function drawMap(cv) {
   c.strokeStyle = '#f4efe2'; c.lineWidth = 2; c.strokeRect(X(Z.pasture.x - Z.pasture.hw), X(Z.pasture.z - Z.pasture.hd), S(Z.pasture.hw * 2), S(Z.pasture.hd * 2));
   c.fillStyle = '#8f2a22'; c.fillRect(X(Z.barn.x - Z.barn.hw) - 2, X(Z.barn.z - Z.barn.hd) - 2, S(Z.barn.hw * 2) + 4, S(Z.barn.hd * 2) + 4);
   c.font = '800 19px Nunito, sans-serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = 'rgba(255,250,240,.85)'; c.fillStyle = '#3a2a1c';
-  for (const [t, x, z] of [['Stallet', 0, -34], ['Hinderbanan', 200, -30], ['Travbanan', -10, 236], ['Hagen', -150, -72], ['Sjön', -262, 118], ['Utsikten', 292, -262], ['Fjället', 430, 400], ['Kvarnen', -380, -356], ['Blomsterängen', -350, -230], ['Terrängbanan', 400, 60], ['Bron', 40, 104]]) { c.strokeText(t, X(x), X(z)); c.fillText(t, X(x), X(z)); }
+  for (const [t, x, z] of [['Stallet', 0, -34], ['Hinderbanan', 200, -30], ['Travbanan', -10, 236], ['Hagen', -150, -72], ['Sjön', -262, 118], ['Utsikten', 292, -262], ['Fjället', 430, 400], ['Kvarnen', -380, -356], ['Blomsterängen', -350, -230], ['Terrängbanan', 400, 60], ['Bron', 40, 104]]) { c.strokeText(tr(t), X(x), X(z)); c.fillText(tr(t), X(x), X(z)); }
   for (const t of TRAILS) { c.fillStyle = t.col; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(X(t.pts[0][0]), X(t.pts[0][1]), 6, 0, 7); c.fill(); c.stroke(); }
   const G = game.S, px = X(G.mode === 'ride' ? G.x : G.fx), pz = X(G.mode === 'ride' ? G.z : G.fz), yaw = G.mode === 'ride' ? G.yaw : G.fyaw;
   c.save(); c.translate(px, pz); c.rotate(-yaw + Math.PI); c.fillStyle = '#c93a2e'; c.strokeStyle = '#fff'; c.lineWidth = 2.5;
@@ -381,7 +384,7 @@ function drawMap(cv) {
 function row(a, b) { const r = el('div', 'row'); r.append(el('span', '', a), el('span', '', b)); return r; }
 function renderPanel() {
   const p = $('#panel'), sc = p.scrollTop, kids = [];
-  $('#menuTitle').textContent = MENU.find(m => m[0] === curTab)[1];
+  $('#menuTitle').textContent = tr(MENU.find(m => m[0] === curTab)[1]);
   if (TABS[curTab]) {
     if (pendingBuy) {
       const { key, it } = pendingBuy, box = el('div'), can = save.shoes >= it.cost, btns = el('div');
@@ -478,6 +481,10 @@ function renderPanel() {
     const ph = el('button', 'sm', 'Fotoläge'); ph.addEventListener('click', enterPhoto);
     const pf = el('div', 'field'); pf.append(ph); kids.push(el('h3', '', 'Foto'), pf, el('p', 'note', 'Fryser bilden och gömmer knapparna. Dra för att välja vinkel och spara sedan bilden.'));
     kids.push(el('h3', '', 'Inställningar'));
+    { const lf = el('div', 'field'), ls = el('select'); for (const [v, t] of LANGS) { const o = document.createElement('option'); o.textContent = t; o.value = v; ls.append(o); }
+      ls.value = getLang(); ls.setAttribute('aria-label', tr('Språk'));
+      ls.addEventListener('change', () => { setPref('ponyworld.lang', ls.value); setLang(ls.value); trDom(document.body); buildKeys(); social.build(chatOn); hudT = 0; openMenu('more'); toast('Språket är bytt.'); });
+      lf.append(ls); kids.push(el('p', 'note', 'Språk'), lf); }
     const f2 = el('div', 'field'), sel = el('select');
     for (const [v, t] of [['auto', 'Grafik: automatisk'], ['low', 'Grafik: låg'], ['med', 'Grafik: medel'], ['high', 'Grafik: hög']]) { const o = el('option', '', t); o.value = v; sel.append(o); }
     sel.value = qPref; sel.setAttribute('aria-label', 'Grafik');
@@ -493,7 +500,8 @@ $('#btnMenu').addEventListener('click', () => (menuOpen ? closeMenu() : openMenu
 $('#nShoes').parentElement.addEventListener('click', () => { boxRes = null; openMenu('box'); });
 $('#btnMap').addEventListener('click', () => openMenu('map'));
 $('#menuClose').addEventListener('click', closeMenu);
-$('#keys').replaceChildren(...[['W S', 'gångart'], ['A D', 'styr'], ['Mellanslag', 'håll in och hoppa'], ['E', 'sitt av / upp'], ['C', 'byt vy'], ['M', 'karta'], ['Esc', 'meny']].flatMap(([k, t]) => [el('b', '', k), document.createTextNode(' ' + t), el('br')]));
+function buildKeys() { $('#keys').replaceChildren(...[['W S', 'gångart'], ['A D', 'styr'], ['Mellanslag', 'håll in och hoppa'], ['E', 'sitt av / upp'], ['C', 'byt vy'], ['M', 'karta'], ['Esc', 'meny']].flatMap(([k, t]) => [el('b', '', k), document.createTextNode(' ' + tr(t)), el('br')])); }
+buildKeys();
 
 // ---------- Fotoläge ----------
 let photo = null;
@@ -510,10 +518,10 @@ $('#photoSave').addEventListener('click', () => {
   canvas.toBlob(async b => {
     try {
       const d = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
-      if (!d || !b) { $('#photoMsg').textContent = 'Det går inte att spara här. Ta en skärmbild i stället.'; return; }
+      if (!d || !b) { $('#photoMsg').textContent = tr('Det går inte att spara här. Ta en skärmbild i stället.'); return; }
       await d.save({ filename: 'ponyworld.jpg', data: b });
-      $('#photoMsg').textContent = 'Bilden är sparad.';
-    } catch (e) { $('#photoMsg').textContent = 'Bilden sparades inte. Ta en skärmbild i stället.'; }
+      $('#photoMsg').textContent = tr('Bilden är sparad.');
+    } catch (e) { $('#photoMsg').textContent = tr('Bilden sparades inte. Ta en skärmbild i stället.'); }
   }, 'image/jpeg', 0.92);
 });
 
@@ -521,7 +529,7 @@ $('#photoSave').addEventListener('click', () => {
 // ---------- Tillsammans: emotes, hälsningar, chatt, följa och stallkompisar ----------
 let chatOn = pref('ponyworld.chat', '1') !== '0', myEmote = null, emoteStamp = 0, chatStamp = 0, chatText = '', chatQ = -1, lastChat = 0, follow = null, togetherT = 0;
 const myBubble = makeBubble(); scene.add(myBubble.sprite);
-const social = initSocialUI($('#hud') || document.body, { tr: s => s,
+const social = initSocialUI($('#hud') || document.body, { tr,
   onEmote: id => doEmote(id), onQuick: i => sayChat(QUICK[i], i), onChat: v => sayChat(v, -1) });
 social.build(chatOn);
 function doEmote(id) {
@@ -537,7 +545,7 @@ function sayChat(text, q) {
   const now = Date.now(); if (now - lastChat < 2000) { toast('Vänta lite mellan meddelandena.'); return; }
   const t = q >= 0 ? QUICK[q] : cleanChat(text); if (!t) return;
   if (q < 0 && !chatOn) return;
-  lastChat = now; chatStamp = now; chatText = q >= 0 ? '' : t; chatQ = q; myBubble.show(t, false); social.line(save.username || 'Du', t);
+  lastChat = now; chatStamp = now; chatText = q >= 0 ? '' : t; chatQ = q; myBubble.show(tr(t), false); social.line(save.username || tr('Du'), tr(t));
 }
 const peerByName = n => { if (net) for (const [id, d] of net.peers) if (d.n === n) return id; return null; };
 function toggleList(key, name) { const a = save[key], i = a.indexOf(name); if (i >= 0) a.splice(i, 1); else if (a.length < 60) a.push(name); cb.saveSoon(); }
@@ -586,7 +594,7 @@ function updateGhosts(dt) {
     if (d.wt !== g.wt) { g.wt = d.wt; g.wave = 0; }
     const muted = save.muted.includes(d.n);
     if (d.et !== g.et) { g.et = d.et; const E = EMOTES[d.e]; if (E && !muted) { g.emote = { kind: E[0], t: 0 }; g.bub.show(E[1], true, 2.6); if (E[0] === 'stegra' || E[0] === 'snurra') g.h.trick(E[0]); } }
-    if (d.ct !== g.ct) { g.ct = d.ct; const t = d.q >= 0 ? QUICK[d.q] : chatOn ? d.c : ''; if (t && !muted) { g.bub.show(t, false); social.line(d.n || 'Ryttare', t); } }
+    if (d.ct !== g.ct) { g.ct = d.ct; const t = d.q >= 0 ? QUICK[d.q] : chatOn ? d.c : ''; if (t && !muted) { g.bub.show(tr(t), false); social.line(d.n || tr('Ryttare'), tr(t)); } }
     if (g.emote) { g.emote.t += dt / 2.2; if (g.emote.t >= 1) g.emote = null; }
     g.bub.update(dt);
     if (g.wave >= 0) { g.wave += dt / 1.6; if (g.wave > 1) g.wave = -1; }
@@ -747,7 +755,7 @@ async function boot(hotData) {
   note.textContent = acct.mode === 'cloud' ? 'Din häst och allt du gör sparas på ditt konto.' : 'Du är inte inloggad. Spelet sparas därför bara i den här webbläsaren.';
   if (acct.data && acct.data.username) {
     $('#acctBack').classList.remove('hide');
-    $('#welcome').textContent = `Välkommen tillbaka, ${acct.data.username}!`;
+    $('#welcome').textContent = tr(`Välkommen tillbaka, ${acct.data.username}!`);
     $('#btnContinue').addEventListener('click', () => begin(acct.data));
     return;
   }
@@ -755,7 +763,7 @@ async function boot(hotData) {
   $('#acctNew').addEventListener('submit', async e => {
     e.preventDefault();
     const name = inName.value.trim(), hn = inHorse.value.trim().slice(0, 16) || 'Stjärna', btn = $('#btnCreate');
-    if (!validName(name)) { msg.textContent = 'Användarnamnet ska vara 3–16 tecken: bokstäver, siffror eller _.'; return; }
+    if (!validName(name)) { msg.textContent = tr('Användarnamnet ska vara 3–16 tecken: bokstäver, siffror eller _.'); return; }
     btn.disabled = true; msg.textContent = '';
     const res = await claimUsername(name);
     btn.disabled = false;
