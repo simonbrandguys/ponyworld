@@ -9,7 +9,7 @@ import { buildRider, HIP } from './rider.js';
 import { createGame, fmtTime, CHARGE_T } from './game.js';
 import { buildInteriors } from './interiors.js';
 import { buildBirds, buildAnimals } from './birds.js';
-import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes } from './data.js';
+import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js';
 import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome } from './save.js';
 import { initAudio, resumeAudio, setSound, hoof, sfx, ambience } from './audio.js';
 import { createNet } from './net.js';
@@ -309,9 +309,9 @@ function leaveHome(msg) { if (!homeS.in) return; homeS.in = false; homeS.owner =
 // Byta ridhäst: hästen man red ställs in i stallet och den man valde blir ens ridhäst.
 function swapHorse(q) {
   const i = q.idx, o = save.herd[i], S = game.S; if (!o) return;
-  const cur = { id: save.hid, name: save.horseName, look: {}, stats: { ...save.stats }, bondXp: save.bondXp, born: save.hborn || save.created, t: Date.now() }; for (const k of HORSE_KEYS) cur.look[k] = save.look[k];
+  const cur = { id: save.hid, name: save.horseName, look: {}, stats: { ...save.stats }, bondXp: save.bondXp, skills: { ...save.skills }, born: save.hborn || save.created, t: Date.now() }; for (const k of HORSE_KEYS) cur.look[k] = save.look[k];
   const hrs = (Date.now() - o.t) / 3600e3;   // hästen har vilat medan den stod hemma
-  save.hid = o.id; save.horseName = o.name; save.hborn = o.born; save.bondXp = o.bondXp; for (const k of HORSE_KEYS) save.look[k] = o.look[k];
+  save.hid = o.id; save.horseName = o.name; save.hborn = o.born; save.bondXp = o.bondXp; for (const [k] of SKILLS) save.skills[k] = (o.skills && o.skills[k]) || 0; for (const k of HORSE_KEYS) save.look[k] = o.look[k];
   Object.assign(save.stats, { energy: Math.min(100, o.stats.energy + hrs * 40), mood: Math.max(35, o.stats.mood - hrs * 1.5), clean: o.stats.clean });
   save.herd[i] = cur;
   const out = q.out, x0 = -((save.home.slots - 1) * YARD.boxW) / 2;
@@ -389,7 +389,7 @@ function pop(pts, perfect, streak) {
   horse.emote(perfect ? 'proud' : 'happy', perfect ? 1.6 : 1.1); camKick = perfect ? 1 : 0.55; if (perfect) { spawnFx('brush'); sfx('good'); }
 }
 let camKick = 0, camShake = 0, wasWalking = false, leanS = 0;
-const cb = { toast, sfx(n) { sfx(n); if (n === 'boost') camKick = 0.5; if (n === 'whistle') setTimeout(() => sfx('whinny'), 750); if (n === 'snort') { horse.emote('annoyed', 1.6); camShake = 0.5; } }, shoes: showShoes, pick(s) { fades.delete(s.id); startFade(s, true); pickId = s.id; pickStamp = Date.now(); lastPick = { id: s.id, v: s.v }; if (s.v >= 5) spawnFx('brush'); }, saveSoon() { saveSoonT = 1.2; }, points: pop, knock(id) { world.knock(id); horse.emote('annoyed', 1.5); camShake = 1; },
+const cb = { toast, skillUp() { horse.emote('proud', 2.4); camKick = 0.4; }, sfx(n) { sfx(n); if (n === 'boost') camKick = 0.5; if (n === 'whistle') setTimeout(() => sfx('whinny'), 750); if (n === 'snort') { horse.emote('annoyed', 1.6); camShake = 0.5; } }, shoes: showShoes, pick(s) { fades.delete(s.id); startFade(s, true); pickId = s.id; pickStamp = Date.now(); lastPick = { id: s.id, v: s.v }; if (s.v >= 5) spawnFx('brush'); }, saveSoon() { saveSoonT = 1.2; }, points: pop, knock(id) { world.knock(id); horse.emote('annoyed', 1.5); camShake = 1; },
   care(kind) { spawnFx(kind); horse.emote('happy', 2.2); if (save.tut === 3) { save.tut = 4; tutT = 0; } },
   jumped() { sfx('hop'); },
   find(id) { world.hideFind(id); },
@@ -543,6 +543,7 @@ function updateHud(dt) {
   if (hudT > 0) return;
   hudT = 0.12;
   const S = game.S, st = save.stats, lvl = bondLevel(save.bondXp);
+  for (const [k] of SKILLS) { const xp = save.skills[k], e = $('#sk_' + k); if (e && e.dataset.x !== String(Math.floor(xp * 4))) { e.dataset.x = String(Math.floor(xp * 4)); const l = skillLevel(xp); e.querySelector('em').textContent = l >= SKILL_MAX ? 'max' : String(l); e.querySelector('b').style.width = Math.round(skillPart(xp) * 100) + '%'; } }
   $('#statsDot').classList.toggle('on', Math.min(st.energy, st.mood, st.clean) < 30);
   $('#bEnergy').style.width = st.energy + '%'; $('#bMood').style.width = st.mood + '%'; $('#bClean').style.width = st.clean + '%';
   $('#nShoes').textContent = save.shoes; $('#nCarrots').textContent = save.carrots;
@@ -636,7 +637,7 @@ function renderHome(kids) {
     kids.push(field(inp, btn(`Köp · ${STALL.horseCost} hästskor`, () => { const name = inp.value.replace(/[<>]/g, '').trim().slice(0, 16); if (!name) { toast('Ge hästen ett namn först.'); return; } if (!pay(STALL.horseCost)) return;
       const pick = arr => arr[Math.floor(Math.random() * arr.length)], look = {}; for (const k of HORSE_KEYS) look[k] = defaultSave().look[k];
       Object.assign(look, { coat: newCoat, pattern: 'ingen', mane: pick(OPTIONS.mane.items.filter(m => m.cost === 0)).id, maneStyle: pick(['kort', 'lang', 'flatad']), blaze: pick(['ingen', 'stjarn', 'blas']), legs: pick(['pals', 'morka', 'strumpor']) });
-      save.herd.push({ id: Math.max(save.hid, 0, ...save.herd.map(o => o.id)) + 1, name, look, stats: { energy: 100, mood: 85, clean: 95 }, bondXp: 0, born: Date.now(), t: Date.now() }); toast(`${name} har flyttat in i ditt stall.`); redo(); }))); }
+      save.herd.push({ id: Math.max(save.hid, 0, ...save.herd.map(o => o.id)) + 1, name, look, stats: { energy: 100, mood: 85, clean: 95 }, bondXp: 0, skills: { hopp: 0, fart: 0, kond: 0, smid: 0 }, born: Date.now(), t: Date.now() }); toast(`${name} har flyttat in i ditt stall.`); redo(); }))); }
   else kids.push(el('p', 'note', hm.slots < STALL.maxSlots ? 'Alla stallplatser är upptagna. Bygg en stallplats till för att kunna köpa en häst.' : 'Stallet är fullt utbyggt.'));
   if (hm.slots < STALL.maxSlots) { const c = STALL.slotCost[hm.slots]; kids.push(field(btn(`Bygg stallplats ${hm.slots + 1} · ${c} hästskor`, () => { if (!pay(c)) return; hm.slots++; toast('En ny stallplats är byggd.'); redo(); }))); }
   const sw = (kind, title) => { kids.push(el('h3', '', title)); const g = el('div', 'grid');

@@ -76,6 +76,8 @@ input,select{font:inherit;color:inherit}
 .pill{background:var(--panel);border-radius:var(--r);box-shadow:0 4px 14px rgba(30,20,10,.18);backdrop-filter:blur(6px)}
 #statsBtn{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));width:52px;height:52px;padding:0;display:grid;place-items:center;color:var(--ink,#3a2a1c);pointer-events:auto;cursor:pointer}
 #statsBtn[aria-expanded="true"]{outline:3px solid var(--green)}
+#skillsT{font-weight:900;font-size:12px;margin:8px 0 2px;opacity:.75;text-transform:uppercase;letter-spacing:.04em}#skillsN{font-size:11px;margin:5px 0 0;opacity:.7;line-height:1.3}
+#stats .bar.sk{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:6px}#stats .bar.sk em{font-style:normal;font-weight:900;font-size:12px}#stats .bar.sk i{grid-column:1/3}#stats .bar.sk b{background:#5a8fd6}
 #statsDot{position:absolute;right:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#d8452f;border:2px solid #fff;display:none}#statsDot.on{display:block}
 #stats{position:absolute;left:calc(max(12px,env(safe-area-inset-left)) + 62px);top:max(12px,env(safe-area-inset-top));padding:10px 12px;width:190px}#stats.hide{display:none}
 #horseName{font-size:17px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -141,6 +143,12 @@ body.touch #stats{width:170px;padding:8px 10px} body.touch #statsBtn{width:46px;
     <div class="bar">Energi<i><b id="bEnergy"></b></i></div>
     <div class="bar">Humör<i><b id="bMood"></b></i></div>
     <div class="bar">Renhet<i><b id="bClean"></b></i></div>
+    <div id="skillsT">Färdigheter</div>
+    <div class="bar sk" id="sk_hopp"><span>Hoppning</span><em>1</em><i><b></b></i></div>
+    <div class="bar sk" id="sk_fart"><span>Snabbhet</span><em>1</em><i><b></b></i></div>
+    <div class="bar sk" id="sk_kond"><span>Kondition</span><em>1</em><i><b></b></i></div>
+    <div class="bar sk" id="sk_smid"><span>Smidighet</span><em>1</em><i><b></b></i></div>
+    <p id="skillsN">Hästen blir bättre på det ni tränar.</p>
   </div>
   <div id="top">
     <div class="pill count" title="Hästskor"><span class="dot" style="background:var(--gold)"></span><span id="nShoes">0</span></div>

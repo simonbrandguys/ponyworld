@@ -2,7 +2,7 @@
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
 import { clamp, lerp, angDiff, dayNumber } from './util.js';
 import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js';
-import { bondLevel, BOX, boxPool, horseTraits } from './data.js';
+import { bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -67,7 +67,7 @@ export function createGame(save, cb) {
     if (S.mode !== 'ride' || S.jump) return false;
     if (S.swim) return false;
     if (S.speed < 3.6) { say('slowj', 'Hästen behöver trav eller galopp för att hoppa.', 4); return false; }
-    S.jump = { t: 0, dur: 0.58 + 0.34 * power, v: S.speed, peak: 0.5 + 1.4 * power, power, crossed: false };
+    S.jump = { t: 0, dur: 0.58 + 0.34 * power, v: S.speed, peak: (0.5 + 1.4 * power) * (0.92 + 0.035 * (lv('hopp') - 1)), power, crossed: false };
     cb.jumped(power);
     return true;
   }
@@ -77,6 +77,12 @@ export function createGame(save, cb) {
     if (h < -1.1 && noSwim) return 'deep';
     return null;
   }
+  // Färdigheter: hästen blir bättre på det man tränar med den.
+  const lv = k => skillLevel(save.skills[k]);
+  function train(k, n) {
+    const before = lv(k); save.skills[k] += n; const after = lv(k);
+    if (after > before) { const s = SKILLS.find(q => q[0] === k); msgT['skill' + k] = -99; say('skill' + k, `${save.horseName} har nått nivå ${after} i ${s[1].toLowerCase()} och ${s[3]}.`, 0); cb.sfx('good'); if (cb.skillUp) cb.skillUp(k, after); cb.saveSoon(); }
+  }
   function addPoints(n) {
     const before = Math.floor(save.points / 100);
     save.points += n;
@@ -85,7 +91,7 @@ export function createGame(save, cb) {
   }
   // Ett hinder har passerats i luften. Felfritt ger poäng, och flera felfria i rad ger mer.
   function scoreJump(j, clean, t) {
-    save.jumps++; S.jump.crossed = true;
+    save.jumps++; S.jump.crossed = true; train('hopp', clean ? (S.jump.power >= 0.9 ? 3 : 2) : 1);
     if (clean) { S.jump.clean = true;
       S.streak++; S.streakT = 0; save.cleanJumps++;
       const perfect = S.jump.power >= 0.9, mult = Math.min(3, 1 + 0.25 * (S.streak - 1));
@@ -105,6 +111,7 @@ export function createGame(save, cb) {
       if (c.next > 6) {
         c.active = false;
         const t2 = Math.round((c.t + c.faults * 4) * 10) / 10, best = save.best.course, f = c.faults ? ` med ${c.faults} rivning${c.faults > 1 ? 'ar' : ''}` : ', felfritt';
+        train('smid', 5);
         if (!best || t2 < best) { save.best.course = t2; save.shoes += 3; cb.sfx('good'); say('cdone', `Nytt rekord på hinderbanan: ${fmtTime(t2)}${f}. +3 hästskor`, 0); }
         else say('cdone', `Banan klar på ${fmtTime(t2)}${f}. Rekordet är ${fmtTime(best)}.`, 0);
         if (!c.faults) addPoints(30);
@@ -125,6 +132,7 @@ export function createGame(save, cb) {
     const d = Math.hypot(p.x - S.x, p.z - S.z);
     save.dist += d; S.distAcc += d;
     if (S.distAcc > 50) { S.distAcc -= 50; addXp(1); }
+    if (S.speed > 6.3) train('fart', d / 60); if (S.speed > 2.9) train('kond', d / 120);
     S.x = p.x; S.z = p.z;
   }
   function ride(dt, input) {
@@ -144,7 +152,7 @@ export function createGame(save, cb) {
         if (a0 > 0 === a1 > 0) continue;
         const u = ((p.x - f.x1) * ex + (p.z - f.z1) * ez) / (ex * ex + ez * ez);
         if (u < 0 || u > 1) continue;
-        j.fence = true; save.jumps++; addPoints(6); cb.points(6, false, S.streak); cb.sfx('shoe');
+        j.fence = true; save.jumps++; train('hopp', 1); addPoints(6); cb.points(6, false, S.streak); cb.sfx('shoe');
         say('fence1', 'Snyggt, rakt över staketet!', 30); break;
       }
       crossings(S.x, S.z, p.x, p.z, lift, j.t);
@@ -157,14 +165,15 @@ export function createGame(save, cb) {
     const h0 = heightAt(S.x, S.z), surf = surfaceAt(S.x, S.z, h0), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
     S.surface = surf;
     S.slope = Math.atan2(heightAt(S.x + fx * 1.2, S.z + fz * 1.2) - h0, 1.2);
-    let target = SPEED[S.gait] * clamp(1 - S.slope * 0.7, 0.55, 1.1);
+    let target = SPEED[S.gait] * clamp(1 - S.slope * 0.7, 0.55, 1.1) * (S.gait === 3 ? 1 + 0.012 * (lv('fart') - 1) : 1);
     if (surf === 'water') target *= 0.55;
     if (S.swim) target = Math.min(target, 2.6);
     if (S.boost > 0) { S.boost -= dt; if (S.gait >= 2) target *= 1.28; }
     S.speed += clamp(target - S.speed, -5.5 * dt, 3.2 * dt);
     S.steer = lerp(S.steer, input.steer, Math.min(1, dt * 8));
     const g = S.speed < 0.15 ? 0 : S.speed < 2.9 ? 1 : S.speed < 6.3 ? 2 : 3;
-    S.yaw -= S.steer * TURN[g] * dt;
+    S.yaw -= S.steer * TURN[g] * (1 + 0.03 * (lv('smid') - 1)) * dt;
+    if (S.speed > 2.9 && Math.abs(S.steer) > 0.35) train('smid', Math.abs(S.steer) * dt / 6);
     const p = { x: S.x + Math.sin(S.yaw) * S.speed * dt, z: S.z + Math.cos(S.yaw) * S.speed * dt };
     if (collide(p, 0.75)) {
       if (hitInfo.jump >= 0 && S.speed > 1.2) {
@@ -252,7 +261,7 @@ export function createGame(save, cb) {
   }
   function tickStats(dt) {
     const g = S.speed < 0.15 ? 0 : S.speed < 2.9 ? 1 : S.speed < 6.3 ? 2 : 3, moving = S.mode === 'ride' && g > 0;
-    st.energy = clamp(st.energy + [0.45, 0.12, -0.07, -0.36][g] * dt, 0, 100);
+    st.energy = clamp(st.energy + [0.45, 0.12, -0.07, -0.36][g] * (g >= 2 ? 1 - 0.035 * (lv('kond') - 1) : 1) * dt, 0, 100);
     st.mood = clamp(st.mood - 0.012 * dt, 0, 100);
     const surf = S.mode === 'ride' ? S.surface : 'grass';
     st.clean = clamp(st.clean + (surf === 'water' ? 1.5 : moving ? (surf === 'dirt' ? -0.07 : -0.03) : 0) * dt, 0, 100);
