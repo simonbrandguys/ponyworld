@@ -62,6 +62,8 @@ export const DEEP = { x: -250, z: -520, r: 125 };
 // Dammar: grunda vatten att vada i, med näckrosor och vass.
 export const PONDS = [{ name: 'Näckrosdammen', x: -312, z: -532, r: 15 }, { name: 'Spegeltjärnen', x: 440, z: -335, r: 21 }];
 export const RIVER = [[318, 292], [220, 170], [120, 120], [30, 128], [-70, 105], [-150, 112], [-196, 118]];
+// Skogsbäcken: rinner från Näckrosdammen genom blomsterängen ner till sjön. Där vägen korsar den finns ett vadställe.
+export const BROOK = [[-312, -516], [-332, -430], [-322, -330], [-300, -220], [-286, -110], [-272, -20], [-264, 62]];
 export const BRIDGE = { x: -8, z: 119.3, hw: 2.4, hl: 12, y: 0 };
 const pathSegs = [];
 for (const p of PATHS) for (let i = 0; i < p.length - 1; i++) pathSegs.push({ x1: p[i][0], z1: p[i][1], x2: p[i + 1][0], z2: p[i + 1][1] });
@@ -84,7 +86,7 @@ function rawAt(x, z, noPond) {
   let h = 1.4 + 24 * Math.pow(fbm(x * 0.0034 + 11.3, z * 0.0034 + 4.7, 4), 1.6) + (noise(x * 0.03, z * 0.03) - 0.5) * 1.6;
   // Kullar och åsar som gör landskapet böljande: breda höjder att rida upp på och mindre knölar emellan.
   // Kullarna planar ut mot ån, så att vattnet rinner i en dal och inte över höjderna.
-  let rd = 1e9; for (let i = 0; i < RIVER.length - 1; i++) { const ax = RIVER[i][0], az = RIVER[i][1], bx = RIVER[i + 1][0] - ax, bz = RIVER[i + 1][1] - az, t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz), 0, 1); rd = Math.min(rd, Math.hypot(x - ax - bx * t, z - az - bz * t)); }
+  let rd = 1e9; for (const RV of [RIVER, BROOK]) for (let i = 0; i < RV.length - 1; i++) { const ax = RV[i][0], az = RV[i][1], bx = RV[i + 1][0] - ax, bz = RV[i + 1][1] - az, t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz), 0, 1); rd = Math.min(rd, Math.hypot(x - ax - bx * t, z - az - bz * t)); }
   h += (17 * smooth(0.4, 0.78, fbm(x * 0.0085 + 3.3, z * 0.0085 + 8.1, 3)) + 5.5 * smooth(0.48, 0.9, noise(x * 0.021 + 1.7, z * 0.021 + 9.2))) * smooth(16, 85, rd);
   const hl = Z.hill, m = Z.mount, dm = Math.hypot(x - m.x, z - m.z);
   h += hl.h * smooth(hl.r, 0, Math.hypot(x - hl.x, z - hl.z));
@@ -116,11 +118,23 @@ export const RS = [];
     for (let k = 0; k < n; k++) { const x = lerp(x1, x2, k / n), z = lerp(z1, z2, k / n); bed = Math.min(bed, rawAt(x, z)); RS.push({ x, z, bed }); }
   }
 }
+export const RS2 = [];
+{ let bed = 1e9;
+  for (let i = 0; i < BROOK.length - 1; i++) { const [x1, z1] = BROOK[i], [x2, z2] = BROOK[i + 1], n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 5);
+    for (let k = 0; k < n; k++) { const x = lerp(x1, x2, k / n), z = lerp(z1, z2, k / n); bed = Math.min(bed, rawAt(x, z)); RS2.push({ x, z, bed }); } } }
+// Närmaste vattendrag. Skogsbäcken är smalare än ån, så avståndet till den räknas upp.
 export function riverAt(x, z) {
-  if (x < -215 || x > 340 || z < 80 || z > 315) return null;
-  let best = 1e9, bi = 0;
-  for (let i = 0; i < RS.length; i++) { const d = (x - RS[i].x) ** 2 + (z - RS[i].z) ** 2; if (d < best) { best = d; bi = i; } }
-  return { d: Math.sqrt(best), bed: RS[bi].bed };
+  if (x > -215 && x < 340 && z > 80 && z < 315) {
+    let best = 1e9, bi = 0;
+    for (let i = 0; i < RS.length; i++) { const d = (x - RS[i].x) ** 2 + (z - RS[i].z) ** 2; if (d < best) { best = d; bi = i; } }
+    return { d: Math.sqrt(best), bed: RS[bi].bed };
+  }
+  if (x > -380 && x < -225 && z > -535 && z < 80) {
+    let best = 1e9, bi = 0;
+    for (let i = 0; i < RS2.length; i++) { const d = (x - RS2[i].x) ** 2 + (z - RS2[i].z) ** 2; if (d < best) { best = d; bi = i; } }
+    return { d: Math.sqrt(best) * 1.4, bed: RS2[bi].bed + 0.2 };
+  }
+  return null;
 }
 // Markens höjd, utan bron.
 export function terrainAt(x, z) {
@@ -689,16 +703,18 @@ function buildJumps(scene) {
 }
 // Bäcken som ett band av vatten, bron över den, kvarnen och stugan på fjället.
 function buildExtras(scene, waterMat) {
+  for (const [SRC, hwid] of [[RS, 4.8], [RS2, 3.4]]) {
   const pos = [], idx = [];
-  RS.forEach((p, i) => {
-    const a = RS[Math.max(0, i - 1)], b = RS[Math.min(RS.length - 1, i + 1)], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
-    pos.push(p.x + nx * 4.8, p.bed - 0.05, p.z + nz * 4.8, p.x - nx * 4.8, p.bed - 0.05, p.z - nz * 4.8);
+  SRC.forEach((p, i) => {
+    const a = SRC[Math.max(0, i - 1)], b = SRC[Math.min(SRC.length - 1, i + 1)], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
+    pos.push(p.x + nx * hwid, p.bed - 0.05, p.z + nz * hwid, p.x - nx * hwid, p.bed - 0.05, p.z - nz * hwid);
     if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
   });
   const rg = new THREE.BufferGeometry();
   rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setIndex(idx); rg.computeVertexNormals();
   const rm = waterMaterial(1); rm.side = THREE.DoubleSide;
   scene.add(new THREE.Mesh(rg, rm));
+  }
   const wood = new THREE.MeshLambertMaterial({ color: '#7a5634' }), B = BRIDGE;
   const deck = MOB(new THREE.BoxGeometry(B.hw * 2 + 0.3, 0.3, B.hl * 2 + 0.6), wood, scene); deck.position.set(B.x, B.y - 0.16, B.z); deck.castShadow = deck.receiveShadow = true;
   for (const s of [-1, 1]) {
