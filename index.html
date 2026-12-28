@@ -58,9 +58,12 @@ input,select{font:inherit;color:inherit}
     <form id="acctNew" class="hide" autocomplete="off">
       <label for="inName">Välj ett användarnamn</label>
       <input id="inName" maxlength="16" placeholder="3–16 tecken" autocapitalize="off" spellcheck="false">
-      <label for="inHorse">Vad heter din häst?</label>
-      <input id="inHorse" maxlength="16" placeholder="Stjärna" spellcheck="false">
+      <div id="passRow" class="hide"><label for="inPass">Välj ett lösenord</label>
+      <input id="inPass" type="password" maxlength="64" autocomplete="current-password"></div>
+      <div id="horseRow"><label for="inHorse">Vad heter din häst?</label>
+      <input id="inHorse" maxlength="16" placeholder="Stjärna" spellcheck="false"></div>
       <button class="big" id="btnCreate" type="submit">Skapa konto och börja</button>
+      <button class="hide" id="btnHave" type="button">Jag har redan ett konto</button>
     </form>
     <div id="startMsg" role="alert"></div>
     <div id="modeNote"></div>
@@ -184,6 +187,8 @@ body.touch #stats{width:150px;padding:8px 10px} body.touch .count{padding:0 8px;
 @keyframes boxshake{0%,100%{transform:rotate(0) scale(1)}15%{transform:rotate(-12deg)}30%{transform:rotate(12deg)}45%{transform:rotate(-14deg) scale(1.1)}60%{transform:rotate(14deg) scale(1.15)}80%{transform:rotate(-8deg) scale(1.3)}}
 @keyframes boxpop{0%{transform:scale(.7);opacity:0}100%{transform:scale(1);opacity:1}}
 #top .pill.count{cursor:pointer}
+#passRow,#horseRow{display:flex;flex-direction:column;gap:6px}#passRow.hide,#horseRow.hide{display:none}
+#btnHave{background:none;color:inherit;font:inherit;font-weight:800;text-decoration:underline;padding:8px;opacity:.85}#btnHave.hide{display:none}
 #area{position:absolute;left:50%;top:22%;transform:translateX(-50%);text-align:center;color:#fff;pointer-events:none;opacity:0;transition:opacity 1.2s;text-shadow:0 2px 14px rgba(0,0,0,.55),0 0 2px rgba(0,0,0,.5)}
 #area.on{opacity:1}#area b{display:block;font-size:clamp(30px,5vw,54px);font-weight:900;letter-spacing:.06em}#area span{display:block;font-size:15px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#ffe9a8;min-height:20px}
 @media (max-height:480px){#area{top:16%}#area b{font-size:28px}}

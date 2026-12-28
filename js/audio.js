@@ -59,6 +59,9 @@ export function sfx(name) {
   else if (name === 'no') tone(220, 0, 0.2, 0.12, 'triangle', 0.7);
   else if (name === 'whinny') { for (let i = 0; i < 9; i++) tone((i < 3 ? 700 + i * 170 : 1250 - i * 95) * (0.97 + Math.random() * 0.06), i * 0.085, 0.13, 0.07, 'sawtooth', i % 2 ? 0.9 : 1.08); }
   else if (name === 'boost') { burst(1800, 0.7, 0.45, 0.16, 'highpass'); tone(520, 0, 0.22, 0.05, 'sine', 1.9); }
+  else if (name === 'boxroll') { for (let i = 0; i < 14; i++) setTimeout(() => burst(700 + i * 90, 3, 0.05, 0.22), i * i * 8); }
+  else if (name === 'boxpop') { burst(300, 1, 0.25, 0.6); tone(784, 0, 0.14, 0.14); tone(1047, 0.1, 0.3, 0.14); }
+  else if (name === 'boxbig') { burst(200, 1, 0.4, 0.8); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.1, 0.5, 0.13, 'triangle')); tone(1568, 0.5, 0.9, 0.1); }
   else if (name === 'whistle') { tone(1500, 0, 0.18, 0.12, 'sine', 1.5); tone(2200, 0.2, 0.25, 0.12, 'sine', 0.8); }
 }
 let birdT = 4, cricketT = 2;

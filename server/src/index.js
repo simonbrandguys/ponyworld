@@ -1,59 +1,135 @@
-// Ponyworlds server. En ryttare ansluter med WebSocket till en värld, till exempel /ws?world=sv-1.
-// Servern skickar varje ryttares läge vidare till de andra i samma värld, rensar chatten och håller
-// världarna lagom stora. Inget sparas: när alla har gått är världen tom.
+// Ponyworlds server.
+//  - World:   en värld med högst 40 ryttare. Skickar lägen vidare, rensar chatten och avgör vem som hann plocka en hästsko.
+//  - Account: ett konto per användarnamn, med lösenord och hästens sparade data.
+//  - Lobby:   håller reda på vilken värld varje ryttare är i, så att stallkompisar kan hitta varandra.
 import { DurableObject } from 'cloudflare:workers';
 import { cleanChat } from './filter.js';   // kopia av js/filter.js, så att servern klarar sig själv
 
-const MAX_RIDERS = 40, MAX_BYTES = 2000, MAX_PER_SEC = 12;
+const MAX_RIDERS = 40, MAX_BYTES = 2400, MAX_PER_SEC = 12, ROUND_MS = 900e3, PICK_WINDOW = 9500;
+const NAME = /^[A-Za-z0-9_åäöÅÄÖ]{3,16}$/;
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization, x-name', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS', 'access-control-max-age': '86400' };
+const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...CORS } });
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const sha = async text => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+const rnd = n => hex(crypto.getRandomValues(new Uint8Array(n)));
+async function hashPass(pass, salt) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 100000 }, key, 256));
+}
 
 export class World extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.last = new Map();   // senaste läget per ryttare, för den som just kommit in
-    this.rate = new WeakMap();
+    this.last = new Map();    // senaste läget per ryttare, för den som just kommit in
+    this.info = new WeakMap(); // per anslutning: takt, plockade skor, senast anmäld till lobbyn
+    this.picks = new Map();   // omgång:sko -> när den först plockades
   }
   async fetch(req) {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Här ansluter spelet med WebSocket.', { status: 426 });
     const pair = new WebSocketPair(), server = pair[1];
     this.ctx.acceptWebSocket(server);
     if (this.ctx.getWebSockets().length > MAX_RIDERS) { server.send('{"t":"full"}'); server.close(4001, 'full'); return new Response(null, { status: 101, webSocket: pair[0] }); }
-    const id = crypto.randomUUID().slice(0, 8);
-    server.serializeAttachment({ id });
+    server.serializeAttachment({ id: crypto.randomUUID().slice(0, 8), world: new URL(req.url).searchParams.get('world') || '' });
     for (const [pid, d] of this.last) server.send(`{"t":"p","id":"${pid}","d":${d}}`);
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
   others(ws, text) { for (const o of this.ctx.getWebSockets()) if (o !== ws) { try { o.send(text); } catch (e) { /* stängd */ } } }
   webSocketMessage(ws, msg) {
     if (typeof msg !== 'string' || msg.length > MAX_BYTES) return;
-    const now = Date.now(), r = this.rate.get(ws) || { t: now, n: 0 };
+    const now = Date.now(), r = this.info.get(ws) || { t: now, n: 0, st: 0, picked: new Set(), lobby: 0 };
+    this.info.set(ws, r);
     if (now - r.t > 1000) { r.t = now; r.n = 0; }
-    if (++r.n > MAX_PER_SEC) { this.rate.set(ws, r); return; }
-    this.rate.set(ws, r);
+    if (++r.n > MAX_PER_SEC) return;
     const att = ws.deserializeAttachment(); if (!att) return;
     let d; try { d = JSON.parse(msg); } catch (e) { return; }
     if (!d || typeof d !== 'object' || typeof d.x !== 'number' || typeof d.z !== 'number') return;
     if (typeof d.n === 'string') d.n = d.n.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16);
-    if (typeof d.c === 'string') d.c = cleanChat(d.c); else d.c = '';
+    d.c = typeof d.c === 'string' ? cleanChat(d.c) : '';
+    // Hästskor: den första som plockar en sko öppnar ett fönster på några sekunder där andra också hinner ta den.
+    // Samma ryttare kan inte ta samma sko två gånger, och inte fler skor än vad som finns i en omgång.
+    if (typeof d.st === 'number' && d.st !== r.st) {
+      const round = Math.floor(now / ROUND_MS), key = d.sr + ':' + d.sh, first = this.picks.get(key);
+      const ok = Number.isInteger(d.sh) && d.sh >= 0 && d.sh < 100 && Number.isInteger(d.sr) && Math.abs(d.sr - round) <= 1 && !r.picked.has(key) && r.picked.size < 90 && (!first || now - first < PICK_WINDOW);
+      if (ok) { if (!first) this.picks.set(key, now); r.picked.add(key); r.st = d.st; if (this.picks.size > 600) for (const [k, t] of this.picks) if (now - t > 2 * ROUND_MS) this.picks.delete(k); }
+      else { try { ws.send(`{"t":"nopick","id":${Number.isInteger(d.sh) ? d.sh : -1}}`); } catch (e) { /* stängd */ } d.st = r.st; }
+    }
+    // Berätta för lobbyn var ryttaren är, högst var tjugonde sekund.
+    if (d.n && now - r.lobby > 20000) { r.lobby = now; this.ctx.waitUntil(this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).fetch('https://lobby/seen?n=' + encodeURIComponent(d.n) + '&w=' + encodeURIComponent(att.world)).catch(() => {})); }
     const out = JSON.stringify(d);
     this.last.set(att.id, out);
     this.others(ws, `{"t":"p","id":"${att.id}","d":${out}}`);
   }
-  leave(ws) {
-    const att = ws.deserializeAttachment(); if (!att) return;
-    this.last.delete(att.id);
-    this.others(ws, `{"t":"l","id":"${att.id}"}`);
-  }
+  leave(ws) { const att = ws.deserializeAttachment(); if (!att) return; this.last.delete(att.id); this.others(ws, `{"t":"l","id":"${att.id}"}`); }
   webSocketClose(ws) { this.leave(ws); }
   webSocketError(ws) { this.leave(ws); }
+}
+
+export class Lobby extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); this.seen = new Map(); }
+  async fetch(req) {
+    const url = new URL(req.url), now = Date.now();
+    if (url.pathname === '/seen') { const n = (url.searchParams.get('n') || '').toLowerCase(), w = (url.searchParams.get('w') || '').replace(/[^a-z0-9-]/g, '').slice(0, 12); if (n && w) this.seen.set(n, { w, t: now }); if (this.seen.size > 5000) for (const [k, v] of this.seen) if (now - v.t > 60000) this.seen.delete(k); return new Response('ok'); }
+    const out = {};
+    for (const raw of (url.searchParams.get('names') || '').split(',').slice(0, 60)) { const v = this.seen.get(raw.toLowerCase()); if (v && now - v.t < 50000) out[raw] = v.w; }
+    return json(out);
+  }
+}
+
+export class Account extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); this.tries = { t: 0, n: 0 }; }
+  async auth(req, acc) { const tok = (req.headers.get('authorization') || '').replace(/^Bearer /, ''); return !!acc && !!tok && acc.toks.includes(await sha(tok)); }
+  async fetch(req) {
+    const op = new URL(req.url).pathname.split('/').pop(), st = this.ctx.storage, acc = await st.get('acc'), now = Date.now();
+    if (op === 'register' || op === 'login') {
+      if (now - this.tries.t > 60000) this.tries = { t: now, n: 0 };
+      if (++this.tries.n > 8) return json({ error: 'För många försök. Vänta en minut.' }, 429);
+      const b = await req.json().catch(() => ({})), name = String(b.name || ''), pass = String(b.pass || '');
+      if (!NAME.test(name) || pass.length < 6 || pass.length > 64) return json({ error: 'Användarnamnet ska vara 3–16 tecken: bokstäver, siffror eller _.' }, 400);
+      if (op === 'register') {
+        if (acc) return json({ error: 'Namnet är upptaget. Prova ett annat.' }, 409);
+        const salt = rnd(16), token = rnd(32);
+        await st.put('acc', { name, salt, hash: await hashPass(pass, salt), toks: [await sha(token)], created: now });
+        return json({ token, save: null });
+      }
+      if (!acc || (await hashPass(pass, acc.salt)) !== acc.hash) return json({ error: 'Fel användarnamn eller lösenord.' }, 401);
+      const token = rnd(32); acc.toks = [...acc.toks.slice(-4), await sha(token)]; await st.put('acc', acc);
+      return json({ token, save: (await st.get('save')) || null });
+    }
+    if (op === 'save') {
+      if (!(await this.auth(req, acc))) return json({ error: 'Logga in igen.' }, 401);
+      if (req.method === 'GET') return json({ save: (await st.get('save')) || null });
+      const text = await req.text(); if (text.length > 90000) return json({ error: 'För stor sparning.' }, 413);
+      let b; try { b = JSON.parse(text); } catch (e) { return json({ error: 'Trasig sparning.' }, 400); }
+      const save = b && b.save; if (!save || typeof save !== 'object') return json({ error: 'Trasig sparning.' }, 400);
+      save.username = acc.name;
+      // Rimlighetskoll: hästskorna kan inte öka fortare än vad som går att tjäna i spelet.
+      const prev = await st.get('save'), meta = (await st.get('meta')) || { t: now };
+      if (prev && Number.isFinite(prev.shoes) && Number.isFinite(save.shoes)) { const max = prev.shoes + 70 + ((now - meta.t) / 60000) * 14; if (save.shoes > max) save.shoes = Math.floor(max); }
+      else if (!prev && save.shoes > 150) save.shoes = 150;
+      await st.put('save', save); await st.put('meta', { t: now });
+      return json({ ok: true, shoes: save.shoes });
+    }
+    return json({ error: 'Okänd väg.' }, 404);
+  }
 }
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (url.pathname === '/ws') {
       const world = (url.searchParams.get('world') || 'sv-1').replace(/[^a-z0-9-]/g, '').slice(0, 12) || 'sv-1';
-      return env.WORLD.get(env.WORLD.idFromName(world)).fetch(req);
+      const u = new URL(req.url); u.searchParams.set('world', world);
+      return env.WORLD.get(env.WORLD.idFromName(world)).fetch(new Request(u, req));
     }
-    return new Response('Ponyworlds server är igång.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    if (url.pathname === '/api/where') return env.LOBBY.get(env.LOBBY.idFromName('lobby')).fetch(new Request('https://lobby/where' + url.search));
+    if (url.pathname === '/api/register' || url.pathname === '/api/login' || url.pathname === '/api/save') {
+      let name = '';
+      if (url.pathname === '/api/save') { try { name = decodeURIComponent(req.headers.get('x-name') || ''); } catch (e) { name = ''; } }
+      else { try { name = String((await req.clone().json()).name || ''); } catch (e) { name = ''; } }
+      if (!NAME.test(name)) return json({ error: 'Användarnamnet ska vara 3–16 tecken: bokstäver, siffror eller _.' }, 400);
+      return env.ACCOUNT.get(env.ACCOUNT.idFromName(name.toLowerCase())).fetch(req);
+    }
+    return new Response('Ponyworlds server är igång.', { headers: { 'content-type': 'text/plain; charset=utf-8', ...CORS } });
   },
 };

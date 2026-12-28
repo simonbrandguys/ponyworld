@@ -107,6 +107,10 @@ const EN = [
   ['Tryck på en plats du har varit på, så rider hästen dit på vägarna.', 'Tap a place you have been to, and your horse rides there along the roads.'], ['Sitt upp på hästen först.', 'Mount your horse first.'],
   ['{} rider till {}. Styr själv för att avbryta.', '{1} is riding to {2}. Steer yourself to stop.'], ['Du styr själv igen.', 'You are steering again.'], ['Framme vid {}.', 'Arrived at {1}.'],
   ['Hästen hittar inte fram härifrån. Rid en bit själv och försök igen.', 'The horse cannot find the way from here. Ride a little yourself and try again.'],
+  ['Välj ett lösenord', 'Choose a password'], ['Jag har redan ett konto', 'I already have an account'], ['Jag är ny här', 'I am new here'], ['Logga in', 'Log in'], ['Logga ut', 'Log out'], ['Lösenordet ska vara minst 6 tecken.', 'The password must be at least 6 characters.'],
+  ['Din häst sparas på ditt konto och följer med mellan mobil och dator.', 'Your horse is saved on your account and follows you between phone and computer.'], ['Det gick inte att nå servern. Försök igen.', 'Could not reach the server. Try again.'],
+  ['Namnet är upptaget. Prova ett annat.', 'That name is taken. Try another.'], ['Fel användarnamn eller lösenord.', 'Wrong username or password.'], ['För många försök. Vänta en minut.', 'Too many attempts. Wait a minute.'],
+  ['Någon annan hann före till den hästskon.', 'Someone else got to that horseshoe first.'], ['Rid till samma värld', 'Ride to the same world'], ['Du rider över till {}.', 'You are riding over to {1}.'],
   // Tillsammans
   ['Vinka', 'Wave'], ['Jubla', 'Cheer'], ['Dansa', 'Dance'], ['Tummen upp', 'Thumbs up'], ['Hjärta', 'Heart'], ['Stegra', 'Rear'], ['Snurra', 'Spin'], ['Hej!', 'Hi!'], ['Ska vi rida ihop?', 'Shall we ride together?'], ['Ska vi hoppa?', 'Shall we jump?'],
   ['Följ mig!', 'Follow me!'], ['Snyggt hopp!', 'Nice jump!'], ['Fin häst!', 'Lovely horse!'], ['Tack!', 'Thanks!'], ['Hej då!', 'Bye!'], ['Skicka', 'Send'], ['Skriv något snällt', 'Write something kind'], ['Meddelande', 'Message'], ['Ryttare', 'Rider'], ['Du', 'You'],

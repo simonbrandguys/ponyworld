@@ -2,6 +2,21 @@
 // Kontot är spelarens Claude-inloggning plus ett unikt användarnamn. All speldata ligger i spelarens
 // egen, privata del av databasen. Utan inloggning sparas spelet i webbläsaren i stället.
 import { normalizeSave } from './data.js';
+import { SERVER } from './config.js';
+
+// Konto på spelets egen server: användarnamn och lösenord. Inloggningen sparas i webbläsaren som en nyckel,
+// aldrig som lösenord.
+const AUTH_KEY = 'ponyworld.auth', API = SERVER.replace(/\/$/, '');
+const readAuth = () => { try { return JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); } catch (e) { return null; } };
+const api = (path, method, body, auth) => fetch(API + path, { method, headers: { 'content-type': 'application/json', ...(auth ? { authorization: 'Bearer ' + auth.token, 'x-name': encodeURIComponent(auth.name) } : {}) }, body: body ? JSON.stringify(body) : undefined });
+export async function serverAuth(kind, name, pass) {
+  try { const r = await api('/api/' + kind, 'POST', { name, pass }), j = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, reason: j.error || 'Det gick inte att nå servern. Försök igen.' };
+    A.auth = { name, token: j.token }; A.mode = 'server'; try { localStorage.setItem(AUTH_KEY, JSON.stringify(A.auth)); } catch (e) { /* lagring saknas */ }
+    return { ok: true, save: j.save ? normalizeSave(j.save) : null };
+  } catch (e) { return { ok: false, reason: 'Det gick inte att nå servern. Försök igen.' }; }
+}
+export function logout() { try { localStorage.removeItem(AUTH_KEY); localStorage.removeItem(LOCAL_KEY); } catch (e) { /* lagring saknas */ } }
 
 const LOCAL_KEY = 'ponyworld.save.v1';
 const A = { mode: 'local', db: null, uid: null, ref: null, busy: false, pending: null, failed: false };
@@ -38,6 +53,18 @@ export async function initAccount() {
       }
     }
   } catch (e) { /* faller tillbaka på lokal sparning */ }
+  if (SERVER) {
+    const auth = readAuth();
+    if (auth && auth.name && auth.token) {
+      try { const r = await withTimeout(api('/api/save', 'GET', null, auth), 9000);
+        if (r && r.ok) { const j = await r.json(); Object.assign(A, { mode: 'server', auth }); return { mode: 'server', data: j.save ? normalizeSave(j.save) : (local && local.username === auth.name ? normalizeSave(local) : { ...normalizeSave({}), username: auth.name }) }; }
+        if (r && r.status === 401) logout();
+        else if (local && local.username) { Object.assign(A, { mode: 'server', auth }); return { mode: 'server', data: normalizeSave(local) }; }   // servern svarar inte: spela vidare på det som finns här
+      } catch (e) { /* visar inloggningen */ }
+    }
+    A.mode = 'server';
+    return { mode: 'server', data: null, local: local && !local.username ? normalizeSave(local) : null };
+  }
   return { mode: 'local', data: local && local.username ? normalizeSave(local) : null };
 }
 export const accountMode = () => A.mode;
@@ -63,7 +90,7 @@ async function flush() {
   if (A.busy || !A.pending) return;
   A.busy = true;
   const d = A.pending; A.pending = null;
-  try { await A.ref.set(d); A.failed = false; } catch (e) { A.failed = true; }
+  try { if (A.mode === 'server') { const r = await api('/api/save', 'PUT', { save: d }, A.auth); A.failed = !r.ok; } else { await A.ref.set(d); A.failed = false; } } catch (e) { A.failed = true; }
   A.busy = false;
   if (A.pending) flush();
 }
@@ -72,6 +99,6 @@ export function saveGame(data) {
   data.lastSeen = Date.now();
   const copy = JSON.parse(JSON.stringify(data));
   writeLocal(copy);
-  if (A.mode === 'cloud') { A.pending = copy; flush(); }
+  if (A.mode === 'cloud' || (A.mode === 'server' && A.auth)) { A.pending = copy; flush(); }
 }
 export const saveFailed = () => A.failed;

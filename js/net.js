@@ -12,19 +12,21 @@ function clean(p) {
     fx: num(p.fx, -1000, 1000), fz: num(p.fz, -1000, 1000), fyaw: num(p.fyaw, -1e4, 1e4), wt: num(p.wt, 0, 1e15),
     n: typeof p.n === 'string' ? p.n.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16) : '',
     e: Number.isInteger(p.e) ? clamp(p.e, 0, 7) : 0, et: num(p.et, 0, 1e15), q: Number.isInteger(p.q) ? clamp(p.q, -1, 7) : -1, c: p.q >= 0 ? '' : cleanChat(typeof p.c === 'string' ? p.c : ''), ct: num(p.ct, 0, 1e15),
+    bx: num(p.bx, 0, 1e15), bt: Number.isInteger(p.bt) ? clamp(p.bt, 0, 4) : 0, bl: typeof p.bl === 'string' ? p.bl.replace(/[^A-Za-z0-9åäöÅÄÖéü :\-]/g, '').slice(0, 30) : '', bc: typeof p.bc === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.bc) ? p.bc : '',
     sh: Number.isInteger(p.sh) ? clamp(p.sh, 0, 99) : 0, sr: num(p.sr, 0, 1e9), st: num(p.st, 0, 1e15),
     look: normalizeSave({ look: p.l && typeof p.l === 'object' ? p.l : {} }).look };
 }
 // Spelets egen server: en WebSocket per ryttare till en värld med högst 40 ryttare. Är världen full provas nästa.
 // Tappas anslutningen försöker spelet igen med längre och längre mellanrum.
-function wsRoom(base) {
+function wsRoom(base, opts = {}) {
   const lang = (typeof document !== 'undefined' && document.documentElement.lang) || 'sv';
-  let ws = null, cb = null, last = null, n = 1, wait = 1000, known = new Set();
+  let ws = null, cb = null, evt = null, last = null, n = 1, wait = 1000, known = new Set(), world = opts.world || '';
   const open = () => {
-    try { ws = new WebSocket(base.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws?world=' + lang + '-' + n); } catch (e) { return; }
+    try { ws = new WebSocket(base.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws?world=' + (world || lang + '-' + n)); } catch (e) { return; }
     ws.onopen = () => { wait = 1000; if (last) ws.send(JSON.stringify(last)); };
     ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; }
-      if (m.t === 'full') { n = n < 50 ? n + 1 : 1; return; }
+      if (m.t === 'full') { world = ''; n = n < 50 ? n + 1 : 1; return; }
+      if (m.t !== 'p' && m.t !== 'l') { if (evt) evt(m); return; }
       if (!cb) return;
       if (m.t === 'p') { known.add(m.id); cb({ left: [], peers: [{ peer: m.id, kind: 'viewer', isMe: false, presence: m.d }] }); }
       else if (m.t === 'l') { known.delete(m.id); cb({ left: [{ peer: m.id }], peers: [] }); } };
@@ -32,7 +34,12 @@ function wsRoom(base) {
     ws.onerror = () => { try { ws.close(); } catch (e) { /* redan stängd */ } };
   };
   open();
-  return { onPeers(fn) { cb = fn; }, presence(o) { last = o; if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); return Promise.resolve(); } };
+  const api = base.replace(/\/$/, '');
+  return { onPeers(fn) { cb = fn; }, presence(o) { last = o; if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); return Promise.resolve(); },
+    onEvent(fn) { evt = fn; }, world: () => world || lang + '-' + n,
+    // Var är mina stallkompisar? Svaret är { namn: värld } för dem som är inne just nu.
+    async where(names) { try { const r = await fetch(api + '/api/where?names=' + encodeURIComponent(names.join(','))); return r.ok ? await r.json() : {}; } catch (e) { return {}; } },
+    join(w) { world = w; try { ws.close(); } catch (e) { /* redan stängd */ } } };
 }
 // Utanför Claude och utan egen server: för test kopplas webbläsarna då direkt till varandra med biblioteket Trystero,
 // som hittar de andra via öppna reläer. Det räcker för att några testare ska se varandra, men är ingen lösning
@@ -48,10 +55,15 @@ async function p2pRoom() {
     return { onPeers(fn) { cb = fn; }, presence(o) { last = o; try { sendP(o); } catch (e) { /* ingen ansluten än */ } return Promise.resolve(); } };
   } catch (e) { console.warn('Det gick inte att koppla ihop spelarna.', e && e.message); return null; }
 }
-export async function createNet() {
+export async function createNet(opts = {}) {
   let room = null;
   try { room = typeof window !== 'undefined' && window.claude && window.claude.use ? await window.claude.use('room') : null; } catch (e) { room = null; }
-  if (!room && SERVER) room = wsRoom(SERVER);
+  if (!room && SERVER) {
+    // Finns en stallkompis inne redan hamnar man i samma värld som den.
+    let world = '';
+    try { const fr = (opts.friends || []).slice(0, 30); if (fr.length) { const r = await fetch(SERVER.replace(/\/$/, '') + '/api/where?names=' + encodeURIComponent(fr.join(','))); if (r.ok) { const w = Object.values(await r.json())[0]; if (typeof w === 'string') world = w; } } } catch (e) { /* ingen kompis inne */ }
+    room = wsRoom(SERVER, { world });
+  }
   if (!room) room = await p2pRoom();
   if (!room) return null;
   const peers = new Map();
@@ -74,5 +86,6 @@ export async function createNet() {
       if (j === lastJson && now - last < 2000) return;   // samma läge skickas om varannan sekund, så att nyanlända ser den som står still
       last = now; lastJson = j;
       room.presence(obj).catch(() => {});
-    } };
+    },
+    onEvent(fn) { if (room.onEvent) room.onEvent(fn); }, where: names => (room.where ? room.where(names) : Promise.resolve({})), join(w) { if (room.join) { peers.clear(); room.join(w); } }, world: () => (room.world ? room.world() : '') };
 }

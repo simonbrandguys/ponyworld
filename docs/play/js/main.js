@@ -8,7 +8,7 @@ import { createGame, fmtTime, CHARGE_T } from './game.js';
 import { buildInteriors } from './interiors.js';
 import { buildBirds, buildAnimals } from './birds.js';
 import { OPTIONS, TABS, defaultSave, bondLevel, bondNext, BOX, boxPool, horseTraits } from './data.js';
-import { initAccount, claimUsername, saveGame, accountMode, validName } from './save.js';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout } from './save.js';
 import { initAudio, resumeAudio, setSound, hoof, sfx, ambience } from './audio.js';
 import { createNet } from './net.js';
 import { buildAlive } from './alive.js';
@@ -126,7 +126,7 @@ function shoeMesh(s) {
 function showShoes(list) { shoeGroup.clear(); for (const s of list) shoeGroup.add(shoeMesh(s)); }
 // En upplockad sko glittrar och krymper bort under åtta sekunder. Så länge hinner andra ryttare också ta den.
 const FADE = 8, fades = new Map(), fadeGroup = new THREE.Group(); scene.add(fadeGroup);
-let pickStamp = 0, pickId = 0;
+let pickStamp = 0, pickId = 0, lastPick = null;
 function startFade(s, mine) {
   if (fades.has(s.id)) return;
   let mesh = null; if (mine) { mesh = shoeMesh(s); fadeGroup.add(mesh); }
@@ -183,9 +183,10 @@ horse.onHoof = (i, g) => { if (!playing) return; const S = game.S, sf = S.surfac
   if (sf === 'water' || sf === 'sand' || sf === 'dirt' || g >= 3) { const hind = i > 1, o = hind ? -0.55 : 0.5, sd = i % 2 ? -0.2 : 0.2;
     alive.puff(S.x + Math.sin(S.yaw) * o + Math.cos(S.yaw) * sd, S.y, S.z + Math.cos(S.yaw) * o - Math.sin(S.yaw) * sd, sf === 'water' ? 'water' : sf === 'sand' || sf === 'dirt' ? 'dust' : 'grass'); } };
 // Platsnamn som tonas fram när man rider in i ett nytt område.
-const AREAS = [['Stallet', 0, -10, 55], ['Hinderbanan', Z.arena.x, Z.arena.z, 50], ['Travbanan', Z.track.x, Z.track.z, 95], ['Hagen', Z.pasture.x, Z.pasture.z, 60], ['Sjön', Z.lake.x, Z.lake.z, Z.lake.r + 35],
-  ['Utsikten', Z.hill.x, Z.hill.z, 60], ['Fjället', Z.mount.x, Z.mount.z, 150], ['Kvarnen', Z.mill.x, Z.mill.z, 50], ['Blomsterängen', Z.meadow.x, Z.meadow.z, Z.meadow.r], ['Hästskoporten', 60, -430, 40], ['Fölhagen', -560, -60, 45], ['Äppellunden', -120, 470, 40], ['Djupskogen', -250, -520, 125], ['Spegeltjärnen', 440, -335, 40]];
-let areaNow = '', areaT = 0;
+// Namngivna platser som ovaler: [namn, x, z, halv bredd, halvt djup]. Den plats man är djupast inne i vinner.
+const AREAS = [['Stallet', 0, -8, 52, 46], ['Hinderbanan', Z.arena.x, Z.arena.z, Z.arena.hw + 14, Z.arena.hd + 14], ['Travbanan', Z.track.x, Z.track.z, Z.track.half + Z.track.r + 22, Z.track.r + 24], ['Hagen', Z.pasture.x, Z.pasture.z, Z.pasture.hw + 14, Z.pasture.hd + 14], ['Sjön', Z.lake.x, Z.lake.z, Z.lake.r + 30, Z.lake.r + 30],
+  ['Utsikten', Z.hill.x, Z.hill.z, 60, 60], ['Fjället', Z.mount.x, Z.mount.z, 150, 150], ['Kvarnen', Z.mill.x, Z.mill.z, 50, 50], ['Blomsterängen', Z.meadow.x, Z.meadow.z, Z.meadow.r, Z.meadow.r], ['Hästskoporten', 60, -430, 40, 40], ['Fölhagen', -560, -60, 45, 45], ['Äppellunden', -120, 470, 40, 40], ['Djupskogen', -250, -520, 125, 125], ['Spegeltjärnen', 440, -335, 40, 40]];
+let areaNow = '', areaT = 0, areaCand = '', areaHold = 0;
 // Upptäcktskartan: världen är delad i rutor som tänds när man har varit i närheten.
 const FG = 28, fogCell = v => clamp(Math.floor((v / MAPW + 0.5) * FG), 0, FG - 1);
 let fogT = 0;
@@ -228,6 +229,47 @@ function updateMoon(dt, px, pz) {
   }
 }
 let greetT = 0, wasFar = true;
+// Pony Box öppnas ute i världen, så att alla i närheten ser och hör det: lådan skakar, spricker upp i en ljuspelare
+// i nivåns färg, och saken svävar över ryttaren en stund innan den försvinner.
+const boxFx = [], boxGeo = new THREE.BoxGeometry(0.7, 0.55, 0.7), lidGeo = new THREE.BoxGeometry(0.76, 0.14, 0.76), TIERC = BOX.tiers.map(t => t[3]);
+let boxStamp = 0, boxSend = { bt: 0, bl: '', bc: '' };
+function playBox(pos, tier, label, color, near) {
+  const g = new THREE.Group(), tc = new THREE.Color(TIERC[tier] || '#ffffff'), p0 = pos();
+  const body = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: '#b8742a', roughness: 0.5, emissive: tc, emissiveIntensity: 0 })), lid = new THREE.Mesh(lidGeo, new THREE.MeshStandardMaterial({ color: '#e0a92b', metalness: 0.5, roughness: 0.35 }));
+  const band = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.57, 0.16), new THREE.MeshStandardMaterial({ color: '#e0a92b', metalness: 0.5, roughness: 0.35 })); body.add(band);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.45, 22, 16, 1, true), new THREE.MeshBasicMaterial({ color: tc, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending })); beam.position.y = 11;
+  const wave = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 40), new THREE.MeshBasicMaterial({ color: tc, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); wave.rotation.x = -Math.PI / 2; wave.position.y = 0.12;
+  const prize = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 14), new THREE.MeshStandardMaterial({ color: color || tc, emissive: tc, emissiveIntensity: 0.45, roughness: 0.3 })); prize.visible = false;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.05, 8, 28), new THREE.MeshBasicMaterial({ color: tc })), ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.03, 8, 28), new THREE.MeshBasicMaterial({ color: '#fff3c4' })); prize.add(ring, ring2);
+  // Konfetti: fler bitar ju finare sak.
+  const N = 70 + tier * 45, cp = new Float32Array(N * 3), cc = new Float32Array(N * 3), vel = new Float32Array(N * 3), c2 = new THREE.Color();
+  for (let i = 0; i < N; i++) { const a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * (3 + tier), up = 4 + Math.random() * (4 + tier * 1.2); vel[i * 3] = Math.cos(a) * sp; vel[i * 3 + 1] = up; vel[i * 3 + 2] = Math.sin(a) * sp;
+    (i % 3 === 0 ? c2.set('#fff3c4') : i % 3 === 1 ? c2.copy(tc) : c2.setHSL(Math.random(), 0.8, 0.62)); cc[i * 3] = c2.r; cc[i * 3 + 1] = c2.g; cc[i * 3 + 2] = c2.b; cp[i * 3 + 1] = -50; }
+  const cgeo = new THREE.BufferGeometry(); cgeo.setAttribute('position', new THREE.BufferAttribute(cp, 3)); cgeo.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+  const conf = new THREE.Points(cgeo, new THREE.PointsMaterial({ size: 0.3, vertexColors: true, transparent: true, depthWrite: false })); conf.frustumCulled = false;
+  const tag = makeBubble(); g.add(body, lid, beam, wave, prize, conf, tag.sprite); g.position.set(p0.x, p0.y, p0.z); scene.add(g);
+  boxFx.push({ g, body, lid, beam, wave, prize, ring, ring2, conf, cp, vel, N, tag, t: 0, tier, label, burst: false, near });
+  if (near) sfx('boxroll');
+}
+function updateBoxFx(dt, T) {
+  for (let i = boxFx.length - 1; i >= 0; i--) { const f = boxFx[i]; f.t += dt; const p = f.g.position, t = f.t;
+    if (t < 1.7) { // lådan dimper ner, studsar och skakar allt mer
+      const drop = Math.min(1, t / 0.32), bounce = t > 0.32 ? Math.abs(Math.sin((t - 0.32) * 9)) * 0.35 * Math.max(0, 1 - (t - 0.32) * 1.6) : 0, k = t / 1.7, sc = 1.7 + k * 0.5;
+      const y = (1 - drop) * 7 + 0.5 * sc * 0.55 + bounce + (k > 0.5 ? (k - 0.5) * 1.6 : 0), sh = Math.sin(T * 42) * 0.14 * k * k;
+      f.body.position.y = y; f.lid.position.y = y + 0.345 * sc; f.body.rotation.z = f.lid.rotation.z = sh; f.body.rotation.y = f.lid.rotation.y = k * k * 2.2; f.body.scale.setScalar(sc); f.lid.scale.setScalar(sc);
+      f.body.material.emissiveIntensity = k * k * 0.35; f.beam.material.opacity = k * k * 0.18; f.topY = y; }
+    else { const u = t - 1.7;
+      if (!f.burst) { f.burst = true; f.prize.visible = true; f.tag.show(f.label, false, 6.5); for (let k = 0; k < f.N; k++) { f.cp[k * 3] = 0; f.cp[k * 3 + 1] = f.topY; f.cp[k * 3 + 2] = 0; }
+        if (f.near) { sfx(f.tier >= 3 ? 'boxbig' : 'boxpop'); camKick = f.tier >= 2 ? 1 : 0.5; } for (let k = 0; k < 8; k++) alive.puff(p.x, p.y + 1, p.z, 'dust'); }
+      f.lid.position.y += dt * 9; f.lid.rotation.x = u * 11; f.lid.scale.setScalar(Math.max(0.001, 2.2 * (1 - u * 1.1))); f.body.scale.setScalar(Math.max(0.001, 2.2 * (1 - u * 3.2))); f.body.visible = u < 0.31; f.lid.visible = u < 0.9;
+      for (let k = 0; k < f.N; k++) { f.vel[k * 3 + 1] -= 9 * dt; f.cp[k * 3] += f.vel[k * 3] * dt; f.cp[k * 3 + 1] = Math.max(0.05, f.cp[k * 3 + 1] + f.vel[k * 3 + 1] * dt); f.cp[k * 3 + 2] += f.vel[k * 3 + 2] * dt; if (f.cp[k * 3 + 1] <= 0.06) { f.vel[k * 3] *= 0.85; f.vel[k * 3 + 2] *= 0.85; } }
+      f.conf.geometry.attributes.position.needsUpdate = true; f.conf.material.opacity = Math.max(0, Math.min(1, (5 - u) / 1.5));
+      f.wave.scale.setScalar(1 + u * (7 + f.tier * 3)); f.wave.material.opacity = Math.max(0, 0.8 - u * 0.9);
+      f.beam.material.opacity = Math.max(0, 0.6 * (1 - u / 6)) * (0.8 + 0.2 * Math.sin(T * 20)); f.beam.scale.x = f.beam.scale.z = 1 + f.tier * 0.45;
+      const fade = Math.max(0, Math.min(1, (7 - u) / 0.9)), pop = Math.min(1, u * 3), over = 1 + Math.max(0, 0.35 - u) * 1.2; f.prize.position.y = f.topY + pop * 0.9 + Math.sin(T * 2.4) * 0.1; f.prize.rotation.y = T * 2.2; f.ring.rotation.x = T * 1.7; f.ring2.rotation.z = T * 1.3; f.ring2.rotation.x = 1.2; f.prize.scale.setScalar((1.25 + f.tier * 0.28) * fade * over * pop);
+      f.tag.sprite.position.y = f.topY + 2.0 + f.tier * 0.12; f.tag.update(dt); }
+    if (t > 9) { scene.remove(f.g); f.conf.geometry.dispose(); boxFx.splice(i, 1); } }
+}
 // Rida till en plats via kartan: hästen följer vägarna dit av sig själv. Egen styrning avbryter.
 const TRAVEL = [['Stallet', 10, 14], ['Hinderbanan', Z.arena.x - Z.arena.hw - 7, Z.arena.z], ['Travbanan', -10, 190], ['Hagen', -94, -72], ['Sjön', -198, 122], ['Utsikten', 292, -252], ['Fjället', 430, 424], ['Kvarnen', Z.mill.x + 16, Z.mill.z - 12],
   ['Blomsterängen', -372, -322], ['Hästskoporten', 60, -416], ['Fölhagen', -528, -60], ['Äppellunden', -120, 440], ['Djupskogen', -240, -545], ['Spegeltjärnen', 440, -305]];
@@ -258,12 +300,18 @@ function driveAuto() {
   auto.stuck = S.speed < 0.6 ? auto.stuck + 1 / 60 : 0; if (auto.stuck > 6) { auto = null; S.gait = 0; toast('Hästen hittar inte fram härifrån. Rid en bit själv och försök igen.'); }
 }
 function updateArea(dt, px, pz) {
-  let name = ''; for (const [n, x, z, r] of AREAS) if (Math.hypot(px - x, pz - z) < r) { name = n; break; }
-  if (!name) name = forestAt(px, pz) > 0.6 ? 'Skogen' : '';
+  let name = '', best = 1, edge = 9; for (const [n, x, z, rx, rz] of AREAS) { const d = Math.hypot((px - x) / rx, (pz - z) / rz); if (d < best) { best = d; name = n; } edge = Math.min(edge, d); }
+  // Skogen visas bara när man är en bra bit från alla namngivna platser och verkligen inne bland träden.
+  if (!name && edge > 1.35 && forestAt(px, pz) > 0.7) name = 'Skogen';
+  // Namnet ska ha gällt en stund innan det visas, och får aldrig krocka med tips eller meddelanden.
+  if (name !== areaCand) { areaCand = name; areaHold = 0; } else areaHold += dt;
+  const busy = toastT > 0 || (save.tut <= 4 && document.body.classList.contains('touch')) || $('#pop').classList.contains('on');
+  if (busy && areaT > 0) { areaT = 0; $('#area').classList.remove('on'); }
+  if (areaHold < (name === 'Skogen' ? 2.5 : 0.8) || busy) name = '';
   if (name && name !== areaNow) { const e = $('#area'), first = !save.seen.includes(name); e.replaceChildren(el('b', '', name), el('span', '', first ? 'Ny plats upptäckt' : '')); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); areaT = 3.6;
     if (first) { save.seen.push(name); cb.saveSoon(); }
     if (name === horseTraits(save).place && !save.q.fav) { save.q.fav = 1; save.stats.mood = Math.min(100, save.stats.mood + 15); horse.emote('happy', 2.5); setTimeout(() => { sfx('whinny'); toast(`${save.horseName} älskar ${name}. Humöret stiger.`); }, 1800); cb.saveSoon(); } }
-  if (name) areaNow = name;
+  if (name) areaNow = name; else if (!areaCand && areaHold > 6) areaNow = '';
   if (areaT > 0) { areaT -= dt; if (areaT <= 0) $('#area').classList.remove('on'); }
 }
 let toastT = 0, saveSoonT = -1;
@@ -277,7 +325,7 @@ function pop(pts, perfect, streak) {
   horse.emote(perfect ? 'proud' : 'happy', perfect ? 1.6 : 1.1); camKick = perfect ? 1 : 0.55; if (perfect) { spawnFx('brush'); sfx('good'); }
 }
 let camKick = 0, camShake = 0, wasWalking = false, leanS = 0;
-const cb = { toast, sfx(n) { sfx(n); if (n === 'boost') camKick = 0.5; if (n === 'whistle') setTimeout(() => sfx('whinny'), 750); if (n === 'snort') { horse.emote('annoyed', 1.6); camShake = 0.5; } }, shoes: showShoes, pick(s) { fades.delete(s.id); startFade(s, true); pickId = s.id; pickStamp = Date.now(); if (s.v >= 5) spawnFx('brush'); }, saveSoon() { saveSoonT = 1.2; }, points: pop, knock(id) { world.knock(id); horse.emote('annoyed', 1.5); camShake = 1; },
+const cb = { toast, sfx(n) { sfx(n); if (n === 'boost') camKick = 0.5; if (n === 'whistle') setTimeout(() => sfx('whinny'), 750); if (n === 'snort') { horse.emote('annoyed', 1.6); camShake = 0.5; } }, shoes: showShoes, pick(s) { fades.delete(s.id); startFade(s, true); pickId = s.id; pickStamp = Date.now(); lastPick = { id: s.id, v: s.v }; if (s.v >= 5) spawnFx('brush'); }, saveSoon() { saveSoonT = 1.2; }, points: pop, knock(id) { world.knock(id); horse.emote('annoyed', 1.5); camShake = 1; },
   care(kind) { spawnFx(kind); horse.emote('happy', 2.2); if (save.tut === 3) { save.tut = 4; tutT = 0; } },
   jumped() { sfx('hop'); },
   find(id) { world.hideFind(id); },
@@ -457,7 +505,7 @@ function updateHud(dt) {
 }
 const MENU = [['horse', 'Hästen'], ['tack', 'Utrustning'], ['rider', 'Ryttare'], ['map', 'Karta'], ['box', 'Box'], ['friends', 'Vänner'], ['book', 'Ridbok'], ['more', 'Mer']];
 let curTab = 'horse', pendingBuy = null;
-let boxRes = null;
+let boxRes = null, friendWorlds = {}, friendAsk = 0;
 const owned = (key, it) => !it.cost || save.owned.includes(key + ':' + it.id) || save.look[key] === it.id;
 function openMenu(tab) {
   if (!playing) return;
@@ -543,7 +591,10 @@ function renderPanel() {
     for (const [id, d] of here) kids.push(line(d.n, id));
     kids.push(el('h3', '', 'Stallkompisar'));
     if (!save.friends.length) kids.push(el('p', 'note', 'Tryck på en ryttare ute i världen och välj Bli stallkompis, eller skriv ett användarnamn här.'));
-    for (const n of save.friends) kids.push(line(n, peerByName(n)));
+    for (const n of save.friends) { const ln = line(n, peerByName(n)), w = friendWorlds[n];
+      if (w && !peerByName(n) && net && net.world() !== w) { const j = el('button', 'sm mini', 'Rid till samma värld'); j.addEventListener('click', () => { net.join(w); closeMenu(); toast(`Du rider över till ${n}.`); }); ln.lastChild.prepend(j); ln.firstChild.firstChild.style.background = 'var(--gold)'; }
+      kids.push(ln); }
+    if (net && save.friends.length && Date.now() - friendAsk > 8000) { friendAsk = Date.now(); net.where(save.friends).then(r => { friendWorlds = r || {}; if (menuOpen && curTab === 'friends') renderPanel(); }); }
     const f = el('div', 'field'), inp = el('input'), add = el('button', 'sm', 'Lägg till'); inp.maxLength = 16; inp.placeholder = 'Användarnamn'; inp.setAttribute('aria-label', 'Användarnamn');
     add.addEventListener('click', () => { const v = inp.value.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16); if (v && v !== save.username && !save.friends.includes(v)) { toggleList('friends', v); renderPanel(); } });
     f.append(inp, add); kids.push(f);
@@ -563,8 +614,12 @@ function renderPanel() {
     } else card.append(el('div', 'boxart', '🎁'), el('b', '', 'Pony Box'));
     kids.push(card);
     const open = el('button', 'sm big', can ? `Öppna en box · ${BOX.cost} hästskor` : `Du behöver ${BOX.cost} hästskor · du har ${save.shoes}`); open.disabled = !can;
-    open.addEventListener('click', () => { const r = game.openBox(); if (!r) return; boxRes = null; renderPanel(); const c = $('.boxcard'); c.classList.add('shake'); sfx('door');
-      setTimeout(() => { boxRes = r; sfx(r.tier === 'c' || r.tier === 'u' ? 'shoe' : 'good'); if (r.tier === 'e' || r.tier === 'l') spawnFx('brush'); renderPanel(); }, 1100); });
+    open.addEventListener('click', () => { const r = game.openBox(); if (!r) return; boxRes = null; closeMenu();
+      const label = r.kind === 'item' ? `${tr(r.T[1])}: ${tr(r.it.n)}` : r.kind === 'carrots' ? tr(`${r.n} morötter`) : tr('Hästskor') + ' +' + r.n, ti = BOX.tiers.findIndex(t => t[0] === r.tier), col = r.kind === 'item' && r.it.c ? r.it.c : '';
+      const S = game.S; playBox(() => { const rd = S.mode === 'ride', x0 = rd ? S.x : S.fx, z0 = rd ? S.z : S.fz, yw = rd ? S.yaw : S.fyaw, x = x0 + Math.sin(yw) * 3.4 + Math.cos(yw) * 2.6, z = z0 + Math.cos(yw) * 3.4 - Math.sin(yw) * 2.6; return { x, y: heightAt(x, z), z }; }, ti, label, col, true);
+      boxStamp = Date.now(); boxSend = { bt: ti, bl: label.slice(0, 30), bc: col };
+      setTimeout(() => { boxRes = r; if (r.tier === 'e' || r.tier === 'l') { spawnFx('brush'); horse.emote('proud', 2); } }, 1700);
+      setTimeout(() => { if (boxRes === r && playing && !menuOpen) openMenu('box'); }, 5200); });
     kids.push(open);
     kids.push(el('p', 'note', 'Hästskor hittar du ute i världen: silver är värd 1, guld 3, blå 5, lila 10 och den sällsynta regnbågsskon 50. Saker du redan har kommer aldrig igen, och var tionde box ger minst något sällsynt.'));
     kids.push(el('h3', '', 'Chanser'));
@@ -601,7 +656,8 @@ function renderPanel() {
       row('Hoppoäng', String(save.points)), row('Möten med Månhästen', String(save.moons)), row('Flest felfria i rad', String(save.bestStreak)),
       row('Riden sträcka', (save.dist / 1000).toFixed(1).replace('.', ',') + ' km'), row('Hopp över hinder', String(save.jumps)), row('Band till hästen', 'Nivå ' + bondLevel(save.bondXp)));
     kids.push(el('h3', '', 'Konto'));
-    kids.push(row('Användarnamn', save.username), row('Spelet sparas', accountMode() === 'cloud' ? 'På ditt konto' : 'I den här webbläsaren'));
+    kids.push(row('Användarnamn', save.username), row('Spelet sparas', accountMode() === 'cloud' || accountMode() === 'server' ? 'På ditt konto' : 'I den här webbläsaren'));
+    if (accountMode() === 'server') { const lo = el('button', 'sm alt', 'Logga ut'), lf = el('div', 'field'); lo.addEventListener('click', () => { saveNow(); setTimeout(() => { logout(); location.reload(); }, 600); }); lf.append(lo); kids.push(lf); }
     const f = el('div', 'field'), inp = el('input'), sv = el('button', 'sm', 'Byt namn');
     inp.maxLength = 16; inp.value = save.horseName; inp.setAttribute('aria-label', 'Hästens namn');
     sv.addEventListener('click', () => { const v = inp.value.trim().slice(0, 16); if (!v) return; save.horseName = v; $('#horseName').textContent = v; cb.saveSoon(); toast(`Din häst heter nu ${v}.`); });
@@ -716,7 +772,7 @@ function updateGhosts(dt) {
     let g = ghosts.get(id);
     if (!g) {
       if (ghosts.size >= 6) continue;
-      g = { h: buildHorse(), r: buildRider(), holder: new THREE.Group(), tag: nameTag(d.n || 'Ryttare'), bub: makeBubble(), et: d.et, ct: d.ct, st: d.st, emote: null, x: d.x, z: d.z, yaw: d.yaw, fx: d.fx, fz: d.fz, fyaw: d.fyaw, name: d.n, lookSig: '', wt: d.wt, wave: -1 };
+      g = { h: buildHorse(), r: buildRider(), holder: new THREE.Group(), tag: nameTag(d.n || 'Ryttare'), bub: makeBubble(), et: d.et, ct: d.ct, st: d.st, bx: d.bx, emote: null, x: d.x, z: d.z, yaw: d.yaw, fx: d.fx, fz: d.fz, fyaw: d.fyaw, name: d.n, lookSig: '', wt: d.wt, wave: -1 };
       g.holder.add(g.r.root); scene.add(g.h.root, g.tag, g.bub.sprite); ghosts.set(id, g);
     }
     const sig = JSON.stringify(d.look);
@@ -726,6 +782,7 @@ function updateGhosts(dt) {
     if (d.et !== g.et) { g.et = d.et; const E = EMOTES[d.e]; if (E && !muted) { g.emote = { kind: E[0], t: 0 }; g.bub.show(E[1], true, 2.6); if (E[0] === 'stegra' || E[0] === 'snurra') g.h.trick(E[0]); } }
     if (d.ct !== g.ct) { g.ct = d.ct; const t = d.q >= 0 ? QUICK[d.q] : chatOn ? d.c : ''; if (t && !muted) { g.bub.show(tr(t), false); social.line(d.n || tr('Ryttare'), tr(t)); } }
     if (d.st !== g.st) { g.st = d.st; const s = d.sr === save.day && game.S.shoes.find(q => q.id === d.sh); if (s) startFade(s, false); }
+    if (d.bx !== g.bx) { g.bx = d.bx; const S = game.S, near = Math.hypot(g.x - (S.mode === 'ride' ? S.x : S.fx), g.z - (S.mode === 'ride' ? S.z : S.fz)) < 45; playBox(() => { const x = g.x + Math.sin(g.yaw) * 3.4 + Math.cos(g.yaw) * 2.6, z = g.z + Math.cos(g.yaw) * 3.4 - Math.sin(g.yaw) * 2.6; return { x, y: heightAt(x, z), z }; }, d.bt, d.bl, d.bc, near); }
     if (g.emote) { g.emote.t += dt / 2.2; if (g.emote.t >= 1) g.emote = null; }
     g.bub.update(dt);
     if (g.wave >= 0) { g.wave += dt / 1.6; if (g.wave > 1) g.wave = -1; }
@@ -747,7 +804,7 @@ function sendPresence() {
   if (!net) return;
   const S = game.S, r = v => Math.round(v * 100) / 100;
   if (S.wave >= 0 && S.wave < 0.1) waveStamp = Math.floor(S.time * 10);
-  net.send({ x: r(S.x), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, n: save.username, l: save.look, e: Math.max(0, EMOTES.findIndex(e => myEmote && e[0] === myEmote.kind)), et: emoteStamp, q: chatQ, c: chatText, ct: chatStamp, sh: pickId, sr: save.day, st: pickStamp });
+  net.send({ x: r(S.x), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, n: save.username, l: save.look, e: Math.max(0, EMOTES.findIndex(e => myEmote && e[0] === myEmote.kind)), et: emoteStamp, q: chatQ, c: chatText, ct: chatStamp, sh: pickId, sr: save.day, st: pickStamp, bx: boxStamp, ...boxSend });
 }
 
 // ---------- Bildruta för bildruta ----------
@@ -853,7 +910,7 @@ function tick(dt) {
   animals.update(dt, px, pz, ride ? S.speed : S.fspeed, tod, Z.lake);
   if (!playing || !S.inside) birds.update(dt, px, pz, ride ? S.speed : S.fspeed, () => playing && sfx('flutter'));
   shoeGroup.children.forEach((g, i) => { g.rotation.y = T * 1.6 + i; g.children[0].position.y = Math.sin(T * 2 + i) * 0.12; });
-  updateFades(dt, T);
+  updateFades(dt, T); updateBoxFx(dt, T);
   for (const h of hearts) { h.t += dt / 1.5; const v = h.t > 0 && h.t < 1; h.s.visible = v; if (v) { h.s.position.set(h.x, h.y + h.t * 1.3, h.z); h.s.material.opacity = 1 - h.t * h.t; } }
   if (playing) {
     if (!photo) updateHud(dt); { const px = ride ? S.x : S.fx, pz = ride ? S.z : S.fz, rv = S.inside ? null : riverAt(px, pz), dusk = smooth(0.8, 0.93, tod), fo = forestAt(px, pz);
@@ -895,7 +952,9 @@ function begin(data) {
   $('#start').classList.add('hide'); $('#hud').classList.remove('hide');
   $('#horseName').textContent = save.horseName;
   initAudio(); resumeAudio(); canvas.focus(); saveNow();
-  createNet().then(n => { net = n; });
+  createNet({ friends: save.friends }).then(n => { net = n; if (net) net.onEvent(ev => {
+    // Servern säger nej till en hästsko som någon annan redan hunnit ta, eller som inte fanns.
+    if (ev.t === 'nopick' && lastPick && lastPick.id === ev.id) { save.shoes = Math.max(0, save.shoes - lastPick.v); lastPick = null; toast('Någon annan hann före till den hästskon.'); cb.saveSoon(); } }); });
   for (const id of save.found) world.hideFind(id);
   toast(`Välkommen, ${save.username}! ${save.horseName} väntar på dig.`);
 }
@@ -915,8 +974,19 @@ async function boot(hotData) {
     return;
   }
   $('#acctNew').classList.remove('hide');
+  // Med egen server: konto med användarnamn och lösenord, så att hästen följer med mellan enheter.
+  let loginMode = false; const srv = acct.mode === 'server', inPass = $('#inPass'), swap = $('#btnHave');
+  if (srv) { note.textContent = tr('Din häst sparas på ditt konto och följer med mellan mobil och dator.'); $('#passRow').classList.remove('hide'); swap.classList.remove('hide');
+    swap.addEventListener('click', () => { loginMode = !loginMode; $('#horseRow').classList.toggle('hide', loginMode); $('#btnCreate').textContent = tr(loginMode ? 'Logga in' : 'Skapa konto och börja'); swap.textContent = tr(loginMode ? 'Jag är ny här' : 'Jag har redan ett konto'); msg.textContent = ''; }); }
   $('#acctNew').addEventListener('submit', async e => {
     e.preventDefault();
+    if (srv) { const name = inName.value.trim(), pass = inPass.value, btn = $('#btnCreate');
+      if (!validName(name)) { msg.textContent = tr('Användarnamnet ska vara 3–16 tecken: bokstäver, siffror eller _.'); return; }
+      if (pass.length < 6) { msg.textContent = tr('Lösenordet ska vara minst 6 tecken.'); return; }
+      btn.disabled = true; msg.textContent = ''; const res = await serverAuth(loginMode ? 'login' : 'register', name, pass); btn.disabled = false;
+      if (!res.ok) { msg.textContent = tr(res.reason); return; }
+      const data = res.save || acct.local || defaultSave(); data.username = name; if (!res.save) data.horseName = inHorse.value.trim().slice(0, 16) || 'Stjärna';
+      begin(data); return; }
     const name = inName.value.trim(), hn = inHorse.value.trim().slice(0, 16) || 'Stjärna', btn = $('#btnCreate');
     if (!validName(name)) { msg.textContent = tr('Användarnamnet ska vara 3–16 tecken: bokstäver, siffror eller _.'); return; }
     btn.disabled = true; msg.textContent = '';

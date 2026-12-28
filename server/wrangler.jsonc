@@ -1,8 +1,8 @@
 {
-  // Ponyworlds server på Cloudflare Workers. Varje värld är ett Durable Object med högst 40 ryttare.
+  // Ponyworlds server på Cloudflare Workers.
   "name": "ponyworld-server",
   "main": "src/index.js",
   "compatibility_date": "2025-04-01",
-  "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "World" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World"] }]
+  "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "World" }, { "name": "LOBBY", "class_name": "Lobby" }, { "name": "ACCOUNT", "class_name": "Account" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World"] }, { "tag": "v2", "new_sqlite_classes": ["Lobby", "Account"] }]
 }
