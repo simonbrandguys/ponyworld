@@ -185,7 +185,7 @@ addEventListener('keydown', e => {
   if (!playing) return;
   initAudio(); resumeAudio();
   if (photo) { if (k === 'escape' || k === 'k') exitPhoto(); return; }
-  if (k === 'escape') return menuOpen ? closeMenu() : openMenu();
+  if (k === 'escape') return menuOpen ? closeMenu() : openMenu('more');
   if (k === 'm') return menuOpen && curTab === 'map' ? closeMenu() : openMenu('map');
   if (menuOpen) return;
   const ride = game.S.mode === 'ride';
@@ -468,6 +468,10 @@ function renderPanel() {
     for (const f of collectList()) { const has = save.found.includes(f.id), b = el('div', 'opt' + (has ? ' on' : '')); b.append(el('span', '', has ? f.name : '?')); g.append(b); }
     kids.push(g, el('p', 'note', 'Fjädrar, svampar och blommor ligger gömda i världen. Svampar växer i skogen och blommor på öppna fält. Leta efter en liten ljus prick som svävar.'));
   } else {
+    // Knapparna står här i menyn, så att de inte behöver ligga på spelskärmen.
+    if (!touch) { kids.push(el('h3', '', 'Knappar'));
+      for (const [k, t] of [['W / S', 'Fortare och saktare'], ['A / D', 'Styr'], ['Mellanslag', 'Håll in och släpp för att hoppa'], ['X', 'Stanna hästen'], ['E', 'Sitt av och sitt upp'], ['F', 'Klappa'], ['G', 'Mata'], ['B', 'Borsta'], ['H', 'Kratsa hovarna'],
+        ['R', 'Ropa på hästen'], ['Q', 'Öppna dörrar'], ['T', 'Använd en station i stallet'], ['P', 'Prata med personer'], ['V', 'Vinka'], ['Enter', 'Chatt och emotes'], ['C', 'Byt kameravy'], ['K', 'Fotoläge'], ['M', 'Karta'], ['Shift', 'Spring till fots'], ['Mus', 'Dra för att se dig omkring, rulla för att zooma'], ['Esc', 'Öppna och stäng menyn']]) { const r = row(t, ''); const kb = el('kbd', '', k); r.lastChild.append(kb); kids.push(r); } }
     kids.push(el('h3', '', 'Rekord'));
     kids.push(row('Hinderbanan', save.best.course ? fmtTime(save.best.course) : 'Inte riden än'), row('Travbanan, ett varv', save.best.lap ? fmtTime(save.best.lap) : 'Inte riden än'),
       row('Hoppoäng', String(save.points)), row('Flest felfria i rad', String(save.bestStreak)),
@@ -492,7 +496,7 @@ function renderPanel() {
     const snd = el('button', 'sm alt', soundOn ? 'Ljud: på' : 'Ljud: av');
     snd.addEventListener('click', () => { soundOn = !soundOn; setPref('ponyworld.sound', soundOn ? '1' : '0'); setSound(soundOn); snd.textContent = soundOn ? 'Ljud: på' : 'Ljud: av'; });
     f2.append(sel, snd); kids.push(f2);
-    kids.push(el('p', 'note', touch ? 'Dra på skärmen för att se dig omkring.' : 'Mellanslag hoppar också när du går till fots, och Shift springer. P pratar med personer. Dra med musen för att se dig omkring. Rulla för att zooma. Håll in mellanslag för att ladda ett hopp, X stannar hästen, Q öppnar dörrar, C byter kameravy, T använder en station i stallet.'));
+    if (touch) kids.push(el('p', 'note', 'Dra på skärmen för att se dig omkring.'));
   }
   p.replaceChildren(...kids); p.scrollTop = sc;
 }
