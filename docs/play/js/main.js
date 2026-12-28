@@ -1046,7 +1046,7 @@ function tick(dt) {
   // Kameran nickar lite i hoppet: uppåt i avstampet och nedåt i landningen.
   if (playing && S.jump && !care) { camera.rotateX(0.06 * Math.cos(Math.PI * S.jump.t) * Math.sin(Math.PI * Math.min(1, S.jump.t * 1.2))); camera.position.y += Math.sin(Math.PI * S.jump.t) * 0.12; }
   const indoorNow = !!(game && (game.S.inside || inStable(px, pz))); indoorK += ((indoorNow ? 1 : 0) - indoorK) * Math.min(1, dt * 2.2);
-  const wx = { ...weather.state(), indoor: indoorK }, indoors = indoorK > 0.5;
+  const wx = { ...weather.state(), indoor: indoorK, room: !!(game && game.S.inside) }, indoors = indoorK > 0.5;
   world.update(dt, tod, focus, camera.position, wx); weather.update(dt, camera.position, Math.min(1, world.sun.intensity / 3), wx.haze, indoors, renderer.getPixelRatio() * vh / 620, world.sun.color);
   interiors.update(dt, playing ? S.inside || (Math.hypot(px + 6, pz + 25) < 60 ? ROOMS[0] : null) : null, px, pz, indoorK);
   {

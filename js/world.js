@@ -1110,11 +1110,11 @@ export function buildWorld(scene, q) {
   if (q.shadow) {
     sun.castShadow = true; sun.shadow.mapSize.set(q.shadow, q.shadow);
     // Skuggkartan täcker ett mindre område tätt kring ryttaren, så att ben, svans och ryttare får egna, skarpa skuggor.
-    const c = sun.shadow.camera, e = q.lite ? 9 : q.shadow >= 4096 ? 36 : 30; c.left = c.bottom = -e; c.right = c.top = e; c.near = 1; c.far = 300; sun.shadow.radius = q.shadow >= 4096 ? 1.6 : 1.3; if (q.lite) { c.near = 60; c.far = 190; }
+    const c = sun.shadow.camera, e = q.lite ? 9 : q.shadow >= 4096 ? 36 : 30; c.left = c.bottom = -e; c.right = c.top = e; c.near = 1; c.far = 300; sun.shadow.radius = q.shadow >= 4096 ? 1.6 : 1.3;
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.025;
   }
   scene.fog = new THREE.Fog('#cfe3f5', 260, q.fog);
-  const C = (a, b, t, out) => out.set(a).lerp(_c.set(b), t), _c = new THREE.Color(), _c2 = new THREE.Color(), dir = new THREE.Vector3(), _sf = new THREE.Vector3();
+  const C = (a, b, t, out) => out.set(a).lerp(_c.set(b), t), _c = new THREE.Color(), _c2 = new THREE.Color(), dir = new THREE.Vector3(), _sf = new THREE.Vector3(), _lx = new THREE.Vector3(), _ly = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   return { terrain, water, markers, sun,
     knock(id) { if (fx[id]) fx[id].t = 0; },
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
@@ -1131,7 +1131,15 @@ export function buildWorld(scene, q) {
       }
       const k = 0.5 - 0.5 * Math.cos(tod * Math.PI * 2), elev = lerp(0.16, 0.84, k), az = 1.6 + tod * 1.25, warm = smooth(0.55, 0.18, elev);
       dir.set(Math.cos(elev) * Math.cos(az), Math.sin(elev), Math.cos(elev) * Math.sin(az));
-      { const ts = q.shadow ? ((q.lite ? 9 : q.shadow >= 4096 ? 36 : 30) * 2) / q.shadow * 4 : 1; _sf.set(Math.round(focus.x / ts) * ts, focus.y, Math.round(focus.z / ts) * ts); }   // skuggkartan flyttas i små steg, så att kanterna inte flimrar
+      // Skuggkartan. Ute följer den ryttaren, inne i stallet ligger den still över hela byggnaden, så att taket skuggar
+      // allt där inne och solen bara faller in genom dörren. Den flyttas i hela bildpunkter, sedda från solen, så att
+      // skuggornas kanter ligger stilla när man rör sig.
+      { const inB = (wx.indoor || 0) > 0.5 && !wx.room, e = inB ? 31 : q.lite ? 9 : q.shadow >= 4096 ? 36 : 30, sc = sun.shadow.camera;
+        if (q.shadow && sc.right !== e) { sc.left = sc.bottom = -e; sc.right = sc.top = e; sc.near = 1; sc.far = 300; sc.updateProjectionMatrix(); }
+        _sf.copy(focus); if (inB) _sf.set(Z.barn.x, Z.stable.h, Z.barn.z);
+        if (q.shadow) { const ts = (2 * e) / q.shadow; _lx.crossVectors(_up, dir).normalize(); _ly.crossVectors(dir, _lx).normalize();
+          const a1 = Math.round(_sf.dot(_lx) / ts) * ts, a2 = Math.round(_sf.dot(_ly) / ts) * ts, a3 = _sf.dot(dir);
+          _sf.set(0, 0, 0).addScaledVector(_lx, a1).addScaledVector(_ly, a2).addScaledVector(dir, a3); } }
       sun.position.copy(_sf).addScaledVector(dir, 120); sun.target.position.copy(_sf);
       // Varm sol och blåare skuggor: himlens ljus är svalare och svagare, så att skuggorna får färg och djup.
       C('#fff0d2', '#ffc27c', warm, sun.color); sun.intensity = lerp(4.1, 3.4, warm);
@@ -1165,7 +1173,8 @@ export function buildWorld(scene, q) {
         scene.fog.color.lerp(u.uHor.value, Math.max(over * 0.8, hz)); scene.fog.near = lerp(scene.fog.near, 12, hz * 0.9); scene.fog.far = lerp(scene.fog.far, 520, hz * 0.85);
         WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSunCol.value.copy(u.uSunCol.value); }
       // Inomhus: solen når inte in. Ljuset blir dämpat och varmt, och lamporna gör resten.
-      { const ind = wx.indoor || 0; if (ind > 0.001) { sun.intensity *= 1 - 0.95 * ind; hemi.intensity *= 1 - 0.62 * ind; hemi.color.lerp(_c.set('#ffd2a0'), 0.55 * ind); } }
+      { const ind = wx.indoor || 0; if (ind > 0.001) { if (wx.room) sun.intensity *= 1 - 0.95 * ind;   // stugorna är slutna rum
+          hemi.intensity *= 1 - 0.5 * ind; hemi.color.lerp(_c.set('#ffd2a0'), 0.5 * ind); } }
       skyO.sky.position.copy(camPos);
       if (grass) grass.update(focus, focus, [HOME.on.bana ? { x: HOME.x + 27, z: HOME.z + 3, hw: 11, hd: 19 } : null, { x: Z.barn.x, z: Z.barn.z, hw: Z.barn.hw + 0.4, hd: Z.barn.hd + 0.4 }]);
       if (tufts) tufts.update(focus.x, focus.z);

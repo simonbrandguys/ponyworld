@@ -170,11 +170,9 @@ export function buildInteriors(scene) {
     if (!room) { light.intensity = 0; lamp2.intensity = 0; return; }
     const stable = room.id === 'stable';
     if (stable) {
-      // Stallet: två varma lampor som lyser upp gången där man står. Utifrån syns bara ett svagt sken genom dörren.
-      const lx = Math.round((px - 1) / 9) * 9 + 1, x1 = Math.max(room.ox - 15, Math.min(room.ox + 27, lx)), x2 = Math.max(room.ox - 15, Math.min(room.ox + 27, lx + (px > lx ? 9 : -9)));
-      light.position.set(x1, 6 + 3.5, room.oz); lamp2.position.set(x2, 6 + 3.5, room.oz);
-      light.distance = lamp2.distance = 19; light.decay = lamp2.decay = 1.4;
-      light.intensity = 26 + 44 * indoor; lamp2.intensity = (26 + 44 * indoor) * 0.8;
+      // Stallet: två varma lampor på fasta platser längs gången. De flyttar sig inte och lyser lika starkt hela tiden.
+      light.position.set(room.ox - 5, 6 + 3.6, room.oz); lamp2.position.set(room.ox + 17, 6 + 3.6, room.oz);
+      light.distance = lamp2.distance = 30; light.decay = lamp2.decay = 1.3; light.intensity = lamp2.intensity = 46;
     } else {
       light.position.set(room.ox - 0.3, 1.4, room.oz + 1.6); light.distance = 30; light.decay = 1.6;
       light.intensity = 26 * (0.9 + Math.sin(t * 9) * 0.07 + Math.sin(t * 23) * 0.04);
