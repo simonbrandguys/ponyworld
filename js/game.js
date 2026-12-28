@@ -1,7 +1,7 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
 import { clamp, lerp, angDiff, dayNumber } from './util.js';
-import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, trackDist, rectDist, dailyShoes } from './world.js';
+import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, trackDist, rectDist, dailyShoes } from './world.js';
 import { bondLevel } from './data.js';
 
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -131,9 +131,19 @@ export function createGame(save, cb) {
       j.t += dt / j.dur;
       S.steer = lerp(S.steer, input.steer * 0.4, Math.min(1, dt * 8)); S.yaw -= S.steer * 0.5 * dt;
       const p = { x: S.x + Math.sin(S.yaw) * j.v * dt, z: S.z + Math.cos(S.yaw) * j.v * dt };
-      if (collide(p, 0.75, true)) j.v *= Math.max(0, 1 - dt * 5);
-      if (blockedAt(p.x, p.z)) { p.x = S.x; p.z = S.z; j.v = 0; }
       const lift = Math.sin(Math.PI * clamp(j.t, 0, 1)) * j.peak;
+      if (collide(p, 0.75, true, lift)) j.v *= Math.max(0, 1 - dt * 5);
+      if (blockedAt(p.x, p.z)) { p.x = S.x; p.z = S.z; j.v = 0; }
+      // Ett staket som passeras i luften ger några poäng, en gång per hopp.
+      if (!j.fence) for (const f of SEGS) {
+        if (f.fh === undefined) continue;
+        const ex = f.x2 - f.x1, ez = f.z2 - f.z1, a0 = (S.x - f.x1) * ez - (S.z - f.z1) * ex, a1 = (p.x - f.x1) * ez - (p.z - f.z1) * ex;
+        if (a0 > 0 === a1 > 0) continue;
+        const u = ((p.x - f.x1) * ex + (p.z - f.z1) * ez) / (ex * ex + ez * ez);
+        if (u < 0 || u > 1) continue;
+        j.fence = true; save.jumps++; addPoints(6); cb.points(6, false, S.streak); cb.sfx('shoe');
+        say('fence1', 'Snyggt, rakt över staketet!', 30); break;
+      }
       crossings(S.x, S.z, p.x, p.z, lift, j.t);
       move(p); S.speed = j.v;
       S.y = heightAt(S.x, S.z) + lift;

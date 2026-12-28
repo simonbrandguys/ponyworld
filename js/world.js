@@ -187,7 +187,7 @@ export const NPCS = [
 ];
 export const inStable = (x, z) => x > -29 && x < 17 && Math.abs(z + 25) < 8;
 export const SEGS = [];
-for (const f of FENCES) for (let i = 0; i < f.pts.length - 1; i++) SEGS.push({ x1: f.pts[i][0], z1: f.pts[i][1], x2: f.pts[i + 1][0], z2: f.pts[i + 1][1], r: 0.18 });
+for (const f of FENCES) for (let i = 0; i < f.pts.length - 1; i++) SEGS.push({ x1: f.pts[i][0], z1: f.pts[i][1], x2: f.pts[i + 1][0], z2: f.pts[i + 1][1], r: 0.18, fh: f.h });
 {
   const b = { x: 0, z: 1e5, hw: 1, hd: 1 }, c = [[b.x - b.hw, b.z - b.hd], [b.x + b.hw, b.z - b.hd], [b.x + b.hw, b.z + b.hd], [b.x - b.hw, b.z + b.hd]];
   for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r: 0.3 });
@@ -299,11 +299,13 @@ export function collectList() {
 }
 export const hitInfo = { jump: -1 };
 // Skjuter ut en cirkel ur staket, väggar, hinder och träd. Returnerar true om något tog emot.
-export function collide(p, rad, skipJumps) {
+// lift = hur högt hästen är i luften just nu. Är den högre än ett staket går det att hoppa över.
+export function collide(p, rad, skipJumps, lift = 0) {
   let hit = false;
   hitInfo.jump = -1;
   for (const s of SEGS) {
     if (s.jump !== undefined && skipJumps) continue;
+    if (s.fh !== undefined && lift > s.fh - 0.15) continue;
     const q = segDist(p.x, p.z, s), min = rad + s.r;
     if (q.d < min) {
       const d = q.d || 1e-4;
@@ -721,26 +723,42 @@ function buildStable(scene) {
   const wat = MOB(new THREE.BoxGeometry(2.0, 0.05, 0.6), new THREE.MeshLambertMaterial({ color: '#4a8aa0' }), scene);
   wat.position.set(-13, y + 0.54, -9);
 }
-function buildSky(scene) {
+// Himlen ritas helt i en shader: en mjuk övergång från horisont till zenit, sol med dis runt, och moln
+// som byggs av brus, driver långsamt och får ljus från solens håll.
+function buildSky(scene, detail) {
   const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() } },
+    side: THREE.BackSide, depthWrite: false, fog: false, defines: { OCT: detail ? 5 : 3 },
+    uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
+      uLit: { value: new THREE.Color() }, uDark: { value: new THREE.Color() }, uTime: { value: 0 }, uCover: { value: 0.5 } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uSun; uniform vec3 uSunCol; varying vec3 vDir;\nvoid main(){ vec3 d = normalize(vDir); float h = clamp(d.y, 0.0, 1.0); vec3 c = mix(uHor, uTop, pow(h, 0.5)); float s = max(dot(d, uSun), 0.0); c += uSunCol * (pow(s, 600.0) * 2.0 + pow(s, 14.0) * 0.22); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}',
+    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol, uLit, uDark; uniform float uTime, uCover; varying vec3 vDir;
+float hash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < OCT; i++){ s += a * vnoise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; } return s; }
+void main(){
+  vec3 d = normalize(vDir); float h = max(d.y, 0.0), s = max(dot(d, uSun), 0.0);
+  vec3 c = mix(uHor, uTop, 1.0 - exp(-h * 3.4));
+  c = mix(c, uHor * 1.04, exp(-h * 14.0) * 0.6);                          // dis vid horisonten
+  c += uSunCol * (pow(s, 900.0) * 3.0 + pow(s, 60.0) * 0.28 + pow(s, 6.0) * 0.16);
+  if (d.y > 0.0) {
+    vec2 uv = d.xz / (d.y + 0.14) * 0.9 + uTime * vec2(0.008, 0.003);
+    float n = fbm(uv) + 0.22 * fbm(uv * 3.7 - uTime * 0.006) - 0.11;
+    float cov = smoothstep(uCover, uCover + 0.2, n);
+    float n2 = fbm(uv + normalize(uSun.xz + vec2(1e-4)) * 0.16);
+    float lit = clamp(0.62 + (n - n2) * 2.6, 0.0, 1.0) * (1.0 - 0.35 * smoothstep(uCover + 0.1, uCover + 0.45, n));
+    vec3 cc = mix(uDark, uLit, lit) + uSunCol * pow(s, 5.0) * 0.22;
+    cc = mix(uHor, cc, smoothstep(0.0, 0.22, d.y));                        // molnen bleknar bort mot horisonten
+    c = mix(c, cc, cov * smoothstep(0.015, 0.1, d.y) * 0.94);
+  }
+  gl_FragColor = vec4(c, 1.0);
+#include <colorspace_fragment>
+}`,
   });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(1900, 24, 14), mat);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1900, 32, 20), mat);
   sky.renderOrder = -10; sky.frustumCulled = false;
   scene.add(sky);
-  const clouds = new THREE.Group(), cm = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.82, fog: false, depthWrite: false });
-  const R = rng(9), sg = new THREE.SphereGeometry(1, 10, 8);
-  for (let i = 0; i < 16; i++) {
-    const a = R() * 6.28, r = 800 + R() * 600, cg = new THREE.Group();
-    cg.position.set(Math.cos(a) * r, 330 + R() * 190, Math.sin(a) * r); cg.scale.setScalar(1.6);
-    for (let k = 0; k < 4; k++) { const s = MOB(sg, cm, cg); s.position.set((k - 1.5) * 26 + R() * 8, R() * 6, R() * 14); s.scale.set(26 + R() * 16, 8 + R() * 5, 16 + R() * 10); }
-    clouds.add(cg);
-  }
-  scene.add(clouds);
-  return { sky, mat, clouds, cm };
+  return { sky, mat };
 }
 function buildTufts(scene, count) {
   if (!count) return null;
@@ -823,7 +841,7 @@ export function buildWorld(scene, q) {
   const treeBase = buildTrees(scene, q.trees), treeChunks = [];
   loadModels(scene, treeBase, treeChunks, q);
   buildFences(scene); buildStable(scene);
-  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene), tufts = buildTufts(scene, q.tufts), tall = buildTall(scene, q.tall);
+  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 2048), tufts = buildTufts(scene, q.tufts), tall = buildTall(scene, q.tall);
   const hemi = new THREE.HemisphereLight('#cfe2ff', '#7d8a55', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
   scene.add(hemi, sun, sun.target);
   if (q.shadow) {
@@ -853,14 +871,15 @@ export function buildWorld(scene, q) {
       C('#fff7ea', '#ffc98c', warm, sun.color); sun.intensity = lerp(3.9, 3.3, warm);
       C('#cfe2ff', '#ffe0c0', warm * 0.8, hemi.color); hemi.intensity = lerp(1.9, 1.7, warm);
       const u = skyO.mat.uniforms;
-      C('#3f86d8', '#5a8fd6', warm, u.uTop.value); C('#cfe6f8', '#f6dcbc', warm, u.uHor.value);
+      C('#2f74c8', '#4f84cf', warm, u.uTop.value); C('#c4ddf2', '#f6dcbc', warm, u.uHor.value);
       C('#fff6e0', '#ffcf8a', warm, u.uSunCol.value); u.uSun.value.copy(dir);
       if (tod > 0.82) u.uHor.value.lerp(_c.set('#f7965a'), smooth(0.82, 0.97, tod) * 0.7);
       scene.fog.color.copy(u.uHor.value);
       // Morgondimma som lättar under förmiddagen.
       { const mist = smooth(0.15, 0.03, tod); scene.fog.near = lerp(260, 25, mist); scene.fog.far = lerp(q.fog, 230, mist); }
-      C('#ffffff', '#ffe2c4', warm, skyO.cm.color);
-      skyO.sky.position.copy(camPos); skyO.clouds.rotation.y += dt * 0.004;
+      C('#ffffff', '#ffd9b0', warm, u.uLit.value); C('#9fb2cc', '#b98f8c', warm, u.uDark.value);
+      u.uTime.value += dt; u.uCover.value = 0.5 + 0.07 * Math.sin(tod * 6.28 + 1.0);
+      skyO.sky.position.copy(camPos);
       if (tufts) tufts.update(focus.x, focus.z);
       if (tall) { tall.update(focus.x, focus.z); tall.uni.uT.value += dt; tall.uni.uP.value.copy(focus); }
     } };
