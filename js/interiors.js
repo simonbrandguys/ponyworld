@@ -9,8 +9,8 @@ const GLOW = c => new THREE.MeshBasicMaterial({ color: c });
 
 export function buildInteriors(scene) {
   const horses = [], fires = [];
-  const light = new THREE.PointLight('#ffcf8f', 0, 30, 1.6);
-  scene.add(light);
+  const light = new THREE.PointLight('#ffcf8f', 0, 30, 1.6), lamp2 = new THREE.PointLight('#ffd9a0', 0, 19, 1.4);
+  scene.add(light, lamp2);
   for (const r of ROOMS) {
     const g = new THREE.Group(), stable = r.id === 'stable', H = stable ? 5 : 2.9;
     g.position.set(r.ox, stable ? 6 : 0, r.oz);
@@ -165,13 +165,21 @@ export function buildInteriors(scene) {
     scene.add(g);
   }
   let t = 0;
-  return { update(dt, room) {
+  return { update(dt, room, px = 0, pz = 0, indoor = 0) {
     t += dt;
-    if (!room) { light.intensity = 0; return; }
+    if (!room) { light.intensity = 0; lamp2.intensity = 0; return; }
     const stable = room.id === 'stable';
-    light.position.set(room.ox + (stable ? 6 : -0.3), stable ? 10 : 1.4, room.oz + (stable ? 0 : 1.6));
-    light.distance = stable ? 60 : 30;
-    light.intensity = (stable ? 110 : 22) * (stable ? 1 : 0.9 + Math.sin(t * 9) * 0.07 + Math.sin(t * 23) * 0.04);
+    if (stable) {
+      // Stallet: två varma lampor som lyser upp gången där man står. Utifrån syns bara ett svagt sken genom dörren.
+      const lx = Math.round((px - 1) / 9) * 9 + 1, x1 = Math.max(room.ox - 15, Math.min(room.ox + 27, lx)), x2 = Math.max(room.ox - 15, Math.min(room.ox + 27, lx + (px > lx ? 9 : -9)));
+      light.position.set(x1, 6 + 3.5, room.oz); lamp2.position.set(x2, 6 + 3.5, room.oz);
+      light.distance = lamp2.distance = 19; light.decay = lamp2.decay = 1.4;
+      light.intensity = 26 + 44 * indoor; lamp2.intensity = (26 + 44 * indoor) * 0.8;
+    } else {
+      light.position.set(room.ox - 0.3, 1.4, room.oz + 1.6); light.distance = 30; light.decay = 1.6;
+      light.intensity = 26 * (0.9 + Math.sin(t * 9) * 0.07 + Math.sin(t * 23) * 0.04);
+      lamp2.position.set(room.ox + 0.1, 2.2, room.oz + 0.2); lamp2.distance = 12; lamp2.decay = 1.5; lamp2.intensity = 9;   // taklampan
+    }
     for (const f of fires) { f.scale.y = 1 + Math.sin(t * 11 + f.position.x * 9) * 0.18; f.scale.x = 1 + Math.sin(t * 7) * 0.1; }
     if (stable) for (const h of horses) h.update(dt, { speed: 0, steer: 0, jump: -1, mode: 'idle', react: null, slope: 0 });
   } };

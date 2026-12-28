@@ -78,6 +78,10 @@ input,select{font:inherit;color:inherit}
 #statsBtn[aria-expanded="true"]{outline:3px solid var(--green)}
 #skillsT{font-weight:900;font-size:12px;margin:8px 0 2px;opacity:.75;text-transform:uppercase;letter-spacing:.04em}#skillsN{font-size:11px;margin:5px 0 0;opacity:.7;line-height:1.3}
 #stats .bar.sk{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:6px}#stats .bar.sk em{font-style:normal;font-weight:900;font-size:12px}#stats .bar.sk i{grid-column:1/3}#stats .bar.sk b{background:#5a8fd6}
+#spinHint{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(calc(-50% - 190px));padding:8px 14px;border-radius:999px;background:rgba(40,30,20,.55);color:#fff;font-weight:800;font-size:13px;pointer-events:none}#spinHint.hide{display:none}
+@media (max-width:640px) and (orientation:portrait){#spinHint{transform:translateX(-50%);bottom:calc(58% + 10px)}}
+@media (max-width:760px) and (orientation:landscape){#spinHint{left:max(14px,env(safe-area-inset-left));transform:none}}
+#gait{display:none!important}
 #statsDot{position:absolute;right:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#d8452f;border:2px solid #fff;display:none}#statsDot.on{display:block}
 #stats{position:absolute;left:calc(max(12px,env(safe-area-inset-left)) + 62px);top:max(12px,env(safe-area-inset-top));padding:10px 12px;width:190px}#stats.hide{display:none}
 #horseName{font-size:17px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -228,6 +232,7 @@ body.touch #gbtn.ride,body.touch #gait{display:none!important}
 </style>
 <div id="photoBar" class="hide"><span id="photoMsg">Dra för att välja vinkel.</span><button id="photoSave" class="sm">Spara bild</button><button id="photoDone" class="sm alt">Klar</button></div>
 <div id="fade"></div>
+<div id="spinHint" class="hide">Dra för att snurra</div>
 <div id="menu" class="hide">
   <div id="menuHead"><h2 id="menuTitle">Meny</h2><button id="menuClose">Stäng</button></div>
   <div id="tabs"></div>

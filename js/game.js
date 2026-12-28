@@ -73,7 +73,7 @@ export function createGame(save, cb) {
   }
   function blockedAt(x, z, noSwim) {
     const h = heightAt(x, z);
-    if (Math.hypot(x, z) > LIMIT) return 'edge';
+    if (Math.hypot(x, z) > LIMIT + (noSwim ? 0 : 62)) return 'edge';   // till häst går det att klättra en bit upp i bergen
     if (h < -1.1 && noSwim) return 'deep';
     return null;
   }
@@ -170,7 +170,16 @@ export function createGame(save, cb) {
     if (S.swim) target = Math.min(target, 2.6);
     if (S.boost > 0) { S.boost -= dt; if (S.gait >= 2) target *= 1.28; }
     S.speed += clamp(target - S.speed, -5.5 * dt, 3.2 * dt);
-    S.steer = lerp(S.steer, input.steer, Math.min(1, dt * 8));
+    // Uppe i bergen ylar vargarna. Då blir hästen rädd, vänder och galopperar ner mot dalen av sig själv,
+    // och först en bit ner går den att styra igen.
+    const rr = Math.hypot(S.x, S.z);
+    if (!S.spook && rr > LIMIT) { S.wolfT = (S.wolfT || 0) + dt; if (rr > LIMIT + 26 || S.wolfT > 5) { S.spook = { t: 0 }; S.wolfT = 0; S.streak = 0; cb.sfx('wolf'); if (cb.spook) cb.spook(); msgT.wolf = -99; say('wolf', `Vargar ylar uppe i bergen! ${save.horseName} blir rädd och vänder.`, 0); } }
+    else if (!S.spook) S.wolfT = Math.max(0, (S.wolfT || 0) - dt);
+    let steerIn = input.steer;
+    if (S.spook) { S.spook.t += dt; S.gait = 3; S.boost = Math.max(S.boost, 0.3);
+      steerIn = clamp(-angDiff(S.yaw, Math.atan2(-S.x, -S.z)) * 1.8, -1, 1);
+      if (rr < LIMIT - 70 || S.spook.t > 14) { S.spook = null; S.gait = 2; msgT.calm = -99; say('calm', `${save.horseName} lugnar sig. Du styr igen.`, 0); } }
+    S.steer = lerp(S.steer, steerIn, Math.min(1, dt * 8));
     const g = S.speed < 0.15 ? 0 : S.speed < 2.9 ? 1 : S.speed < 6.3 ? 2 : 3;
     S.yaw -= S.steer * TURN[g] * (1 + 0.03 * (lv('smid') - 1)) * dt;
     if (S.speed > 2.9 && Math.abs(S.steer) > 0.35) train('smid', Math.abs(S.steer) * dt / 6);
@@ -184,7 +193,7 @@ export function createGame(save, cb) {
     const b = blockedAt(p.x, p.z);
     if (b) {
       p.x = S.x; p.z = S.z; S.speed = Math.min(S.speed, 0.6);
-      say(b, b === 'deep' ? 'Vattnet är för djupt här.' : 'Här tar bergen vid. Vänd tillbaka mot dalen.', 6);
+      if (b === 'deep') say(b, 'Vattnet är för djupt här.', 6);
     }
     move(p);
     // I djupt vatten simmar hästen, med bara huvud och rygg över ytan.

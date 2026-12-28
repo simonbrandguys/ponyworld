@@ -62,6 +62,7 @@ export function sfx(name) {
   else if (name === 'boxroll') { for (let i = 0; i < 14; i++) setTimeout(() => burst(700 + i * 90, 3, 0.05, 0.22), i * i * 8); }
   else if (name === 'boxpop') { burst(300, 1, 0.25, 0.6); tone(784, 0, 0.14, 0.14); tone(1047, 0.1, 0.3, 0.14); }
   else if (name === 'boxbig') { burst(200, 1, 0.4, 0.8); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.1, 0.5, 0.13, 'triangle')); tone(1568, 0.5, 0.9, 0.1); }
+  else if (name === 'wolf') { for (const [d, f] of [[0, 300], [0.9, 360], [2.3, 270]]) { tone(f, d, 0.9, 0.11, 'sine', 1.5); tone(f * 1.5, d + 0.85, 1.9, 0.1, 'sine', 0.74); tone(f * 3, d + 0.85, 1.4, 0.02, 'sine', 0.74); } }
   else if (name === 'whistle') { tone(1500, 0, 0.18, 0.12, 'sine', 1.5); tone(2200, 0.2, 0.25, 0.12, 'sine', 0.8); }
 }
 let birdT = 4, cricketT = 2;

@@ -9,17 +9,18 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 // Kroppen delas in i hud, överdel, ridbyxor, stövlar och handskar utifrån var på kroppen en punkt sitter i viloläget.
 const SCALE = 0.93, FEET = -0.9;
 const REGION = `
-uniform vec4 uReg;
+uniform vec4 uReg; uniform vec2 uFit;
 float regionOf(vec3 p){
   if (abs(p.x) > uReg.w) return 4.0;
+  if (uFit.x > 0.5 && abs(p.x) > uFit.y && p.y > uReg.y) return 0.0;   // herrmodellen: pikétröja med kort ärm
   if (p.y > uReg.x + 0.05 || (p.y > uReg.x - 0.012 && length(p.xz - vec2(0.0, -0.03)) < 0.078)) return 0.0;
   if (p.y > uReg.y) return 1.0;
   if (p.y > uReg.z) return 2.0;
   return 3.0;
 }`;
-function bodyMaterial(skinTex, reg, tube) {
+function bodyMaterial(skinTex, reg, tube, fit) {
   const m = new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.8 });
-  const U = { uReg: { value: reg }, uTube: { value: tube }, uSkin: { value: new THREE.Color(1, 1, 1) }, uTop: { value: new THREE.Color() }, uPants: { value: new THREE.Color() }, uBoots: { value: new THREE.Color() }, uGlove: { value: new THREE.Color('#2a2422') } };
+  const U = { uReg: { value: reg }, uTube: { value: tube }, uFit: { value: fit || new THREE.Vector2(0, 9) }, uSkin: { value: new THREE.Color(1, 1, 1) }, uTop: { value: new THREE.Color() }, uPants: { value: new THREE.Color() }, uBoots: { value: new THREE.Color() }, uGlove: { value: new THREE.Color('#2a2422') } };
   m.userData.U = U;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
@@ -29,14 +30,16 @@ function bodyMaterial(skinTex, reg, tube) {
         float rg = regionOf(position);
         float tw = rg > 0.5 && rg < 1.5 ? (1.0 - smoothstep(uTube.z, uTube.z + 0.1, position.y)) * (1.0 - smoothstep(0.15, 0.21, abs(position.x))) : 0.0;
         vec2 td = normalize(position.xz - vec2(0.0, -0.008) + vec2(0.0, 1e-5));
-        vec2 tn = vec2(td.x / (uTube.x * uTube.x), td.y / (uTube.y * uTube.y));
+        // Damens tröja smalnar av mot midjan. Herrens tröja hänger rakt.
+        vec2 tr2 = uTube.xy * (uFit.x > 0.5 ? 1.0 : mix(0.8, 1.0, smoothstep(uReg.y - 0.02, uReg.y + 0.24, position.y)));
+        vec2 tn = vec2(td.x / (tr2.x * tr2.x), td.y / (tr2.y * tr2.y));
         objectNormal = normalize(mix(objectNormal, normalize(vec3(tn.x, -0.12, tn.y)), tw));
         // Stövelns tå: tårna läggs på en rundad kant så foten blir en stövel.
         float fw = smoothstep(0.045, 0.07, position.z) * (1.0 - smoothstep(0.075, 0.1, position.y));
         vec2 fc = vec2(sign(position.x) * 0.113, 0.045), fn = normalize(position.xz - fc + vec2(1e-5, 0.0));
         objectNormal = normalize(mix(objectNormal, normalize(vec3(fn.x, 0.9, fn.y)), fw));`)
-      .replace('#include <begin_vertex>', `vec3 transformed = position + normal * (rg < 0.5 ? 0.0 : rg < 1.5 ? 0.011 * (1.0 - tw) : rg < 2.5 ? 0.004 : rg < 3.5 ? 0.012 : 0.004);
-        transformed.xz = mix(transformed.xz, vec2(0.0, -0.008) + td / sqrt(dot(td * td, 1.0 / (uTube.xy * uTube.xy))), tw);
+      .replace('#include <begin_vertex>', `vec3 transformed = position + normal * (rg < 0.5 ? 0.0 : rg < 1.5 ? 0.011 * (1.0 - tw) : rg < 2.5 ? (uFit.x > 0.5 ? 0.011 : 0.004) : rg < 3.5 ? 0.012 : 0.004);   // herrmodellen har rakare, ledigare byxor
+        transformed.xz = mix(transformed.xz, vec2(0.0, -0.008) + td / sqrt(dot(td * td, 1.0 / (tr2 * tr2))), tw);
         if (fw > 0.0) {
           vec2 fd = position.xz - fc + vec2(1e-5, 0.0);
           float fr = 1.0 / sqrt(fn.x * fn.x / (0.052 * 0.052) + fn.y * fn.y / (0.108 * 0.108));
@@ -49,9 +52,19 @@ function bodyMaterial(skinTex, reg, tube) {
         float rg = regionOf(vRest);
         vec3 cl = rg < 0.5 ? diffuseColor.rgb * uSkin : rg < 1.5 ? uTop : rg < 2.5 ? uPants : rg < 3.5 ? uBoots : uGlove;
         if (rg > 0.5 && rg < 1.5) {
-          if (vRest.y < uReg.y + 0.03 || abs(vRest.x) > uReg.w - 0.03) cl *= 0.8;          // mudd i midja och ärmslut
+          if (uFit.x < 0.5 && (vRest.y < uReg.y + 0.03 || abs(vRest.x) > uReg.w - 0.03)) cl *= 0.8;          // mudd i midja och ärmslut
+          if (uFit.x > 0.5) { if (abs(vRest.x) > uFit.y - 0.022) cl *= 0.8;                   // ärmkant
+            if (vRest.z > 0.0 && abs(vRest.x) < 0.012 && vRest.y > uReg.x - 0.16) cl *= 0.72;      // knappslå
+            if (vRest.y < uReg.y + 0.012) cl *= 0.9; }
           if (vRest.y > uReg.x - 0.03 && length(vRest.xz - vec2(0.0, -0.03)) < 0.098) cl *= 0.8;   // krage
         }
+        if (rg > 1.5 && rg < 2.5) {
+          // Ridbyxor: skärp med spänne (när tröjan inte hänger över), sidosöm och förstärkt knä på insidan.
+          if (uFit.x < 0.5 && vRest.y > uReg.y - 0.04 && vRest.y < uReg.y - 0.006) { cl = vec3(0.16, 0.1, 0.06); if (vRest.z > 0.0 && abs(vRest.x) < 0.017) cl = vec3(0.78, 0.62, 0.25); }
+          else { float seam = smoothstep(0.004, 0.0, abs(abs(vRest.x) - (0.085 + 0.045 * smoothstep(uReg.z, uReg.y, vRest.y))) - 0.0) * step(abs(vRest.z), 0.03); cl *= 1.0 - 0.14 * seam;
+            float knee = uReg.z + (uReg.y - uReg.z) * 0.36; if (abs(vRest.y - knee) < 0.07 && abs(vRest.x) < 0.1) cl *= 0.9; }
+        }
+        if (rg > 3.5 && abs(vRest.x) < uReg.w + 0.02) cl *= 0.7;                                // handskens kant
         if (rg > 2.5 && rg < 3.5 && (vRest.y < 0.028 || vRest.y > uReg.z - 0.018)) cl *= 0.55; // sula och stövelkant
         diffuseColor.rgb = cl;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (rg > 2.5 && rg < 3.5) roughnessFactor = 0.38;');
@@ -69,19 +82,22 @@ export function loadRiderModels() {
     const [f, m, hl, hb, hs, sf, sm, eye] = await Promise.all([gl.loadAsync('assets/rider_f.gltf'), gl.loadAsync('assets/rider_m.gltf'),
       gl.loadAsync('assets/hair_long.gltf'), gl.loadAsync('assets/hair_buns.gltf'), gl.loadAsync('assets/hair_short.gltf'),
       tex('assets/rider_f_skin.jpg'), tex('assets/rider_m_skin.jpg'), tex('assets/rider_eye.png')]);
-    const body = (g, skin, avg, ta, tb) => {
+    const body = (g, skin, avg, ta, tb, male) => {
       const sc = g.scene; sc.updateMatrixWorld(true);
       const pos = n => sc.getObjectByName(n).getWorldPosition(new THREE.Vector3());
       const rest = {};
       sc.traverse(o => { if (o.isBone) rest[o.name] = { q: o.quaternion.clone(), W: o.getWorldQuaternion(new THREE.Quaternion()) }; });
       for (const k in rest) rest[k].Wi = rest[k].W.clone().invert();
-      const tube = new THREE.Vector3(ta, tb, pos('neck_01').y - 0.165);
-      const reg = new THREE.Vector4(pos('neck_01').y + 0.012, pos('pelvis').y + 0.012, pos('calf_l').y - 0.055, pos('hand_l').x - 0.012);
-      return { scene: sc, rest, reg, tube, skin, avg: new THREE.Color(avg), head: pos('Head'), headInv: sc.getObjectByName('Head').matrixWorld.clone().invert(),
+      // Damen har ledig tröja med lång ärm och höga stövlar. Herren har rak pikétröja som går ner över höften,
+      // kort ärm, bredare axlar som får synas, ledigare byxor och korta ridskor.
+      const tube = new THREE.Vector3(ta, tb, pos('neck_01').y - (male ? 0.215 : 0.165));
+      const reg = new THREE.Vector4(pos('neck_01').y + 0.012, pos('pelvis').y + (male ? -0.045 : 0.012), male ? pos('foot_l').y + 0.11 : pos('calf_l').y - 0.055, pos('hand_l').x - 0.012);
+      const elbow = sc.getObjectByName('lowerarm_l'), fit = new THREE.Vector2(male ? 1 : 0, male ? (elbow ? elbow.getWorldPosition(new THREE.Vector3()).x - 0.035 : pos('hand_l').x * 0.55) : 9);
+      return { scene: sc, rest, reg, tube, fit, skin, avg: new THREE.Color(avg), head: pos('Head'), headInv: sc.getObjectByName('Head').matrixWorld.clone().invert(),
         handInv: { 1: sc.getObjectByName('hand_l').matrixWorld.clone().invert(), '-1': sc.getObjectByName('hand_r').matrixWorld.clone().invert() }, handPos: pos('hand_l') };
     };
     const hair = (g, home) => { let geo = null; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh && !geo) { geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); geo.computeVertexNormals(); } }); return { geo, home }; };
-    const B = { tjej: body(f, sf, 'rgb(171,123,84)', 0.178, 0.132), kille: body(m, sm, 'rgb(164,116,81)', 0.192, 0.14) };
+    const B = { tjej: body(f, sf, 'rgb(171,123,84)', 0.17, 0.126), kille: body(m, sm, 'rgb(164,116,81)', 0.212, 0.155, true) };
     return { B, eye, hair: { svans: hair(hl, B.tjej.head), flata: hair(hb, B.tjej.head), kort: hair(hs, B.kille.head) } };
   })().catch(e => { console.warn('Figurmodellerna kunde inte läsas in, de enkla figurerna används.', e && e.message); return null; });
   return modelsP;
@@ -151,7 +167,7 @@ export function buildRider() {
       if (rig) root.remove(rig.obj);
       const b = MD.B[kind], obj = cloneSkinned(b.scene); obj.scale.setScalar(SCALE); obj.position.y = FEET; root.add(obj);
       const bones = {}; obj.traverse(o => { if (o.isBone) bones[o.name] = o; });
-      const bm = bodyMaterial(b.skin, b.reg, b.tube), eyeMat = new THREE.MeshStandardMaterial({ map: MD.eye, roughness: 0.4 });
+      const bm = bodyMaterial(b.skin, b.reg, b.tube, b.fit), eyeMat = new THREE.MeshStandardMaterial({ map: MD.eye, roughness: 0.4 });
       let big = 0, bodyMesh = null; obj.traverse(o => { if (o.isSkinnedMesh) { o.frustumCulled = false; o.castShadow = true; const n = o.geometry.attributes.position.count; if (n > big) { big = n; bodyMesh = o; } } });
       obj.traverse(o => { if (o.isSkinnedMesh) o.material = o === bodyMesh ? bm : o.geometry.attributes.position.count === 556 ? eyeMat : browMat; });
       // Hjälm och hår följer huvudet, det ryttaren håller följer handen.

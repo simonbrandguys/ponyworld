@@ -1164,8 +1164,10 @@ export function buildWorld(scene, q) {
         u.uHor.value.lerp(_c.copy(u.uSunCol.value).lerp(_c2.set('#e8eef2'), 0.75).multiplyScalar(1 - 0.8 * night), hz * 0.55); u.uTop.value.lerp(u.uHor.value, hz * 0.3);
         scene.fog.color.lerp(u.uHor.value, Math.max(over * 0.8, hz)); scene.fog.near = lerp(scene.fog.near, 12, hz * 0.9); scene.fog.far = lerp(scene.fog.far, 520, hz * 0.85);
         WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSunCol.value.copy(u.uSunCol.value); }
+      // Inomhus: solen når inte in. Ljuset blir dämpat och varmt, och lamporna gör resten.
+      { const ind = wx.indoor || 0; if (ind > 0.001) { sun.intensity *= 1 - 0.95 * ind; hemi.intensity *= 1 - 0.62 * ind; hemi.color.lerp(_c.set('#ffd2a0'), 0.55 * ind); } }
       skyO.sky.position.copy(camPos);
-      if (grass) grass.update(focus, focus, HOME.on.bana ? { x: HOME.x + 27, z: HOME.z + 3, hw: 11, hd: 19 } : null);
+      if (grass) grass.update(focus, focus, [HOME.on.bana ? { x: HOME.x + 27, z: HOME.z + 3, hw: 11, hd: 19 } : null, { x: Z.barn.x, z: Z.barn.z, hw: Z.barn.hw + 0.4, hd: Z.barn.hd + 0.4 }]);
       if (tufts) tufts.update(focus.x, focus.z);
       if (tall) { tall.update(focus.x, focus.z); tall.uni.uT.value += dt; tall.uni.uP.value.copy(focus); }
     } };
