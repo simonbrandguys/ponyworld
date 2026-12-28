@@ -112,6 +112,7 @@ const EN = [
   ['Namnet är upptaget. Prova ett annat.', 'That name is taken. Try another.'], ['Fel användarnamn eller lösenord.', 'Wrong username or password.'], ['För många försök. Vänta en minut.', 'Too many attempts. Wait a minute.'],
   ['Någon annan hann före till den hästskon.', 'Someone else got to that horseshoe first.'], ['Rid till samma värld', 'Ride to the same world'], ['Du rider över till {}.', 'You are riding over to {1}.'],
   // Ditt stall
+  ['Hästmodell', 'Horse model'], ['Testa den nya hästmodellen', 'Try the new horse model'], ['Byt till den gamla hästmodellen', 'Switch to the old horse model'], ['Den nya modellen är ett test. Spelet laddas om när du byter.', 'The new model is a test. The game reloads when you switch.'],
   ['Hästens mående', "The horse's wellbeing"],
   ['{} hästskor', '{1} horseshoes'],
   ['Stall', 'Stable'], ['Stallgården', 'The stable yard'], ['Ditt stall', 'Your stable'], ['Gå in i ditt stall', 'Enter your stable'], ['Lämna stallgården', 'Leave the stable yard'], ['Välkommen hem till ditt stall.', 'Welcome home to your stable.'],

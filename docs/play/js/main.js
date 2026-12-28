@@ -757,6 +757,8 @@ function renderPanel() {
       row('Riden sträcka', (save.dist / 1000).toFixed(1).replace('.', ',') + ' km'), row('Hopp över hinder', String(save.jumps)), row('Band till hästen', 'Nivå ' + bondLevel(save.bondXp)));
     kids.push(el('h3', '', 'Konto'));
     kids.push(row('Användarnamn', save.username), row('Spelet sparas', accountMode() === 'cloud' || accountMode() === 'server' ? 'På ditt konto' : 'I den här webbläsaren'));
+    { const on = pref('ponyworld.horse2', '0') === '1', hb = el('button', 'sm alt', on ? 'Byt till den gamla hästmodellen' : 'Testa den nya hästmodellen'), hf = el('div', 'field');
+      hb.addEventListener('click', () => { setPref('ponyworld.horse2', on ? '0' : '1'); saveNow(); setTimeout(() => location.reload(), 500); }); hf.append(hb); kids.push(el('h3', '', 'Hästmodell'), hf, el('p', 'note', 'Den nya modellen är ett test. Spelet laddas om när du byter.')); }
     if (accountMode() === 'server') { const lo = el('button', 'sm alt', 'Logga ut'), lf = el('div', 'field'); lo.addEventListener('click', () => { saveNow(); setTimeout(() => { logout(); location.reload(); }, 600); }); lf.append(lo); kids.push(lf); }
     const f = el('div', 'field'), inp = el('input'), sv = el('button', 'sm', 'Byt namn');
     inp.maxLength = 16; inp.value = save.horseName; inp.setAttribute('aria-label', 'Hästens namn');

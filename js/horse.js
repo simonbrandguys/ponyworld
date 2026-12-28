@@ -15,23 +15,32 @@ export function loadHorseModel() {
   if (horseP) return horseP;
   if (typeof document === 'undefined') return (horseP = Promise.resolve(null));
   horseP = (async () => {
-    const g = await new GLTFLoader().loadAsync('assets/horse.glb'), sc = g.scene; sc.updateMatrixWorld(true);
+    // Den nya, mer detaljerade hästen är än så länge ett test som slås på under Mer. Finns den inte används den äldre modellen.
+    let want = false; try { want = localStorage.getItem('ponyworld.horse2') === '1'; } catch (e) { want = false; }
+    if (typeof location !== 'undefined' && /[?&]horse=2/.test(location.search)) want = true;
+    const old = !want;
+    let g = null; if (!old) { try { g = await new GLTFLoader().loadAsync('assets/horse2.glb'); } catch (e) { g = null; } }
+    if (!g) g = await new GLTFLoader().loadAsync('assets/horse.glb');
+    const sc = g.scene; sc.updateMatrixWorld(true);
     let mesh = null; sc.traverse(o => { if (o.isSkinnedMesh) mesh = o; });
-    const geo = mesh.geometry, uv = geo.attributes.uv, img = mesh.material.map.image, n = uv.count, part = new Float32Array(n);
+    const geo = mesh.geometry, uv = geo.attributes.uv, img = mesh.material.map.image, n = uv.count, part = new Float32Array(n), ready = geo.attributes._part;
+    let detail = null;
+    if (ready) { part.set(ready.array); detail = mesh.material.map; }   // delarna är redan utmärkta, och färgkartan är en detaljbild med muskler och päls
+    else {
     const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
     const px = cx.getImageData(0, 0, cv.width, cv.height).data;
     for (let i = 0; i < n; i++) {
       const x = Math.min(cv.width - 1, Math.max(0, Math.floor((uv.getX(i) % 1) * cv.width))), y = Math.min(cv.height - 1, Math.max(0, Math.floor((uv.getY(i) % 1) * cv.height))), o = (y * cv.width + x) * 4;
       const r = px[o], gg = px[o + 1], b = px[o + 2];
       part[i] = r < 45 && gg < 45 ? 3 : r > 200 ? 1 : Math.abs(r - b) < 30 ? 2 : 0;   // öga, man och svans, hov, päls
-    }
+    } }
     geo.setAttribute('part', new THREE.BufferAttribute(part, 1));
     const rest = {};
     sc.traverse(o => { if (o.isBone) { const W = o.getWorldQuaternion(new THREE.Quaternion()); rest[o.name] = { W, Wi: W.clone().invert() }; } });
     const headInv = sc.getObjectByName('head').matrixWorld.clone().invert();
     const bits = [1, -1].map(s => new THREE.Vector3(s * 0.075, 1.575, 1.535).applyMatrix4(headInv));
     const clip = nm => g.animations.find(a => a.name === nm);
-    return { scene: sc, rest, bits, clips: { idle: clip('Idle'), walk: clip('Walk'), run: clip('Run') } };
+    return { scene: sc, rest, bits, detail, clips: { idle: clip('Idle'), walk: clip('Walk'), run: clip('Run') } };
   })().catch(e => { console.warn('Hästmodellen kunde inte läsas in, den enkla hästen används.', e && e.message); return null; });
   return horseP;
 }
@@ -40,16 +49,16 @@ float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * 
 float vn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
-function horseMaterial() {
+function horseMaterial(detail) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.02 });
   const U = { uCoat: { value: new THREE.Color() }, uMane: { value: new THREE.Color() }, uPatCol: { value: new THREE.Color() }, uPat: { value: 0 }, uLegs: { value: 0 }, uBlaze: { value: 0 },
-    uWrap: { value: new THREE.Vector4(1, 1, 1, 0) }, uBridle: { value: new THREE.Vector4(0.1, 0.05, 0.03, 0) }, uDirt: { value: 0 }, uFx: { value: new THREE.Vector2(0, 0) } };
+    uWrap: { value: new THREE.Vector4(1, 1, 1, 0) }, uBridle: { value: new THREE.Vector4(0.1, 0.05, 0.03, 0) }, uDirt: { value: 0 }, uFx: { value: new THREE.Vector2(0, 0) }, uDet: { value: detail || null }, uHasDet: { value: detail ? 1 : 0 } };
   m.userData.U = U;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; varying vec3 vRest; varying vec3 vRN; varying float vPart;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vRN = normal; vPart = part;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec3 vRN; varying float vPart;\nuniform vec3 uCoat, uMane, uPatCol; uniform float uPat, uLegs, uBlaze, uDirt; uniform vec4 uWrap, uBridle; uniform vec2 uFx;' + NOISE3)
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; varying vec3 vRest; varying vec3 vRN; varying float vPart; varying vec2 vDuv;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vRN = normal; vPart = part; vDuv = uv;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec3 vRN; varying float vPart;\nuniform vec3 uCoat, uMane, uPatCol; uniform float uPat, uLegs, uBlaze, uDirt; uniform vec4 uWrap, uBridle; uniform vec2 uFx; uniform sampler2D uDet; uniform float uHasDet; varying vec2 vDuv;' + NOISE3)
       .replace('#include <map_fragment>', `
         vec3 p = vRest, cl = uCoat;
         if (uPat > 4.5) cl = mix(cl, vec3(1.0), smoothstep(0.8, 0.84, vn3(p * 24.0)));
@@ -81,6 +90,7 @@ function horseMaterial() {
             + step(abs(hu - 0.115), 0.011) * step(abs(ht - 0.06), 0.06);
           if (band > 0.5) cl = uBridle.rgb;
         }
+        if (uHasDet > 0.5 && vPart < 0.5) cl *= 0.42 + 0.9 * texture2D(uDet, vDuv).g;   // muskler, veck och pälsstruktur
         diffuseColor.rgb = cl;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (vPart > 2.5) roughnessFactor = 0.15; else if (uFx.y > 0.5 && vPart < 0.5) roughnessFactor = 0.3; else if (vPart > 0.5 && vPart < 1.5) roughnessFactor = 0.85;');
   };
@@ -230,7 +240,7 @@ export function buildHorse() {
     if (!MD || rig) return;
     const obj = cloneSkinned(MD.scene); obj.position.set(0, 0, -0.08); body.add(obj);
     const bones = {}; let mesh = null; obj.traverse(o => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) mesh = o; });
-    mesh.material = horseMaterial(); mesh.castShadow = true; mesh.frustumCulled = false;
+    mesh.material = horseMaterial(MD.detail); mesh.castShadow = true; mesh.frustumCulled = false;
     const mixer = new THREE.AnimationMixer(obj), act = {};
     for (const k of ['idle', 'walk', 'run']) { act[k] = mixer.clipAction(MD.clips[k]); act[k].play(); act[k].setEffectiveWeight(k === 'idle' ? 1 : 0); }
     for (const m of proc) m.visible = false; bridle.visible = false;
