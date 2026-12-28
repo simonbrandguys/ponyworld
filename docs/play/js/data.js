@@ -1,0 +1,115 @@
+// Allt som går att välja på häst, utrustning och ryttare. cost = pris i hästskor (0 = ingår).
+export const OPTIONS = {
+  coat: { label: 'Päls', items: [
+    { id: 'fux', n: 'Fux', c: '#8d4b25', cost: 0 }, { id: 'brun', n: 'Brun', c: '#5d3418', cost: 0 },
+    { id: 'morkbrun', n: 'Mörkbrun', c: '#3a2416', cost: 0 }, { id: 'svart', n: 'Svart', c: '#1f1c1b', cost: 8 },
+    { id: 'skimmel', n: 'Skimmel', c: '#c8c5bf', cost: 8 }, { id: 'isabell', n: 'Isabell', c: '#d3aa62', cost: 12 },
+    { id: 'black', n: 'Gulbrun', c: '#b98a4e', cost: 12 }, { id: 'vit', n: 'Vit', c: '#ece8df', cost: 20 },
+    { id: 'palomino', n: 'Palomino', c: '#e0b25a', cost: 999, box: 'r' }, { id: 'silver', n: 'Silver', c: '#8f949b', cost: 999, box: 'r' }, { id: 'rodskimmel', n: 'Rödskimmel', c: '#b98a7a', cost: 999, box: 'r' }, { id: 'natt', n: 'Nattblå', c: '#1d2a52', cost: 999, box: 'e' }, { id: 'guld', n: 'Guld', c: '#d9a520', cost: 999, box: 'l' } ] },
+  pattern: { label: 'Mönster', items: [ { id: 'ingen', n: 'Enfärgad', cost: 0 }, { id: 'apel', n: 'Apelkastad', cost: 10 }, { id: 'skack', n: 'Skäck', cost: 15 }, { id: 'tigrerad', n: 'Tigrerad', cost: 15 },
+    { id: 'stjarnor', n: 'Stjärnor', cost: 999, box: 'e' }, { id: 'galax', n: 'Galax', cost: 999, box: 'l' } ] },
+  mane: { label: 'Man och svans', items: [
+    { id: 'svart', n: 'Svart', c: '#191513', cost: 0 }, { id: 'brun', n: 'Brun', c: '#4a2b16', cost: 0 },
+    { id: 'rod', n: 'Rödbrun', c: '#7a3e1c', cost: 0 }, { id: 'ljus', n: 'Ljus', c: '#e6d3a4', cost: 0 },
+    { id: 'gra', n: 'Grå', c: '#9a9895', cost: 0 }, { id: 'vit', n: 'Vit', c: '#f1eee7', cost: 6 },
+    { id: 'rosa', n: 'Rosa', c: '#e58fb0', cost: 999, box: 'r' }, { id: 'bla', n: 'Blå', c: '#3f78d0', cost: 999, box: 'r' }, { id: 'lila', n: 'Lila', c: '#8b5fd0', cost: 999, box: 'r' }, { id: 'regnbage', n: 'Regnbåge', c: '#ff7ab8', cost: 999, box: 'l' } ] },
+  maneStyle: { label: 'Manens längd', items: [ { id: 'kort', n: 'Kort', cost: 0 }, { id: 'lang', n: 'Lång', cost: 0 }, { id: 'flatad', n: 'Flätad', cost: 0 } ] },
+  blaze: { label: 'Tecken i ansiktet', items: [ { id: 'ingen', n: 'Inget', cost: 0 }, { id: 'stjarn', n: 'Stjärn', cost: 0 }, { id: 'blas', n: 'Bläs', cost: 0 } ] },
+  legs: { label: 'Ben', items: [ { id: 'pals', n: 'Som pälsen', cost: 0 }, { id: 'morka', n: 'Mörka', cost: 0 }, { id: 'strumpor', n: 'Vita strumpor', cost: 0 } ] },
+  saddle: { label: 'Sadel', items: [
+    { id: 'brun', n: 'Brun', c: '#5a341c', cost: 0 }, { id: 'svart', n: 'Svart', c: '#1c1a19', cost: 0 },
+    { id: 'ljus', n: 'Ljusbrun', c: '#a06a3a', cost: 6 }, { id: 'vinrod', n: 'Vinröd', c: '#6b1f26', cost: 14 },
+    { id: 'vit', n: 'Vit', c: '#eeeae0', cost: 999, box: 'u' }, { id: 'guld', n: 'Guld', c: '#c99a2e', cost: 999, box: 'e' } ] },
+  pad: { label: 'Schabrak', items: [
+    { id: 'vit', n: 'Vit', c: '#f2efe8', cost: 0 }, { id: 'marin', n: 'Marin', c: '#1f2f55', cost: 0 },
+    { id: 'rod', n: 'Röd', c: '#b3261e', cost: 5 }, { id: 'gron', n: 'Grön', c: '#2f6b3c', cost: 5 },
+    { id: 'rosa', n: 'Rosa', c: '#e58fb0', cost: 8 }, { id: 'lila', n: 'Lila', c: '#6d4aa8', cost: 8 },
+    { id: 'gul', n: 'Gul', c: '#e8b92e', cost: 8 }, { id: 'turkos', n: 'Turkos', c: '#2aa7a1', cost: 10 },
+    { id: 'orange', n: 'Orange', c: '#e8802a', cost: 999, box: 'c' }, { id: 'ljusbla', n: 'Ljusblå', c: '#8fc3ea', cost: 999, box: 'c' }, { id: 'gra', n: 'Grå', c: '#7d8087', cost: 999, box: 'c' }, { id: 'mint', n: 'Mint', c: '#9fe0c4', cost: 999, box: 'u' }, { id: 'korall', n: 'Korall', c: '#f47c6c', cost: 999, box: 'u' }, { id: 'guld', n: 'Guld', c: '#d9a520', cost: 999, box: 'e' } ] },
+  rug: { label: 'Täcke', items: [ { id: 'inget', n: 'Inget', cost: 0 }, { id: 'bla', n: 'Blått', c: '#27498f', cost: 5 }, { id: 'rott', n: 'Rött', c: '#a8262a', cost: 5 }, { id: 'gront', n: 'Grönt', c: '#2f6b3c', cost: 5 }, { id: 'rosa', n: 'Rosa', c: '#e58fb0', cost: 8 } ] },
+  bridle: { label: 'Träns', items: [ { id: 'brun', n: 'Brun', c: '#4d2c17', cost: 0 }, { id: 'svart', n: 'Svart', c: '#1a1817', cost: 0 } ] },
+  wraps: { label: 'Benskydd', items: [
+    { id: 'inga', n: 'Inga', cost: 0 }, { id: 'vita', n: 'Vita', c: '#f2efe8', cost: 5 },
+    { id: 'svarta', n: 'Svarta', c: '#1c1a19', cost: 5 }, { id: 'match', n: 'Som schabraket', cost: 10 },
+    { id: 'rosa', n: 'Rosa', c: '#e58fb0', cost: 999, box: 'u' }, { id: 'lila', n: 'Lila', c: '#6d4aa8', cost: 999, box: 'u' }, { id: 'turkos', n: 'Turkos', c: '#2aa7a1', cost: 999, box: 'u' } ] },
+  helmet: { label: 'Hjälm', items: [
+    { id: 'svart', n: 'Svart', c: '#1b1b1d', cost: 0 }, { id: 'marin', n: 'Marin', c: '#1f2f55', cost: 0 },
+    { id: 'brun', n: 'Brun', c: '#4d2c17', cost: 4 }, { id: 'rosa', n: 'Rosa', c: '#e58fb0', cost: 8 }, { id: 'vit', n: 'Vit', c: '#ecebe6', cost: 8 },
+    { id: 'gron', n: 'Grön', c: '#2f6b3c', cost: 999, box: 'c' }, { id: 'rod', n: 'Röd', c: '#b3261e', cost: 999, box: 'c' }, { id: 'guld', n: 'Guld', c: '#d9a520', cost: 999, box: 'e' } ] },
+  top: { label: 'Överdel', items: [
+    { id: 'vit', n: 'Vit', c: '#f2efe8', cost: 0 }, { id: 'marin', n: 'Marin', c: '#22335e', cost: 0 },
+    { id: 'rod', n: 'Röd', c: '#b3261e', cost: 0 }, { id: 'gron', n: 'Grön', c: '#2f6b3c', cost: 4 },
+    { id: 'rosa', n: 'Rosa', c: '#e58fb0', cost: 6 }, { id: 'lila', n: 'Lila', c: '#6d4aa8', cost: 6 },
+    { id: 'gul', n: 'Gul', c: '#e8b92e', cost: 6 }, { id: 'svart', n: 'Svart', c: '#1c1a19', cost: 6 },
+    { id: 'orange', n: 'Orange', c: '#e8802a', cost: 999, box: 'c' }, { id: 'turkos', n: 'Turkos', c: '#2aa7a1', cost: 999, box: 'c' }, { id: 'ljusbla', n: 'Ljusblå', c: '#8fc3ea', cost: 999, box: 'c' }, { id: 'mint', n: 'Mint', c: '#9fe0c4', cost: 999, box: 'u' }, { id: 'korall', n: 'Korall', c: '#f47c6c', cost: 999, box: 'u' } ] },
+  pants: { label: 'Ridbyxor', items: [
+    { id: 'beige', n: 'Beige', c: '#d8c6a3', cost: 0 }, { id: 'vit', n: 'Vita', c: '#f0ede6', cost: 0 },
+    { id: 'gra', n: 'Grå', c: '#6f7278', cost: 0 }, { id: 'marin', n: 'Marin', c: '#22335e', cost: 4 }, { id: 'svart', n: 'Svarta', c: '#1c1a19', cost: 4 },
+    { id: 'brun', n: 'Bruna', c: '#6a4a2e', cost: 999, box: 'c' }, { id: 'rosa', n: 'Rosa', c: '#e9a9c0', cost: 999, box: 'u' } ] },
+  boots: { label: 'Stövlar', items: [ { id: 'svart', n: 'Svarta', c: '#17161a', cost: 0 }, { id: 'brun', n: 'Bruna', c: '#4d2c17', cost: 0 },
+    { id: 'vit', n: 'Vita', c: '#e9e6df', cost: 999, box: 'r' } ] },
+  hair: { label: 'Hårfärg', items: [
+    { id: 'brun', n: 'Brunt', c: '#4a2e1b', cost: 0 }, { id: 'blond', n: 'Blont', c: '#d9b96a', cost: 0 },
+    { id: 'svart', n: 'Svart', c: '#17130f', cost: 0 }, { id: 'rod', n: 'Rött', c: '#a3471d', cost: 0 },
+    { id: 'rosa', n: 'Rosa', c: '#e58fb0', cost: 999, box: 'u' }, { id: 'bla', n: 'Blått', c: '#3f78d0', cost: 999, box: 'u' } ] },
+  body: { label: 'Figur', items: [ { id: 'tjej', n: 'Tjej', cost: 0 }, { id: 'kille', n: 'Kille', cost: 0 } ] },
+  hairStyle: { label: 'Frisyr', items: [ { id: 'kort', n: 'Kort', cost: 0 }, { id: 'svans', n: 'Långt', cost: 0 }, { id: 'flata', n: 'Knutar', cost: 0 } ] },
+  skin: { label: 'Hudton', items: [
+    { id: 'a', n: 'Ljus', c: '#f1cdb0', cost: 0 }, { id: 'b', n: 'Mellan', c: '#d9a67e', cost: 0 },
+    { id: 'c', n: 'Brun', c: '#a8744f', cost: 0 }, { id: 'd', n: 'Mörk', c: '#6b4630', cost: 0 } ] },
+};
+// Pony Box: köps för hästskor som man hittar i världen. Chanserna visas öppet i spelet.
+// Går aldrig att köpa för riktiga pengar. Var tionde box ger minst något sällsynt.
+export const BOX = { cost: 25, pity: 10,
+  tiers: [['c', 'Vanlig', 55, '#8a8f98', 3], ['u', 'Ovanlig', 28, '#3f9a4a', 5], ['r', 'Sällsynt', 12, '#2f6fd0', 10], ['e', 'Episk', 4.4, '#8b46c9', 20], ['l', 'Legendarisk', 0.6, '#e0a92b', 50]] };
+export const boxPool = tier => Object.keys(OPTIONS).flatMap(key => OPTIONS[key].items.filter(it => it.box === tier).map(it => ({ key, it })));
+export const TABS = {
+  horse: ['coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs'],
+  tack: ['saddle', 'pad', 'bridle', 'wraps', 'rug'],
+  rider: ['body', 'helmet', 'top', 'pants', 'boots', 'hair', 'hairStyle', 'skin'],
+};
+export const colorOf = (key, id) => {
+  const it = OPTIONS[key].items.find(i => i.id === id) || OPTIONS[key].items[0];
+  return it.c;
+};
+export function defaultSave() {
+  return {
+    v: 1, username: '', horseName: 'Stjärna', created: Date.now(), lastSeen: Date.now(),
+    look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
+      rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga',
+      helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a', body: 'tjej' },
+    owned: [], friends: [], muted: [], shoes: 0, carrots: 3,
+    stats: { energy: 100, mood: 80, clean: 90 },
+    bondXp: 0, dist: 0, jumps: 0, points: 0, boxes: 0, pity: 0, shoesFound: 0, bestStreak: 0, cleanJumps: 0, cares: 0, q: { day: 0 }, found: [], places: [], stamps: {}, stampDay: {},
+    best: { course: 0, lap: 0 },
+    pos: { x: 2, z: 9, yaw: 0.4 },
+    day: 0, collected: [], tut: 0,
+    settings: { quality: 'auto', sound: true },
+  };
+}
+// Fyller i fält som saknas i en äldre sparning och slänger skräpvärden.
+export function normalizeSave(raw) {
+  const d = defaultSave();
+  if (!raw || typeof raw !== 'object') return d;
+  const out = { ...d, ...raw };
+  out.look = { ...d.look, ...(raw.look || {}) };
+  for (const k of Object.keys(d.look)) if (!OPTIONS[k].items.some(i => i.id === out.look[k])) out.look[k] = d.look[k];
+  out.stats = { ...d.stats, ...(raw.stats || {}) };
+  out.best = { ...d.best, ...(raw.best || {}) };
+  out.pos = { ...d.pos, ...(raw.pos || {}) };
+  out.settings = { ...d.settings, ...(raw.settings || {}) };
+  out.owned = Array.isArray(raw.owned) ? raw.owned.filter(s => typeof s === 'string').slice(0, 400) : [];
+  for (const k of ['friends', 'muted']) out[k] = Array.isArray(raw[k]) ? raw[k].filter(s => typeof s === 'string' && /^[A-Za-z0-9_åäöÅÄÖ]{1,16}$/.test(s)).slice(0, 60) : [];
+  out.collected = Array.isArray(raw.collected) ? raw.collected.filter(n => Number.isInteger(n)).slice(0, 40) : [];
+  out.found = Array.isArray(raw.found) ? raw.found.filter(n => Number.isInteger(n)).slice(0, 40) : [];
+  out.places = Array.isArray(raw.places) ? raw.places.filter(s => typeof s === 'string').slice(0, 10) : [];
+  out.stamps = raw.stamps && typeof raw.stamps === 'object' ? { sjo: +raw.stamps.sjo || 0, terrang: +raw.stamps.terrang || 0, fjall: +raw.stamps.fjall || 0 } : {};
+  out.stampDay = raw.stampDay && typeof raw.stampDay === 'object' ? { sjo: +raw.stampDay.sjo || 0, terrang: +raw.stampDay.terrang || 0, fjall: +raw.stampDay.fjall || 0 } : {};
+  out.q = raw.q && typeof raw.q === 'object' ? { day: +raw.q.day || 0, cj: +raw.q.cj || 0, dist: +raw.q.dist || 0, cares: +raw.q.cares || 0, sf: +raw.q.sf || 0, apples: +raw.q.apples || 0, done: Array.isArray(raw.q.done) ? raw.q.done.filter(s => typeof s === 'string').slice(0, 8) : [] } : { day: 0 };
+  for (const k of ['boxes', 'pity', 'shoesFound', 'shoes', 'carrots', 'bondXp', 'dist', 'jumps', 'points', 'bestStreak', 'cleanJumps', 'cares', 'day', 'tut']) out[k] = Number.isFinite(+out[k]) ? +out[k] : d[k];
+  out.username = String(out.username || '').slice(0, 16);
+  out.horseName = String(out.horseName || d.horseName).slice(0, 16);
+  return out;
+}
+export const bondLevel = xp => Math.floor(Math.sqrt(Math.max(0, xp) / 20)) + 1;
+export const bondNext = lvl => lvl * lvl * 20;

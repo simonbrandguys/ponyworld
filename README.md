@@ -92,3 +92,12 @@ och engelska. Sidorna byggs av `tools/site.py`:
 Första värdet är mappen, andra är adressen till spelet och tredje är sajtens egen adress, som används i
 sitemap, hreflang och strukturerad data. Lägg hemsidan i roten på domänen och spelet under `/play/`.
 Nya språk läggs till som en ny post i tabellen `T` överst i skriptet.
+
+## Publicera med GitHub Pages
+
+Mappen `docs/` är en färdig kopia av hemsidan med spelet under `play/`. Slå på GitHub Pages under
+Settings → Pages, välj grenen `main` och mappen `/docs`. Sidan hamnar då på
+https://simonbrandguys.github.io/ponyworld/.
+
+Hästmodellen `assets/horse.glb` ligger inte i repot (se ovan), så den publicerade versionen visar den enkla
+hästen tills filen läggs i `docs/play/assets/`.

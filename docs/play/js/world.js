@@ -1,0 +1,1035 @@
+// Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
+import * as THREE from 'three';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js';
+
+export const SIZE = 2000, LIMIT = 765, EDGE = 715, MAPW = 1640, WATER_Y = 0;
+export const Z = {
+  stable: { x: 0, z: 0, r: 48, h: 6 },
+  arena: { x: 128, z: -34, hw: 36, hd: 24, h: 6 },
+  track: { x: -10, z: 236, half: 66, r: 40, w: 13, h: 6.5 },
+  pasture: { x: -150, z: -72, hw: 56, hd: 40, h: 6.5 },
+  lake: { x: -262, z: 118, r: 78 },
+  hill: { x: 292, z: -252, r: 130, h: 34 },
+  barn: { x: -6, z: -25, hw: 23.3, hd: 8.3 },
+  feed: { x: 9, z: -12 },
+  mount: { x: 430, z: 430, r: 300, h: 112, top: 118 },
+  mill: { x: -380, z: -330 },
+  meadow: { x: -350, z: -265, r: 150 },
+};
+// Hemliga platser, ridleder med skyltar och gläntan som bara nås genom att hoppa en stock.
+export const PLACES = [
+  { id: 'cave', name: 'Grottan bakom vattenfallet', x: 323.5, z: 298.5, r: 4.2 },
+  { id: 'mill', name: 'Den övergivna kvarnen', x: -520, z: 380, r: 11 },
+  { id: 'glade', name: 'Den hemliga gläntan', x: 520, z: -120, r: 9 },
+  { id: 'arch', name: 'Hästskoporten', x: 60, z: -430, r: 7 },
+  { id: 'foals', name: 'Fölhagen', x: -560, z: -60, r: 26 },
+  { id: 'orchard', name: 'Äppellunden', x: -120, z: 470, r: 24 },
+];
+export const GLADE = { x: 520, z: -120, r: 15, dx: -0.974, dz: 0.225 };
+export const TRAILS = [
+  { id: 'sjo', name: 'Sjöslingan', col: '#2f62b8', pay: 3, pts: [[-8, 100], [-190, 126], [-90, -72]] },
+  { id: 'terrang', name: 'Terrängslingan', col: '#2f8a4a', pay: 5, pts: [[180, -110], [330, 30], [370, 130], [335, 300]] },
+  { id: 'fjall', name: 'Fjälleden', col: '#c93a2e', pay: 8, pts: [[340, 306], [430, 424], [292, -252], [-372, -322]] },
+];
+// Stugor man kan gå in i. Dörren sitter på sidan mot minus z.
+export const CABINS = [
+  { id: 'fjall', name: 'Fjällstugan', x: 441, z: 440, hw: 3, hd: 2.2, col: '#8f2a22' },
+  { id: 'sjo', name: 'Sjöstugan', x: -172, z: 30, hw: 3, hd: 2.2, col: '#2f5f8a' },
+  { id: 'ang', name: 'Ängsstugan', x: -318, z: -292, hw: 3, hd: 2.2, col: '#c9962a' },
+];
+// Rummen ligger långt utanför kartan. Man flyttas dit när dörren öppnas.
+export const ROOMS = [
+  { id: 'stable', name: 'Stallet', open: true, out: { x: 1e6, z: 1e6, yaw: 0 }, ox: -12, oz: -25, hw: 17, hd: 8, shop: { x: -23, z: -28.3 } },
+  ...CABINS.map((c, i) => ({ id: c.id, name: c.name, out: { x: c.x - 1, z: c.z - c.hd - 1.3, yaw: Math.PI }, ox: 3100 + i * 100, oz: 0, hw: 3.6, hd: 3 })),
+];
+export const PATHS = [
+  [[0, 4], [50, -18], [92, -34]],
+  [[0, 4], [-6, 80], [-10, 150], [-10, 190]],
+  [[0, 4], [-50, -40], [-94, -72]],
+  [[-10, 150], [-90, 141], [-150, 130], [-198, 122]],
+  [[50, -18], [120, -66], [180, -110], [236, -181], [292, -252]],
+  [[180, -110], [250, -50], [330, 30], [370, 130], [320, 230], [335, 300]],
+  [[335, 300], [372, 352], [404, 398], [430, 424]],
+  [[-50, -40], [-70, -190], [-210, -290], [-372, -322]],
+];
+export const RIVER = [[318, 292], [220, 170], [120, 120], [30, 128], [-70, 105], [-150, 112], [-196, 118]];
+export const BRIDGE = { x: -8, z: 119.3, hw: 2.4, hl: 12, y: 0 };
+const pathSegs = [];
+for (const p of PATHS) for (let i = 0; i < p.length - 1; i++) pathSegs.push({ x1: p[i][0], z1: p[i][1], x2: p[i + 1][0], z2: p[i + 1][1] });
+
+export function rectDist(x, z, r) {
+  const dx = Math.abs(x - r.x) - r.hw, dz = Math.abs(z - r.z) - r.hd;
+  return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0);
+}
+export function trackDist(x, z) {
+  const t = Z.track, px = clamp(x - t.x, -t.half, t.half);
+  return Math.hypot(x - t.x - px, z - t.z);
+}
+export function pathDist(x, z) {
+  let m = 1e9;
+  for (const s of pathSegs) { const d = segDist(x, z, s).d; if (d < m) m = d; }
+  return m;
+}
+// Terrängen utan bäck och gränsberg. Bäcken räknas ut från den här.
+function rawAt(x, z) {
+  let h = 1.4 + 24 * Math.pow(fbm(x * 0.0034 + 11.3, z * 0.0034 + 4.7, 4), 1.6) + (noise(x * 0.03, z * 0.03) - 0.5) * 1.6;
+  // Kullar och åsar som gör landskapet böljande: breda höjder att rida upp på och mindre knölar emellan.
+  // Kullarna planar ut mot ån, så att vattnet rinner i en dal och inte över höjderna.
+  let rd = 1e9; for (let i = 0; i < RIVER.length - 1; i++) { const ax = RIVER[i][0], az = RIVER[i][1], bx = RIVER[i + 1][0] - ax, bz = RIVER[i + 1][1] - az, t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz), 0, 1); rd = Math.min(rd, Math.hypot(x - ax - bx * t, z - az - bz * t)); }
+  h += (17 * smooth(0.4, 0.78, fbm(x * 0.0085 + 3.3, z * 0.0085 + 8.1, 3)) + 5.5 * smooth(0.48, 0.9, noise(x * 0.021 + 1.7, z * 0.021 + 9.2))) * smooth(16, 85, rd);
+  const hl = Z.hill, m = Z.mount, dm = Math.hypot(x - m.x, z - m.z);
+  h += hl.h * smooth(hl.r, 0, Math.hypot(x - hl.x, z - hl.z));
+  h += m.h * Math.pow(smooth(m.r, 0, dm), 1.25);
+  h = lerp(h, m.top, smooth(36, 15, dm));
+  h += 7 * smooth(70, 0, Math.hypot(x - Z.mill.x, z - Z.mill.z));
+  let w = smooth(Z.stable.r + 34, Z.stable.r, Math.hypot(x, z));
+  h = lerp(h, Z.stable.h, w);
+  w = smooth(30, 0, rectDist(x, z, Z.arena));
+  h = lerp(h, Z.arena.h, w);
+  const tr = Z.track.r + Z.track.w / 2;
+  w = smooth(tr + 34, tr + 2, trackDist(x, z));
+  h = lerp(h, Z.track.h, w);
+  w = smooth(34, 0, rectDist(x, z, Z.pasture));
+  h = lerp(h, Z.pasture.h + (noise(x * 0.02, z * 0.02) - 0.5) * 1.5, w * 0.85);
+  const dl = Math.hypot(x - Z.lake.x, z - Z.lake.z);
+  w = smooth(Z.lake.r + 46, Z.lake.r - 18, dl);
+  return lerp(h, -4.5, w);
+}
+// Bäcken: provpunkter längs linjen med en botten som bara går nedåt, så att vattnet aldrig rinner uppför.
+export const RS = [];
+{
+  let bed = 1e9;
+  for (let i = 0; i < RIVER.length - 1; i++) {
+    const [x1, z1] = RIVER[i], [x2, z2] = RIVER[i + 1], n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 5);
+    for (let k = 0; k < n; k++) { const x = lerp(x1, x2, k / n), z = lerp(z1, z2, k / n); bed = Math.min(bed, rawAt(x, z)); RS.push({ x, z, bed }); }
+  }
+}
+export function riverAt(x, z) {
+  if (x < -215 || x > 340 || z < 80 || z > 315) return null;
+  let best = 1e9, bi = 0;
+  for (let i = 0; i < RS.length; i++) { const d = (x - RS[i].x) ** 2 + (z - RS[i].z) ** 2; if (d < best) { best = d; bi = i; } }
+  return { d: Math.sqrt(best), bed: RS[bi].bed };
+}
+// Markens höjd, utan bron.
+export function terrainAt(x, z) {
+  let h = rawAt(x, z);
+  const rv = riverAt(x, z);
+  if (rv && rv.d < 11) h = lerp(h, rv.bed - 0.7, smooth(11, 3.5, rv.d));
+  const r = Math.hypot(x, z);
+  if (r > EDGE) { const t = Math.min((r - EDGE) / 110, 1.3); h += t * t * 62; }
+  return h;
+}
+const onBridge = (x, z) => Math.abs(x - BRIDGE.x) < BRIDGE.hw && Math.abs(z - BRIDGE.z) < BRIDGE.hl;
+BRIDGE.y = Math.max(terrainAt(BRIDGE.x, BRIDGE.z - BRIDGE.hl), terrainAt(BRIDGE.x, BRIDGE.z + BRIDGE.hl)) + 0.1;
+// Höjden man står på: marken, eller bron där den finns.
+export function heightAt(x, z) {
+  if (x > 2000) return 0;
+  const h = terrainAt(x, z);
+  return onBridge(x, z) ? Math.max(h, BRIDGE.y) : h;
+}
+export function surfaceAt(x, z, h) {
+  if (x > 2000 || inStable(x, z)) return 'dirt';
+  if (h === undefined) h = heightAt(x, z);
+  if (onBridge(x, z)) return 'dirt';
+  if (h < WATER_Y - 0.1) return 'water';
+  const rv = riverAt(x, z);
+  if (rv && rv.d < 3.6) return 'water';
+  if (rectDist(x, z, Z.arena) < 0) return 'sand';
+  if (Math.abs(trackDist(x, z) - Z.track.r) < Z.track.w / 2) return 'sand';
+  if (h < 1.0 && Math.hypot(x - Z.lake.x, z - Z.lake.z) < Z.lake.r + 40) return 'sand';
+  if (Math.hypot(x, z) < 20 || pathDist(x, z) < 2.2) return 'dirt';
+  if (h > 62) return 'rock';
+  return 'grass';
+}
+export const forestAt = (x, z) => fbm(x * 0.006 + 50, z * 0.006 + 20, 3);
+
+// Hinder: sex i ridhuset (i ordning) och tre stockar längs stigarna.
+function mkJump(id, x, z, ang, kind, order, h) {
+  return { id, x, z, nx: Math.sin(ang), nz: Math.cos(ang), hw: kind === 'arena' ? 2.5 : 2.3, h, kind, order };
+}
+export const JUMPS = [
+  mkJump(0, 108, -46, Math.PI / 2, 'arena', 1, 0.75), mkJump(1, 136, -46, Math.PI / 2, 'arena', 2, 0.9),
+  mkJump(2, 154, -34, 0, 'arena', 3, 0.85), mkJump(3, 140, -22, Math.PI / 2, 'arena', 4, 1.0),
+  mkJump(4, 116, -22, Math.PI / 2, 'arena', 5, 0.95), mkJump(5, 101, -34, 0, 'arena', 6, 1.1),
+  mkJump(6, 150, -88, Math.atan2(0.8, -0.6), 'log', 0, 0.7),
+  mkJump(7, -80, 140, Math.atan2(-0.99, -0.14), 'log', 0, 0.7),
+  mkJump(8, 236, -181, Math.atan2(0.62, -0.78), 'log', 0, 0.7),
+  mkJump(9, 215, -80, Math.atan2(70, 60), 'hedge', 0, 0.8), mkJump(10, 290, -10, Math.atan2(80, 80), 'wall', 0, 0.7),
+  mkJump(11, 350, 80, Math.atan2(40, 100), 'log', 0, 0.7), mkJump(12, 345, 180, Math.atan2(-50, 100), 'hedge', 0, 0.85),
+  mkJump(13, GLADE.x + GLADE.dx * GLADE.r, GLADE.z + GLADE.dz * GLADE.r, Math.atan2(GLADE.dx, GLADE.dz), 'log', 0, 0.8),
+];
+function stadium(R, n) {
+  const t = Z.track, pts = [[t.x - t.half, t.z - R], [t.x + t.half, t.z - R]];
+  for (let i = 1; i < n; i++) { const a = -Math.PI / 2 + (Math.PI * i) / n; pts.push([t.x + t.half + Math.cos(a) * R, t.z + Math.sin(a) * R]); }
+  pts.push([t.x + t.half, t.z + R], [t.x - t.half, t.z + R]);
+  for (let i = 1; i < n; i++) { const a = Math.PI / 2 + (Math.PI * i) / n; pts.push([t.x - t.half + Math.cos(a) * R, t.z + Math.sin(a) * R]); }
+  return pts;
+}
+// Staket som polylinjer. Öppningar (grindar) är helt enkelt luckor mellan linjerna.
+const A = Z.arena, P = Z.pasture, T = Z.track, RO = T.r + T.w / 2, RI = T.r - T.w / 2;
+const outer = stadium(RO, 10), inner = stadium(RI, 8);
+export const FENCES = [
+  { pts: [[A.x - A.hw, A.z - 7], [A.x - A.hw, A.z - A.hd], [A.x + A.hw, A.z - A.hd], [A.x + A.hw, A.z + A.hd], [A.x - A.hw, A.z + A.hd], [A.x - A.hw, A.z + 7]], h: 1.25 },
+  { pts: [[P.x + P.hw, P.z - 7], [P.x + P.hw, P.z - P.hd], [P.x - P.hw, P.z - P.hd], [P.x - P.hw, P.z + P.hd], [P.x + P.hw, P.z + P.hd], [P.x + P.hw, P.z + 7]], h: 1.3 },
+  { pts: [[T.x + 8, T.z - RO], ...outer.slice(1), [T.x - T.half, T.z - RO], [T.x - 8, T.z - RO]], h: 1.15 },
+  { pts: [...inner, inner[0]], h: 0.95 },
+];
+// Stationerna i stallet. p är var man själv står, h är var hästen ställs.
+const SO = (dx, dz, yaw) => ({ x: -12 + dx, z: -25 + dz, yaw });
+export const STATIONS = [
+  { id: 'groom', name: 'Putsplatsen', p: SO(0, -1.4), h: SO(0, 0.7, Math.PI / 2) },
+  { id: 'wash', name: 'Spolspiltan', p: SO(11, -3), h: SO(14.2, -5.6, 0) },
+  { id: 'hay', name: 'Foderbordet', p: SO(8.4, -4.6), h: SO(6.5, -4.9, Math.PI) },
+  { id: 'tack', name: 'Sadelkammaren', p: SO(-5, -6.2) },
+  { id: 'style', name: 'Stylinghörnan', p: SO(-14.8, -0.6) },
+  { id: 'farrier', name: 'Hovslagaren', p: SO(21.5, 3.4), h: SO(24, 5, -Math.PI / 2) },
+  { id: 'vet', name: 'Veterinären', p: SO(21.5, -3.6), h: SO(24, -5.2, -Math.PI / 2) },
+];
+// Personerna i världen. De ger var sitt litet uppdrag varje dag.
+export const NPCS = [
+  { id: 'owner', name: 'Stallägaren', ...SO(-11, -5.9, 0), look: { top: 'gron', pants: 'gra', hair: 'rod', hairStyle: 'flata', skin: 'a', helmet: 'brun' } },
+  { id: 'farrier', name: 'Hovslagaren', ...SO(27, 6.4, -2.2), look: { top: 'svart', pants: 'marin', hair: 'svart', hairStyle: 'kort', skin: 'c', helmet: 'svart', body: 'kille' } },
+  { id: 'vet', name: 'Veterinären', ...SO(27, -6.6, -0.9), look: { top: 'vit', pants: 'marin', hair: 'blond', hairStyle: 'svans', skin: 'b', helmet: 'vit' } },
+  { id: 'trainer', name: 'Tränaren', x: 88.5, z: -27, yaw: -1.2, look: { top: 'rod', pants: 'vit', hair: 'brun', hairStyle: 'svans', skin: 'd', helmet: 'marin' } },
+];
+export const inStable = (x, z) => x > -29 && x < 17 && Math.abs(z + 25) < 8;
+export const SEGS = [];
+for (const f of FENCES) for (let i = 0; i < f.pts.length - 1; i++) SEGS.push({ x1: f.pts[i][0], z1: f.pts[i][1], x2: f.pts[i + 1][0], z2: f.pts[i + 1][1], r: 0.18, fh: f.h });
+{
+  const b = { x: 0, z: 1e5, hw: 1, hd: 1 }, c = [[b.x - b.hw, b.z - b.hd], [b.x + b.hw, b.z - b.hd], [b.x + b.hw, b.z + b.hd], [b.x - b.hw, b.z + b.hd]];
+  for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r: 0.3 });
+}
+for (const s of [-1, 1]) SEGS.push({ x1: BRIDGE.x + s * BRIDGE.hw, z1: BRIDGE.z - BRIDGE.hl + 1, x2: BRIDGE.x + s * BRIDGE.hw, z2: BRIDGE.z + BRIDGE.hl - 1, r: 0.2 });
+const rectSegs = (x, z, hw, hd, r = 0.25) => { const c = [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]; for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r }); };
+for (const r of ROOMS) {
+  if (r.id !== 'stable') rectSegs(r.ox, r.oz, r.hw + 0.25, r.hd + 0.25);
+  if (r.id === 'stable') {
+    // Stallets väggar, med den stora öppna porten på östra gaveln.
+    const W = (x1, z1, x2, z2) => SEGS.push({ x1, z1, x2, z2, r: 0.3 });
+    W(-29.2, -33.2, 17.2, -33.2); W(-29.2, -16.8, 17.2, -16.8); W(-29.2, -33.2, -29.2, -16.8); W(17.2, -33.2, 17.2, -28.5); W(17.2, -21.5, 17.2, -16.8); rectSegs(r.ox, r.oz + 5.95, 17, 2.05); rectSegs(r.ox - 11, r.oz - 4.6, 1.7, 0.45); rectSegs(r.ox + 11.6, r.oz - 5.9, 0.1, 2.1); rectSegs(r.ox + 6.5, r.oz - 7.5, 1.3, 0.4); }
+  else { rectSegs(r.ox + 2.4, r.oz + 1.8, 1.1, 1.05); rectSegs(r.ox - 2.1, r.oz + 0.4, 0.75, 0.75); rectSegs(r.ox - 0.3, r.oz + 2.7, 1.1, 0.3); }
+}
+for (const b of CABINS) {
+  const c = [[b.x - b.hw, b.z - b.hd], [b.x + b.hw, b.z - b.hd], [b.x + b.hw, b.z + b.hd], [b.x - b.hw, b.z + b.hd]];
+  for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r: 0.3 });
+}
+{
+  // Stenringen runt gläntan. Öppningen spärras av stocken.
+  const a0 = Math.atan2(GLADE.dz, GLADE.dx), n = 22, pt = a => [GLADE.x + Math.cos(a) * GLADE.r, GLADE.z + Math.sin(a) * GLADE.r];
+  for (let k = 0; k < n; k++) { const a = a0 + 0.17 + ((Math.PI * 2 - 0.34) * k) / n, b = a0 + 0.17 + ((Math.PI * 2 - 0.34) * (k + 1)) / n, p = pt(a), q2 = pt(b); SEGS.push({ x1: p[0], z1: p[1], x2: q2[0], z2: q2[1], r: 1.1 }); }
+}
+// Naturhinder utspridda i hela världen: stockar, häckar och stenmurar att hoppa när man rider ut.
+{ const JR = rng(2024); let id = JUMPS.length;
+  for (let i = 0; i < 6000 && id < 36; i++) {
+    const a = JR() * 6.2832, r = 110 + Math.sqrt(JR()) * 560, x = Math.cos(a) * r, z = Math.sin(a) * r, ang = JR() * 6.2832, hh = 0.62 + JR() * 0.3;
+    if (!clearOfZones(x, z, 24) || JUMPS.some(j => Math.hypot(j.x - x, j.z - z) < 75)) continue;
+    const h = heightAt(x, z); if (h < 2.5 || h > 62 || Math.abs(heightAt(x + 4, z) - h) + Math.abs(heightAt(x, z + 4) - h) > 1.3) continue;
+    JUMPS.push(mkJump(id, x, z, ang, ['log', 'hedge', 'wall', 'log'][id % 4], 0, hh)); id++; } }
+for (const j of JUMPS) SEGS.push({ x1: j.x - j.nz * j.hw, z1: j.z + j.nx * j.hw, x2: j.x + j.nz * j.hw, z2: j.z - j.nx * j.hw, r: 0.25, jump: j.id });
+
+function clearOfZones(x, z, pad) {
+  if (Math.hypot(x, z) < Z.stable.r + pad) return false;
+  if (rectDist(x, z, Z.arena) < pad) return false;
+  if (trackDist(x, z) < RO + pad) return false;
+  if (rectDist(x, z, Z.pasture) < pad * 0.6) return false;
+  if (Math.hypot(x - Z.mill.x, z - Z.mill.z) < pad + 6 || Math.hypot(x - Z.mount.x, z - Z.mount.z) < 36) return false;
+  const rv = riverAt(x, z);
+  if (rv && rv.d < 8) return false;
+  for (const c of CABINS) if (Math.hypot(x - c.x, z - c.z) < 9) return false;
+  for (const pl of PLACES.slice(3)) if (Math.hypot(x - pl.x, z - pl.z) < pl.r + 5) return false;
+  for (const j of JUMPS) if (j.id > 13 && Math.hypot(x - j.x, z - j.z) < 7) return false;
+  if (Math.hypot(x - GLADE.x, z - GLADE.z) < GLADE.r + 3 || Math.hypot(x - PLACES[1].x, z - PLACES[1].z) < 13) return false;
+  return true;
+}
+// Träden bestäms av ett fast frö, så skogen ser likadan ut för alla.
+export function treeList(max) {
+  const R = rng(1234), out = [];
+  for (let i = 0; i < 34000 && out.length < max; i++) {
+    const x = (R() - 0.5) * 1640, z = (R() - 0.5) * 1640, r = Math.hypot(x, z), f = forestAt(x, z), k = R(), s = R(), ty = R();
+    if (r > LIMIT + 30) continue;
+    const p = f > 0.53 ? 0.06 + 0.94 * smooth(0.53, 0.6, f) : 0.018;
+    if (k > p) continue;
+    const h = heightAt(x, z);
+    if (h < 1.3 || h > 74) continue;
+    if (!clearOfZones(x, z, 10) || pathDist(x, z) < 4.5) continue;
+    out.push({ x, z, h, s: 0.8 + s * 0.75, pine: false, rot: k * 40 });
+  }
+  return out;
+}
+export const TREES = treeList(3200);
+const GRID = new Map();
+for (const t of TREES) {
+  const k = Math.floor(t.x / 8) + ',' + Math.floor(t.z / 8);
+  if (!GRID.has(k)) GRID.set(k, []);
+  GRID.get(k).push(t);
+}
+// En rund sak som inte går att gå igenom, till exempel kvarnen.
+function addCollider(x, z, r) {
+  const k = Math.floor(x / 8) + ',' + Math.floor(z / 8);
+  if (!GRID.has(k)) GRID.set(k, []);
+  GRID.get(k).push({ x, z, s: r / 0.3 });
+}
+addCollider(Z.mill.x, Z.mill.z, 2.8);
+addCollider(PLACES[1].x, PLACES[1].z, 3.2);
+// Äppellunden: träd i rader, med plats att rida emellan.
+export const ORCHARD = [];
+{ const OR = rng(77), o = PLACES[5];
+  for (let ix = -2; ix <= 2; ix++) for (let iz = -2; iz <= 2; iz++) { if (!ix && !iz) continue; const x = o.x + ix * 8.5 + (OR() - 0.5) * 1.5, z = o.z + iz * 8.5 + (OR() - 0.5) * 1.5; ORCHARD.push({ x, z, h: heightAt(x, z), s: 0.9 + OR() * 0.3, rot: OR() * 6 }); addCollider(x, z, 0.45); } }
+// Buskar i skogsbrynen och blomtuvor på ängen.
+export const BUSHES = [], FLOWERS = [], ROCKS = [];
+{
+  const R = rng(909), RR = rng(414);
+  // Stenar: mest i backar och på fjället, några i skogen. De större går inte att rida igenom.
+  for (let i = 0; i < 30000 && ROCKS.length < 460; i++) {
+    const x = (RR() - 0.5) * 1500, z = (RR() - 0.5) * 1500, pick = RR(), s = 0.6 + RR() * RR() * 2.6, rot = RR() * 6;
+    if (Math.hypot(x, z) > LIMIT - 15 || !clearOfZones(x, z, 10) || pathDist(x, z) < 6) continue;
+    const h = heightAt(x, z), f = forestAt(x, z); if (h < 1.4) continue;
+    const steep = Math.abs(heightAt(x + 2, z) - h) + Math.abs(heightAt(x, z + 2) - h);
+    if (!((h > 24 && pick < 0.5) || (steep > 1.1 && pick < 0.6) || (f > 0.5 && pick < 0.012))) continue;
+    ROCKS.push({ x, z, h, s, rot, k: ROCKS.length % 3 });
+    if (s > 1.7) addCollider(x, z, 0.3 * s);
+  }
+  for (let i = 0; i < 9000 && BUSHES.length < 520; i++) {
+    const x = (R() - 0.5) * 1500, z = (R() - 0.5) * 1500, f = forestAt(x, z);
+    if (f < 0.47 || f > 0.56 || Math.hypot(x, z) > LIMIT - 20 || !clearOfZones(x, z, 8) || pathDist(x, z) < 3.5) continue;
+    const h = heightAt(x, z); if (h < 1.3 || h > 70) continue;
+    BUSHES.push({ x, z, h, s: 1.5 + R() * 1.3, rot: R() * 6 });
+  }
+  // Buskar utanför staketen, så att banor och hagar växer in i landskapet.
+  [Z.arena, Z.pasture, Z.track].forEach((zc, fi) => { const f = FENCES[fi];
+    for (let i = 0; i < f.pts.length - 1; i++) { const [x1, z1] = f.pts[i], [x2, z2] = f.pts[i + 1], len = Math.hypot(x2 - x1, z2 - z1);
+      for (let d = 5; d < len - 5; d += 6 + R() * 7) { if (R() < 0.45) continue;
+        const k = d / len, fx = lerp(x1, x2, k), fz = lerp(z1, z2, k); let nx = -(z2 - z1) / len, nz = (x2 - x1) / len;
+        if ((fx + nx - zc.x) ** 2 + (fz + nz - zc.z) ** 2 < (fx - zc.x) ** 2 + (fz - zc.z) ** 2) { nx = -nx; nz = -nz; }
+        const x = fx + nx * (1.5 + R()), z = fz + nz * (1.5 + R()), a = f.pts[0], e = f.pts[f.pts.length - 1];
+        if (Math.hypot(x - a[0], z - a[1]) < 13 || Math.hypot(x - e[0], z - e[1]) < 13 || pathDist(x, z) < 4) continue;
+        BUSHES.push({ x, z, h: heightAt(x, z), s: 0.9 + R() * 0.8, rot: R() * 6 }); } } });
+  for (let i = 0; i < 2000 && FLOWERS.length < 260; i++) {
+    const a = R() * 6.28, r = Math.sqrt(R()) * Z.meadow.r, x = Z.meadow.x + Math.cos(a) * r, z = Z.meadow.z + Math.sin(a) * r;
+    if (!clearOfZones(x, z, 4)) continue;
+    FLOWERS.push({ x, z, h: heightAt(x, z), s: 0.9 + R() * 0.7, rot: R() * 6 });
+  }
+}
+// Sakerna till samlarboken ligger på fasta platser: fjädrar, svampar och blommor.
+const FIND_NAMES = { fjader: ['Skatfjäder', 'Duvfjäder', 'Ugglefjäder', 'Hökfjäder', 'Svanfjäder', 'Gökfjäder'], svamp: ['Kantarell', 'Karljohan', 'Flugsvamp', 'Trattkantarell', 'Champinjon', 'Blåsopp'], blomma: ['Blåklocka', 'Prästkrage', 'Smörblomma', 'Vallmo', 'Förgätmigej', 'Midsommarblomster'] };
+let _finds = null;
+export function collectList() {
+  if (_finds) return _finds;
+  const R = rng(4242), out = [];
+  ['fjader', 'svamp', 'blomma'].forEach((kind, ki) => {
+    for (let i = 0; i < 6; i++) for (let t = 0; t < 400; t++) {
+      const a = R() * 6.28, r = 60 + Math.sqrt(R()) * (LIMIT - 130), x = Math.cos(a) * r, z = Math.sin(a) * r, h = heightAt(x, z), f = forestAt(x, z);
+      if (h < 1.5 || h > 100 || surfaceAt(x, z, h) !== 'grass' || (kind === 'svamp' && f < 0.56) || (kind === 'blomma' && f > 0.48)) continue;
+      if (collide({ x, z }, 1) || out.some(o => Math.hypot(o.x - x, o.z - z) < 70)) continue;
+      out.push({ id: ki * 6 + i, kind, name: FIND_NAMES[kind][i], x, z, y: h }); break;
+    }
+  });
+  return (_finds = out);
+}
+export const hitInfo = { jump: -1 };
+// Skjuter ut en cirkel ur staket, väggar, hinder och träd. Returnerar true om något tog emot.
+// lift = hur högt hästen är i luften just nu. Är den högre än ett staket går det att hoppa över.
+export function collide(p, rad, skipJumps, lift = 0) {
+  let hit = false;
+  hitInfo.jump = -1;
+  for (const s of SEGS) {
+    if (s.jump !== undefined && skipJumps) continue;
+    if (s.fh !== undefined && lift > s.fh - 0.15) continue;
+    const q = segDist(p.x, p.z, s), min = rad + s.r;
+    if (q.d < min) {
+      const d = q.d || 1e-4;
+      p.x = q.cx + ((p.x - q.cx) / d) * min; p.z = q.cz + ((p.z - q.cz) / d) * min; hit = true;
+      if (s.jump !== undefined) hitInfo.jump = s.jump;
+    }
+  }
+  const gx = Math.floor(p.x / 8), gz = Math.floor(p.z / 8);
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const cell = GRID.get(gx + i + ',' + (gz + j));
+    if (!cell) continue;
+    for (const t of cell) {
+      const d = Math.hypot(p.x - t.x, p.z - t.z) || 1e-4, min = rad + 0.3 * t.s;
+      if (d < min) { p.x = t.x + ((p.x - t.x) / d) * min; p.z = t.z + ((p.z - t.z) / d) * min; hit = true; }
+    }
+  }
+  return hit;
+}
+export function walkable(x, z) {
+  const h = heightAt(x, z);
+  return h > -1.1 && Math.hypot(x, z) < LIMIT;
+}
+// Dagens tolv hästskor. Samma platser för alla spelare samma dag.
+// Hästskorna för en omgång. De vanliga ligger lite överallt. Ju mer en sko är värd, desto färre finns det och
+// desto svårare ligger den: högt upp, långt från vägarna eller på en hemlig plats. Regnbågsskon (50) finns bara ibland.
+export function dailyShoes(day) {
+  const R = rng(day * 7919 + 17), out = [];
+  const ok = (x, z, h) => !(h < 1.2 || h > 125 || surfaceAt(x, z, h) === 'water' || rectDist(x, z, { ...Z.barn, hw: Z.barn.hw + 2, hd: Z.barn.hd + 2 }) < 0 || collide({ x, z }, 1.2));
+  const place = (v, want, gap, test) => { let n = 0; for (let i = 0; i < 9000 && n < want; i++) {
+    const a = R() * Math.PI * 2, r = 30 + Math.sqrt(R()) * (LIMIT - 75), x = Math.cos(a) * r, z = Math.sin(a) * r, h = heightAt(x, z);
+    if (!ok(x, z, h) || (test && !test(x, z, h)) || out.some(o => Math.hypot(o.x - x, o.z - z) < gap)) continue;
+    out.push({ id: out.length, x, z, y: h, v }); n++; } };
+  place(1, 24, 55);
+  place(3, 6, 70, (x, z) => pathDist(x, z) > 25);
+  place(5, 3, 90, (x, z, h) => h > 28 || forestAt(x, z) > 0.6);
+  place(10, 1, 90, (x, z, h) => h > 58 || pathDist(x, z) > 150);
+  if (R() < 0.08) {
+    const pick = Math.floor(R() * 4), c = PLACES[0], g = PLACES[2];
+    if (pick === 0) out.push({ id: out.length, x: c.x, z: c.z, y: heightAt(c.x, c.z), v: 50 });
+    else if (pick === 1) out.push({ id: out.length, x: g.x + (R() - 0.5) * 6, z: g.z + (R() - 0.5) * 6, y: heightAt(g.x, g.z), v: 50 });
+    else place(50, 1, 40, (x, z, h) => (pick === 2 ? h > 96 : h > 40 && Math.hypot(x, z) > 640));
+  }
+  return out;
+}
+
+// ---------- Det som syns ----------
+const MOB = (g, m, p) => { const o = new THREE.Mesh(g, m); if (p) p.add(o); return o; };
+
+function paintGround(W) {
+  if (typeof document === 'undefined') return null;
+  const N = 512, base = document.createElement('canvas');
+  base.width = base.height = N;
+  const bx = base.getContext('2d'), img = bx.createImageData(N, N), d = img.data;
+  // Höjderna räknas ut en gång, så att sänkor och branter kan läsas av grannarna.
+  const H = new Float32Array(N * N), at = (ix, iy) => H[clamp(iy, 0, N - 1) * N + clamp(ix, 0, N - 1)];
+  for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) H[py * N + px] = terrainAt((px / N - 0.5) * SIZE, (py / N - 0.5) * SIZE);
+  for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
+    const x = (px / N - 0.5) * SIZE, z = (py / N - 0.5) * SIZE, h = H[py * N + px];
+    const n = fbm(x * 0.02, z * 0.02, 3), f = smooth(0.46, 0.64, forestAt(x, z));
+    let r = lerp(96, 132, n), g = lerp(138, 164, n), b = lerp(58, 74, n);
+    r *= 1 - f * 0.28; g *= 1 - f * 0.2; b *= 1 - f * 0.25;
+    // Fläckar: torrare och gulare gräs här, frodigare där, mörkare i sänkor och ljusare på krön, jord i branter.
+    const n2 = fbm(x * 0.006 + 31, z * 0.006 + 7, 2), dry = smooth(0.52, 0.72, n2), lush = smooth(0.48, 0.3, n2);
+    r += 26 * dry - 12 * lush; g += 8 * dry - 4 * lush; b -= 8 * dry + 6 * lush;
+    const hol = clamp(((at(px + 4, py) + at(px - 4, py) + at(px, py + 4) + at(px, py - 4)) / 4 - h) * 0.3, -1, 1), dip = Math.max(hol, 0), top = Math.max(-hol, 0);
+    r *= 1 - 0.3 * dip + 0.1 * top; g *= 1 - 0.16 * dip + 0.06 * top; b *= 1 - 0.26 * dip;
+    const steep = smooth(2.4, 5.5, Math.abs(at(px + 1, py) - h) + Math.abs(at(px, py + 1) - h));
+    r = lerp(r, 124, steep * 0.55); g = lerp(g, 112, steep * 0.55); b = lerp(b, 84, steep * 0.55);
+    const md = smooth(Z.meadow.r, Z.meadow.r * 0.5, Math.hypot(x - Z.meadow.x, z - Z.meadow.z));
+    r += 16 * md; g += 12 * md;
+    const rv = riverAt(x, z);
+    if (rv && rv.d < 7) { const k = smooth(7, 3, rv.d); r = lerp(r, 150, k); g = lerp(g, 140, k); b = lerp(b, 110, k); }
+    const rock = smooth(52, 80, h + (n - 0.5) * 20);
+    r = lerp(r, 150 + n * 30, rock); g = lerp(g, 152 + n * 28, rock); b = lerp(b, 158 + n * 26, rock);
+    const snow = smooth(86, 108, h + (n - 0.5) * 16);
+    r = lerp(r, 236, snow); g = lerp(g, 238, snow); b = lerp(b, 240, snow);
+    const sh = smooth(1.3, 0.5, h), deep = smooth(0, -3, h);
+    r = lerp(r, 214, sh); g = lerp(g, 194, sh); b = lerp(b, 142, sh);
+    r = lerp(r, 70, deep); g = lerp(g, 96, deep); b = lerp(b, 92, deep);
+    const i = (py * N + px) * 4;
+    d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255;
+  }
+  bx.putImageData(img, 0, 0);
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = W;
+  const c = cv.getContext('2d'), X = v => (v / SIZE + 0.5) * W, S = v => (v / SIZE) * W;
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(base, 0, 0, W, W);
+  c.lineJoin = c.lineCap = 'round';
+  // Under varje träd: mörkare, skuggad mark med lite förna.
+  for (const t of TREES) { const rr = S(5.2 * t.s), gx = X(t.x), gz = X(t.z), gr = c.createRadialGradient(gx, gz, 0, gx, gz, rr);
+    gr.addColorStop(0, 'rgba(38,44,22,0.5)'); gr.addColorStop(0.55, 'rgba(44,54,26,0.26)'); gr.addColorStop(1, 'rgba(44,54,26,0)'); c.fillStyle = gr; c.fillRect(gx - rr, gz - rr, rr * 2, rr * 2); }
+  // Slitet gräs där det trampas: vid grindar, runt hinder, utanför stalldörren och i ett spår längs ridbanans staket.
+  const worn = (x, z, rad, a = 0.55) => { const gx = X(x), gz = X(z), rr = S(rad), gr = c.createRadialGradient(gx, gz, rr * 0.15, gx, gz, rr);
+    gr.addColorStop(0, `rgba(132,104,68,${a})`); gr.addColorStop(1, 'rgba(132,104,68,0)'); c.fillStyle = gr; c.fillRect(gx - rr, gz - rr, rr * 2, rr * 2); };
+  for (const f of FENCES.slice(0, 3)) { const a = f.pts[0], e = f.pts[f.pts.length - 1]; worn((a[0] + e[0]) / 2, (a[1] + e[1]) / 2, 11, 0.6); }
+  for (const j of JUMPS) if (j.kind !== 'arena') { worn(j.x + j.nx * 3, j.z + j.nz * 3, 4.5, 0.5); worn(j.x - j.nx * 3, j.z - j.nz * 3, 4.5, 0.5); }
+  worn(20, -25, 13, 0.65); worn(Z.feed.x, Z.feed.z, 7, 0.5);
+  { const WR = rng(31); for (let i = 0; i < 26; i++) worn(P.x + (WR() - 0.5) * P.hw * 1.8, P.z + (WR() - 0.5) * P.hd * 1.8, 2.5 + WR() * 4, 0.28); }
+  c.strokeStyle = 'rgba(150,128,88,0.16)'; c.lineWidth = S(12); for (const p of PATHS) { c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(X(q[0]), X(q[1])) : c.moveTo(X(q[0]), X(q[1])))); c.stroke(); }
+  for (const [wd, col] of [[7, 'rgba(120,104,70,0.35)'], [4.4, '#927651']]) {
+    c.strokeStyle = col; c.lineWidth = S(wd);
+    for (const p of PATHS) { c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(X(q[0]), X(q[1])) : c.moveTo(X(q[0]), X(q[1])))); c.stroke(); }
+  }
+  let g = c.createRadialGradient(X(0), X(0), S(8), X(0), X(0), S(26));
+  g.addColorStop(0, '#927651'); g.addColorStop(1, 'rgba(146,118,81,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(X(0), X(0), S(26), 0, 7); c.fill();
+  c.fillStyle = 'rgba(120,170,70,0.28)';
+  c.fillRect(X(P.x - P.hw), X(P.z - P.hd), S(P.hw * 2), S(P.hd * 2));
+  c.fillStyle = '#d8c290';
+  c.fillRect(X(A.x - A.hw), X(A.z - A.hd), S(A.hw * 2), S(A.hd * 2));
+  c.strokeStyle = 'rgba(176,150,104,0.55)'; c.lineWidth = S(2.6); c.strokeRect(X(A.x - A.hw + 3), X(A.z - A.hd + 3), S(A.hw * 2 - 6), S(A.hd * 2 - 6));
+  c.strokeStyle = '#d2bb88'; c.lineWidth = S(T.w); c.lineCap = 'butt';
+  c.beginPath();
+  c.moveTo(X(T.x - T.half), X(T.z - T.r)); c.lineTo(X(T.x + T.half), X(T.z - T.r));
+  c.arc(X(T.x + T.half), X(T.z), S(T.r), -Math.PI / 2, Math.PI / 2);
+  c.lineTo(X(T.x - T.half), X(T.z + T.r));
+  c.arc(X(T.x - T.half), X(T.z), S(T.r), Math.PI / 2, Math.PI * 1.5);
+  c.closePath(); c.stroke();
+  c.strokeStyle = '#f4efe2'; c.lineWidth = S(0.5);
+  c.beginPath(); c.moveTo(X(T.x + 30), X(T.z - RO)); c.lineTo(X(T.x + 30), X(T.z - RI)); c.stroke();
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  return tex;
+}
+function detailTexture() {
+  if (typeof document === 'undefined') return null;
+  const N = 256, cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const c = cv.getContext('2d'), img = c.createImageData(N, N), R = rng(77);
+  for (let i = 0; i < N * N; i++) {
+    const x = i % N, y = (i / N) | 0;
+    const v = 0.5 + (noise(x * 0.11, y * 0.11) - 0.5) * 0.5 + (noise(x * 0.37, y * 0.37) - 0.5) * 0.45 + (R() - 0.5) * 0.3;
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = clamp(v, 0, 1) * 255; img.data[i * 4 + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function buildTerrain(q) {
+  const G = 300, n = G + 1, pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i / G - 0.5) * SIZE, z = (j / G - 0.5) * SIZE, k = j * n + i;
+    pos[k * 3] = x; pos[k * 3 + 1] = terrainAt(x, z); pos[k * 3 + 2] = z;
+    uv[k * 2] = i / G; uv[k * 2 + 1] = 1 - j / G;
+  }
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  const map = paintGround(q.tex || 2048), det = detailTexture();
+  const mat = new THREE.MeshLambertMaterial(map ? { map } : { color: '#6f9a46' });
+  if (map && det) {
+    mat.onBeforeCompile = s => {
+      s.uniforms.uDet = { value: det };
+      s.fragmentShader = s.fragmentShader
+        .replace('void main() {', 'uniform sampler2D uDet;\nvoid main() {')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n float dn = texture2D( uDet, vMapUv * 500.0 ).r; float dn2 = texture2D( uDet, vMapUv * 68.0 ).r; diffuseColor.rgb *= 0.6 + 0.52 * dn + 0.28 * dn2;');
+    };
+  }
+  const m = new THREE.Mesh(geo, mat);
+  m.receiveShadow = true;
+  return m;
+}
+function buildTrees(scene, max) {
+  const list = TREES.slice(0, max), pines = list.filter(t => t.pine), leafy = list.filter(t => !t.pine);
+  const prof = [[0, 7.6], [0.95, 5.7], [0.45, 5.7], [1.4, 3.9], [0.62, 3.9], [1.85, 1.9], [0, 1.9]].map(p => new THREE.Vector2(p[0], p[1]));
+  const pineGeo = new THREE.LatheGeometry(prof, 7);
+  const leafGeo = new THREE.IcosahedronGeometry(1.9, 1);
+  { const p = leafGeo.attributes.position, R = rng(5);
+    for (let i = 0; i < p.count; i++) { const k = 0.85 + R() * 0.3; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 1.1 + 4.3, p.getZ(i) * k); }
+    leafGeo.computeVertexNormals(); }
+  const trunkGeo = new THREE.CylinderGeometry(0.15, 0.27, 3.2, 6);
+  trunkGeo.translate(0, 1.5, 0);
+  const mk = (geo, arr, mat) => {
+    const im = new THREE.InstancedMesh(geo, mat, arr.length), o = new THREE.Object3D(), col = new THREE.Color(), R = rng(arr.length + 3);
+    arr.forEach((t, i) => {
+      o.position.set(t.x, t.h - 0.25, t.z); o.rotation.y = t.rot; o.scale.set(t.s, t.s * (0.9 + R() * 0.3), t.s); o.updateMatrix();
+      im.setMatrixAt(i, o.matrix);
+      const k = R();
+      if (mat.userData.kind === 'pine') col.setRGB(0.16 + k * 0.06, 0.36 + k * 0.1, 0.2 + k * 0.06, THREE.SRGBColorSpace);
+      else if (mat.userData.kind === 'leaf') col.setRGB(0.36 + k * 0.16, 0.56 + k * 0.12, 0.2 + k * 0.08, THREE.SRGBColorSpace);
+      else col.set(t.pine ? '#4a3524' : '#cfc8b8');
+      im.setColorAt(i, col);
+    });
+    im.castShadow = true; im.receiveShadow = false;
+    scene.add(im); return im;
+  };
+  const pm = new THREE.MeshLambertMaterial({ flatShading: true }); pm.userData.kind = 'pine';
+  const lm = new THREE.MeshLambertMaterial({ flatShading: true }); lm.userData.kind = 'leaf';
+  const tm = new THREE.MeshLambertMaterial(); tm.userData.kind = 'trunk';
+  mk(pineGeo, pines, pm);
+  const leafMesh = mk(leafGeo, leafy, lm), trunkMesh = mk(trunkGeo, list, tm);
+  return { leafMesh, trunkMesh, list, leafy };
+}
+// Riktiga modeller (träd, buskar och blommor, fria modeller av Quaternius). De läses in efter start och
+// ersätter de enkla träden. Allt delas upp i rutor så att bara det som syns ritas.
+const TEXMAP = { 'BirchTree_Leaves.png': 'birch_leaves.png', 'BirchTree_Bark.jpg': 'birch_bark.jpg', 'MapleTree_Leaves.png': 'maple_leaves.png', 'MapleTree_Bark.jpg': 'maple_bark.jpg' };
+async function loadModels(scene, base, chunks, q) {
+  if (typeof document === 'undefined' || typeof fetch === 'undefined') return;
+  const TYPES = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array }, SIZE_OF = { SCALAR: 1, VEC2: 2, VEC3: 3 }, loader = new THREE.TextureLoader(), texs = {};
+  const tex = u => texs[u] || (texs[u] = (() => { const t = loader.load('assets/' + u); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })());
+  async function model(name) {
+    const g = await (await fetch('assets/' + name + '.gltf')).json(), bin = await (await fetch('assets/' + g.buffers[0].uri)).arrayBuffer();
+    const acc = i => { const a = g.accessors[i], v = g.bufferViews[a.bufferView], T = TYPES[a.componentType], o = (v.byteOffset || 0) + (a.byteOffset || 0); return new T(bin.slice(o, o + a.count * SIZE_OF[a.type] * T.BYTES_PER_ELEMENT)); };
+    return g.meshes[0].primitives.map(p => {
+      const geo = new THREE.BufferGeometry(), m = g.materials[p.material], ti = m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture, uri = g.images[g.textures[ti.index].source].uri, file = TEXMAP[uri] || uri, bark = /Bark|Rock/.test(uri);
+      geo.setAttribute('position', new THREE.BufferAttribute(acc(p.attributes.POSITION), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(acc(p.attributes.NORMAL), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(acc(p.attributes.TEXCOORD_0), 2));
+      geo.setIndex(new THREE.BufferAttribute(acc(p.indices), 1));
+      const t = tex(file), mat = bark ? new THREE.MeshLambertMaterial({ map: t }) : new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide });
+      return { geo, mat, tint: !bark && !!TEXMAP[uri], depth: bark ? null : new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5 }) };
+    });
+  }
+  const o = new THREE.Object3D(), col = new THREE.Color(), R = rng(606);
+  // Ställer ut en modell på många platser. far = hur långt bort den ritas.
+  function scatter(prims, items, far, lift, shadow, yellow) {
+    const cells = new Map();
+    for (const t of items) { const key = Math.floor(t.x / 200) + ',' + Math.floor(t.z / 200); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); }
+    for (const arr of cells.values()) {
+      const ms = prims.map(p => { const m = new THREE.InstancedMesh(p.geo, p.mat, arr.length); m.castShadow = shadow; if (p.depth) m.customDepthMaterial = p.depth; return m; });
+      let cx = 0, cz = 0;
+      arr.forEach((t, i) => {
+        o.position.set(t.x, t.h + lift * t.s, t.z); o.rotation.y = t.rot; o.scale.setScalar(t.s); o.updateMatrix();
+        const v = R(); if (yellow && v > 0.88) col.setRGB(0.86, 0.78, 0.3, THREE.SRGBColorSpace); else col.setRGB(0.3 + v * 0.2, 0.6 + v * 0.16, 0.22 + v * 0.1, THREE.SRGBColorSpace);
+        ms.forEach((m, k) => { m.setMatrixAt(i, o.matrix); if (prims[k].tint) m.setColorAt(i, col); });
+        cx += t.x / arr.length; cz += t.z / arr.length;
+      });
+      ms.forEach(m => { m.computeBoundingSphere(); scene.add(m); });
+      chunks.push({ x: cx, z: cz, ms, far });
+    }
+  }
+  try {
+    const [birch, maple] = await Promise.all([model('birch'), model('maple')]);
+    scatter(birch, base.list.filter((t, i) => i % 3 === 0).map(t => ({ ...t, s: t.s * 2.0, h: t.h - 0.15 })), q.treeDist, 0, true, true);
+    scatter(maple, base.list.filter((t, i) => i % 3 !== 0).map(t => ({ ...t, s: t.s * 2.4, h: t.h - 0.15 })), q.treeDist, 0, true, false);
+    base.leafMesh.visible = false; base.trunkMesh.visible = false;
+    const [bush, bushFl, flower] = await Promise.all([model('Bush'), model('Bush_Flowers'), model('Flower_1_Clump')]);
+    scatter(bush, BUSHES.filter((b, i) => i % 3 !== 0), 300, 0.5, true, false);
+    scatter(bushFl, BUSHES.filter((b, i) => i % 3 === 0), 300, 0.5, true, false);
+    scatter(flower, FLOWERS, 150, 0, false, false);
+    const rocks = await Promise.all([model('Rock_1'), model('Rock_2'), model('Rock_3')]);
+    rocks.forEach((r, k) => scatter(r, ROCKS.filter(t => t.k === k), 420, -0.12, true, false));
+  } catch (e) { /* modellerna gick inte att läsa: de enkla träden står kvar */ }
+}
+function buildFences(scene) {
+  const posts = [], rails = [];
+  for (const f of FENCES) for (let i = 0; i < f.pts.length - 1; i++) {
+    const [x1, z1] = f.pts[i], [x2, z2] = f.pts[i + 1], len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 3.2));
+    let prev = null;
+    for (let k = 0; k <= n; k++) {
+      const x = lerp(x1, x2, k / n), z = lerp(z1, z2, k / n), p = new THREE.Vector3(x, heightAt(x, z), z);
+      posts.push({ p, h: f.h });
+      if (prev) for (const fr of [0.92, 0.5]) rails.push([prev.clone().setY(prev.y + f.h * fr), p.clone().setY(p.y + f.h * fr)]);
+      prev = p;
+    }
+  }
+  const mat = new THREE.MeshLambertMaterial({ color: '#f3efe6' }), o = new THREE.Object3D();
+  const pim = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 1, 0.13), mat, posts.length);
+  const FR = rng(88), fc = new THREE.Color(), tone = () => { const v = 0.74 + FR() * 0.26, wm = FR() * 0.07; return fc.setRGB(v, v - wm * 0.5, v - wm * 1.6); };
+  posts.forEach((q, i) => { o.position.set(q.p.x, q.p.y + q.h / 2, q.p.z); o.rotation.set((FR() - 0.5) * 0.07, FR() * 0.3, (FR() - 0.5) * 0.07); o.scale.set(1, q.h + 0.1 + FR() * 0.06, 1); o.updateMatrix(); pim.setMatrixAt(i, o.matrix); pim.setColorAt(i, tone()); });
+  const rim = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.11, 1), mat, rails.length);
+  rails.forEach(([a, b], i) => { o.position.copy(a).add(b).multiplyScalar(0.5); o.scale.set(1, 1, a.distanceTo(b)); o.lookAt(b); o.updateMatrix(); rim.setMatrixAt(i, o.matrix); rim.setColorAt(i, tone()); });
+  pim.castShadow = rim.castShadow = true;
+  scene.add(pim, rim);
+}
+function numberSprite(n) {
+  if (typeof document === 'undefined') return null;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 96;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#fffaf0'; c.beginPath(); c.arc(48, 48, 44, 0, 7); c.fill();
+  c.strokeStyle = '#3a2a1c'; c.lineWidth = 6; c.stroke();
+  c.fillStyle = '#3a2a1c'; c.font = 'bold 58px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), 48, 52);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false }));
+  s.scale.set(0.8, 0.8, 1);
+  return s;
+}
+function buildJumps(scene) {
+  const cols = ['#c93a2e', '#2f62b8', '#2f8a4a', '#e0a92b', '#8a3fb0', '#d9662b'];
+  const white = new THREE.MeshLambertMaterial({ color: '#f7f3ea' }), logM = new THREE.MeshLambertMaterial({ color: '#6b4a2e' });
+  const hedgeM = new THREE.MeshLambertMaterial({ color: '#2f6a34', flatShading: true }), stoneM = new THREE.MeshLambertMaterial({ color: '#8f8f8a', flatShading: true });
+  const markers = [], fx = [], R = rng(21);
+  for (const j of JUMPS) {
+    const g = new THREE.Group(), y = heightAt(j.x, j.z);
+    g.position.set(j.x, y, j.z); g.rotation.y = Math.atan2(j.nx, j.nz);
+    if (j.kind === 'log') {
+      const l = MOB(new THREE.CylinderGeometry(0.36, 0.4, j.hw * 2, 10), logM, g);
+      l.rotation.z = Math.PI / 2; l.position.y = 0.34; l.castShadow = true;
+      const l2 = MOB(new THREE.CylinderGeometry(0.2, 0.22, j.hw * 1.7, 8), logM, g);
+      l2.rotation.z = Math.PI / 2; l2.position.set(0.1, 0.62, 0.05); l2.castShadow = true;
+    } else if (j.kind === 'hedge') {
+      for (let k = 0; k < 7; k++) {
+        const b = MOB(new THREE.IcosahedronGeometry(0.5, 0), hedgeM, g);
+        b.position.set(-j.hw + (j.hw * 2 * (k + 0.5)) / 7, j.h * 0.5, (R() - 0.5) * 0.1); b.scale.set(0.8, j.h * 1.05, 0.75); b.rotation.y = R() * 3; b.castShadow = true;
+      }
+      for (const s of [-1, 1]) { const p = MOB(new THREE.CylinderGeometry(0.09, 0.1, j.h + 0.3, 6), logM, g); p.position.set(s * (j.hw + 0.05), (j.h + 0.3) / 2, 0); }
+    } else if (j.kind === 'wall') {
+      for (let row = 0; row < 2; row++) for (let k = 0; k < 6; k++) {
+        const b = MOB(new THREE.BoxGeometry((j.hw * 2) / 6 - 0.04, j.h / 2 - 0.03, 0.55 + R() * 0.1), stoneM, g);
+        b.position.set(-j.hw + (j.hw * 2 * (k + 0.5 + (row ? 0.25 : -0.05))) / 6.2, j.h * (0.25 + row * 0.5), 0); b.rotation.y = (R() - 0.5) * 0.12; b.castShadow = true;
+      }
+    } else {
+      const cm = new THREE.MeshLambertMaterial({ color: cols[j.order - 1] }), top = new THREE.Group();
+      g.add(top);
+      for (const s of [-1, 1]) {
+        const st = MOB(new THREE.BoxGeometry(0.16, 1.7, 0.16), white, g); st.position.set(s * (j.hw + 0.1), 0.85, 0); st.castShadow = true;
+        const ft = MOB(new THREE.BoxGeometry(0.2, 0.1, 0.9), white, g); ft.position.set(s * (j.hw + 0.1), 0.05, 0);
+      }
+      for (const [py, isTop] of [[j.h, true], [j.h - 0.33, false]]) for (let k = 0; k < 5; k++) {
+        const seg = MOB(new THREE.CylinderGeometry(0.055, 0.055, (j.hw * 2) / 5, 8), k % 2 ? white : cm, isTop ? top : g);
+        seg.rotation.z = Math.PI / 2; seg.position.set(-j.hw + (j.hw * 2 * (k + 0.5)) / 5, py, 0); seg.castShadow = isTop;
+      }
+      fx[j.id] = { top, t: -1, drop: j.h - 0.07 };
+      const sp = numberSprite(j.order);
+      if (sp) { sp.position.set(j.hw + 0.1, 2.15, 0); g.add(sp); }
+      const ring = MOB(new THREE.RingGeometry(0.5, 0.72, 24), new THREE.MeshBasicMaterial({ color: '#ffd34d', transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }), g);
+      ring.position.set(0, j.h + 1.5, 0); ring.visible = false;
+      markers[j.order] = ring;
+    }
+    scene.add(g);
+  }
+  return { markers, fx };
+}
+// Bäcken som ett band av vatten, bron över den, kvarnen och stugan på fjället.
+function buildExtras(scene, waterMat) {
+  const pos = [], idx = [];
+  RS.forEach((p, i) => {
+    const a = RS[Math.max(0, i - 1)], b = RS[Math.min(RS.length - 1, i + 1)], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
+    pos.push(p.x + nx * 4.8, p.bed - 0.05, p.z + nz * 4.8, p.x - nx * 4.8, p.bed - 0.05, p.z - nz * 4.8);
+    if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+  });
+  const rg = new THREE.BufferGeometry();
+  rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setIndex(idx); rg.computeVertexNormals();
+  const rm = waterMaterial(1); rm.side = THREE.DoubleSide;
+  scene.add(new THREE.Mesh(rg, rm));
+  const wood = new THREE.MeshLambertMaterial({ color: '#7a5634' }), B = BRIDGE;
+  const deck = MOB(new THREE.BoxGeometry(B.hw * 2 + 0.3, 0.3, B.hl * 2 + 0.6), wood, scene); deck.position.set(B.x, B.y - 0.16, B.z); deck.castShadow = deck.receiveShadow = true;
+  for (const s of [-1, 1]) {
+    const rail = MOB(new THREE.BoxGeometry(0.12, 0.12, B.hl * 2), wood, scene); rail.position.set(B.x + s * B.hw, B.y + 1.0, B.z); rail.castShadow = true;
+    for (let k = -3; k <= 3; k++) { const p = MOB(new THREE.BoxGeometry(0.16, 1.1, 0.16), wood, scene); p.position.set(B.x + s * B.hw, B.y + 0.5, B.z + (k * B.hl) / 3.1); }
+    for (const e of [-1, 1]) { const leg = MOB(new THREE.BoxGeometry(0.3, 5, 0.3), wood, scene); leg.position.set(B.x + s * B.hw, B.y - 2.6, B.z + e * 4); }
+  }
+  const white = new THREE.MeshLambertMaterial({ color: '#f1ede2' }), dark = new THREE.MeshLambertMaterial({ color: '#3a2f2a' }), red = new THREE.MeshLambertMaterial({ color: '#8f2a22' });
+  const my = terrainAt(Z.mill.x, Z.mill.z), mill = new THREE.Group();
+  mill.position.set(Z.mill.x, my, Z.mill.z); mill.rotation.y = 0.9;
+  const tower = MOB(new THREE.CylinderGeometry(1.7, 2.8, 10, 8), white, mill); tower.position.y = 5; tower.castShadow = true;
+  const cap = MOB(new THREE.ConeGeometry(2.2, 2.4, 8), dark, mill); cap.position.y = 11.2; cap.castShadow = true;
+  const door = MOB(new THREE.BoxGeometry(1.1, 2.1, 0.2), dark, mill); door.position.set(0, 1.05, 2.72);
+  const blades = new THREE.Group(); blades.position.set(0, 9.6, 2.1); mill.add(blades);
+  for (let k = 0; k < 4; k++) {
+    const arm = new THREE.Group(); arm.rotation.z = (k * Math.PI) / 2; blades.add(arm);
+    const spar = MOB(new THREE.BoxGeometry(0.16, 7, 0.12), dark, arm); spar.position.y = 3.5;
+    const sail = MOB(new THREE.BoxGeometry(1.3, 5.2, 0.05), white, arm); sail.position.set(0.7, 4.2, 0); sail.castShadow = true;
+  }
+  scene.add(mill);
+  for (const c of CABINS) {
+    const cy = terrainAt(c.x, c.z), cab = new THREE.Group(), wall = new THREE.MeshLambertMaterial({ color: c.col });
+    cab.position.set(c.x, cy, c.z);
+    const body = MOB(new THREE.BoxGeometry(c.hw * 2, 2.7, c.hd * 2), wall, cab); body.position.y = 1.35; body.castShadow = true;
+    const fnd = MOB(new THREE.BoxGeometry(c.hw * 2 + 0.3, 0.5, c.hd * 2 + 0.3), new THREE.MeshLambertMaterial({ color: '#8f8f8a' }), cab); fnd.position.y = -0.1;
+    for (const s of [-1, 1]) {
+      const r = MOB(new THREE.BoxGeometry(c.hw * 2 + 0.7, 0.18, 3.2), dark, cab); r.position.set(0, 3.4, s * 1.22); r.rotation.x = s * 0.62; r.castShadow = true;
+      const sh = new THREE.Shape(); sh.moveTo(-c.hd, 0); sh.lineTo(c.hd, 0); sh.lineTo(0, 1.6); sh.lineTo(-c.hd, 0);
+      const gb = MOB(new THREE.ShapeGeometry(sh), new THREE.MeshLambertMaterial({ color: c.col, side: THREE.DoubleSide }), cab); gb.rotation.y = Math.PI / 2; gb.position.set(s * (c.hw - 0.01), 2.7, 0);
+      const cn = MOB(new THREE.BoxGeometry(0.16, 2.8, 0.16), white, cab); cn.position.set(s * c.hw, 1.4, -c.hd);
+    }
+    const ch = MOB(new THREE.BoxGeometry(0.7, 1.8, 0.7), new THREE.MeshLambertMaterial({ color: '#8f8f8a' }), cab); ch.position.set(1.6, 4, 0.6); ch.castShadow = true;
+    const cd = MOB(new THREE.BoxGeometry(0.95, 1.95, 0.1), dark, cab); cd.position.set(-1, 0.98, -c.hd - 0.02);
+    const fr = MOB(new THREE.BoxGeometry(1.2, 0.14, 0.14), white, cab); fr.position.set(-1, 2.02, -c.hd - 0.03);
+    const step = MOB(new THREE.BoxGeometry(1.6, 0.18, 0.8), wood, cab); step.position.set(-1, 0.05, -c.hd - 0.45);
+    const win = MOB(new THREE.BoxGeometry(1.1, 0.9, 0.08), new THREE.MeshBasicMaterial({ color: '#ffd98a' }), cab); win.position.set(1.3, 1.6, -c.hd - 0.02);
+    const wf = MOB(new THREE.BoxGeometry(1.3, 0.1, 0.12), white, cab); wf.position.set(1.3, 2.1, -c.hd - 0.03);
+    const wf2 = MOB(new THREE.BoxGeometry(1.3, 0.1, 0.12), white, cab); wf2.position.set(1.3, 1.1, -c.hd - 0.03);
+    scene.add(cab);
+  }
+  const pole = MOB(new THREE.CylinderGeometry(0.06, 0.08, 7, 6), white, scene); pole.position.set(Z.mount.x + 6, terrainAt(Z.mount.x + 6, Z.mount.z - 4) + 3.5, Z.mount.z - 4);
+  const flag = MOB(new THREE.BoxGeometry(1.8, 1.1, 0.04), new THREE.MeshLambertMaterial({ color: '#e0a92b' }), scene); flag.position.set(Z.mount.x + 6.95, pole.position.y + 2.9, Z.mount.z - 4);
+  // Vattenfallet vid bäckens källa, med en grotta bakom
+  const src = RS[0], fx = 0.63, fz = 0.77, rock = new THREE.MeshLambertMaterial({ color: '#6f7074', flatShading: true }), R2 = rng(88);
+  const rk = (x, y, z, s, sy = s) => { const m = MOB(new THREE.IcosahedronGeometry(1, 0), rock, scene); m.position.set(x, y, z); m.scale.set(s, sy, s); m.rotation.set(R2() * 3, R2() * 3, R2() * 3); m.castShadow = true; return m; };
+  const by = src.bed, cx = src.x + fx * 5.5, cz = src.z + fz * 5.5;
+  for (const s of [-1, 1]) { rk(cx - fz * s * 5.2, by + 3, cz + fx * s * 5.2, 3.6, 5.5); rk(cx - fz * s * 4.4 + fx * 4, by + 4, cz + fx * s * 4.4 + fz * 4, 4, 6); }
+  rk(cx + fx * 1.5, by + 10, cz + fz * 1.5, 6.5, 2.6); rk(cx + fx * 8, by + 5, cz + fz * 8, 6, 7);
+  for (let k = 0; k < 4; k++) { const cr = MOB(new THREE.ConeGeometry(0.22, 0.9 + k * 0.2, 5), new THREE.MeshBasicMaterial({ color: ['#7fe3ff', '#b08bff', '#7fffd0', '#ffe27a'][k] }), scene); cr.position.set(cx + fx * 3 + (k - 1.5) * 0.7, by + 0.6, cz + fz * 3 + (k % 2) * 0.6); }
+  let fall = null;
+  if (typeof document !== 'undefined') {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256; const c = cv.getContext('2d');
+    c.fillStyle = 'rgba(190,225,240,0.55)'; c.fillRect(0, 0, 64, 256);
+    for (let k = 0; k < 90; k++) { c.fillStyle = `rgba(255,255,255,${0.25 + R2() * 0.5})`; c.fillRect(R2() * 64, R2() * 256, 1.5 + R2() * 2, 20 + R2() * 50); }
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+    fall = MOB(new THREE.PlaneGeometry(6.4, 11), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false }), scene);
+    fall.position.set(src.x + fx * 2.2, by + 5.2, src.z + fz * 2.2); fall.rotation.y = Math.atan2(fx, fz);
+  }
+  // Den övergivna kvarnen: en ruin med fallna vingar
+  const ru = PLACES[1], ry = terrainAt(ru.x, ru.z), stone = new THREE.MeshLambertMaterial({ color: '#8d8b84', flatShading: true });
+  const tw = MOB(new THREE.CylinderGeometry(2.5, 3.1, 5.5, 9, 1, true), stone, scene); tw.material.side = THREE.DoubleSide; tw.position.set(ru.x, ry + 2.6, ru.z); tw.castShadow = true;
+  for (let k = 0; k < 6; k++) rk(ru.x + Math.cos(k * 1.3) * (3.6 + (k % 2)), ry + 0.3, ru.z + Math.sin(k * 1.3) * (3.6 + (k % 2)), 0.6 + (k % 3) * 0.25);
+  for (const [dx, dz, rot] of [[5, 2, 0.4], [3.5, -4.5, 1.9]]) { const bl = MOB(new THREE.BoxGeometry(0.2, 0.12, 6.5), dark, scene); bl.position.set(ru.x + dx, ry + 0.15, ru.z + dz); bl.rotation.y = rot; const sl = MOB(new THREE.BoxGeometry(1.2, 0.05, 4.8), new THREE.MeshLambertMaterial({ color: '#b9b2a0' }), scene); sl.position.set(ru.x + dx + 0.5, ry + 0.1, ru.z + dz); sl.rotation.y = rot; }
+  for (let k = 0; k < 5; k++) { const iv = MOB(new THREE.IcosahedronGeometry(0.8, 0), new THREE.MeshLambertMaterial({ color: '#3f7a3a', flatShading: true }), scene); iv.position.set(ru.x + Math.cos(k * 1.4) * 2.7, ry + 1 + (k % 3), ru.z + Math.sin(k * 1.4) * 2.7); }
+  // Gläntan: en ring av stora stenar och en lysande sten i mitten
+  for (let k = 0; k < 30; k++) { const a = Math.atan2(GLADE.dz, GLADE.dx) + 0.2 + ((Math.PI * 2 - 0.4) * k) / 29, x = GLADE.x + Math.cos(a) * (GLADE.r + 0.6), z = GLADE.z + Math.sin(a) * (GLADE.r + 0.6); rk(x, terrainAt(x, z) + 0.9, z, 1.7 + R2() * 0.8, 2 + R2() * 1.4); }
+  const gy = terrainAt(GLADE.x, GLADE.z), gs = MOB(new THREE.IcosahedronGeometry(0.7, 0), new THREE.MeshBasicMaterial({ color: '#c9f2ff' }), scene); gs.position.set(GLADE.x, gy + 0.9, GLADE.z);
+  for (let k = 0; k < 9; k++) { const a = k * 0.7, m = MOB(new THREE.SphereGeometry(0.16, 7, 5), new THREE.MeshLambertMaterial({ color: k % 2 ? '#c93a2e' : '#f4f1ea' }), scene); m.scale.y = 0.6; m.position.set(GLADE.x + Math.cos(a) * 2.4, terrainAt(GLADE.x + Math.cos(a) * 2.4, GLADE.z + Math.sin(a) * 2.4) + 0.2, GLADE.z + Math.sin(a) * 2.4); }
+  // Ledskyltar: en stolpe med färgad skylt och nummer vid varje hållpunkt
+  for (const t of TRAILS) t.pts.forEach(([x, z], i) => {
+    const sx = x + 3.2, y = heightAt(sx, z), post = MOB(new THREE.BoxGeometry(0.14, 2.4, 0.14), wood, scene); post.position.set(sx, y + 1.2, z); post.castShadow = true;
+    const bd = MOB(new THREE.BoxGeometry(1.3, 0.5, 0.08), new THREE.MeshLambertMaterial({ color: t.col }), scene); bd.position.set(sx, y + 2.1, z);
+    const sp = numberSprite(i + 1); if (sp) { sp.position.set(sx, y + 2.9, z); scene.add(sp); }
+  });
+  // Sakerna till samlarboken
+  const finds = {};
+  for (const f of collectList()) {
+    const g = new THREE.Group(); g.position.set(f.x, f.y, f.z);
+    if (f.kind === 'svamp') { const st = MOB(new THREE.CylinderGeometry(0.06, 0.08, 0.26, 7), white, g); st.position.y = 0.13; const cp = MOB(new THREE.SphereGeometry(0.2, 9, 6, 0, 6.3, 0, 1.6), new THREE.MeshLambertMaterial({ color: ['#e8a52a', '#8a5a30', '#c93a2e', '#c9a04a', '#f1ede2', '#5a6f9a'][f.id % 6] }), g); cp.position.y = 0.24; }
+    else if (f.kind === 'blomma') { const st = MOB(new THREE.CylinderGeometry(0.015, 0.02, 0.5, 5), new THREE.MeshLambertMaterial({ color: '#3f8a3a' }), g); st.position.y = 0.25; const hd = MOB(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshLambertMaterial({ color: ['#5a7fe0', '#f4f1ea', '#f2c230', '#d9362b', '#8fc0ff', '#c95a9a'][f.id % 6] }), g); hd.position.y = 0.52; }
+    else { const fe = MOB(new THREE.PlaneGeometry(0.14, 0.5), new THREE.MeshLambertMaterial({ color: ['#2a2a30', '#b9bcc4', '#a8875a', '#6f5a44', '#ffffff', '#8f9aa6'][f.id % 6], side: THREE.DoubleSide }), g); fe.position.y = 0.45; fe.rotation.z = 0.5; }
+    const gl = MOB(new THREE.SphereGeometry(0.09, 6, 5), new THREE.MeshBasicMaterial({ color: '#fff6c9' }), g); gl.position.y = 1.15;
+    g.scale.setScalar(1.5); scene.add(g); finds[f.id] = g;
+  }
+  return { blades, fall, finds };
+}
+export function signTexture(text) {
+  if (typeof document === 'undefined') return null;
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#f3efe6'; c.fillRect(0, 0, 512, 128); c.strokeStyle = '#3a2a1c'; c.lineWidth = 10; c.strokeRect(5, 5, 502, 118);
+  c.fillStyle = '#3a2a1c'; c.font = '900 76px Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, 68);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function buildStable(scene) {
+  const y = Z.stable.h;
+  const hay = new THREE.MeshLambertMaterial({ color: '#d9b65a' });
+  for (const [dx, dz, dy, rot] of [[0, 0, 0.6, 0], [1.5, 0.3, 0.6, 0.4], [0.7, 0.2, 1.75, 1.2]]) {
+    const h = MOB(new THREE.CylinderGeometry(0.62, 0.62, 1.2, 14), hay, scene);
+    h.rotation.z = Math.PI / 2; h.rotation.y = rot; h.position.set(Z.feed.x + dx, y + dy, Z.feed.z + dz); h.castShadow = true;
+  }
+  const crate = MOB(new THREE.BoxGeometry(0.8, 0.5, 0.6), new THREE.MeshLambertMaterial({ color: '#8a5a30' }), scene);
+  crate.position.set(Z.feed.x - 1.4, y + 0.25, Z.feed.z + 0.9); crate.castShadow = true;
+  const car = MOB(new THREE.BoxGeometry(0.66, 0.12, 0.46), new THREE.MeshLambertMaterial({ color: '#e8802a' }), scene);
+  car.position.set(Z.feed.x - 1.4, y + 0.52, Z.feed.z + 0.9);
+  const trough = MOB(new THREE.BoxGeometry(2.2, 0.55, 0.8), new THREE.MeshLambertMaterial({ color: '#6f7479' }), scene);
+  trough.position.set(-13, y + 0.28, -9); trough.castShadow = true;
+  const wat = MOB(new THREE.BoxGeometry(2.0, 0.05, 0.6), new THREE.MeshLambertMaterial({ color: '#4a8aa0' }), scene);
+  wat.position.set(-13, y + 0.54, -9);
+}
+// Målat trä som har stått ute: brädor i lite olika ton, springor emellan och smuts nertill mot marken.
+export function weatherWood(mat, base = 0, plank = 0.21) {
+  mat.onBeforeCompile = s => {
+    s.uniforms.uWB = { value: new THREE.Vector2(base, plank) };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWw; uniform vec2 uWB;\nfloat wwh(float n){ return fract(sin(n * 91.345) * 47453.5); }')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float pl = (vWw.x + vWw.z) / uWB.y, pid = floor(pl), ped = abs(fract(pl) - 0.5);
+        diffuseColor.rgb *= (0.84 + 0.22 * wwh(pid)) * (1.0 - 0.4 * smoothstep(0.43, 0.5, ped)) * (0.93 + 0.07 * sin(vWw.y * 7.0 + wwh(pid + 3.0) * 20.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.47, 0.43), smoothstep(1.0 + 0.5 * wwh(pid + 7.0), 0.0, vWw.y - uWB.x) * 0.6);`);
+  };
+  return mat;
+}
+// Vatten som speglar himlen: färgen blandas mellan djupet och himlen beroende på vinkeln man ser det ur,
+// små vågor rör ytan, solen glittrar och kanten mot stranden tonas ut.
+const WU = { uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 } };
+function waterMaterial(flat) {
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...WU, uFlat: { value: flat } },
+    vertexShader: 'attribute float aDepth; uniform float uFlat; varying vec3 vWp; varying float vDepth; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; vDepth = uFlat > 0.5 ? 1.2 : aDepth; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol; uniform float uTime; varying vec3 vWp; varying float vDepth;
+float wh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1.0, 0.0)), f.x), mix(wh(i + vec2(0.0, 1.0)), wh(i + vec2(1.0, 1.0)), f.x), f.y); }
+void main(){
+  if (vDepth < 0.0) discard;
+  vec3 V = normalize(cameraPosition - vWp); vec2 p = vWp.xz * 0.9; float t = uTime;
+  vec2 g = vec2(wn(p + vec2(t * 0.5, 0.0)) - wn(p + vec2(-t * 0.4, 3.0)), wn(p.yx * 1.4 + vec2(0.0, t * 0.6)) - wn(p.yx * 1.4 + vec2(5.0, -t * 0.35)));
+  g += 0.5 * vec2(wn(p * 3.1 + vec2(t, 2.0)) - 0.5, wn(p.yx * 3.3 - vec2(4.0, t)) - 0.5);
+  vec3 N = normalize(vec3(g.x * 0.11, 1.0, g.y * 0.11));
+  float fres = 0.05 + 0.95 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
+  vec3 R = reflect(-V, N); float h = max(R.y, 0.0);
+  vec3 sky = mix(uHor, uTop, 1.0 - exp(-h * 3.4));
+  vec3 deep = mix(vec3(0.16, 0.36, 0.34), vec3(0.03, 0.14, 0.2), smoothstep(0.0, 2.6, vDepth));
+  vec3 col = mix(deep, sky, fres) + uSunCol * pow(max(dot(R, uSun), 0.0), 180.0) * 1.4;
+  col = mix(col, vec3(0.92), smoothstep(0.22, 0.03, vDepth) * 0.3 * (0.6 + 0.4 * sin(vDepth * 46.0 - t * 2.0)));
+  col = mix(col, uHor, smoothstep(250.0, 1300.0, length(cameraPosition - vWp)) * 0.8);
+  gl_FragColor = vec4(col, smoothstep(0.0, 0.3, vDepth) * mix(0.74, 0.98, fres));
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}` });
+}
+// Platser att upptäcka: Hästskoporten på en kulle och Äppellunden med röda äpplen.
+function buildLandmarks(scene) {
+  const stone = new THREE.MeshLambertMaterial({ color: '#8d9197' }), a = PLACES[3], ay = heightAt(a.x, a.z);
+  const arch = MOB(new THREE.TorusGeometry(4.6, 0.85, 7, 22, Math.PI * 1.3), stone, scene); arch.position.set(a.x, ay + 4.3, a.z); arch.rotation.z = -Math.PI * 0.15; arch.castShadow = true;
+  for (let i = 0; i < 9; i++) { const an = (i / 9) * 6.283, s = MOB(new THREE.DodecahedronGeometry(0.7 + (i % 3) * 0.25, 0), stone, scene); s.position.set(a.x + Math.cos(an) * 9, heightAt(a.x + Math.cos(an) * 9, a.z + Math.sin(an) * 9) + 0.3, a.z + Math.sin(an) * 9); s.rotation.set(i, i * 2, i * 3); s.castShadow = true; }
+  const o = new THREE.Object3D(), n = ORCHARD.length, tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.24, 2, 7), new THREE.MeshLambertMaterial({ color: '#6a4a30' }), n),
+    cr = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1, 1), new THREE.MeshLambertMaterial({ color: '#4f9440' }), n), ap = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 7, 6), new THREE.MeshLambertMaterial({ color: '#d6282a' }), n * 12), R = rng(5);
+  ORCHARD.forEach((t, i) => { o.rotation.set(0, t.rot, 0); o.scale.setScalar(t.s); o.position.set(t.x, t.h + 1 * t.s, t.z); o.updateMatrix(); tr.setMatrixAt(i, o.matrix);
+    o.position.y = t.h + 3.3 * t.s; o.scale.set(t.s, t.s * 0.8, t.s); o.updateMatrix(); cr.setMatrixAt(i, o.matrix);
+    for (let k = 0; k < 12; k++) { const an = R() * 6.283, el = R() * 1.9 - 0.75, rr = 2.05 * t.s; o.scale.setScalar(1); o.position.set(t.x + Math.cos(an) * Math.cos(el) * rr, t.h + 3.3 * t.s + Math.sin(el) * rr * 0.8, t.z + Math.sin(an) * Math.cos(el) * rr); o.updateMatrix(); ap.setMatrixAt(i * 12 + k, o.matrix); } });
+  tr.castShadow = cr.castShadow = true; scene.add(tr, cr, ap);
+}
+// Vass i strandkanten runt sjön.
+function buildReeds(scene) {
+  const R = rng(515), pos = [], col = [], idx = [];
+  for (let b = 0; b < 7; b++) { const a = R() * 6.28, r = R() * 0.3, hgt = 1.1 + R() * 0.9, lean = (R() - 0.5) * 0.3, k = pos.length / 3, cx = Math.cos(a) * r, cz = Math.sin(a) * r, wx = Math.cos(a + 1.57) * 0.03, wz = Math.sin(a + 1.57) * 0.03;
+    pos.push(cx - wx, 0, cz - wz, cx + wx, 0, cz + wz, cx + lean, hgt, cz + lean * 0.5); col.push(0.2, 0.32, 0.12, 0.2, 0.32, 0.12, 0.62, 0.6, 0.3); idx.push(k, k + 1, k + 2); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const spots = [];
+  for (let i = 0; i < 520; i++) { const a = (i / 520) * 6.283 + R() * 0.01; if (noise(Math.cos(a) * 3 + 9, Math.sin(a) * 3 + 4) < 0.46) continue;
+    for (let r = Z.lake.r + 30; r > 20; r -= 0.6) { const x = Z.lake.x + Math.cos(a) * r, z = Z.lake.z + Math.sin(a) * r, d = WATER_Y - terrainAt(x, z);
+      if (d > 0.05) { for (let k = 0; k < 3; k++) spots.push({ x: x - Math.cos(a) * k * 0.7 + (R() - 0.5), z: z - Math.sin(a) * k * 0.7 + (R() - 0.5) }); break; } } }
+  const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), spots.length), o = new THREE.Object3D();
+  spots.forEach((s, i) => { o.position.set(s.x, Math.min(WATER_Y, terrainAt(s.x, s.z)) - 0.05, s.z); o.rotation.y = R() * 6.28; o.scale.setScalar(0.8 + R() * 0.7); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+  scene.add(im); return im;
+}
+// Bergen i fjärran: två ringar av toppar bortom världens kant, med skog nertill, sten högre upp och snö överst.
+// De bleknar mot himlens färg, den bortre mer än den närmare.
+function buildMountains(scene) {
+  const out = [];
+  for (const [rad, hmax, haze, seed] of [[1180, 300, 0.34, 3.1], [1560, 520, 0.6, 8.7]]) {
+    const SEG = 220, pos = [], col = [], idx = [], c = new THREE.Color();
+    const tint = hh => { const k = hh / hmax; if (k > 0.62) c.set('#eef1f5'); else if (k > 0.3) c.set('#7c8590').lerp(new THREE.Color('#eef1f5'), smooth(0.5, 0.62, k)); else c.set('#3c5a38').lerp(new THREE.Color('#7c8590'), smooth(0.16, 0.3, k)); return c; };
+    for (let i = 0; i <= SEG; i++) { const a = (i / SEG) * 6.2832, ca = Math.cos(a), sa = Math.sin(a), per = i % SEG;
+      const ridge = hmax * (0.32 + 0.68 * Math.pow(fbm(Math.cos((per / SEG) * 6.2832) * 2.6 + seed, Math.sin((per / SEG) * 6.2832) * 2.6 + seed, 4), 1.3)) * (0.75 + 0.5 * noise(per * 0.9 + seed, seed));
+      for (const [dr, hh] of [[-260, -30], [-150, ridge * 0.3], [-60, ridge * 0.72], [0, ridge], [120, ridge * 0.5]]) { pos.push(ca * (rad + dr), hh, sa * (rad + dr)); tint(Math.max(0, hh)); col.push(c.r, c.g, c.b); }
+      if (i) { const k = i * 5; for (let j = 0; j < 4; j++) idx.push(k - 5 + j, k - 4 + j, k + j, k - 4 + j, k + 1 + j, k + j); } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const mat = new THREE.ShaderMaterial({ vertexColors: true, side: THREE.DoubleSide, uniforms: { uHor: WU.uHor, uSun: WU.uSun, uHaze: { value: haze } },
+      vertexShader: 'varying vec3 vC; varying vec3 vN; varying float vY; void main(){ vC = color; vN = normal; vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 uHor, uSun; uniform float uHaze; varying vec3 vC; varying vec3 vN; varying float vY;\nvoid main(){ vec3 n = normalize(vN); float l = 0.5 + 0.5 * max(dot(n, uSun), dot(-n, uSun) * 0.4); vec3 c = mix(vC * l, uHor, clamp(uHaze + 0.25 * smoothstep(120.0, 0.0, vY), 0.0, 1.0)); gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+    const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = -5; scene.add(m); out.push(m);
+  }
+  return out;
+}
+// Himlen ritas helt i en shader: en mjuk övergång från horisont till zenit, sol med dis runt, och moln
+// som byggs av brus, driver långsamt och får ljus från solens håll.
+function buildSky(scene, detail) {
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, defines: { OCT: detail ? 5 : 3 },
+    uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
+      uLit: { value: new THREE.Color() }, uDark: { value: new THREE.Color() }, uTime: { value: 0 }, uCover: { value: 0.5 } },
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol, uLit, uDark; uniform float uTime, uCover; varying vec3 vDir;
+float hash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < OCT; i++){ s += a * vnoise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; } return s; }
+void main(){
+  vec3 d = normalize(vDir); float h = max(d.y, 0.0), s = max(dot(d, uSun), 0.0);
+  vec3 c = mix(uHor, uTop, 1.0 - exp(-h * 3.4));
+  c = mix(c, uHor * 1.04, exp(-h * 14.0) * 0.6);                          // dis vid horisonten
+  c += uSunCol * (pow(s, 900.0) * 3.0 + pow(s, 60.0) * 0.28 + pow(s, 6.0) * 0.16);
+  if (d.y > 0.0) {
+    vec2 uv = d.xz / (d.y + 0.14) * 0.9 + uTime * vec2(0.008, 0.003);
+    float n = fbm(uv) + 0.22 * fbm(uv * 3.7 - uTime * 0.006) - 0.11;
+    float cov = smoothstep(uCover, uCover + 0.2, n);
+    float n2 = fbm(uv + normalize(uSun.xz + vec2(1e-4)) * 0.16);
+    float lit = clamp(0.62 + (n - n2) * 2.6, 0.0, 1.0) * (1.0 - 0.35 * smoothstep(uCover + 0.1, uCover + 0.45, n));
+    vec3 cc = mix(uDark, uLit, lit) + uSunCol * pow(s, 5.0) * 0.22;
+    cc = mix(uHor, cc, smoothstep(0.0, 0.22, d.y));                        // molnen bleknar bort mot horisonten
+    c = mix(c, cc, cov * smoothstep(0.015, 0.1, d.y) * 0.94);
+  }
+  gl_FragColor = vec4(c, 1.0);
+#include <colorspace_fragment>
+}`,
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1900, 32, 20), mat);
+  sky.renderOrder = -10; sky.frustumCulled = false;
+  scene.add(sky);
+  return { sky, mat };
+}
+function buildTufts(scene, count) {
+  if (!count) return null;
+  const v = [], R = rng(3);
+  for (let b = 0; b < 7; b++) {
+    const a = R() * 6.28, r = 0.04 + R() * 0.16, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.13 + R() * 0.15, w = 0.028, lx = (R() - 0.5) * 0.12, lz = (R() - 0.5) * 0.12;
+    v.push(x - w, 0, z, x + w, 0, z, x + lx, h, z + lz, x + w, 0, z, x - w, 0, z, x + lx, h, z + lz);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  geo.computeVertexNormals();
+  const n = geo.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+  const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), count);
+  const base = [], cols = [], FL = ['#f4f1ea', '#f2c230', '#e58fb0', '#b98be0'].map(c => new THREE.Color(c));
+  for (let i = 0; i < count; i++) {
+    base.push([R() * 80, R() * 80, R() * 6.28, 0.8 + R() * 0.9, R(), (R() * 4) | 0]);
+    const k = R(), col = new THREE.Color().setRGB(0.3 + k * 0.14, 0.5 + k * 0.1, 0.2 + k * 0.08, THREE.SRGBColorSpace); cols.push(col); im.setColorAt(i, col);
+  }
+  im.frustumCulled = false;
+  scene.add(im);
+  const o = new THREE.Object3D(); let lx = 1e9, lz = 1e9;
+  return { im, update(px, pz) {
+    if (Math.hypot(px - lx, pz - lz) < 3) return;
+    lx = px; lz = pz;
+    for (let i = 0; i < count; i++) {
+      const b = base[i], x = px + ((((b[0] - px) % 80) + 120) % 80) - 40, z = pz + ((((b[1] - pz) % 80) + 120) % 80) - 40, h = heightAt(x, z);
+      const fade = smooth(40, 30, Math.hypot(x - px, z - pz)), ok = surfaceAt(x, z, h) === 'grass' ? 1 : 0;
+      const fl = b[4] < 0.5 && Math.hypot(x - Z.meadow.x, z - Z.meadow.z) < Z.meadow.r;
+      o.position.set(x, h, z); o.rotation.y = b[2]; o.scale.setScalar(Math.max(0.0001, b[3] * fade * ok * (fl ? 1.25 : 1))); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+      im.setColorAt(i, fl ? FL[b[5]] : cols[i]);
+    }
+    im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+  } };
+}
+
+// Högt gräs på fälten. Det vajar i vinden och viker undan där hästen går.
+export function tallAt(x, z) {
+  if (Math.hypot(x - Z.meadow.x, z - Z.meadow.z) < Z.meadow.r) return true;
+  if (fbm(x * 0.011 + 7, z * 0.011 + 3, 2) < 0.56 || forestAt(x, z) > 0.5) return false;
+  return Math.hypot(x, z) > 60 && rectDist(x, z, Z.arena) > 12 && trackDist(x, z) > RO + 10 && rectDist(x, z, Z.pasture) > 6 && pathDist(x, z) > 3.5;
+}
+function buildTall(scene, count) {
+  if (!count) return null;
+  const v = [], R = rng(31);
+  for (let b = 0; b < 10; b++) {
+    const a = R() * 6.28, r = R() * 0.42, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.65 + R() * 0.55, w = 0.035, lx = (R() - 0.5) * 0.3, lz = (R() - 0.5) * 0.3, ca = R() * 3.14, wx = Math.cos(ca) * w, wz = Math.sin(ca) * w;
+    v.push(x - wx, 0, z - wz, x + wx, 0, z + wz, x + lx, h, z + lz, x + wx, 0, z + wz, x - wx, 0, z - wz, x + lx, h, z + lz);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  const nrm = new Float32Array(v.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
+  geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  const mat = new THREE.MeshLambertMaterial(), uni = { uT: { value: 0 }, uP: { value: new THREE.Vector3() } };
+  mat.onBeforeCompile = s => {
+    s.uniforms.uT = uni.uT; s.uniforms.uP = uni.uP;
+    s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float uT; uniform vec3 uP;\nvoid main() {').replace('#include <begin_vertex>',
+      'vec3 transformed = vec3( position );\n#ifdef USE_INSTANCING\n vec3 ip = instanceMatrix[3].xyz; float sc = length( instanceMatrix[0].xyz ); float hh = position.y;\n float wv = sin( uT * 1.7 + ip.x * 0.35 + ip.z * 0.27 ) * 0.10 + sin( uT * 3.1 + ip.x * 1.3 ) * 0.04;\n vec2 away = ip.xz + position.xz * sc - uP.xz; float dd = max( length( away ), 0.05 ); float push = ( 1.0 - smoothstep( 0.5, 2.0, dd ) ) * 0.8;\n transformed.x += hh * ( wv + push * away.x / dd ); transformed.z += hh * ( wv * 0.6 + push * away.y / dd ); transformed.y -= hh * push * 0.5;\n#endif');
+  };
+  const im = new THREE.InstancedMesh(geo, mat, count), base = [], col = new THREE.Color();
+  for (let i = 0; i < count; i++) { base.push([R() * 100, R() * 100, 0.8 + R() * 0.6]); const k = R(); col.setRGB(0.42 + k * 0.2, 0.56 + k * 0.1, 0.2 + k * 0.1, THREE.SRGBColorSpace); im.setColorAt(i, col); }
+  im.frustumCulled = false; scene.add(im);
+  const o = new THREE.Object3D(); let lx = 1e9, lz = 1e9;
+  return { uni, update(px, pz) {
+    if (Math.hypot(px - lx, pz - lz) < 4) return;
+    lx = px; lz = pz;
+    for (let i = 0; i < count; i++) {
+      const b = base[i], x = px + ((((b[0] - px) % 100) + 150) % 100) - 50, z = pz + ((((b[1] - pz) % 100) + 150) % 100) - 50;
+      const ok = x < 2000 && tallAt(x, z) && surfaceAt(x, z) === 'grass', fade = smooth(50, 38, Math.hypot(x - px, z - pz));
+      o.position.set(x, ok ? heightAt(x, z) : -50, z); o.scale.setScalar(ok ? Math.max(0.001, b[2] * fade) : 0.001); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+    }
+    im.instanceMatrix.needsUpdate = true;
+  } };
+}
+
+export function buildWorld(scene, q) {
+  const terrain = buildTerrain(q);
+  scene.add(terrain);
+  // Sjön: ett rutnät som vet hur djupt det är i varje punkt, så att kanten mot stranden blir mjuk.
+  const wg = new THREE.PlaneGeometry((Z.lake.r + 30) * 2, (Z.lake.r + 30) * 2, 72, 72); wg.rotateX(-Math.PI / 2);
+  { const wp = wg.attributes.position, dep = new Float32Array(wp.count); for (let i = 0; i < wp.count; i++) dep[i] = WATER_Y - terrainAt(wp.getX(i) + Z.lake.x, wp.getZ(i) + Z.lake.z); wg.setAttribute('aDepth', new THREE.BufferAttribute(dep, 1)); }
+  const water = MOB(wg, waterMaterial(0), scene); water.position.set(Z.lake.x, WATER_Y, Z.lake.z);
+  const treeBase = buildTrees(scene, q.trees), treeChunks = [];
+  loadModels(scene, treeBase, treeChunks, q);
+  buildFences(scene); buildStable(scene); buildReeds(scene); buildMountains(scene); buildLandmarks(scene);
+  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 2048), tufts = buildTufts(scene, q.tufts), tall = buildTall(scene, q.tall);
+  const hemi = new THREE.HemisphereLight('#a9c8ff', '#8f8a5a', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
+  scene.add(hemi, sun, sun.target);
+  if (q.shadow) {
+    sun.castShadow = true; sun.shadow.mapSize.set(q.shadow, q.shadow);
+    const c = sun.shadow.camera, e = q.shadow >= 4096 ? 58 : 38; c.left = c.bottom = -e; c.right = c.top = e; c.near = 1; c.far = 300; sun.shadow.radius = 2.5;
+    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
+  }
+  scene.fog = new THREE.Fog('#cfe3f5', 260, q.fog);
+  const C = (a, b, t, out) => out.set(a).lerp(_c.set(b), t), _c = new THREE.Color(), dir = new THREE.Vector3();
+  return { terrain, water, markers, sun,
+    knock(id) { if (fx[id]) fx[id].t = 0; },
+    hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
+    update(dt, tod, focus, camPos) {
+      extras.blades.rotation.z += dt * 0.5;
+      for (const c of treeChunks) { const v = Math.hypot(c.x - focus.x, c.z - focus.z) < c.far + 150; for (const m of c.ms) m.visible = v; }
+      if (extras.fall) extras.fall.material.map.offset.y += dt * 0.9;
+      for (const k in extras.finds) extras.finds[k].children[extras.finds[k].children.length - 1].position.y = 1.15 + Math.sin(tod * 4000 + k) * 0.08;
+      for (const f of fx) if (f && f.t >= 0) {
+        f.t += dt;
+        const k = Math.min(1, f.t / 0.35);
+        f.top.position.set(0, -f.drop * k * k, 0.5 * k); f.top.rotation.y = 0.18 * k;
+        if (f.t > 7) { f.t = -1; f.top.position.set(0, 0, 0); f.top.rotation.y = 0; }
+      }
+      const k = 0.5 - 0.5 * Math.cos(tod * Math.PI * 2), elev = lerp(0.16, 0.84, k), az = 1.6 + tod * 1.25, warm = smooth(0.55, 0.18, elev);
+      dir.set(Math.cos(elev) * Math.cos(az), Math.sin(elev), Math.cos(elev) * Math.sin(az));
+      sun.position.copy(focus).addScaledVector(dir, 120); sun.target.position.copy(focus);
+      // Varm sol och blåare skuggor: himlens ljus är svalare och svagare, så att skuggorna får färg och djup.
+      C('#fff0d2', '#ffc27c', warm, sun.color); sun.intensity = lerp(4.5, 3.6, warm);
+      C('#a9c8ff', '#ffd9b8', warm * 0.8, hemi.color); hemi.intensity = lerp(1.45, 1.5, warm);
+      const u = skyO.mat.uniforms;
+      C('#2f74c8', '#4f84cf', warm, u.uTop.value); C('#c4ddf2', '#f6dcbc', warm, u.uHor.value);
+      C('#fff6e0', '#ffcf8a', warm, u.uSunCol.value); u.uSun.value.copy(dir);
+      if (tod > 0.82) u.uHor.value.lerp(_c.set('#f7965a'), smooth(0.82, 0.97, tod) * 0.7);
+      scene.fog.color.copy(u.uHor.value).lerp(_c.set('#9dbde6'), 0.3 * (1 - warm));   // blått dis på avstånd
+      WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSun.value.copy(dir); WU.uSunCol.value.copy(u.uSunCol.value); WU.uTime.value += dt;
+      // Morgondimma som lättar under förmiddagen.
+      { const mist = smooth(0.15, 0.03, tod); scene.fog.near = lerp(170, 25, mist); scene.fog.far = lerp(q.fog, 230, mist); }
+      C('#ffffff', '#ffd9b0', warm, u.uLit.value); C('#9fb2cc', '#b98f8c', warm, u.uDark.value);
+      u.uTime.value += dt; u.uCover.value = 0.5 + 0.07 * Math.sin(tod * 6.28 + 1.0);
+      skyO.sky.position.copy(camPos);
+      if (tufts) tufts.update(focus.x, focus.z);
+      if (tall) { tall.update(focus.x, focus.z); tall.uni.uT.value += dt; tall.uni.uP.value.copy(focus); }
+    } };
+}
