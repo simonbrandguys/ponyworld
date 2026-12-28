@@ -14,7 +14,7 @@ void main(){
   vec3 c = texture2D(tDiffuse, vUv).rgb;
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(vec3(l), c, uSat);                                   // lite mer färg
-  c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);                   // mjuk kontrastkurva
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.12); c = pow(c, vec3(0.94));                   // mjuk kontrastkurva
   c += uWarm * (vec3(0.022, 0.008, -0.02) * smoothstep(0.45, 1.0, l) + vec3(-0.012, 0.0, 0.02) * smoothstep(0.5, 0.0, l));   // varma högdagrar, svala skuggor
   vec2 q = vUv - 0.5; c *= 1.0 - uVig * smoothstep(0.35, 0.95, length(q * vec2(1.15, 1.0)) * 1.25);   // mörkare hörn
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);

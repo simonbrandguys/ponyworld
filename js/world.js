@@ -324,7 +324,7 @@ export const ORCHARD = [];
 { const OR = rng(77), o = PLACES[5];
   for (let ix = -2; ix <= 2; ix++) for (let iz = -2; iz <= 2; iz++) { if (!ix && !iz) continue; const x = o.x + ix * 8.5 + (OR() - 0.5) * 1.5, z = o.z + iz * 8.5 + (OR() - 0.5) * 1.5; ORCHARD.push({ x, z, h: heightAt(x, z), s: 0.9 + OR() * 0.3, rot: OR() * 6 }); addCollider(x, z, 0.45); } }
 // Buskar i skogsbrynen och blomtuvor på ängen.
-export const BUSHES = [], FLOWERS = [], ROCKS = [], FERNS = [];
+export const BUSHES = [], FLOWERS = [], ROCKS = [], FERNS = [], WILDFL = [];
 {
   const R = rng(909), RR = rng(414);
   // Stenar: mest i backar och på fjället, några i skogen. De större går inte att rida igenom.
@@ -360,6 +360,10 @@ export const BUSHES = [], FLOWERS = [], ROCKS = [], FERNS = [];
     if (!clearOfZones(x, z, 4)) continue;
     FLOWERS.push({ x, z, h: heightAt(x, z), s: 0.9 + R() * 0.7, rot: R() * 6 });
   }
+  // Ängsblommor: tätt på Blomsterängen och i små klungor där det redan växer blommor.
+  { const W = rng(4242), M = Z.meadow;
+    for (let i = 0; i < 6000 && WILDFL.length < 420; i++) { const a = W() * 6.283, r = Math.sqrt(W()) * (M.r - 4), x = M.x + Math.cos(a) * r, z = M.z + Math.sin(a) * r; if (pathDist(x, z) < 3.5) continue; const h = heightAt(x, z); if (h < 1.3 || surfaceAt(x, z, h) !== 'grass') continue; WILDFL.push({ x, z, h, s: 1.7 + W() * 0.7, rot: W() * 6.28, k: (W() * 3) | 0 }); }
+    FLOWERS.forEach((f, n) => { if (n % 3) return; const k = (W() * 3) | 0; for (let c = 0; c < 3; c++) { const x = f.x + (W() - 0.5) * 7, z = f.z + (W() - 0.5) * 7, h = heightAt(x, z); if (h > 1.3 && surfaceAt(x, z, h) === 'grass') WILDFL.push({ x, z, h, s: (tallAt(x, z) ? 1.7 : 1.0) + W() * 0.5, rot: W() * 6.28, k: W() < 0.75 ? k : (W() * 3) | 0 }); } }); }
 }
 // Sakerna till samlarboken ligger på fasta platser: fjädrar, svampar och blommor.
 const FIND_NAMES = { fjader: ['Skatfjäder', 'Duvfjäder', 'Ugglefjäder', 'Hökfjäder', 'Svanfjäder', 'Gökfjäder'], svamp: ['Kantarell', 'Karljohan', 'Flugsvamp', 'Trattkantarell', 'Champinjon', 'Blåsopp'], blomma: ['Blåklocka', 'Prästkrage', 'Smörblomma', 'Vallmo', 'Förgätmigej', 'Midsommarblomster'] };
@@ -657,7 +661,12 @@ async function loadModels(scene, base, chunks, q) {
     scatter(bush, BUSHES.filter((b, i) => i % 3 !== 0), 300, 0.5, true, false);
     scatter(bushFl, BUSHES.filter((b, i) => i % 3 === 0), 300, 0.5, true, false);
     scatter(flower, FLOWERS, 150, 0, false, false);
-    scatter(bush, FERNS, 130, 0.42, false, false);
+    // Ängsblommor och bladväxter (ur ett fritt paket av khalifeh-modern): på Blomsterängen, i gläntor och bland ormbunkarna.
+    try { const wf = await Promise.all([model('Wildflower_orange'), model('Wildflower_purple'), model('Wildflower_white'), model('Leafplant')]);
+      for (let k = 0; k < 3; k++) scatter(wf[k], WILDFL.filter(t => t.k === k), 190, 0, false, false);
+      scatter(wf[3], FERNS.filter((f, i) => i % 2 === 0).map(f => ({ ...f, s: f.s * 1.1 })), 150, 0, false, false);
+    } catch (e) { /* blommorna är valfria */ }
+    scatter(bush, FERNS.filter((f, i) => i % 2 === 1), 130, 0.42, false, false);
     const rocks = await Promise.all([model('Rock_1'), model('Rock_2'), model('Rock_3')]);
     rocks.forEach((r, k) => scatter(r, ROCKS.filter(t => t.k === k), 420, -0.12, true, false));
   } catch (e) { /* modellerna gick inte att läsa: de enkla träden står kvar */ }
