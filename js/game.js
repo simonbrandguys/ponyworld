@@ -182,11 +182,12 @@ export function createGame(save, cb) {
   function foot(dt, input, camYaw) {
     const len = Math.hypot(input.mx, input.my), busy = !!S.react;
     if (busy && S.ft) { const k = Math.min(1, dt * 7); S.fx = lerp(S.fx, S.ft.x, k); S.fz = lerp(S.fz, S.ft.z, k); S.fyaw += angDiff(S.fyaw, S.ft.yaw) * k; }
-    const sp = len > 0.1 && !busy ? (input.run ? 3.6 : 1.7) * Math.min(1, len) : 0;
+    // Till fots styr man som på hästen: framåt går man, åt sidan svänger man, bakåt backar man. Kameran följer efter.
+    const fw = input.my > 0.1 ? Math.min(1, Math.max(input.my, len * 0.8)) : input.my < -0.3 ? input.my * 0.5 : Math.abs(input.mx) > 0.3 ? 0.3 : 0;
+    const sp = len > 0.1 && !busy ? (input.run ? 3.6 : 1.7) * fw : 0;
     S.fspeed = lerp(S.fspeed, sp, Math.min(1, dt * 10));
-    if (sp > 0) {
-      const s = Math.sin(camYaw), c = Math.cos(camYaw), dx = s * input.my - c * input.mx, dz = c * input.my + s * input.mx;
-      S.fyaw += angDiff(S.fyaw, Math.atan2(dx, dz)) * Math.min(1, dt * 12);
+    if (len > 0.1 && !busy) {
+      S.fyaw -= input.mx * (input.my < -0.3 ? -1 : 1) * 2.5 * dt;
       const p = { x: S.fx + Math.sin(S.fyaw) * S.fspeed * dt, z: S.fz + Math.cos(S.fyaw) * S.fspeed * dt };
       collide(p, 0.35);
       const hd = Math.hypot(p.x - S.x, p.z - S.z);

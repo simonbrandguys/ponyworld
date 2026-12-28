@@ -275,6 +275,15 @@ export const BUSHES = [], FLOWERS = [], ROCKS = [];
     const h = heightAt(x, z); if (h < 1.3 || h > 70) continue;
     BUSHES.push({ x, z, h, s: 1.5 + R() * 1.3, rot: R() * 6 });
   }
+  // Buskar utanför staketen, så att banor och hagar växer in i landskapet.
+  [Z.arena, Z.pasture, Z.track].forEach((zc, fi) => { const f = FENCES[fi];
+    for (let i = 0; i < f.pts.length - 1; i++) { const [x1, z1] = f.pts[i], [x2, z2] = f.pts[i + 1], len = Math.hypot(x2 - x1, z2 - z1);
+      for (let d = 5; d < len - 5; d += 6 + R() * 7) { if (R() < 0.45) continue;
+        const k = d / len, fx = lerp(x1, x2, k), fz = lerp(z1, z2, k); let nx = -(z2 - z1) / len, nz = (x2 - x1) / len;
+        if ((fx + nx - zc.x) ** 2 + (fz + nz - zc.z) ** 2 < (fx - zc.x) ** 2 + (fz - zc.z) ** 2) { nx = -nx; nz = -nz; }
+        const x = fx + nx * (1.5 + R()), z = fz + nz * (1.5 + R()), a = f.pts[0], e = f.pts[f.pts.length - 1];
+        if (Math.hypot(x - a[0], z - a[1]) < 13 || Math.hypot(x - e[0], z - e[1]) < 13 || pathDist(x, z) < 4) continue;
+        BUSHES.push({ x, z, h: heightAt(x, z), s: 0.9 + R() * 0.8, rot: R() * 6 }); } } });
   for (let i = 0; i < 2000 && FLOWERS.length < 260; i++) {
     const a = R() * 6.28, r = Math.sqrt(R()) * Z.meadow.r, x = Z.meadow.x + Math.cos(a) * r, z = Z.meadow.z + Math.sin(a) * r;
     if (!clearOfZones(x, z, 4)) continue;
@@ -351,11 +360,21 @@ function paintGround(W) {
   const N = 512, base = document.createElement('canvas');
   base.width = base.height = N;
   const bx = base.getContext('2d'), img = bx.createImageData(N, N), d = img.data;
+  // Höjderna räknas ut en gång, så att sänkor och branter kan läsas av grannarna.
+  const H = new Float32Array(N * N), at = (ix, iy) => H[clamp(iy, 0, N - 1) * N + clamp(ix, 0, N - 1)];
+  for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) H[py * N + px] = terrainAt((px / N - 0.5) * SIZE, (py / N - 0.5) * SIZE);
   for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
-    const x = (px / N - 0.5) * SIZE, z = (py / N - 0.5) * SIZE, h = terrainAt(x, z);
+    const x = (px / N - 0.5) * SIZE, z = (py / N - 0.5) * SIZE, h = H[py * N + px];
     const n = fbm(x * 0.02, z * 0.02, 3), f = smooth(0.46, 0.64, forestAt(x, z));
     let r = lerp(96, 132, n), g = lerp(138, 164, n), b = lerp(58, 74, n);
     r *= 1 - f * 0.28; g *= 1 - f * 0.2; b *= 1 - f * 0.25;
+    // Fläckar: torrare och gulare gräs här, frodigare där, mörkare i sänkor och ljusare på krön, jord i branter.
+    const n2 = fbm(x * 0.006 + 31, z * 0.006 + 7, 2), dry = smooth(0.52, 0.72, n2), lush = smooth(0.48, 0.3, n2);
+    r += 26 * dry - 12 * lush; g += 8 * dry - 4 * lush; b -= 8 * dry + 6 * lush;
+    const hol = clamp(((at(px + 4, py) + at(px - 4, py) + at(px, py + 4) + at(px, py - 4)) / 4 - h) * 0.3, -1, 1), dip = Math.max(hol, 0), top = Math.max(-hol, 0);
+    r *= 1 - 0.3 * dip + 0.1 * top; g *= 1 - 0.16 * dip + 0.06 * top; b *= 1 - 0.26 * dip;
+    const steep = smooth(2.4, 5.5, Math.abs(at(px + 1, py) - h) + Math.abs(at(px, py + 1) - h));
+    r = lerp(r, 124, steep * 0.55); g = lerp(g, 112, steep * 0.55); b = lerp(b, 84, steep * 0.55);
     const md = smooth(Z.meadow.r, Z.meadow.r * 0.5, Math.hypot(x - Z.meadow.x, z - Z.meadow.z));
     r += 16 * md; g += 12 * md;
     const rv = riverAt(x, z);
@@ -377,6 +396,17 @@ function paintGround(W) {
   c.imageSmoothingQuality = 'high';
   c.drawImage(base, 0, 0, W, W);
   c.lineJoin = c.lineCap = 'round';
+  // Under varje träd: mörkare, skuggad mark med lite förna.
+  for (const t of TREES) { const rr = S(5.2 * t.s), gx = X(t.x), gz = X(t.z), gr = c.createRadialGradient(gx, gz, 0, gx, gz, rr);
+    gr.addColorStop(0, 'rgba(38,44,22,0.5)'); gr.addColorStop(0.55, 'rgba(44,54,26,0.26)'); gr.addColorStop(1, 'rgba(44,54,26,0)'); c.fillStyle = gr; c.fillRect(gx - rr, gz - rr, rr * 2, rr * 2); }
+  // Slitet gräs där det trampas: vid grindar, runt hinder, utanför stalldörren och i ett spår längs ridbanans staket.
+  const worn = (x, z, rad, a = 0.55) => { const gx = X(x), gz = X(z), rr = S(rad), gr = c.createRadialGradient(gx, gz, rr * 0.15, gx, gz, rr);
+    gr.addColorStop(0, `rgba(132,104,68,${a})`); gr.addColorStop(1, 'rgba(132,104,68,0)'); c.fillStyle = gr; c.fillRect(gx - rr, gz - rr, rr * 2, rr * 2); };
+  for (const f of FENCES.slice(0, 3)) { const a = f.pts[0], e = f.pts[f.pts.length - 1]; worn((a[0] + e[0]) / 2, (a[1] + e[1]) / 2, 11, 0.6); }
+  for (const j of JUMPS) if (j.kind !== 'arena') { worn(j.x + j.nx * 3, j.z + j.nz * 3, 4.5, 0.5); worn(j.x - j.nx * 3, j.z - j.nz * 3, 4.5, 0.5); }
+  worn(20, -25, 13, 0.65); worn(Z.feed.x, Z.feed.z, 7, 0.5);
+  { const WR = rng(31); for (let i = 0; i < 26; i++) worn(P.x + (WR() - 0.5) * P.hw * 1.8, P.z + (WR() - 0.5) * P.hd * 1.8, 2.5 + WR() * 4, 0.28); }
+  c.strokeStyle = 'rgba(150,128,88,0.16)'; c.lineWidth = S(12); for (const p of PATHS) { c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(X(q[0]), X(q[1])) : c.moveTo(X(q[0]), X(q[1])))); c.stroke(); }
   for (const [wd, col] of [[7, 'rgba(120,104,70,0.35)'], [4.4, '#927651']]) {
     c.strokeStyle = col; c.lineWidth = S(wd);
     for (const p of PATHS) { c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(X(q[0]), X(q[1])) : c.moveTo(X(q[0]), X(q[1])))); c.stroke(); }
@@ -388,6 +418,7 @@ function paintGround(W) {
   c.fillRect(X(P.x - P.hw), X(P.z - P.hd), S(P.hw * 2), S(P.hd * 2));
   c.fillStyle = '#d8c290';
   c.fillRect(X(A.x - A.hw), X(A.z - A.hd), S(A.hw * 2), S(A.hd * 2));
+  c.strokeStyle = 'rgba(176,150,104,0.55)'; c.lineWidth = S(2.6); c.strokeRect(X(A.x - A.hw + 3), X(A.z - A.hd + 3), S(A.hw * 2 - 6), S(A.hd * 2 - 6));
   c.strokeStyle = '#d2bb88'; c.lineWidth = S(T.w); c.lineCap = 'butt';
   c.beginPath();
   c.moveTo(X(T.x - T.half), X(T.z - T.r)); c.lineTo(X(T.x + T.half), X(T.z - T.r));
@@ -536,9 +567,10 @@ function buildFences(scene) {
   }
   const mat = new THREE.MeshLambertMaterial({ color: '#f3efe6' }), o = new THREE.Object3D();
   const pim = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 1, 0.13), mat, posts.length);
-  posts.forEach((q, i) => { o.position.set(q.p.x, q.p.y + q.h / 2, q.p.z); o.rotation.set(0, 0, 0); o.scale.set(1, q.h + 0.1, 1); o.updateMatrix(); pim.setMatrixAt(i, o.matrix); });
+  const FR = rng(88), fc = new THREE.Color(), tone = () => { const v = 0.74 + FR() * 0.26, wm = FR() * 0.07; return fc.setRGB(v, v - wm * 0.5, v - wm * 1.6); };
+  posts.forEach((q, i) => { o.position.set(q.p.x, q.p.y + q.h / 2, q.p.z); o.rotation.set((FR() - 0.5) * 0.07, FR() * 0.3, (FR() - 0.5) * 0.07); o.scale.set(1, q.h + 0.1 + FR() * 0.06, 1); o.updateMatrix(); pim.setMatrixAt(i, o.matrix); pim.setColorAt(i, tone()); });
   const rim = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.11, 1), mat, rails.length);
-  rails.forEach(([a, b], i) => { o.position.copy(a).add(b).multiplyScalar(0.5); o.scale.set(1, 1, a.distanceTo(b)); o.lookAt(b); o.updateMatrix(); rim.setMatrixAt(i, o.matrix); });
+  rails.forEach(([a, b], i) => { o.position.copy(a).add(b).multiplyScalar(0.5); o.scale.set(1, 1, a.distanceTo(b)); o.lookAt(b); o.updateMatrix(); rim.setMatrixAt(i, o.matrix); rim.setColorAt(i, tone()); });
   pim.castShadow = rim.castShadow = true;
   scene.add(pim, rim);
 }
@@ -610,7 +642,7 @@ function buildExtras(scene, waterMat) {
   });
   const rg = new THREE.BufferGeometry();
   rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setIndex(idx); rg.computeVertexNormals();
-  const rm = waterMat.clone(); rm.side = THREE.DoubleSide;
+  const rm = waterMaterial(1); rm.side = THREE.DoubleSide;
   scene.add(new THREE.Mesh(rg, rm));
   const wood = new THREE.MeshLambertMaterial({ color: '#7a5634' }), B = BRIDGE;
   const deck = MOB(new THREE.BoxGeometry(B.hw * 2 + 0.3, 0.3, B.hl * 2 + 0.6), wood, scene); deck.position.set(B.x, B.y - 0.16, B.z); deck.castShadow = deck.receiveShadow = true;
@@ -722,6 +754,79 @@ function buildStable(scene) {
   trough.position.set(-13, y + 0.28, -9); trough.castShadow = true;
   const wat = MOB(new THREE.BoxGeometry(2.0, 0.05, 0.6), new THREE.MeshLambertMaterial({ color: '#4a8aa0' }), scene);
   wat.position.set(-13, y + 0.54, -9);
+}
+// Målat trä som har stått ute: brädor i lite olika ton, springor emellan och smuts nertill mot marken.
+export function weatherWood(mat, base = 0, plank = 0.21) {
+  mat.onBeforeCompile = s => {
+    s.uniforms.uWB = { value: new THREE.Vector2(base, plank) };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWw; uniform vec2 uWB;\nfloat wwh(float n){ return fract(sin(n * 91.345) * 47453.5); }')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float pl = (vWw.x + vWw.z) / uWB.y, pid = floor(pl), ped = abs(fract(pl) - 0.5);
+        diffuseColor.rgb *= (0.84 + 0.22 * wwh(pid)) * (1.0 - 0.4 * smoothstep(0.43, 0.5, ped)) * (0.93 + 0.07 * sin(vWw.y * 7.0 + wwh(pid + 3.0) * 20.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.47, 0.43), smoothstep(1.0 + 0.5 * wwh(pid + 7.0), 0.0, vWw.y - uWB.x) * 0.6);`);
+  };
+  return mat;
+}
+// Vatten som speglar himlen: färgen blandas mellan djupet och himlen beroende på vinkeln man ser det ur,
+// små vågor rör ytan, solen glittrar och kanten mot stranden tonas ut.
+const WU = { uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 } };
+function waterMaterial(flat) {
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...WU, uFlat: { value: flat } },
+    vertexShader: 'attribute float aDepth; uniform float uFlat; varying vec3 vWp; varying float vDepth; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; vDepth = uFlat > 0.5 ? 1.2 : aDepth; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol; uniform float uTime; varying vec3 vWp; varying float vDepth;
+float wh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1.0, 0.0)), f.x), mix(wh(i + vec2(0.0, 1.0)), wh(i + vec2(1.0, 1.0)), f.x), f.y); }
+void main(){
+  if (vDepth < 0.0) discard;
+  vec3 V = normalize(cameraPosition - vWp); vec2 p = vWp.xz * 0.9; float t = uTime;
+  vec2 g = vec2(wn(p + vec2(t * 0.5, 0.0)) - wn(p + vec2(-t * 0.4, 3.0)), wn(p.yx * 1.4 + vec2(0.0, t * 0.6)) - wn(p.yx * 1.4 + vec2(5.0, -t * 0.35)));
+  g += 0.5 * vec2(wn(p * 3.1 + vec2(t, 2.0)) - 0.5, wn(p.yx * 3.3 - vec2(4.0, t)) - 0.5);
+  vec3 N = normalize(vec3(g.x * 0.11, 1.0, g.y * 0.11));
+  float fres = 0.05 + 0.95 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
+  vec3 R = reflect(-V, N); float h = max(R.y, 0.0);
+  vec3 sky = mix(uHor, uTop, 1.0 - exp(-h * 3.4));
+  vec3 deep = mix(vec3(0.16, 0.36, 0.34), vec3(0.03, 0.14, 0.2), smoothstep(0.0, 2.6, vDepth));
+  vec3 col = mix(deep, sky, fres) + uSunCol * pow(max(dot(R, uSun), 0.0), 180.0) * 1.4;
+  col = mix(col, vec3(0.92), smoothstep(0.22, 0.03, vDepth) * 0.3 * (0.6 + 0.4 * sin(vDepth * 46.0 - t * 2.0)));
+  col = mix(col, uHor, smoothstep(250.0, 1300.0, length(cameraPosition - vWp)) * 0.8);
+  gl_FragColor = vec4(col, smoothstep(0.0, 0.3, vDepth) * mix(0.74, 0.98, fres));
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}` });
+}
+// Vass i strandkanten runt sjön.
+function buildReeds(scene) {
+  const R = rng(515), pos = [], col = [], idx = [];
+  for (let b = 0; b < 7; b++) { const a = R() * 6.28, r = R() * 0.3, hgt = 1.1 + R() * 0.9, lean = (R() - 0.5) * 0.3, k = pos.length / 3, cx = Math.cos(a) * r, cz = Math.sin(a) * r, wx = Math.cos(a + 1.57) * 0.03, wz = Math.sin(a + 1.57) * 0.03;
+    pos.push(cx - wx, 0, cz - wz, cx + wx, 0, cz + wz, cx + lean, hgt, cz + lean * 0.5); col.push(0.2, 0.32, 0.12, 0.2, 0.32, 0.12, 0.62, 0.6, 0.3); idx.push(k, k + 1, k + 2); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const spots = [];
+  for (let i = 0; i < 520; i++) { const a = (i / 520) * 6.283 + R() * 0.01; if (noise(Math.cos(a) * 3 + 9, Math.sin(a) * 3 + 4) < 0.46) continue;
+    for (let r = Z.lake.r + 30; r > 20; r -= 0.6) { const x = Z.lake.x + Math.cos(a) * r, z = Z.lake.z + Math.sin(a) * r, d = WATER_Y - terrainAt(x, z);
+      if (d > 0.05) { for (let k = 0; k < 3; k++) spots.push({ x: x - Math.cos(a) * k * 0.7 + (R() - 0.5), z: z - Math.sin(a) * k * 0.7 + (R() - 0.5) }); break; } } }
+  const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), spots.length), o = new THREE.Object3D();
+  spots.forEach((s, i) => { o.position.set(s.x, Math.min(WATER_Y, terrainAt(s.x, s.z)) - 0.05, s.z); o.rotation.y = R() * 6.28; o.scale.setScalar(0.8 + R() * 0.7); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+  scene.add(im); return im;
+}
+// Bergen i fjärran: två ringar av toppar bortom världens kant, med skog nertill, sten högre upp och snö överst.
+// De bleknar mot himlens färg, den bortre mer än den närmare.
+function buildMountains(scene) {
+  const out = [];
+  for (const [rad, hmax, haze, seed] of [[1180, 300, 0.34, 3.1], [1560, 520, 0.6, 8.7]]) {
+    const SEG = 220, pos = [], col = [], idx = [], c = new THREE.Color();
+    const tint = hh => { const k = hh / hmax; if (k > 0.62) c.set('#eef1f5'); else if (k > 0.3) c.set('#7c8590').lerp(new THREE.Color('#eef1f5'), smooth(0.5, 0.62, k)); else c.set('#3c5a38').lerp(new THREE.Color('#7c8590'), smooth(0.16, 0.3, k)); return c; };
+    for (let i = 0; i <= SEG; i++) { const a = (i / SEG) * 6.2832, ca = Math.cos(a), sa = Math.sin(a), per = i % SEG;
+      const ridge = hmax * (0.32 + 0.68 * Math.pow(fbm(Math.cos((per / SEG) * 6.2832) * 2.6 + seed, Math.sin((per / SEG) * 6.2832) * 2.6 + seed, 4), 1.3)) * (0.75 + 0.5 * noise(per * 0.9 + seed, seed));
+      for (const [dr, hh] of [[-260, -30], [-150, ridge * 0.3], [-60, ridge * 0.72], [0, ridge], [120, ridge * 0.5]]) { pos.push(ca * (rad + dr), hh, sa * (rad + dr)); tint(Math.max(0, hh)); col.push(c.r, c.g, c.b); }
+      if (i) { const k = i * 5; for (let j = 0; j < 4; j++) idx.push(k - 5 + j, k - 4 + j, k + j, k - 4 + j, k + 1 + j, k + j); } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const mat = new THREE.ShaderMaterial({ vertexColors: true, side: THREE.DoubleSide, uniforms: { uHor: WU.uHor, uSun: WU.uSun, uHaze: { value: haze } },
+      vertexShader: 'varying vec3 vC; varying vec3 vN; varying float vY; void main(){ vC = color; vN = normal; vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 uHor, uSun; uniform float uHaze; varying vec3 vC; varying vec3 vN; varying float vY;\nvoid main(){ vec3 n = normalize(vN); float l = 0.5 + 0.5 * max(dot(n, uSun), dot(-n, uSun) * 0.4); vec3 c = mix(vC * l, uHor, clamp(uHaze + 0.25 * smoothstep(120.0, 0.0, vY), 0.0, 1.0)); gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+    const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = -5; scene.add(m); out.push(m);
+  }
+  return out;
 }
 // Himlen ritas helt i en shader: en mjuk övergång från horisont till zenit, sol med dis runt, och moln
 // som byggs av brus, driver långsamt och får ljus från solens håll.
@@ -836,13 +941,15 @@ function buildTall(scene, count) {
 export function buildWorld(scene, q) {
   const terrain = buildTerrain(q);
   scene.add(terrain);
-  const water = MOB(new THREE.CircleGeometry(Z.lake.r + 30, 48), new THREE.MeshStandardMaterial({ color: '#3d7f93', transparent: true, opacity: 0.8, roughness: 0.12, metalness: 0.15 }), scene);
-  water.rotation.x = -Math.PI / 2; water.position.set(Z.lake.x, WATER_Y, Z.lake.z);
+  // Sjön: ett rutnät som vet hur djupt det är i varje punkt, så att kanten mot stranden blir mjuk.
+  const wg = new THREE.PlaneGeometry((Z.lake.r + 30) * 2, (Z.lake.r + 30) * 2, 72, 72); wg.rotateX(-Math.PI / 2);
+  { const wp = wg.attributes.position, dep = new Float32Array(wp.count); for (let i = 0; i < wp.count; i++) dep[i] = WATER_Y - terrainAt(wp.getX(i) + Z.lake.x, wp.getZ(i) + Z.lake.z); wg.setAttribute('aDepth', new THREE.BufferAttribute(dep, 1)); }
+  const water = MOB(wg, waterMaterial(0), scene); water.position.set(Z.lake.x, WATER_Y, Z.lake.z);
   const treeBase = buildTrees(scene, q.trees), treeChunks = [];
   loadModels(scene, treeBase, treeChunks, q);
-  buildFences(scene); buildStable(scene);
+  buildFences(scene); buildStable(scene); buildReeds(scene); buildMountains(scene);
   const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 2048), tufts = buildTufts(scene, q.tufts), tall = buildTall(scene, q.tall);
-  const hemi = new THREE.HemisphereLight('#cfe2ff', '#7d8a55', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
+  const hemi = new THREE.HemisphereLight('#a9c8ff', '#8f8a5a', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
   scene.add(hemi, sun, sun.target);
   if (q.shadow) {
     sun.castShadow = true; sun.shadow.mapSize.set(q.shadow, q.shadow);
@@ -868,15 +975,17 @@ export function buildWorld(scene, q) {
       const k = 0.5 - 0.5 * Math.cos(tod * Math.PI * 2), elev = lerp(0.16, 0.84, k), az = 1.6 + tod * 1.25, warm = smooth(0.55, 0.18, elev);
       dir.set(Math.cos(elev) * Math.cos(az), Math.sin(elev), Math.cos(elev) * Math.sin(az));
       sun.position.copy(focus).addScaledVector(dir, 120); sun.target.position.copy(focus);
-      C('#fff7ea', '#ffc98c', warm, sun.color); sun.intensity = lerp(3.9, 3.3, warm);
-      C('#cfe2ff', '#ffe0c0', warm * 0.8, hemi.color); hemi.intensity = lerp(1.9, 1.7, warm);
+      // Varm sol och blåare skuggor: himlens ljus är svalare och svagare, så att skuggorna får färg och djup.
+      C('#fff0d2', '#ffc27c', warm, sun.color); sun.intensity = lerp(4.5, 3.6, warm);
+      C('#a9c8ff', '#ffd9b8', warm * 0.8, hemi.color); hemi.intensity = lerp(1.45, 1.5, warm);
       const u = skyO.mat.uniforms;
       C('#2f74c8', '#4f84cf', warm, u.uTop.value); C('#c4ddf2', '#f6dcbc', warm, u.uHor.value);
       C('#fff6e0', '#ffcf8a', warm, u.uSunCol.value); u.uSun.value.copy(dir);
       if (tod > 0.82) u.uHor.value.lerp(_c.set('#f7965a'), smooth(0.82, 0.97, tod) * 0.7);
-      scene.fog.color.copy(u.uHor.value);
+      scene.fog.color.copy(u.uHor.value).lerp(_c.set('#9dbde6'), 0.3 * (1 - warm));   // blått dis på avstånd
+      WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSun.value.copy(dir); WU.uSunCol.value.copy(u.uSunCol.value); WU.uTime.value += dt;
       // Morgondimma som lättar under förmiddagen.
-      { const mist = smooth(0.15, 0.03, tod); scene.fog.near = lerp(260, 25, mist); scene.fog.far = lerp(q.fog, 230, mist); }
+      { const mist = smooth(0.15, 0.03, tod); scene.fog.near = lerp(170, 25, mist); scene.fog.far = lerp(q.fog, 230, mist); }
       C('#ffffff', '#ffd9b0', warm, u.uLit.value); C('#9fb2cc', '#b98f8c', warm, u.uDark.value);
       u.uTime.value += dt; u.uCover.value = 0.5 + 0.07 * Math.sin(tod * 6.28 + 1.0);
       skyO.sky.position.copy(camPos);

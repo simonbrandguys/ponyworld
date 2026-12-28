@@ -86,6 +86,15 @@ function horseMaterial() {
   };
   return m;
 }
+let _bg = null, _bm = null;
+const blobGeo = () => _bg || (_bg = new THREE.CircleGeometry(1, 20));
+function blobMat() {
+  if (_bm) return _bm;
+  let map = null;
+  if (typeof document !== 'undefined') { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), g = c.createRadialGradient(32, 32, 2, 32, 32, 32);
+    g.addColorStop(0, 'rgba(0,0,0,0.5)'); g.addColorStop(0.6, 'rgba(0,0,0,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); map = new THREE.CanvasTexture(cv); }
+  return (_bm = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: 0.8, color: '#101820' }));
+}
 const QX = a => new THREE.Quaternion().setFromAxisAngle(AX, a), AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1), _hq = new THREE.Quaternion(), _he = new THREE.Euler();
 
 let G = null;
@@ -153,6 +162,8 @@ export function buildHorse() {
   const proc = [];
   const grp = (par, x = 0, y = 0, z = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); par.add(o); return o; };
   const root = new THREE.Group(), tilt = grp(root), body = grp(tilt);
+  // En mjuk skugga på marken under hästen, så att den står i världen även utan riktiga skuggor.
+  const blob = new THREE.Mesh(blobGeo(), blobMat()); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.04; blob.scale.set(1.5, 2.7, 1); blob.renderOrder = 1; root.add(blob);
   const br = add(g.barrel, M.coat, body, 0, 1.32, -0.02, 1, 1, 1.1); br.rotation.x = Math.PI / 2;
   add(g.sphere, M.coat, body, 0, 1.3, 0.42, 0.313, 0.38, 0.323);
   add(g.sphere, M.coat, body, 0, 1.34, -0.48, 0.353, 0.39, 0.378);
@@ -330,7 +341,7 @@ export function buildHorse() {
       const pitchJ = jm ? -0.42 * Math.cos(Math.PI * jt) * Math.pow(Math.sin(Math.PI * jt), 0.4) : 0;
 let rear = 0;
       if (S.trick) { S.trick.t += dt / (S.trick.kind === 'stegra' ? 2 : 1.3); if (S.trick.t >= 1) S.trick = null; else if (S.trick.kind === 'stegra') rear = Math.min(1, Math.sin(Math.PI * S.trick.t) * 1.6); }
-      S.rear = rear;
+      S.rear = rear; blob.visible = jt < 0;
       body.position.y = B[8] + Math.sin(rear * 0.72) * 0.55; body.position.z = -(1 - Math.cos(rear * 0.72)) * 0.55; body.rotation.x = B[9] + pitchJ - rear * 0.72;
       tilt.rotation.x = lerp(tilt.rotation.x, clamp(-(st.slope || 0), -0.35, 0.35), Math.min(1, dt * 6));
       tilt.rotation.z = lerp(tilt.rotation.z, clamp((st.steer || 0) * sp * 0.014, -0.16, 0.16), Math.min(1, dt * 5));

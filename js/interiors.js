@@ -1,6 +1,6 @@
 // Inredningen i stallet och stugorna. Rummen byggs en gång och ligger långt utanför kartan.
 import * as THREE from 'three';
-import { ROOMS, CABINS, signTexture } from './world.js';
+import { ROOMS, CABINS, signTexture, weatherWood, Z } from './world.js';
 import { buildHorse } from './horse.js';
 import { defaultSave } from './data.js';
 
@@ -29,7 +29,7 @@ export function buildInteriors(scene) {
       box(1.4, 0.03, 1.1, '#7a8f5a', 0, 0.065, -r.hd + 0.9).castShadow = false;
     } else {
       // Stallet står i världen som ett riktigt hus: 46 meter långt, med en stor öppen port på östra gaveln.
-      const X1 = -17, X2 = 29, CX = (X1 + X2) / 2, LEN = X2 - X1, WH = 5.2, RISE = 3.6, red = L('#8f2a22'), wood = L('#c9a57a'), white = L('#f3efe6'), roofM = L('#3b3a3d');
+      const X1 = -17, X2 = 29, CX = (X1 + X2) / 2, LEN = X2 - X1, WH = 5.2, RISE = 3.6, red = weatherWood(L('#8f2a22'), Z.stable.h), wood = L('#c9a57a'), white = L('#f3efe6'), roofM = L('#3b3a3d');
       const fl = box(LEN, 0.12, 16, '#8a6a48', CX, 0.0, 0); fl.castShadow = false;
       for (let x = X1 + 1; x < X2; x += 1) box(0.03, 0.02, 16, '#6f5338', x, 0.066, 0).castShadow = false;
       const wall = (w, h, d, x, y, z, out) => { box(w, h, d, wood, x, y, z); box(w + (out.x ? 0 : 0.3), h, d + (out.z ? 0 : 0.3), red, x + out.x * 0.13, y, z + out.z * 0.13); };

@@ -210,6 +210,11 @@ function readInput() {
   const kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), ky = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
   if (menuOpen) { input.steer = input.mx = input.my = 0; input.run = false; return; }
   input.steer = input.mx = clamp(kx + joy.x, -1, 1); input.my = clamp(ky - joy.y, -1, 1);
+  // På pekskärm bestämmer spaken farten: lite är skritt, mer är trav och ända ut i kanten är galopp. Släpper man stannar hästen.
+  if (touch && game.S.mode === 'ride' && !game.S.jump && !follow) {
+    const mag = Math.hypot(joy.x, joy.y);
+    game.S.gait = joy.id == null ? 0 : joy.y > 0.55 && Math.abs(joy.x) < 0.5 ? 0 : mag > 0.85 ? 3 : mag > 0.5 ? 2 : mag > 0.18 ? 1 : 0;
+  }
   // Följ efter: hästen styr själv mot den man följer och håller samma fart. Egen styrning avbryter.
   const S = game.S, fd = follow && net ? net.peers.get(follow) : null;
   if (follow && (!fd || Math.abs(input.steer) > 0.3 || S.mode !== 'ride')) { if (fd && S.mode === 'ride') toast('Du följer ingen längre.'); follow = null; }
@@ -633,6 +638,8 @@ function tick(dt) {
   if (playing) horse.setDirt((100 - save.stats.clean) / 100);
   if (blob) { blob.position.set(S.x, heightAt(S.x, S.z) + 0.04, S.z); blob.rotation.z = S.yaw; blob.visible = !S.jump; }
   // Kamera
+  // Till fots: så fort man rör sig lägger sig kameran bakom personen. Står man still kan man se sig omkring fritt.
+  if (playing && !ride && !menuOpen && !photo && Math.hypot(input.mx, input.my) > 0.1) cam.yaw += angDiff(cam.yaw, S.fyaw) * Math.min(1, dt * 6);
   let dist, pitch = cam.pitch;
   if (!playing) { cam.yaw = 2.5 + T * 0.1; dist = 8.5; pitch = 0.16; }
   else if (ride) {
