@@ -55,9 +55,13 @@ användarnamn, och speldatan sparas i sidans databas. Körs spelet någon annans
 
 ## Hästmodellen
 
-Hästen är byggd av enkla former i kod. Allt som rör modellen ligger i `js/horse.js` bakom funktionen
-`buildHorse()`. En köpt modell i formatet glTF med skelett och animationer kan kopplas in där utan att
-resten av spelet ändras.
+Hästen är en riktig modell med skelett och animationer (stå, skritt, galopp) som läses in från
+`assets/horse.glb`. Filen kommer från gratisnivån av "Low-Poly Horses Pack" (ahmedamirdev på itch.io).
+Den får användas i egna projekt, men licensen ger inte uttryckligen rätt att sprida filen vidare, så
+den ligger inte i det här repot. Lägg filen `horse-04.glb` från paketet som `assets/horse.glb`.
+Saknas filen används en enkel häst byggd av former i kod.
+
+Spelet målar själv päls, mönster, strumpor, bläs, benskydd och träns på modellen i `js/horse.js`.
 
 ## Nästa steg
 

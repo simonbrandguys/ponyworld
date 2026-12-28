@@ -3,6 +3,90 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, rng } from './util.js';
 import { colorOf } from './data.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+
+// ---------- Riktig hästmodell med skelett och animationer (assets/horse.glb) ----------
+// Modellen har en enda färgkarta. Spelet läser av vilka delar som är päls, man, hov och öga,
+// och målar sedan päls, mönster, strumpor, bläs, benskydd och träns själv.
+const HEAD0 = new THREE.Vector3(0, 1.87, 1.22), HAX = new THREE.Vector3(0, -0.68, 0.73).normalize();
+let horseP = null;
+export function loadHorseModel() {
+  if (horseP) return horseP;
+  if (typeof document === 'undefined') return (horseP = Promise.resolve(null));
+  horseP = (async () => {
+    const g = await new GLTFLoader().loadAsync('assets/horse.glb'), sc = g.scene; sc.updateMatrixWorld(true);
+    let mesh = null; sc.traverse(o => { if (o.isSkinnedMesh) mesh = o; });
+    const geo = mesh.geometry, uv = geo.attributes.uv, img = mesh.material.map.image, n = uv.count, part = new Float32Array(n);
+    const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
+    const px = cx.getImageData(0, 0, cv.width, cv.height).data;
+    for (let i = 0; i < n; i++) {
+      const x = Math.min(cv.width - 1, Math.max(0, Math.floor((uv.getX(i) % 1) * cv.width))), y = Math.min(cv.height - 1, Math.max(0, Math.floor((uv.getY(i) % 1) * cv.height))), o = (y * cv.width + x) * 4;
+      const r = px[o], gg = px[o + 1], b = px[o + 2];
+      part[i] = r < 45 && gg < 45 ? 3 : r > 200 ? 1 : Math.abs(r - b) < 30 ? 2 : 0;   // öga, man och svans, hov, päls
+    }
+    geo.setAttribute('part', new THREE.BufferAttribute(part, 1));
+    const rest = {};
+    sc.traverse(o => { if (o.isBone) { const W = o.getWorldQuaternion(new THREE.Quaternion()); rest[o.name] = { W, Wi: W.clone().invert() }; } });
+    const headInv = sc.getObjectByName('head').matrixWorld.clone().invert();
+    const bits = [1, -1].map(s => new THREE.Vector3(s * 0.075, 1.575, 1.535).applyMatrix4(headInv));
+    const clip = nm => g.animations.find(a => a.name === nm);
+    return { scene: sc, rest, bits, clips: { idle: clip('Idle'), walk: clip('Walk'), run: clip('Run') } };
+  })().catch(e => { console.warn('Hästmodellen kunde inte läsas in, den enkla hästen används.', e && e.message); return null; });
+  return horseP;
+}
+const NOISE3 = `
+float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
+function horseMaterial() {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.02 });
+  const U = { uCoat: { value: new THREE.Color() }, uMane: { value: new THREE.Color() }, uPatCol: { value: new THREE.Color() }, uPat: { value: 0 }, uLegs: { value: 0 }, uBlaze: { value: 0 },
+    uWrap: { value: new THREE.Vector4(1, 1, 1, 0) }, uBridle: { value: new THREE.Vector4(0.1, 0.05, 0.03, 0) }, uDirt: { value: 0 }, uFx: { value: new THREE.Vector2(0, 0) } };
+  m.userData.U = U;
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; varying vec3 vRest; varying vec3 vRN; varying float vPart;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vRN = normal; vPart = part;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec3 vRN; varying float vPart;\nuniform vec3 uCoat, uMane, uPatCol; uniform float uPat, uLegs, uBlaze, uDirt; uniform vec4 uWrap, uBridle; uniform vec2 uFx;' + NOISE3)
+      .replace('#include <map_fragment>', `
+        vec3 p = vRest, cl = uCoat;
+        if (uPat > 4.5) cl = mix(cl, vec3(1.0), smoothstep(0.8, 0.84, vn3(p * 24.0)));
+        else if (uPat > 3.5) { float gn = vn3(p * 2.2) + 0.5 * vn3(p * 5.0);
+          cl = mix(vec3(0.02, 0.015, 0.12), vec3(0.3, 0.04, 0.4), smoothstep(0.5, 1.05, gn)); cl = mix(cl, vec3(0.03, 0.3, 0.6), smoothstep(0.95, 1.3, gn)); cl += smoothstep(0.84, 0.88, vn3(p * 38.0)); }
+        else if (uPat > 2.5) cl = mix(cl, uPatCol, smoothstep(0.7, 0.76, vn3(p * 17.0)));
+        else if (uPat > 1.5) cl = mix(cl, uPatCol, smoothstep(0.52, 0.56, vn3(p * 2.6 + 3.1) * 0.75 + vn3(p * 6.0) * 0.25));
+        else if (uPat > 0.5) cl = mix(cl, vec3(1.0), smoothstep(0.5, 0.85, vn3(p * 8.0)) * 0.3);
+        cl *= 0.9 + 0.2 * vn3(p * 3.0);                                            // lite liv i pälsen
+        cl *= mix(0.72, 1.0, smoothstep(0.95, 1.45, p.y + 0.25 * abs(p.x)));      // mörkare under buken
+        float sock = smoothstep(0.5 + 0.06 * vn3(p * 22.0), 0.43, p.y);
+        if (uLegs > 1.5) cl = mix(cl, vec3(0.92, 0.9, 0.86), sock); else if (uLegs > 0.5) cl = mix(cl, vec3(0.02, 0.016, 0.014), smoothstep(0.85, 0.5, p.y));
+        // Huvudet: bläs eller stjärn, och tränsen som målade remmar.
+        vec3 hp = p - vec3(0.0, 1.87, 1.22); float ht = dot(hp, vec3(0.0, -0.682, 0.731)), hu = dot(hp, vec3(0.0, 0.731, 0.682));
+        if (p.z > 1.15 && p.y > 1.4) {
+          float face = step(0.25, dot(normalize(vRN), vec3(0.0, 0.731, 0.682)));
+          if (uBlaze > 1.5) cl = mix(cl, vec3(0.94, 0.92, 0.88), face * smoothstep(0.045 + 0.01 * sin(ht * 40.0), 0.03, abs(p.x)) * smoothstep(0.02, 0.07, ht) * smoothstep(0.5, 0.42, ht));
+          else if (uBlaze > 0.5) cl = mix(cl, vec3(0.94, 0.92, 0.88), face * smoothstep(0.05, 0.035, length(vec2(p.x, (ht - 0.1) * 0.8))));
+        }
+        if (uDirt > 0.01) cl = mix(cl, vec3(0.1, 0.075, 0.045), clamp(uDirt, 0.0, 1.0) * 0.6 * smoothstep(1.5, 0.4, p.y) * smoothstep(0.3, 0.7, vn3(p * 7.0)));
+        if (uWrap.a > 0.5 && p.y > 0.14 && p.y < 0.43) cl = uWrap.rgb;
+        if (uFx.y > 0.5) cl = mix(cl, vec3(1.0, 0.82, 0.35), 0.4 * smoothstep(0.55, 0.9, vn3(p * 32.0)));
+        if (vPart > 0.5 && vPart < 1.5) cl = (uFx.x > 0.5 ? 0.5 + 0.5 * cos(6.283 * (p.z * 0.9 + p.y * 0.7 + vec3(0.0, 0.33, 0.67))) : uMane) * (0.85 + 0.3 * vn3(p * vec3(30.0, 6.0, 30.0)));
+        else if (vPart > 1.5 && vPart < 2.5) cl = vec3(0.03, 0.025, 0.022);
+        else if (vPart > 2.5) cl = vec3(0.004);
+        else if (uBridle.a > 0.5 && p.z > 1.1 && p.y > 1.4) {
+          float side = step(0.05, abs(p.x));
+          float band = step(abs(ht - 0.33), 0.013) + step(abs(ht + 0.005), 0.014) * step(hu, 0.13) + side * step(abs(hu - 0.03 - ht * 0.12), 0.011) * step(0.0, ht) * step(ht, 0.33)
+            + step(abs(hu - 0.115), 0.011) * step(abs(ht - 0.06), 0.06);
+          if (band > 0.5) cl = uBridle.rgb;
+        }
+        diffuseColor.rgb = cl;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (vPart > 2.5) roughnessFactor = 0.15; else if (uFx.y > 0.5 && vPart < 0.5) roughnessFactor = 0.3; else if (vPart > 0.5 && vPart < 1.5) roughnessFactor = 0.85;');
+  };
+  return m;
+}
+const QX = a => new THREE.Quaternion().setFromAxisAngle(AX, a), AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1), _hq = new THREE.Quaternion(), _he = new THREE.Euler();
 
 let G = null;
 function geos() {
@@ -62,8 +146,11 @@ export function buildHorse() {
     coatTex.needsUpdate = true;
   }
   const add = (geo, mat, par, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => {
-    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; par.add(m); return m;
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; par.add(m);
+    if (mat === M.coat || mat === M.mane || mat === M.lower || mat === M.white || mat === M.hoof || mat === M.eye || mat === M.wrap) proc.push(m);
+    return m;
   };
+  const proc = [];
   const grp = (par, x = 0, y = 0, z = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); par.add(o); return o; };
   const root = new THREE.Group(), tilt = grp(root), body = grp(tilt);
   const br = add(g.barrel, M.coat, body, 0, 1.32, -0.02, 1, 1, 1.1); br.rotation.x = Math.PI / 2;
@@ -125,7 +212,58 @@ export function buildHorse() {
 
   const S = { ph: 0, gFrom: 0, gTo: 0, blend: 1, neckX: 0.82, headX: 1.05, t: Math.random() * 10, prev: [0, 0, 0, 0], dirt: 0 };
   const A = new Float32Array(11), B = new Float32Array(11), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), coatBase = new THREE.Color(), mud = new THREE.Color('#5a4630'), mudTint = new THREE.Color('#a08a6c');
+  // Modellen läggs på när den är inläst. De enkla formerna göms, men styr fortfarande takt och hållning.
+  let rig = null, lookNow = null, tackNow = true;
+  const emo = { kind: '', t: 1, dur: 1 };
+  function attach(MD) {
+    if (!MD || rig) return;
+    const obj = cloneSkinned(MD.scene); obj.position.set(0, 0, -0.08); body.add(obj);
+    const bones = {}; let mesh = null; obj.traverse(o => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) mesh = o; });
+    mesh.material = horseMaterial(); mesh.castShadow = true; mesh.frustumCulled = false;
+    const mixer = new THREE.AnimationMixer(obj), act = {};
+    for (const k of ['idle', 'walk', 'run']) { act[k] = mixer.clipAction(MD.clips[k]); act[k].play(); act[k].setEffectiveWeight(k === 'idle' ? 1 : 0); }
+    for (const m of proc) m.visible = false; bridle.visible = false;
+    rig = { MD, obj, bones, mesh, U: mesh.material.userData.U, mixer, act, w: { idle: 1, walk: 0, run: 0 } };
+    if (lookNow) api.setLook(lookNow.l, lookNow.t, lookNow.h);
+  }
+  const add2 = (name, q) => { const b = rig.bones[name], r = rig.MD.rest[name]; if (b) b.quaternion.multiply(_hq.copy(r.Wi).multiply(q).multiply(r.W)); };
+  const rx = (name, a) => { if (Math.abs(a) > 1e-4) add2(name, QXT.setFromAxisAngle(AX, a)); }, QXT = new THREE.Quaternion();
+  const ryz = (name, y, z) => add2(name, QXT.setFromEuler(_he.set(0, y, z)));
+  function poseModel(dt, st, g, sp, jt, ft, ht, reach, tailSw) {
+    const R = rig, jm = jt >= 0;
+    // Animationerna: stå, skritt (används även i trav) och galopp, i takt med stegen.
+    const want = { idle: 0, walk: 0, run: 0 }, wb = S.blend * S.blend * (3 - 2 * S.blend), key = gg => (gg === 0 ? 'idle' : gg === 3 ? 'run' : 'walk');
+    want[key(S.gFrom)] += 1 - wb; want[key(S.gTo)] += wb;
+    if (jm) { want.idle = 0.25; want.walk = 0; want.run = 0.75; }
+    for (const k in want) { R.w[k] = lerp(R.w[k], want[k], Math.min(1, dt * 10)); R.act[k].setEffectiveWeight(R.w[k]); }
+    R.act.idle.time = S.t % R.MD.clips.idle.duration;
+    R.act.walk.time = S.ph * R.MD.clips.walk.duration; R.act.run.time = (jm ? 0.12 : S.ph) * R.MD.clips.run.duration;
+    R.mixer.update(0);
+    // Hoppet: frambenen viks upp, bakbenen skjuter ifrån och sträcks sedan bakåt.
+    if (jm) for (const sd of ['L', 'R']) {
+      rx('upper_arm' + sd, -ft * 0.75 - reach * 0.4); rx('forefoot' + sd, ft * 1.5);
+      rx('thigh' + sd, ht * 0.45 - smooth(0, 0.2, jt) * smooth(0.45, 0.25, jt) * 0.45); rx('hind_foot' + sd, -ht * 0.9);
+    }
+    // Hals och huvud följer samma hållning som förut: beta, äta, bli klappad.
+    const dn = S.neckX - 0.82, dh = S.headX - 1.05, steer = -(st.steer || 0) * 0.07;
+    let earBack = 0, earFwd = 0, shake = 0, toss = 0, lift = Math.min(0.5, sp * 0.045);
+    if (emo.t < 1) {
+      emo.t += dt / emo.dur; const e = Math.sin(Math.PI * clamp(emo.t, 0, 1));
+      if (emo.kind === 'proud') { earFwd = e; toss = -0.22 * e * Math.abs(Math.sin(emo.t * 9)); lift += 0.7 * e; }
+      else if (emo.kind === 'happy') { earFwd = e; toss = 0.1 * e * Math.sin(emo.t * 16); tailSw += 0.25 * e; }
+      else if (emo.kind === 'annoyed') { earBack = e; shake = 0.3 * e * Math.sin(emo.t * 22); tailSw += 0.9 * e; }
+      else if (emo.kind === 'alert') { earFwd = e; toss = -0.12 * e; }
+    }
+    for (const n of ['neck001', 'neck002', 'neck003', 'neck004']) { rx(n, (dn + toss) / 4); ryz(n, steer, 0); }
+    rx('head', dh); if (shake) ryz('neck004', shake, shake * 0.5);
+    const flick = Math.max(0, Math.sin(S.t * 1.3 + 2) - 0.9) * 5, flick2 = Math.max(0, Math.sin(S.t * 0.9) - 0.93) * 6;
+    rx('earL', -1.05 * earBack + 0.3 * earFwd - flick * 0.35); rx('earR', -1.05 * earBack + 0.3 * earFwd - flick2 * 0.35);
+    rx('tail001', lift * 0.8);
+    ['tail001', 'tail002', 'tail003', 'tail004'].forEach((n, i) => ryz(n, 0, Math.sin(S.t * 2.3 - i * 0.7) * tailSw * 0.55));
+  }
   const api = { root, body, seat, head, onHoof: null, state: S,
+    // Känslor som syns: 'proud' efter ett fint hopp, 'happy' vid omsorg, 'annoyed' vid rivning, 'alert' när något händer.
+    emote(kind, dur = 1.5) { emo.kind = kind; emo.t = 0; emo.dur = dur; },
     setLook(l, withTack = true, riderHands = true) {
       coatBase.set(colorOf('coat', l.coat)); paintCoat(l); M.coat.color.set(coatTex ? '#ffffff' : coatBase);
       M.mane.color.set(colorOf('mane', l.mane));
@@ -142,9 +280,22 @@ export function buildHorse() {
       const w = l.wraps;
       legs.forEach(lg => (lg.wrap.visible = withTack && w !== 'inga'));
       if (w === 'match') M.wrap.color.set(colorOf('pad', l.pad)); else if (w !== 'inga') M.wrap.color.set(colorOf('wraps', w));
+      lookNow = { l, t: withTack, h: riderHands }; tackNow = withTack;
+      if (rig) {
+        const U = rig.U, dark = l.coat === 'vit' || l.coat === 'skimmel';
+        U.uCoat.value.copy(coatBase); U.uMane.value.set(colorOf('mane', l.mane));
+        U.uPat.value = l.pattern === 'apel' ? 1 : l.pattern === 'skack' ? 2 : l.pattern === 'tigrerad' ? 3 : l.pattern === 'galax' ? 4 : l.pattern === 'stjarnor' ? 5 : 0;
+        U.uFx.value.set(l.mane === 'regnbage' ? 1 : 0, l.coat === 'guld' ? 1 : 0); rig.mesh.material.metalness = l.coat === 'guld' ? 0.55 : 0.02;
+        U.uPatCol.value.set(l.pattern === 'skack' ? (l.coat === 'vit' ? '#5d3418' : '#f4f1ea') : dark ? '#2a2320' : '#f4f1ea');
+        U.uLegs.value = l.legs === 'strumpor' ? 2 : l.legs === 'morka' ? 1 : 0; U.uBlaze.value = l.blaze === 'blas' ? 2 : l.blaze === 'stjarn' ? 1 : 0;
+        const wc = new THREE.Color(w === 'match' ? colorOf('pad', l.pad) : w !== 'inga' ? colorOf('wraps', w) : '#ffffff'); U.uWrap.value.set(wc.r, wc.g, wc.b, withTack && w !== 'inga' ? 1 : 0);
+        const bc = new THREE.Color(colorOf('bridle', l.bridle)); U.uBridle.value.set(bc.r, bc.g, bc.b, withTack ? 1 : 0);
+        bridle.visible = false; for (const m of proc) m.visible = false;
+        const ts = l.maneStyle === 'lang' ? 1 : 0.82; for (const n of ['tail003', 'tail004', 'tail005']) if (rig.bones[n]) rig.bones[n].scale.setScalar(ts);
+      }
       api.setDirt(S.dirt);
     },
-    setDirt(d) { S.dirt = d; if (coatTex) M.coat.color.set('#ffffff').lerp(mudTint, clamp(d, 0, 1) * 0.55); else M.coat.color.copy(coatBase).lerp(mud, clamp(d, 0, 1) * 0.4); },
+    setDirt(d) { S.dirt = d; if (rig) rig.U.uDirt.value = d; if (coatTex) M.coat.color.set('#ffffff').lerp(mudTint, clamp(d, 0, 1) * 0.55); else M.coat.color.copy(coatBase).lerp(mud, clamp(d, 0, 1) * 0.4); },
     // st: { speed, steer, jump (0..1 eller -1), mode: 'ride' | 'idle' | 'graze', react: {kind, t} | null, slope, mounted }
     update(dt, st) {
       S.t += dt;
@@ -190,16 +341,19 @@ export function buildHorse() {
       tail.rotation.x = -2.9 + Math.min(0.32, sp * 0.03); tail.rotation.z = Math.sin(S.t * 2.1) * tailSw;
       tj2.rotation.z = Math.sin(S.t * 2.1 - 0.8) * tailSw; tj3.rotation.z = Math.sin(S.t * 2.1 - 1.6) * tailSw * 1.2;
       tj2.rotation.x = -0.12 - Math.min(0.3, sp * 0.03); tj3.rotation.x = -0.1;
+      if (rig) poseModel(dt, st, g, sp, jt, ft, ht, reach, tailSw);
       if (reins[0].visible) {
         body.updateMatrixWorld(true);
         reins.forEach((rn, i) => {
           const s = i ? -1 : 1;
-          v1.set(s * 0.07, 0.4, 0.04); head.localToWorld(v1); body.worldToLocal(v1);
+          if (rig) { v1.copy(rig.MD.bits[i]); rig.bones.head.localToWorld(v1); body.worldToLocal(v1); }
+          else { v1.set(s * 0.07, 0.4, 0.04); head.localToWorld(v1); body.worldToLocal(v1); }
           v2.set(s * 0.1, 1.86, 0.22);
           rn.position.copy(v1); rn.scale.set(1, v1.distanceTo(v2), 1);
           rn.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, v2.clone().sub(v1).normalize());
         });
       }
     } };
+  loadHorseModel().then(attach);
   return api;
 }

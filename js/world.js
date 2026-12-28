@@ -331,13 +331,13 @@ export function walkable(x, z) {
 // Dagens tolv hästskor. Samma platser för alla spelare samma dag.
 export function dailyShoes(day) {
   const R = rng(day * 7919 + 17), out = [];
-  for (let i = 0; i < 4000 && out.length < 12; i++) {
+  for (let i = 0; i < 6000 && out.length < 16; i++) {
     const a = R() * Math.PI * 2, r = 30 + Math.sqrt(R()) * (LIMIT - 75), x = Math.cos(a) * r, z = Math.sin(a) * r, h = heightAt(x, z);
     if (h < 1.2 || h > 125 || surfaceAt(x, z, h) === 'water') continue;
     if (rectDist(x, z, { ...Z.barn, hw: Z.barn.hw + 2, hd: Z.barn.hd + 2 }) < 0) continue;
     const p = { x, z };
     if (collide(p, 1.2)) continue;
-    if (out.some(o => Math.hypot(o.x - x, o.z - z) < 110)) continue;
+    if (out.some(o => Math.hypot(o.x - x, o.z - z) < 85)) continue;
     out.push({ id: out.length, x, z, y: h });
   }
   return out;

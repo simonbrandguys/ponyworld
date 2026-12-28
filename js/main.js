@@ -7,7 +7,7 @@ import { buildRider, HIP } from './rider.js';
 import { createGame, fmtTime, CHARGE_T } from './game.js';
 import { buildInteriors } from './interiors.js';
 import { buildBirds, buildAnimals } from './birds.js';
-import { OPTIONS, TABS, defaultSave, bondLevel, bondNext } from './data.js';
+import { OPTIONS, TABS, defaultSave, bondLevel, bondNext, BOX, boxPool } from './data.js';
 import { initAccount, claimUsername, saveGame, accountMode, validName } from './save.js';
 import { initAudio, resumeAudio, setSound, hoof, sfx, ambience } from './audio.js';
 import { createNet } from './net.js';
@@ -156,9 +156,12 @@ function pop(pts, perfect, streak) {
   const e = $('#pop');
   e.textContent = `+${pts}` + (perfect ? ' Perfekt!' : ' Felfritt') + (streak > 1 ? ` · ${streak} i rad` : '');
   e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); popT = 1.6;
+  // Ett fint hopp ska kännas: hästen blir stolt, kameran ger en liten knuff och det gnistrar.
+  horse.emote(perfect ? 'proud' : 'happy', perfect ? 1.6 : 1.1); camKick = perfect ? 1 : 0.55; if (perfect) { spawnFx('brush'); sfx('good'); }
 }
-const cb = { toast, sfx, shoes: showShoes, saveSoon() { saveSoonT = 1.2; }, points: pop, knock(id) { world.knock(id); },
-  care(kind) { spawnFx(kind); if (save.tut === 3) { save.tut = 4; tutT = 0; } },
+let camKick = 0, camShake = 0;
+const cb = { toast, sfx(n) { sfx(n); if (n === 'snort') { horse.emote('annoyed', 1.6); camShake = 0.5; } }, shoes: showShoes, saveSoon() { saveSoonT = 1.2; }, points: pop, knock(id) { world.knock(id); horse.emote('annoyed', 1.5); camShake = 1; },
+  care(kind) { spawnFx(kind); horse.emote('happy', 2.2); if (save.tut === 3) { save.tut = 4; tutT = 0; } },
   jumped() { sfx('hop'); },
   find(id) { world.hideFind(id); },
   menu(tab) { openMenu(tab); },
@@ -318,8 +321,9 @@ function updateHud(dt) {
   h.classList.toggle('hide', save.tut > 4 || menuOpen);
   if (save.tut <= 4 && h.textContent !== HINTS[save.tut]) h.textContent = HINTS[save.tut];
 }
-const MENU = [['horse', 'Hästen'], ['tack', 'Utrustning'], ['rider', 'Ryttare'], ['map', 'Karta'], ['book', 'Ridbok'], ['more', 'Mer']];
+const MENU = [['horse', 'Hästen'], ['tack', 'Utrustning'], ['rider', 'Ryttare'], ['map', 'Karta'], ['box', 'Box'], ['book', 'Ridbok'], ['more', 'Mer']];
 let curTab = 'horse', pendingBuy = null;
+let boxRes = null;
 const owned = (key, it) => !it.cost || save.owned.includes(key + ':' + it.id) || save.look[key] === it.id;
 function openMenu(tab) {
   if (!playing) return;
@@ -374,8 +378,10 @@ function renderPanel() {
         const b = el('button', 'opt' + (save.look[key] === it.id ? ' on' : ''));
         if (it.c) { const sw = el('span', 'sw'); sw.style.background = it.c; b.append(sw); }
         b.append(el('span', '', it.n));
-        if (!owned(key, it)) b.append(el('span', 'cost', String(it.cost)));
+        if (it.box && !owned(key, it)) { const t = BOX.tiers.find(t => t[0] === it.box), c = el('span', 'cost', 'Box'); c.style.background = t[3]; c.style.color = '#fff'; b.append(c); }
+        else if (!owned(key, it)) b.append(el('span', 'cost', String(it.cost)));
         b.addEventListener('click', () => {
+          if (it.box && !owned(key, it)) { toast(`${it.n} finns bara i Pony Box.`); return; }
           if (owned(key, it)) { save.look[key] = it.id; pendingBuy = null; applyLook(); cb.saveSoon(); } else { pendingBuy = { key, it }; }
           renderPanel(); if (pendingBuy) p.scrollTop = 0;
         });
@@ -383,9 +389,28 @@ function renderPanel() {
       }
       kids.push(g);
     }
+  } else if (curTab === 'box') {
+    // Pony Box: öppnas för hästskor. Chanserna står alltid utskrivna.
+    const can = save.shoes >= BOX.cost, card = el('div', 'boxcard' + (boxRes ? ' got' : ''));
+    if (boxRes) {
+      const r = boxRes; card.style.borderColor = r.T[3];
+      const tag = el('span', 'tier', r.T[1]); tag.style.background = r.T[3]; card.append(tag);
+      if (r.kind === 'item') { const sw = el('span', 'bigsw'); sw.style.background = r.it.c || 'linear-gradient(135deg,#2a1a5e,#7a2a9a,#1a6ab0)'; card.append(sw, el('b', '', `${OPTIONS[r.key].label}: ${r.it.n}`));
+        const use = el('button', 'sm', 'Använd nu'); use.addEventListener('click', () => { save.look[r.key] = r.it.id; applyLook(); cb.saveSoon(); toast(`${r.it.n} är på.`); }); card.append(use); }
+      else card.append(el('b', '', r.kind === 'carrots' ? `${r.n} morötter` : `Du har redan allt på den här nivån. ${r.n} hästskor tillbaka.`));
+    } else card.append(el('div', 'boxart', '🎁'), el('b', '', 'Pony Box'));
+    kids.push(card);
+    const open = el('button', 'sm big', can ? `Öppna en box · ${BOX.cost} hästskor` : `Du behöver ${BOX.cost} hästskor · du har ${save.shoes}`); open.disabled = !can;
+    open.addEventListener('click', () => { const r = game.openBox(); if (!r) return; boxRes = null; renderPanel(); const c = $('.boxcard'); c.classList.add('shake'); sfx('door');
+      setTimeout(() => { boxRes = r; sfx(r.tier === 'c' || r.tier === 'u' ? 'shoe' : 'good'); if (r.tier === 'e' || r.tier === 'l') spawnFx('brush'); renderPanel(); }, 1100); });
+    kids.push(open);
+    kids.push(el('p', 'note', 'Hästskor hittar du ute i världen. De dyker upp på nya ställen hela tiden. Saker du redan har kommer aldrig igen, och var tionde box ger minst något sällsynt.'));
+    kids.push(el('h3', '', 'Chanser'));
+    for (const t of BOX.tiers) { const n = boxPool(t[0]), have = n.filter(o => save.owned.includes(o.key + ':' + o.it.id)).length, r = row(t[1], `${String(t[2]).replace('.', ',')} % · ${have} av ${n.length}`); r.firstChild.style.color = t[3]; kids.push(r); }
+    kids.push(row('Öppnade boxar', String(save.boxes)));
   } else if (curTab === 'map') {
     const cv = el('canvas'); cv.id = 'mapC'; kids.push(cv);
-    kids.push(el('p', 'note', `Den röda pilen är du. ${game.S.shoes.length} av dagens tolv hästskor finns kvar att hitta.`));
+    kids.push(el('p', 'note', `Den röda pilen är du. ${game.S.shoes.length} gyllene hästskor ligger gömda just nu. De flyttar sig var femtonde minut.`));
     setTimeout(() => drawMap(cv), 0);
   } else if (curTab === 'book') {
     kids.push(el('h3', '', 'Ridleder'));
@@ -423,6 +448,7 @@ function renderPanel() {
   p.replaceChildren(...kids); p.scrollTop = sc;
 }
 $('#btnMenu').addEventListener('click', () => (menuOpen ? closeMenu() : openMenu()));
+$('#nShoes').parentElement.addEventListener('click', () => { boxRes = null; openMenu('box'); });
 $('#btnMap').addEventListener('click', () => openMenu('map'));
 $('#menuClose').addEventListener('click', closeMenu);
 $('#keys').replaceChildren(...[['W S', 'gångart'], ['A D', 'styr'], ['Mellanslag', 'håll in och hoppa'], ['E', 'sitt av / upp'], ['C', 'byt vy'], ['M', 'karta'], ['Esc', 'meny']].flatMap(([k, t]) => [el('b', '', k), document.createTextNode(' ' + t), el('br')]));
@@ -558,7 +584,10 @@ function tick(dt) {
     camera.lookAt(cam.tgt); cam.pos.copy(camera.position);
   }
   const fov = 55 + (ride ? S.speed * 0.9 : 0);
-  if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 3)); camera.updateProjectionMatrix(); }
+  camKick = Math.max(0, camKick - dt * 2.2); camShake = Math.max(0, camShake - dt * 2.5);
+  const fovK = fov - Math.sin(camKick * Math.PI) * 3.5;
+  if (Math.abs(camera.fov - fovK) > 0.05) { camera.fov = lerp(camera.fov, fovK, Math.min(1, dt * (camKick ? 14 : 3))); camera.updateProjectionMatrix(); }
+  if (camShake > 0) { camera.position.x += Math.sin(performance.now() * 0.06) * 0.05 * camShake; camera.position.y += Math.cos(performance.now() * 0.075) * 0.04 * camShake; }
   if (photo) {
     const c = Math.cos(photo.pitch);
     camera.position.set(px - Math.sin(photo.yaw) * photo.dist * c, py + 1.4 + photo.dist * Math.sin(photo.pitch), pz - Math.cos(photo.yaw) * photo.dist * c);
@@ -602,6 +631,7 @@ requestAnimationFrame(frame);
 // ---------- Konto och start ----------
 function begin(data) {
   save = data; applyLook();
+  setTimeout(() => $('#keys').classList.add('gone'), 40000);   // tangenthjälpen tonas bort när man kommit igång
   game = createGame(save, cb); playing = true; lastMode = 'ride'; cam.off = 0; cam.idle = 9;
   $('#start').classList.add('hide'); $('#hud').classList.remove('hide');
   $('#horseName').textContent = save.horseName;

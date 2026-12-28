@@ -2,7 +2,7 @@
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
 import { clamp, lerp, angDiff, dayNumber } from './util.js';
 import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, trackDist, rectDist, dailyShoes } from './world.js';
-import { bondLevel } from './data.js';
+import { bondLevel, BOX, boxPool } from './data.js';
 
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
 const SPEED = [0, 1.8, 4.6, 9.2], TURN = [1.3, 1.7, 1.25, 0.95];
@@ -28,7 +28,8 @@ export function createGame(save, cb) {
     if (Date.now() - save.lastSeen > 8 * 3600e3) { st.energy = 100; st.mood = Math.max(40, st.mood - 10); }
   }
   function refreshShoes() {
-    const day = dayNumber();
+    // Hästskorna flyttar sig: var femtonde minut göms en ny omgång på nya ställen.
+    const day = Math.floor(Date.now() / 900e3);
     if (save.day !== day) { save.day = day; save.collected = []; }
     S.shoes = dailyShoes(day).filter(s => !save.collected.includes(s.id));
     cb.shoes(S.shoes);
@@ -54,12 +55,12 @@ export function createGame(save, cb) {
   const nearNpc = () => (S.mode === 'foot' && !S.inside ? NPCS.find(n => Math.hypot(S.fx - n.x, S.fz - n.z) < 2.8) || null : null);
   // Dagens uppdrag: ett från varje person. Räknarna börjar om varje dag.
   const QUESTS = {
-    owner: { text: 'hitta tre gyllene hästskor', need: 3, now: () => save.collected.length, pay: 3 },
+    owner: { text: 'hitta tre gyllene hästskor', need: 3, now: () => save.shoesFound - (save.q.sf || 0), pay: 3 },
     trainer: { text: 'hoppa fem hinder felfritt', need: 5, now: () => save.cleanJumps - save.q.cj, pay: 4 },
     farrier: { text: 'rida två kilometer', need: 2000, now: () => save.dist - save.q.dist, pay: 3, unit: v => (v / 1000).toFixed(1).replace('.', ',') + ' km' },
     vet: { text: 'sköta om din häst fyra gånger', need: 4, now: () => save.cares - save.q.cares, pay: 3 },
   };
-  function ensureQ() { const d = dayNumber(); if (!save.q || save.q.day !== d) save.q = { day: d, cj: save.cleanJumps, dist: save.dist, cares: save.cares, done: [] }; }
+  function ensureQ() { const d = dayNumber(); if (!save.q || save.q.day !== d) save.q = { day: d, cj: save.cleanJumps, dist: save.dist, cares: save.cares, sf: save.shoesFound, done: [] }; }
   ensureQ();
   function doJump(power) {
     if (S.mode !== 'ride' || S.jump) return false;
@@ -280,8 +281,8 @@ export function createGame(save, cb) {
     for (let i = S.shoes.length - 1; i >= 0; i--) {
       const s = S.shoes[i];
       if (Math.hypot(px - s.x, pz - s.z) < 2.6) {
-        S.shoes.splice(i, 1); save.collected.push(s.id); save.shoes++;
-        cb.sfx('shoe'); say('shoe' + s.id, S.shoes.length ? `En gyllene hästsko! ${S.shoes.length} kvar att hitta i dag.` : 'Du har hittat alla dagens hästskor. Nya göms i morgon.', 0);
+        S.shoes.splice(i, 1); save.collected.push(s.id); save.shoes++; save.shoesFound++;
+        cb.sfx('shoe'); say('shoe' + s.id, S.shoes.length ? `En gyllene hästsko! ${S.shoes.length} till ligger gömda just nu.` : 'Du har hittat alla hästskor för stunden. Snart dyker nya upp på nya ställen.', 0);
         cb.shoes(S.shoes); cb.saveSoon();
       }
     }
@@ -296,6 +297,21 @@ export function createGame(save, cb) {
     },
     gaitDown() { if (S.mode === 'ride' && !S.jump) S.gait = Math.max(0, S.gait - 1); },
     halt() { if (S.mode === 'ride' && !S.jump) S.gait = 0; },
+    // Öppnar en Pony Box. Slumpen avgör nivån, och saker man redan har kommer inte igen.
+    openBox(rnd = Math.random) {
+      if (save.shoes < BOX.cost) return null;
+      save.shoes -= BOX.cost; save.boxes++; save.pity++;
+      let r = rnd() * 100, tier = 'c';
+      for (const t of BOX.tiers) { if (r < t[2]) { tier = t[0]; break; } r -= t[2]; }
+      if (save.pity >= BOX.pity && (tier === 'c' || tier === 'u')) tier = 'r';
+      if (tier !== 'c' && tier !== 'u') save.pity = 0;
+      const T = BOX.tiers.find(t => t[0] === tier), pool = boxPool(tier).filter(o => !save.owned.includes(o.key + ':' + o.it.id));
+      let res;
+      if (tier === 'c' && (rnd() < 0.4 || !pool.length)) { const n = 3 + Math.floor(rnd() * 4); save.carrots += n; res = { tier, T, kind: 'carrots', n }; }
+      else if (!pool.length) { save.shoes += T[4]; res = { tier, T, kind: 'shoes', n: T[4] }; }
+      else { const o = pool[Math.floor(rnd() * pool.length)]; save.owned.push(o.key + ':' + o.it.id); res = { tier, T, kind: 'item', key: o.key, it: o.it }; }
+      cb.saveSoon(); return res;
+    },
     nearDoor, nearShop, nearStation,
     nearNpc,
     chargeStart() { if (S.mode === 'foot') { if (S.fj < 0 && !S.react) S.fj = 0; return; } if (S.mode === 'ride' && !S.jump && S.charge < 0) S.charge = 0; },
@@ -407,7 +423,7 @@ export function createGame(save, cb) {
       if (S.wave >= 0) { S.wave += dt / 1.6; if (S.wave > 1) S.wave = -1; }
       if (S.streak > 0) { S.streakT += dt; if (S.streakT > 30) S.streak = 0; }
       S.dayT += dt;
-      if (S.dayT > 30) { S.dayT = 0; if (save.day !== dayNumber()) refreshShoes(); }
+      if (S.dayT > 30) { S.dayT = 0; if (save.day !== Math.floor(Date.now() / 900e3)) { refreshShoes(); say('newshoes', 'Nya gyllene hästskor har dykt upp ute i världen.', 60); } }
     },
     syncSave() { save.pos = { x: Math.round(S.x * 10) / 10, z: Math.round(S.z * 10) / 10, yaw: Math.round(S.yaw * 100) / 100 }; },
   };
