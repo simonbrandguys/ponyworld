@@ -24,7 +24,7 @@ export const CABINS = [
 ];
 // Rummen ligger långt utanför kartan. Man flyttas dit när dörren öppnas.
 export const ROOMS = [
-  { id: 'stable', name: 'Stallet', out: { x: Z.barn.x, z: Z.barn.z + Z.barn.hd + 1.4, yaw: 0 }, ox: 3000, oz: 0, hw: 11, hd: 6, shop: { x: 2992, z: -3.1 } },
+  { id: 'stable', name: 'Stallet', out: { x: Z.barn.x, z: Z.barn.z + Z.barn.hd + 1.4, yaw: 0 }, ox: 3000, oz: 0, hw: 17, hd: 8, shop: { x: 2989, z: -3.3 } },
   ...CABINS.map((c, i) => ({ id: c.id, name: c.name, out: { x: c.x - 1, z: c.z - c.hd - 1.3, yaw: Math.PI }, ox: 3100 + i * 100, oz: 0, hw: 3.6, hd: 3 })),
 ];
 export const PATHS = [
@@ -154,6 +154,14 @@ export const FENCES = [
   { pts: [[T.x + 8, T.z - RO], ...outer.slice(1), [T.x - T.half, T.z - RO], [T.x - 8, T.z - RO]], h: 1.15 },
   { pts: [...inner, inner[0]], h: 0.95 },
 ];
+// Stationerna i stallet. p är var man själv står, h är var hästen ställs.
+export const STATIONS = [
+  { id: 'groom', name: 'Putsplatsen', p: { x: 3000, z: -1.4 }, h: { x: 3000, z: 0.7, yaw: Math.PI / 2 } },
+  { id: 'wash', name: 'Spolspiltan', p: { x: 3011, z: -3 }, h: { x: 3014.2, z: -5.6, yaw: 0 } },
+  { id: 'hay', name: 'Foderbordet', p: { x: 3008.4, z: -4.6 }, h: { x: 3006.5, z: -4.9, yaw: Math.PI } },
+  { id: 'tack', name: 'Sadelkammaren', p: { x: 2995, z: -6.2 } },
+  { id: 'style', name: 'Stylinghörnan', p: { x: 2985.2, z: -0.6 } },
+];
 export const SEGS = [];
 for (const f of FENCES) for (let i = 0; i < f.pts.length - 1; i++) SEGS.push({ x1: f.pts[i][0], z1: f.pts[i][1], x2: f.pts[i + 1][0], z2: f.pts[i + 1][1], r: 0.18 });
 {
@@ -164,7 +172,7 @@ for (const s of [-1, 1]) SEGS.push({ x1: BRIDGE.x + s * BRIDGE.hw, z1: BRIDGE.z 
 const rectSegs = (x, z, hw, hd, r = 0.25) => { const c = [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]; for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r }); };
 for (const r of ROOMS) {
   rectSegs(r.ox, r.oz, r.hw + 0.25, r.hd + 0.25);
-  if (r.id === 'stable') { rectSegs(r.ox, r.oz + 3.9, 11, 2.1); rectSegs(r.ox - 8, r.oz - 1.6, 1.7, 0.45); rectSegs(r.ox + 9.2, r.oz - 4.4, 1.5, 1.2); }
+  if (r.id === 'stable') { rectSegs(r.ox, r.oz + 5.95, 17, 2.05); rectSegs(r.ox - 11, r.oz - 4.6, 1.7, 0.45); rectSegs(r.ox + 11.6, r.oz - 5.9, 0.1, 2.1); rectSegs(r.ox + 6.5, r.oz - 7.5, 1.3, 0.4); }
   else { rectSegs(r.ox + 2.4, r.oz + 1.8, 1.1, 1.05); rectSegs(r.ox - 2.1, r.oz + 0.4, 0.75, 0.75); rectSegs(r.ox - 0.3, r.oz + 2.7, 1.1, 0.3); }
 }
 for (const b of CABINS) {
@@ -626,18 +634,57 @@ function buildTufts(scene, count) {
   } };
 }
 
+// Högt gräs på fälten. Det vajar i vinden och viker undan där hästen går.
+export function tallAt(x, z) {
+  if (Math.hypot(x - Z.meadow.x, z - Z.meadow.z) < Z.meadow.r) return true;
+  if (fbm(x * 0.011 + 7, z * 0.011 + 3, 2) < 0.56 || forestAt(x, z) > 0.5) return false;
+  return Math.hypot(x, z) > 60 && rectDist(x, z, Z.arena) > 12 && trackDist(x, z) > RO + 10 && rectDist(x, z, Z.pasture) > 6 && pathDist(x, z) > 3.5;
+}
+function buildTall(scene, count) {
+  if (!count) return null;
+  const v = [], R = rng(31);
+  for (let b = 0; b < 10; b++) {
+    const a = R() * 6.28, r = R() * 0.42, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.65 + R() * 0.55, w = 0.035, lx = (R() - 0.5) * 0.3, lz = (R() - 0.5) * 0.3, ca = R() * 3.14, wx = Math.cos(ca) * w, wz = Math.sin(ca) * w;
+    v.push(x - wx, 0, z - wz, x + wx, 0, z + wz, x + lx, h, z + lz, x + wx, 0, z + wz, x - wx, 0, z - wz, x + lx, h, z + lz);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  const nrm = new Float32Array(v.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
+  geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  const mat = new THREE.MeshLambertMaterial(), uni = { uT: { value: 0 }, uP: { value: new THREE.Vector3() } };
+  mat.onBeforeCompile = s => {
+    s.uniforms.uT = uni.uT; s.uniforms.uP = uni.uP;
+    s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float uT; uniform vec3 uP;\nvoid main() {').replace('#include <begin_vertex>',
+      'vec3 transformed = vec3( position );\n#ifdef USE_INSTANCING\n vec3 ip = instanceMatrix[3].xyz; float sc = length( instanceMatrix[0].xyz ); float hh = position.y;\n float wv = sin( uT * 1.7 + ip.x * 0.35 + ip.z * 0.27 ) * 0.10 + sin( uT * 3.1 + ip.x * 1.3 ) * 0.04;\n vec2 away = ip.xz + position.xz * sc - uP.xz; float dd = max( length( away ), 0.05 ); float push = ( 1.0 - smoothstep( 0.5, 2.0, dd ) ) * 0.8;\n transformed.x += hh * ( wv + push * away.x / dd ); transformed.z += hh * ( wv * 0.6 + push * away.y / dd ); transformed.y -= hh * push * 0.5;\n#endif');
+  };
+  const im = new THREE.InstancedMesh(geo, mat, count), base = [], col = new THREE.Color();
+  for (let i = 0; i < count; i++) { base.push([R() * 100, R() * 100, 0.8 + R() * 0.6]); const k = R(); col.setRGB(0.42 + k * 0.2, 0.56 + k * 0.1, 0.2 + k * 0.1, THREE.SRGBColorSpace); im.setColorAt(i, col); }
+  im.frustumCulled = false; scene.add(im);
+  const o = new THREE.Object3D(); let lx = 1e9, lz = 1e9;
+  return { uni, update(px, pz) {
+    if (Math.hypot(px - lx, pz - lz) < 4) return;
+    lx = px; lz = pz;
+    for (let i = 0; i < count; i++) {
+      const b = base[i], x = px + ((((b[0] - px) % 100) + 150) % 100) - 50, z = pz + ((((b[1] - pz) % 100) + 150) % 100) - 50;
+      const ok = x < 2000 && tallAt(x, z) && surfaceAt(x, z) === 'grass', fade = smooth(50, 38, Math.hypot(x - px, z - pz));
+      o.position.set(x, ok ? heightAt(x, z) : -50, z); o.scale.setScalar(ok ? Math.max(0.001, b[2] * fade) : 0.001); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+    }
+    im.instanceMatrix.needsUpdate = true;
+  } };
+}
+
 export function buildWorld(scene, q) {
   const terrain = buildTerrain(q);
   scene.add(terrain);
   const water = MOB(new THREE.CircleGeometry(Z.lake.r + 30, 48), new THREE.MeshStandardMaterial({ color: '#3d7f93', transparent: true, opacity: 0.8, roughness: 0.12, metalness: 0.15 }), scene);
   water.rotation.x = -Math.PI / 2; water.position.set(Z.lake.x, WATER_Y, Z.lake.z);
   buildTrees(scene, q.trees); buildFences(scene); buildStable(scene);
-  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene), tufts = buildTufts(scene, q.tufts);
+  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene), tufts = buildTufts(scene, q.tufts), tall = buildTall(scene, q.tall);
   const hemi = new THREE.HemisphereLight('#cfe2ff', '#7d8a55', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
   scene.add(hemi, sun, sun.target);
   if (q.shadow) {
     sun.castShadow = true; sun.shadow.mapSize.set(q.shadow, q.shadow);
-    const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 1; c.far = 260;
+    const c = sun.shadow.camera, e = q.shadow >= 4096 ? 58 : 38; c.left = c.bottom = -e; c.right = c.top = e; c.near = 1; c.far = 300; sun.shadow.radius = 2.5;
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
   }
   scene.fog = new THREE.Fog('#cfe3f5', 260, q.fog);
@@ -664,5 +711,6 @@ export function buildWorld(scene, q) {
       C('#ffffff', '#ffe2c4', warm, skyO.cm.color);
       skyO.sky.position.copy(camPos); skyO.clouds.rotation.y += dt * 0.004;
       if (tufts) tufts.update(focus.x, focus.z);
+      if (tall) { tall.update(focus.x, focus.z); tall.uni.uT.value += dt; tall.uni.uP.value.copy(focus); }
     } };
 }

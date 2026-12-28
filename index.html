@@ -115,7 +115,7 @@ body.touch #charge{left:auto;margin:0;width:112px;height:112px;right:max(74px,ca
 #keys b{color:var(--ink)}
 body.touch #joy{display:block} body.touch #gbtn.ride{display:flex} body.touch #keys{display:none} body.touch .act kbd{display:none}
 body.touch #gait{bottom:auto;top:158px;left:max(10px,env(safe-area-inset-left));transform:none} body.touch #gait span{padding:4px 7px;font-size:11px}
-body.touch #stats{width:150px;padding:8px 10px} body.touch .count{padding:0 9px;font-size:15px} body.touch #top{gap:5px} body.touch #toast{top:112px;font-size:14px} body.touch #hint{bottom:auto;top:160px;font-size:13px}
+body.touch #stats{width:150px;padding:8px 10px} body.touch .count{padding:0 8px;font-size:14px;gap:4px} body.touch #top{gap:4px} body.touch .ib{width:42px} body.touch #toast{top:112px;font-size:14px} body.touch #hint{bottom:auto;top:160px;font-size:13px}
 @media (max-height:480px){body.touch #stats .bar{display:none} body.touch #gait{top:84px} body.touch #toast{top:62px;max-width:calc(100% - 440px);font-size:13px;padding:8px 12px} body.touch #hint{top:auto;bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100% - 400px)} body.touch #pop{top:36%;font-size:26px}}
 </style>
 <div id="hud" class="hide">
@@ -129,6 +129,7 @@ body.touch #stats{width:150px;padding:8px 10px} body.touch .count{padding:0 9px;
     <div class="pill count" title="Gyllene hästskor"><span class="dot" style="background:var(--gold)"></span><span id="nShoes">0</span></div>
     <div class="pill count" title="Morötter"><span class="dot" style="background:#e8802a"></span><span id="nCarrots">0</span></div>
     <button class="pill ib" id="btnFull" aria-label="Helskärm" title="Helskärm">⛶</button>
+    <button class="pill ib" id="btnCam" aria-label="Byt kameravy" title="Byt kameravy"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
     <button class="pill ib" id="btnMap" aria-label="Karta">Karta</button>
     <button class="pill ib" id="btnMenu" aria-label="Meny">Meny</button>
   </div>

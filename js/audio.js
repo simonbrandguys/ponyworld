@@ -49,6 +49,8 @@ export function sfx(name) {
   else if (name === 'brush') { for (let i = 0; i < 6; i++) setTimeout(() => burst(3200, 0.8, 0.16, 0.22, 'highpass'), 300 + i * 420); }
   else if (name === 'door') { burst(160, 2, 0.12, 0.5); tone(180, 0.05, 0.25, 0.08, 'triangle', 0.7); }
   else if (name === 'hop') burst(240, 1.2, 0.08, 0.35);
+  else if (name === 'wash') { for (let i = 0; i < 16; i++) setTimeout(() => burst(2600 + Math.random() * 1500, 0.6, 0.3, 0.14, 'highpass'), i * 250); }
+  else if (name === 'flutter') { for (let i = 0; i < 7; i++) setTimeout(() => burst(1800 + Math.random() * 900, 1.2, 0.05, 0.16, 'highpass'), i * 55); }
   else if (name === 'no') tone(220, 0, 0.2, 0.12, 'triangle', 0.7);
   else if (name === 'whistle') { tone(1500, 0, 0.18, 0.12, 'sine', 1.5); tone(2200, 0.2, 0.25, 0.12, 'sine', 0.8); }
 }

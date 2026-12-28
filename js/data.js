@@ -5,6 +5,7 @@ export const OPTIONS = {
     { id: 'morkbrun', n: 'Mörkbrun', c: '#3a2416', cost: 0 }, { id: 'svart', n: 'Svart', c: '#1f1c1b', cost: 8 },
     { id: 'skimmel', n: 'Skimmel', c: '#c8c5bf', cost: 8 }, { id: 'isabell', n: 'Isabell', c: '#d3aa62', cost: 12 },
     { id: 'black', n: 'Gulbrun', c: '#b98a4e', cost: 12 }, { id: 'vit', n: 'Vit', c: '#ece8df', cost: 20 } ] },
+  pattern: { label: 'Mönster', items: [ { id: 'ingen', n: 'Enfärgad', cost: 0 }, { id: 'apel', n: 'Apelkastad', cost: 10 }, { id: 'skack', n: 'Skäck', cost: 15 }, { id: 'tigrerad', n: 'Tigrerad', cost: 15 } ] },
   mane: { label: 'Man och svans', items: [
     { id: 'svart', n: 'Svart', c: '#191513', cost: 0 }, { id: 'brun', n: 'Brun', c: '#4a2b16', cost: 0 },
     { id: 'rod', n: 'Rödbrun', c: '#7a3e1c', cost: 0 }, { id: 'ljus', n: 'Ljus', c: '#e6d3a4', cost: 0 },
@@ -45,7 +46,7 @@ export const OPTIONS = {
     { id: 'c', n: 'Brun', c: '#a8744f', cost: 0 }, { id: 'd', n: 'Mörk', c: '#6b4630', cost: 0 } ] },
 };
 export const TABS = {
-  horse: ['coat', 'mane', 'maneStyle', 'blaze', 'legs'],
+  horse: ['coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs'],
   tack: ['saddle', 'pad', 'bridle', 'wraps'],
   rider: ['helmet', 'top', 'pants', 'boots', 'hair', 'hairStyle', 'skin'],
 };
@@ -56,7 +57,7 @@ export const colorOf = (key, id) => {
 export function defaultSave() {
   return {
     v: 1, username: '', horseName: 'Stjärna', created: Date.now(), lastSeen: Date.now(),
-    look: { coat: 'fux', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
+    look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
       saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga',
       helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a' },
     owned: [], shoes: 0, carrots: 3,

@@ -6,7 +6,10 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
 
 - Ridning i halt, skritt, trav och galopp
 - Hopp som laddas: håll in knappen och släpp mitt i ringen för högsta hoppet. Felfria hopp ger poäng
-- Ett stort stall och tre stugor som går att gå in i, med butik för morötter i stallet
+- Ett stort stall dit hästen följer med in, med putsplats, spolspilta, foderbord, sadelkammare, stylinghörna och butik
+- Tre stugor att gå in i
+- Tre kameravyer: långt ifrån, nära och ryttarens ögon, plus närbild vid skötsel
+- Högt gräs som vajar och viker undan, fåglar som lyfter, och mönster på hästens päls
 - En avgränsad värld på knappt 2 km²: stall, hage, hinderbana, travbana, terrängbana, skog, sjö, bäck med bro, blomsteräng med kvarn, utsiktshöjd och ett fjäll med snö på toppen
 - Avsittning till fots: klappa, mata och borsta hästen
 - Val av utseende på häst, utrustning och ryttare
@@ -35,6 +38,7 @@ npx serve .
 | `js/game.js` | Spelreglerna: ridning, hopp, skötsel, banor, hästskor |
 | `js/world.js` | Terräng, platser, träd, staket, hinder, himmel och ljus |
 | `js/interiors.js` | Inredningen i stallet och stugorna |
+| `js/birds.js` | Fåglar som lyfter när man kommer nära |
 | `js/horse.js` | Hästens modell och gångarter |
 | `js/rider.js` | Ryttarens modell och rörelser |
 | `js/data.js` | Allt som går att välja och låsa upp, samt sparningens innehåll |

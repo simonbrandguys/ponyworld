@@ -1,7 +1,7 @@
 // Hästen: byggd av enkla former i kod, med kodade gångarter.
 // Hela modellen ligger bakom buildHorse() så att den kan bytas mot en köpt modell senare.
 import * as THREE from 'three';
-import { clamp, lerp, smooth } from './util.js';
+import { clamp, lerp, smooth, rng } from './util.js';
 import { colorOf } from './data.js';
 
 let G = null;
@@ -46,6 +46,20 @@ export function buildHorse() {
   const M = { coat: std({}), mane: std({ roughness: 0.8 }), lower: std({}), white: std({ color: '#f4f1ea' }), hoof: std({ color: '#2a2320', roughness: 0.4 }),
     eye: std({ color: '#0d0b0a', roughness: 0.1 }), saddle: std({ roughness: 0.45 }), pad: std({ roughness: 0.9, side: THREE.DoubleSide }),
     bridle: std({ roughness: 0.5 }), wrap: std({ roughness: 0.9 }), metal: std({ color: '#c9ccd1', metalness: 0.8, roughness: 0.3 }) };
+  // Pälsen målas på en liten bild, så att hästen kan få fläckar och mönster.
+  const cvs = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  let coatTex = null;
+  if (cvs) { cvs.width = cvs.height = 128; coatTex = new THREE.CanvasTexture(cvs); coatTex.colorSpace = THREE.SRGBColorSpace; coatTex.wrapS = coatTex.wrapT = THREE.RepeatWrapping; M.coat.map = coatTex; }
+  function paintCoat(l) {
+    if (!cvs) return;
+    const c = cvs.getContext('2d'), R = rng(7), base = colorOf('coat', l.coat);
+    c.globalAlpha = 1; c.fillStyle = base; c.fillRect(0, 0, 128, 128);
+    const blob = (x, y, rx, ry) => { for (const ox of [-128, 0, 128]) for (const oy of [-128, 0, 128]) { c.beginPath(); c.ellipse(x + ox, y + oy, rx, ry, R() * 3, 0, 7); c.fill(); } };
+    if (l.pattern === 'skack') { c.fillStyle = l.coat === 'vit' ? '#5d3418' : '#f4f1ea'; for (let i = 0; i < 6; i++) blob(R() * 128, R() * 128, 14 + R() * 16, 10 + R() * 12); }
+    else if (l.pattern === 'tigrerad') { c.fillStyle = l.coat === 'vit' || l.coat === 'skimmel' ? '#2a2320' : '#f4f1ea'; for (let i = 0; i < 70; i++) blob(R() * 128, R() * 128, 1.5 + R() * 3, 1.5 + R() * 3); }
+    else if (l.pattern === 'apel') { c.globalAlpha = 0.3; c.fillStyle = '#ffffff'; for (let i = 0; i < 34; i++) blob(R() * 128, R() * 128, 6 + R() * 4, 6 + R() * 4); }
+    coatTex.needsUpdate = true;
+  }
   const add = (geo, mat, par, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => {
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; par.add(m); return m;
   };
@@ -107,10 +121,10 @@ export function buildHorse() {
   const seat = grp(body, 0, 1.75, -0.05);
 
   const S = { ph: 0, gFrom: 0, gTo: 0, blend: 1, neckX: 0.82, headX: 1.05, t: Math.random() * 10, prev: [0, 0, 0, 0], dirt: 0 };
-  const A = new Float32Array(11), B = new Float32Array(11), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), coatBase = new THREE.Color(), mud = new THREE.Color('#5a4630');
+  const A = new Float32Array(11), B = new Float32Array(11), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), coatBase = new THREE.Color(), mud = new THREE.Color('#5a4630'), mudTint = new THREE.Color('#a08a6c');
   const api = { root, body, seat, head, onHoof: null, state: S,
     setLook(l, withTack = true, riderHands = true) {
-      coatBase.set(colorOf('coat', l.coat)); M.coat.color.copy(coatBase);
+      coatBase.set(colorOf('coat', l.coat)); paintCoat(l); M.coat.color.set(coatTex ? '#ffffff' : coatBase);
       M.mane.color.set(colorOf('mane', l.mane));
       if (l.legs === 'strumpor') M.lower.color.set('#f4f1ea'); else if (l.legs === 'morka') M.lower.color.set('#1b1715'); else M.lower.color.copy(coatBase);
       star.visible = l.blaze === 'stjarn'; blaze.visible = l.blaze === 'blas';
@@ -124,7 +138,7 @@ export function buildHorse() {
       if (w === 'match') M.wrap.color.set(colorOf('pad', l.pad)); else if (w !== 'inga') M.wrap.color.set(colorOf('wraps', w));
       api.setDirt(S.dirt);
     },
-    setDirt(d) { S.dirt = d; M.coat.color.copy(coatBase).lerp(mud, clamp(d, 0, 1) * 0.4); },
+    setDirt(d) { S.dirt = d; if (coatTex) M.coat.color.set('#ffffff').lerp(mudTint, clamp(d, 0, 1) * 0.55); else M.coat.color.copy(coatBase).lerp(mud, clamp(d, 0, 1) * 0.4); },
     // st: { speed, steer, jump (0..1 eller -1), mode: 'ride' | 'idle' | 'graze', react: {kind, t} | null, slope, mounted }
     update(dt, st) {
       S.t += dt;
@@ -157,7 +171,9 @@ export function buildHorse() {
         const e = Math.sin(Math.PI * clamp(r.t, 0, 1));
         if (r.kind === 'pat') { nx -= e * (0.1 + 0.08 * Math.sin(S.t * 7)); hx += e * 0.15; }
         else if (r.kind === 'feed') { nx += e * 0.5; hx -= e * 0.2 + (r.t > 0.3 ? e * 0.09 * Math.sin(S.t * 13) : 0); }
-        else if (r.kind === 'brush') { nx += e * 0.28; tailSw += e * 0.35; }
+        else if (r.kind === 'brush' || r.kind === 'hoof') { nx += e * 0.28; tailSw += e * 0.35; }
+        else if (r.kind === 'hay') { nx += e * 0.62; hx -= e * 0.1 + e * 0.07 * Math.sin(S.t * 12); }
+        else if (r.kind === 'wash') { nx += e * 0.15 + Math.sin(S.t * 5) * 0.05 * e; tailSw += e * 0.5; }
       }
       const k = Math.min(1, dt * (st.mode === 'graze' ? 1.5 : 7));
       S.neckX = lerp(S.neckX, nx, k); S.headX = lerp(S.headX, hx, k);
