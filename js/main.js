@@ -15,6 +15,7 @@ import { initAudio, resumeAudio, setSound, hoof, sfx, ambience } from './audio.j
 import { createNet } from './net.js';
 import { buildAlive } from './alive.js';
 import { buildPost } from './post.js';
+import { BUILD } from './config.js';
 import { buildWeather } from './weather.js';
 import { forestAt, riverAt, JUMPS } from './world.js';
 import { tr, setLang, getLang, LANGS, trDom } from './i18n.js';
@@ -710,6 +711,7 @@ function renderPanel() {
     }
   } else if (curTab === 'friends') {
     // Var man är uppkopplad, så att två som inte ser varandra kan jämföra.
+    kids.push(el('p', 'note', `Version ${BUILD}`));
     kids.push(el('p', 'note', !net ? 'Du är inte uppkopplad mot andra spelare just nu.' : net.kind === 'claude' ? `Du spelar inne i Claude. Här syns bara de som har öppnat samma sida i Claude. Ryttare här nu: ${net.peers.size}.` : `Du är i värld ${net.world() || '1'} på spelets server. Ryttare här nu: ${net.peers.size}.`));
     const here = net ? [...net.peers.entries()].filter(([, d]) => d.n) : [];
     kids.push(el('h3', '', 'Här just nu'));
