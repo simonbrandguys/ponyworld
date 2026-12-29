@@ -12,7 +12,7 @@ import { buildBirds, buildAnimals } from './birds.js';
 import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js';
 import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift } from './save.js';
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience } from './audio.js';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js';
 import { createNet } from './net.js';
 import { buildAlive } from './alive.js';
 import { buildPost } from './post.js';
@@ -42,6 +42,7 @@ const qName = QUAL[qPref] ? qPref : !touch ? 'high' : (navigator.deviceMemory ||
 const q = QUAL[qName];
 let soundOn = pref('ponyworld.sound', '1') === '1';
 setSound(soundOn);
+for (const k of ['music', 'amb', 'horse', 'fx']) { const v = parseFloat(pref('ponyworld.vol.' + k, '')); if (v >= 0 && v <= 1) setVolume(k, v); }
 
 // ---------- Scen ----------
 const canvas = $('#c');
@@ -836,6 +837,13 @@ function renderPanel() {
     const snd = el('button', 'sm alt', soundOn ? 'Ljud: på' : 'Ljud: av');
     snd.addEventListener('click', () => { soundOn = !soundOn; setPref('ponyworld.sound', soundOn ? '1' : '0'); setSound(soundOn); snd.textContent = soundOn ? 'Ljud: på' : 'Ljud: av'; });
     f2.append(sel, snd); kids.push(f2);
+    // Volymreglage: musik, natur, hästar och övriga ljud var för sig
+    kids.push(el('h3', '', 'Ljudvolym'));
+    for (const [k, t] of [['music', 'Musik'], ['amb', 'Natur: vind, vatten och fåglar'], ['horse', 'Hästar: din egen och andras'], ['fx', 'Övriga ljud']]) {
+      const row = el('label', 'vol'), nm = el('span', '', t), r = el('input'); r.type = 'range'; r.min = 0; r.max = 100; r.step = 5; r.value = Math.round(getVolume(k) * 100); r.setAttribute('aria-label', t);
+      r.addEventListener('input', () => { setVolume(k, r.value / 100); setPref('ponyworld.vol.' + k, String(r.value / 100)); });
+      r.addEventListener('change', () => { if (k === 'horse') hoof('dirt', 2); else if (k === 'fx') sfx('soft'); });
+      row.append(nm, r); kids.push(row); }
     if (touch) kids.push(el('p', 'note', 'Dra på skärmen för att se dig omkring.'));
   }
   p.replaceChildren(...kids); p.scrollTop = sc;
@@ -935,6 +943,7 @@ function updateGhosts(dt) {
     if (!g) {
       if (ghosts.size >= 6) continue;
       g = { h: buildHorse(), r: buildRider(), holder: new THREE.Group(), tag: nameTag(d.n || 'Ryttare'), bub: makeBubble(), et: d.et, ct: d.ct, st: d.st, bx: d.bx, emote: null, x: d.x, z: d.z, yaw: d.yaw, fx: d.fx, fz: d.fz, fyaw: d.fyaw, name: d.n, lookSig: '', wt: d.wt, wave: -1 };
+      { const gg = g; gg.h.onHoof = (i, gt) => { const d = Math.hypot(gg.x - game.S.x, gg.z - game.S.z); if (playing && d < 45) hoof('grass', gt, 0.8 / (1 + d * d * 0.02)); }; }   // andra spelares hästar hörs när de är nära
       g.holder.add(g.r.root); scene.add(g.h.root, g.tag, g.bub.sprite); ghosts.set(id, g);
     }
     const sig = JSON.stringify(d.look);
@@ -1181,5 +1190,5 @@ async function boot(hotData) {
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot((hot && hot.data) || {});
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
-window.__pw = { scene, camera, THREE, heightAt, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
+window.__pw = { scene, camera, THREE, heightAt, musicState, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
   stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = v; } };
