@@ -15,9 +15,10 @@ export function loadHorseModel() {
   if (horseP) return horseP;
   if (typeof document === 'undefined') return (horseP = Promise.resolve(null));
   horseP = (async () => {
-    // Den nya, mer detaljerade hästen är än så länge ett test som slås på under Mer. Finns den inte används den äldre modellen.
-    let want = false; try { want = localStorage.getItem('ponyworld.horse2') === '1'; } catch (e) { want = false; }
+    // Den detaljerade hästen är standard. Den äldre modellen går att välja under Mer, och används också om den nya inte kan läsas in.
+    let want = true; try { want = localStorage.getItem('ponyworld.horse2') !== '0'; } catch (e) { want = true; }
     if (typeof location !== 'undefined' && /[?&]horse=2/.test(location.search)) want = true;
+    if (typeof location !== 'undefined' && /[?&]horse=1/.test(location.search)) want = false;
     const old = !want;
     let g = null; if (!old) { try { g = await new GLTFLoader().loadAsync('assets/horse2.glb'); } catch (e) { g = null; } }
     if (!g) g = await new GLTFLoader().loadAsync('assets/horse.glb');
@@ -38,9 +39,24 @@ export function loadHorseModel() {
     const rest = {};
     sc.traverse(o => { if (o.isBone) { const W = o.getWorldQuaternion(new THREE.Quaternion()); rest[o.name] = { W, Wi: W.clone().invert() }; } });
     const headInv = sc.getObjectByName('head').matrixWorld.clone().invert();
-    const bits = [1, -1].map(s => new THREE.Vector3(s * 0.075, 1.575, 1.535).applyMatrix4(headInv));
+    let bits = [1, -1].map(s => new THREE.Vector3(s * 0.075, 1.575, 1.535).applyMatrix4(headInv)), eyes = null;
+    if (ready) {
+      // Var sitter mungiporna och ögonen på just den här modellen? Bettet, tyglarna och ögongloberna fästs där.
+      const P = geo.attributes.position, N = geo.attributes.normal, v = new THREE.Vector3(), acc = [1, -1].map(() => ({ c: new THREE.Vector3(), n: new THREE.Vector3(), k: 0, r: 0 })); let bx = 0;
+      for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i); const hy = v.y - 1.87, hz = v.z - 1.22, ht = hy * -0.682 + hz * 0.731, hu = hy * 0.731 + hz * 0.682;
+        if (Math.abs(ht - 0.35) < 0.03 && Math.abs(hu - 0.045) < 0.03) bx = Math.max(bx, Math.abs(v.x));
+        if (part[i] > 2.5) { const a = acc[v.x > 0 ? 0 : 1]; a.c.add(v); a.n.x += N.getX(i); a.n.y += N.getY(i); a.n.z += N.getZ(i); a.k++; } }
+      if (bx > 0.02) bits = [1, -1].map(s => new THREE.Vector3(s * (bx + 0.004), 1.87 - 0.682 * 0.35 + 0.731 * 0.045, 1.22 + 0.731 * 0.35 + 0.682 * 0.045).applyMatrix4(headInv));
+      if (acc[0].k > 2 && acc[1].k > 2) {
+        for (const a of acc) { a.c.multiplyScalar(1 / a.k); a.n.normalize(); }
+        for (let i = 0; i < n; i++) if (part[i] > 2.5) { v.fromBufferAttribute(P, i); const a = acc[v.x > 0 ? 0 : 1]; a.r = Math.max(a.r, v.distanceTo(a.c)); }
+        const hq = sc.getObjectByName('head').getWorldQuaternion(new THREE.Quaternion()).invert();
+        eyes = acc.map(a => { const z = a.n.clone(), x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+          return { p: a.c.clone().applyMatrix4(headInv), q: hq.clone().multiply(q), r: a.r }; });
+      }
+    }
     const clip = nm => g.animations.find(a => a.name === nm);
-    return { scene: sc, rest, bits, detail, clips: { idle: clip('Idle'), walk: clip('Walk'), run: clip('Run') } };
+    return { scene: sc, rest, bits, eyes, detail, clips: { idle: clip('Idle'), walk: clip('Walk'), run: clip('Run') } };
   })().catch(e => { console.warn('Hästmodellen kunde inte läsas in, den enkla hästen används.', e && e.message); return null; });
   return horseP;
 }
@@ -84,11 +100,22 @@ vRest = position; vRN = normal; vPart = part; vDuv = uv;
           if (uBlaze > 1.5) cl = mix(cl, vec3(0.94, 0.92, 0.88), face * smoothstep(0.045 + 0.01 * sin(ht * 40.0), 0.03, abs(p.x)) * smoothstep(0.02, 0.07, ht) * smoothstep(0.5, 0.42, ht));
           else if (uBlaze > 0.5) cl = mix(cl, vec3(0.94, 0.92, 0.88), face * smoothstep(0.05, 0.035, length(vec2(p.x, (ht - 0.1) * 0.8))));
         }
+        if (uHasDet > 0.5) {
+          // Äppelkastning över bakdel och bål, mörkare knän och hasor, och mulen: mörk, mjuk hud kring näsborrar och mun.
+          float dap = smoothstep(0.42, 0.7, vn3(p * vec3(11.0, 12.0, 11.0))) * smoothstep(0.95, 1.25, p.y) * smoothstep(0.75, 0.35, p.z);
+          cl *= 1.0 + 0.11 * dap;
+          cl *= 1.0 - 0.16 * smoothstep(0.2, 0.0, abs(p.y - 0.62)) * step(uLegs, 1.5);
+          float mule = smoothstep(0.36, 0.5, ht + 0.04 * vn3(p * 30.0)) * step(1.15, p.z) * step(1.3, p.y);
+          cl = mix(cl, vec3(0.055, 0.045, 0.045), mule * 0.82 * (1.0 - step(0.5, uBlaze) * 0.0));
+        }
         if (uDirt > 0.01) cl = mix(cl, vec3(0.1, 0.075, 0.045), clamp(uDirt, 0.0, 1.0) * 0.6 * smoothstep(1.5, 0.4, p.y) * smoothstep(0.3, 0.7, vn3(p * 7.0)));
         if (uWrap.a > 0.5 && p.y > 0.14 && p.y < 0.43) cl = uWrap.rgb;
         if (uFx.y > 0.5) cl = mix(cl, vec3(1.0, 0.82, 0.35), 0.4 * smoothstep(0.55, 0.9, vn3(p * 32.0)));
-        if (vPart > 0.5 && vPart < 1.5) cl = (uFx.x > 0.5 ? 0.5 + 0.5 * cos(6.283 * (p.z * 0.9 + p.y * 0.7 + vec3(0.0, 0.33, 0.67))) : uMane) * (0.85 + 0.3 * vn3(p * vec3(30.0, 6.0, 30.0))) * (uHasDet > 0.5 ? 0.8 + 0.5 * vn3(p * vec3(90.0, 4.0, 90.0)) : 1.0);
-        else if (vPart > 1.5 && vPart < 2.5) cl = vec3(0.03, 0.025, 0.022);
+        float prt = vPart; if (uHasDet > 0.5 && p.y < 0.16 && prt > 0.5) prt = 2.0;
+        // Man och svans tunnas ut mot topparna: enskilda strån i stället för en rak kant.
+        if (uHasDet > 0.5 && prt > 1.0 && prt < 1.5) { float tip = clamp((prt - 1.0) / 0.42, 0.0, 1.0), strand = vn3(p * vec3(85.0, 3.0, 85.0)) * 0.7 + vn3(p * vec3(31.0, 2.0, 31.0)) * 0.3; if (strand < (tip - 0.5) * 0.95) discard; }
+        if (prt > 0.5 && prt < 1.5) cl = (uFx.x > 0.5 ? 0.5 + 0.5 * cos(6.283 * (p.z * 0.9 + p.y * 0.7 + vec3(0.0, 0.33, 0.67))) : uMane) * (0.85 + 0.3 * vn3(p * vec3(30.0, 6.0, 30.0))) * (uHasDet > 0.5 ? 0.8 + 0.5 * vn3(p * vec3(90.0, 4.0, 90.0)) : 1.0);
+        else if (prt > 1.5 && prt < 2.5) cl = mix(vec3(0.035, 0.028, 0.024), vec3(0.42, 0.34, 0.25), step(1.5, uLegs) * 0.8) * (0.93 + 0.08 * sin(p.y * 420.0)) * (0.85 + 0.3 * vn3(p * vec3(60.0, 8.0, 60.0)));
         else if (vPart > 2.5) cl = vec3(0.004);
         else if (uBridle.a > 0.5 && p.z > 1.1 && p.y > 1.4) {
           float side = step(0.05, abs(p.x));
@@ -98,10 +125,13 @@ vRest = position; vRN = normal; vPart = part; vDuv = uv;
         }
         if (uHasDet > 0.5 && vPart < 0.5) cl *= 0.42 + 0.9 * texture2D(uDet, vDuv).g;   // muskler, veck och pälsstruktur
         diffuseColor.rgb = cl;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (vPart > 2.5) roughnessFactor = 0.15; else if (uHasDet > 0.5 && vPart < 0.5) roughnessFactor = 0.47; else if (uFx.y > 0.5 && vPart < 0.5) roughnessFactor = 0.3; else if (vPart > 0.5 && vPart < 1.5) roughnessFactor = 0.85;');
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n if (uHasDet > 0.5 && vPart < 0.5) reflectedLight.directDiffuse *= 1.0 + 0.55 * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.5);   // pälsens lyster i släpljus')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (vPart > 2.5) roughnessFactor = 0.15; else if (vPart > 1.5) roughnessFactor = 0.32; else if (uHasDet > 0.5 && vPart < 0.5) roughnessFactor = 0.47; else if (uFx.y > 0.5 && vPart < 0.5) roughnessFactor = 0.3; else if (vPart > 0.5 && vPart < 1.5) roughnessFactor = 0.85;');
   };
   return m;
 }
+const EYE = { ball: new THREE.MeshStandardMaterial({ color: '#170d08', roughness: 0.06, metalness: 0.1 }), spark: new THREE.MeshBasicMaterial({ color: '#ffffff' }), dark: new THREE.MeshStandardMaterial({ color: '#0d0907', roughness: 0.8 }),
+  lash: new THREE.TorusGeometry(1.02, 0.17, 5, 12, Math.PI * 0.95).rotateZ(0.05), ring: new THREE.TorusGeometry(0.021, 0.004, 6, 14) };
 let _bg = null, _bm = null;
 // Den runda skuggfläcken under hästen används bara när riktiga skuggor är avstängda.
 export const HORSE_OPT = { blob: true };
@@ -248,11 +278,21 @@ export function buildHorse() {
     if (!MD || rig) return;
     const obj = cloneSkinned(MD.scene); obj.position.set(0, 0, -0.08); body.add(obj);
     const bones = {}; let mesh = null; obj.traverse(o => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) mesh = o; });
-    mesh.material = horseMaterial(MD.detail); mesh.castShadow = true; mesh.frustumCulled = false;
+    mesh.material = horseMaterial(MD.detail); mesh.castShadow = true;
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0.3), 3.2); mesh.frustumCulled = true;   // hästar utanför bild ritas inte. Klotet är väl tilltaget, så att stegring och hopp ryms.
     const mixer = new THREE.AnimationMixer(obj), act = {};
     for (const k of ['idle', 'walk', 'run']) { act[k] = mixer.clipAction(MD.clips[k]); act[k].play(); act[k].setEffectiveWeight(k === 'idle' ? 1 : 0); }
     for (const m of proc) m.visible = false; bridle.visible = false;
-    rig = { MD, obj, bones, mesh, U: mesh.material.userData.U, mixer, act, w: { idle: 1, walk: 0, run: 0 } };
+    // Riktiga ögon: en blank glob som fångar ljuset, en liten ljuspunkt och en mörk ögonfransrad över. Och bettringar i metall vid mungiporna.
+    const bitRings = [];
+    if (MD.eyes) {
+      for (const e of MD.eyes) { const eg = new THREE.Group(); eg.position.copy(e.p); eg.quaternion.copy(e.q); bones.head.add(eg); const r = Math.max(0.016, Math.min(0.03, e.r));
+        const ball = new THREE.Mesh(g.sphere, EYE.ball); ball.scale.set(r * 0.98, r * 0.98, r * 0.62); ball.position.z = -r * 0.2; eg.add(ball);
+        const hl = new THREE.Mesh(g.sphere, EYE.spark); hl.scale.setScalar(r * 0.16); hl.position.set(r * 0.3, r * 0.34, r * 0.36); eg.add(hl);
+        const lash = new THREE.Mesh(EYE.lash, EYE.dark); lash.scale.setScalar(r); lash.position.z = r * 0.12; lash.rotation.x = -0.25; eg.add(lash); }
+      for (const b of MD.bits) { const ring = new THREE.Mesh(EYE.ring, M.metal); ring.position.copy(b); bones.head.add(ring); ring.quaternion.copy(MD.eyes[0].q); bitRings.push(ring); }
+    }
+    rig = { bitRings, MD, obj, bones, mesh, U: mesh.material.userData.U, mixer, act, w: { idle: 1, walk: 0, run: 0 } };
     if (lookNow) api.setLook(lookNow.l, lookNow.t, lookNow.h);
   }
   // Tillägg ovanpå animationen. Animationen skriver bara om ben vars värde ändrats, så varje ben som fått
@@ -316,6 +356,7 @@ export function buildHorse() {
       rug.visible = withTack && !riderHands && l.rug && l.rug !== 'inget';
       if (rug.visible) M.rug.color.set(colorOf('rug', l.rug));
       tail.scale.setScalar(l.maneStyle === 'lang' ? 1 : 0.86);
+      if (rig) for (const br of rig.bitRings) br.visible = withTack;
       tack.visible = withTack && !rug.visible; bridle.visible = withTack; reins.forEach(r => (r.visible = withTack && riderHands));
       M.saddle.color.set(colorOf('saddle', l.saddle)); M.pad.color.set(colorOf('pad', l.pad)); M.bridle.color.set(colorOf('bridle', l.bridle));
       const w = l.wraps;

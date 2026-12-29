@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { ROOMS, CABINS, signTexture, weatherWood, Z } from './world.js';
 import { buildHorse } from './horse.js';
 import { defaultSave } from './data.js';
+import { kit, mats, gableRoof, windowAt, roundWindow, doorAt, lanternAt, benchAt, flowerTub, woodStack, vaneAt } from './build.js';
 
 const L = c => new THREE.MeshLambertMaterial({ color: c });
 const GLOW = c => new THREE.MeshBasicMaterial({ color: c });
@@ -29,21 +30,38 @@ export function buildInteriors(scene) {
       box(1.4, 0.03, 1.1, '#7a8f5a', 0, 0.065, -r.hd + 0.9).castShadow = false;
     } else {
       // Stallet står i världen som ett riktigt hus: 46 meter långt, med en stor öppen port på östra gaveln.
-      const X1 = -17, X2 = 29, CX = (X1 + X2) / 2, LEN = X2 - X1, WH = 5.2, RISE = 3.6, red = weatherWood(L('#8f2a22'), Z.stable.h), wood = L('#c9a57a'), white = L('#f3efe6'), roofM = L('#3b3a3d');
+      const X1 = -17, X2 = 29, CX = (X1 + X2) / 2, LEN = X2 - X1, WH = 5.2, RISE = 3.6, B = mats(), K = kit(), red = B.wall('#8f2a22', Z.stable.h), wood = L('#c9a57a'), white = B.trim;
       const fl = box(LEN, 0.12, 16, '#8a6a48', CX, 0.0, 0); fl.castShadow = false;
       for (let x = X1 + 1; x < X2; x += 1) box(0.03, 0.02, 16, '#6f5338', x, 0.066, 0).castShadow = false;
-      const wall = (w, h, d, x, y, z, out) => { box(w, h, d, wood, x, y, z); box(w + (out.x ? 0 : 0.3), h, d + (out.z ? 0 : 0.3), red, x + out.x * 0.13, y, z + out.z * 0.13); };
+      const wall = (w, h, d, x, y, z, out) => { box(w, h, d, wood, x, y, z); K.box(w + (out.x ? 0 : 0.3), h, d + (out.z ? 0 : 0.3), red, x + out.x * 0.13, y, z + out.z * 0.13); };
       wall(LEN, WH, 0.12, CX, WH / 2, -8.06, { x: 0, z: -1 }); wall(LEN, WH, 0.12, CX, WH / 2, 8.06, { x: 0, z: 1 });
       wall(0.12, WH, 16, X1 - 0.06, WH / 2, 0, { x: -1, z: 0 });
       wall(0.12, WH, 4.6, X2 + 0.06, WH / 2, -5.7, { x: 1, z: 0 }); wall(0.12, WH, 4.6, X2 + 0.06, WH / 2, 5.7, { x: 1, z: 0 }); wall(0.12, 0.8, 6.8, X2 + 0.06, WH - 0.4, 0, { x: 1, z: 0 });
-      for (const sgn of [-1, 1]) {
-        box(0.3, 4.5, 0.3, white, X2 + 0.2, 2.25, sgn * 3.4); const lm = box(0.3, 0.45, 0.3, GLOW('#ffd98a'), X2 + 0.45, 3.3, sgn * 4.1); lm.castShadow = false;
-        const slope = Math.atan2(RISE, 8.6), len = Math.hypot(RISE, 8.6) + 0.6;
-        const rf = box(LEN + 1.6, 0.24, len, roofM, CX, WH + RISE / 2, sgn * 4.3); rf.rotation.x = sgn * slope;
-        const sh = new THREE.Shape(); sh.moveTo(-8.2, 0); sh.lineTo(8.2, 0); sh.lineTo(0, RISE - 0.2); sh.lineTo(-8.2, 0);
-        const gb = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshLambertMaterial({ color: '#8f2a22', side: THREE.DoubleSide })); gb.rotation.y = Math.PI / 2; gb.position.set(sgn < 0 ? X1 - 0.2 : X2 + 0.2, WH, 0); g.add(gb);
-      }
-      box(0.3, 0.3, 7.1, white, X2 + 0.2, 4.5, 0);
+      // Sockel i huggen sten, vita knutar och en vit list under gavelspetsarna
+      for (const s of [-1, 1]) { K.box(LEN + 0.7, 0.6, 0.12, B.stone, CX, 0.3, s * 8.31); K.box(0.12, 0.6, 4.8, B.stone, X2 + 0.31, 0.3, s * 5.95);
+        for (const x of [X1 - 0.2, X2 + 0.2]) K.box(0.34, WH - 0.6, 0.34, white, x, 0.6 + (WH - 0.6) / 2, s * 8.2); }
+      K.box(0.12, 0.6, 16.7, B.stone, X1 - 0.31, 0.3, 0);
+      for (const x of [X1 - 0.27, X2 + 0.27]) K.box(0.08, 0.22, 16.9, white, x, WH, 0);
+      // Gavelspetsar i samma panel som väggarna
+      const sh = new THREE.Shape(); sh.moveTo(-8.3, 0); sh.lineTo(8.3, 0); sh.lineTo(0, RISE - 0.12); sh.lineTo(-8.3, 0);
+      const gbm = B.wall('#8f2a22', Z.stable.h, true);
+      K.add(new THREE.ShapeGeometry(sh), gbm, X2 + 0.24, WH, 0, 0, Math.PI / 2); K.add(new THREE.ShapeGeometry(sh), gbm, X1 - 0.24, WH, 0, 0, -Math.PI / 2);
+      // Porten: vita stolpar och överliggare, två skjutdörrar som står öppna på sin skena, och en lykta på var sida
+      for (const sgn of [-1, 1]) { K.box(0.3, 4.5, 0.3, white, X2 + 0.2, 2.25, sgn * 3.4);
+        doorAt(K, X2 + 0.31, 0.12, sgn * 5.35, Math.PI / 2, 3.3, 4.25, red, { ledge: white, casing: false });
+        for (const dz of [-1.2, 1.2]) K.box(0.05, 0.22, 0.12, B.iron, X2 + 0.37, 4.48, sgn * 5.35 + dz);
+        lanternAt(K, X2 + 0.36, 3.5, sgn * 3.4, Math.PI / 2); }
+      K.box(0.3, 0.3, 7.1, white, X2 + 0.2, 4.5, 0); K.box(0.05, 0.08, 14.6, B.iron, X2 + 0.4, 4.62, 0);
+      roundWindow(K, X2 + 0.26, WH + 2.05, 0, Math.PI / 2, 0.55);
+      // Västra gaveln: lucka till höloftet med en hissbom över
+      doorAt(K, X1 - 0.26, WH + 0.25, 0, -Math.PI / 2, 1.6, 1.8, red, { ledge: white });
+      K.box(1.3, 0.16, 0.16, B.wood, X1 - 0.85, WH + 2.55, 0); K.box(0.03, 0.5, 0.03, B.iron, X1 - 1.4, WH + 2.25, 0);
+      // Tegeltak med hängrännor och stuprör, och två takryttare på nocken. På den ena sitter en vindflöjel.
+      gableRoof(K, CX, WH, 8.6, RISE, LEN + 1.6, { over: 0.3, rd: 0.42, wallZ: 8.25, gable: 0.8 });
+      for (const [x, vane] of [[CX - 11, 0], [CX + 11, 1]]) { const top = WH + RISE;
+        K.box(1.5, 1.1, 1.5, white, x, top + 0.45, 0); for (let i = 0; i < 3; i++) { K.box(1.56, 0.09, 1.0, B.iron, x, top + 0.35 + i * 0.24, 0); K.box(1.0, 0.09, 1.56, B.iron, x, top + 0.35 + i * 0.24, 0); }
+        K.box(1.9, 0.08, 1.9, white, x, top + 1.03, 0); K.add(new THREE.ConeGeometry(1.45, 1.0, 4), B.roof, x, top + 1.56, 0, 0, Math.PI / 4);
+        if (vane) vaneAt(K, x, top + 2.0, 0); else { K.cyl(0.03, 0.04, 0.5, B.iron, x, top + 2.25, 0, 6); K.add(new THREE.SphereGeometry(0.1, 8, 6), B.iron, x, top + 2.5, 0); } }
       for (let x = X1 + 2; x < X2; x += 3.6) box(0.22, 0.26, 16, '#6b4a2e', x, WH - 0.16, 0);
       const st = signTexture('STALLET');
       if (st) {
@@ -51,13 +69,16 @@ export function buildInteriors(scene) {
         const s1 = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), sm); s1.position.set(X2 + 0.36, 5.6, 0); s1.rotation.y = Math.PI / 2; g.add(s1);
         const s2 = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), sm); s2.position.set(CX, 4.3, 8.36); g.add(s2);
       }
-      // Fönster med blomlådor på långsidan mot gårdsplanen
+      // Fönster med spröjs på båda långsidorna, och blomlådor mot gårdsplanen
+      let wn = 0;
       for (let x = X1 + 4; x < X2 - 2; x += 6) {
+        windowAt(K, x, 2.7, -8.26, Math.PI, 1.5, 1.3, { bars: [2, 3] });
         if (Math.abs(x - CX) < 2.5) continue;
-        box(1.7, 1.4, 0.06, '#2f4a63', x, 2.6, 8.36); box(2, 0.14, 0.1, white, x, 3.36, 8.38); box(2, 0.14, 0.1, white, x, 1.84, 8.38); box(0.1, 1.4, 0.1, white, x, 2.6, 8.38);
-        box(1.9, 0.3, 0.36, '#6b4a2e', x, 1.56, 8.55);
-        for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 5), L(['#e58fb0', '#f2c230', '#f4f1ea', '#c93a2e'][k % 4])); f.position.set(x - 0.72 + k * 0.36, 1.8, 8.57); g.add(f); }
+        windowAt(K, x, 2.7, 8.26, 0, 1.5, 1.3, { bars: [2, 3], flowers: true, seed: wn++ });
       }
+      // Vid väggen mot gårdsplanen: en bänk under skylten, blomtunnor och en vedtrave
+      benchAt(K, CX, 0.06, 8.3, 0); flowerTub(K, CX - 1.5, 0.06, 8.75, 1); flowerTub(K, CX + 1.5, 0.06, 8.75, 3); woodStack(K, X1 + 3.5, 0.06, -8.3, Math.PI, 3.2, 1.3);
+      K.build(g);
       // Hovslagaren: städ, ässja och hästskor på väggen
       const sg2 = (t, x, z, ry) => { const tx = signTexture(t); if (!tx) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.75), new THREE.MeshBasicMaterial({ map: tx })); m.position.set(x, 3.1, z); m.rotation.y = ry; g.add(m); };
       sg2('HOVSLAGARE', 23, 7.9, Math.PI); sg2('VETERINÄR', 23, -7.9, 0);

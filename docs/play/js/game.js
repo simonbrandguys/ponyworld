@@ -136,6 +136,7 @@ export function createGame(save, cb) {
     S.x = p.x; S.z = p.z;
   }
   function ride(dt, input) {
+    if (S.auto && st.energy < 12) st.energy = 12;   // på automatisk resa orkar hästen hela vägen
     if (st.energy < 5 && S.gait > 2) { S.gait = 2; say('tired', `${save.horseName} är trött. Skritta en stund eller ge en morot.`, 10); }
     if (S.jump) {
       const j = S.jump;

@@ -117,7 +117,7 @@ const EN = [
   ['Dra för att snurra', 'Drag to rotate'],
   ['Färdigheter', 'Skills'], ['Hoppning', 'Jumping'], ['Snabbhet', 'Speed'], ['Kondition', 'Stamina'], ['Smidighet', 'Agility'], ['Hästen blir bättre på det ni tränar.', 'Your horse gets better at what you train.'],
   ['{} har nått nivå {} i hoppning och hoppar högre.', '{1} has reached level {2} in jumping and jumps higher.'], ['{} har nått nivå {} i snabbhet och galopperar fortare.', '{1} has reached level {2} in speed and gallops faster.'], ['{} har nått nivå {} i kondition och orkar längre.', '{1} has reached level {2} in stamina and lasts longer.'], ['{} har nått nivå {} i smidighet och svänger snävare.', '{1} has reached level {2} in agility and turns tighter.'],
-  ['Hästmodell', 'Horse model'], ['Testa den nya hästmodellen', 'Try the new horse model'], ['Byt till den gamla hästmodellen', 'Switch to the old horse model'], ['Den nya modellen är ett test. Spelet laddas om när du byter.', 'The new model is a test. The game reloads when you switch.'],
+  ['Hästmodell', 'Horse model'], ['Byt till den detaljerade hästmodellen', 'Switch to the detailed horse model'], ['Byt till den äldre hästmodellen', 'Switch to the older horse model'], ['Spelet laddas om när du byter.', 'The game reloads when you switch.'],
   ['Hästens mående', "The horse's wellbeing"],
   ['{} hästskor', '{1} horseshoes'],
   ['Stall', 'Stable'], ['Stallgården', 'The stable yard'], ['Ditt stall', 'Your stable'], ['Gå in i ditt stall', 'Enter your stable'], ['Lämna stallgården', 'Leave the stable yard'], ['Välkommen hem till ditt stall.', 'Welcome home to your stable.'],

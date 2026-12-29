@@ -1,5 +1,6 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js';
 import { buildGrass } from './grass.js';
 import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js';
 
@@ -785,37 +786,51 @@ function buildExtras(scene, waterMat) {
     for (const e of [-1, 1]) { const leg = MOB(new THREE.BoxGeometry(0.3, 5, 0.3), wood, scene); leg.position.set(B.x + s * B.hw, B.y - 2.6, B.z + e * 4); }
   }
   const white = new THREE.MeshLambertMaterial({ color: '#f1ede2' }), dark = new THREE.MeshLambertMaterial({ color: '#3a2f2a' }), red = new THREE.MeshLambertMaterial({ color: '#8f2a22' });
-  const my = terrainAt(Z.mill.x, Z.mill.z), mill = new THREE.Group();
+  // Väderkvarnen: åttkantigt torn i vit panel på stenfot, en gång runt tornet, hätta med spån och vingar med spjälverk och segelduk
+  const BM = mats(), my = terrainAt(Z.mill.x, Z.mill.z), mill = new THREE.Group(), MK = kit(), mw = BM.wall('#efe9dc', my, false, 72), taper = 1.1 / 9.5, face = y => 0.924 * (2.8 - taper * (y - 0.5)), lean = -Math.atan(taper * 0.924);
   mill.position.set(Z.mill.x, my, Z.mill.z); mill.rotation.y = 0.9;
-  const tower = MOB(new THREE.CylinderGeometry(1.7, 2.8, 10, 8), white, mill); tower.position.y = 5; tower.castShadow = true;
-  const cap = MOB(new THREE.ConeGeometry(2.2, 2.4, 8), dark, mill); cap.position.y = 11.2; cap.castShadow = true;
-  const door = MOB(new THREE.BoxGeometry(1.1, 2.1, 0.2), dark, mill); door.position.set(0, 1.05, 2.72);
-  const blades = new THREE.Group(); blades.position.set(0, 9.6, 2.1); mill.add(blades);
-  for (let k = 0; k < 4; k++) {
-    const arm = new THREE.Group(); arm.rotation.z = (k * Math.PI) / 2; blades.add(arm);
-    const spar = MOB(new THREE.BoxGeometry(0.16, 7, 0.12), dark, arm); spar.position.y = 3.5;
-    const sail = MOB(new THREE.BoxGeometry(1.3, 5.2, 0.05), white, arm); sail.position.set(0.7, 4.2, 0); sail.castShadow = true;
-  }
+  MK.cyl(2.95, 3.15, 2.0, BM.stone, 0, -0.45, 0, 8, 0, Math.PI / 8); MK.cyl(1.7, 2.8, 9.5, mw, 0, 5.25, 0, 8, 0, Math.PI / 8);
+  for (let k = 0; k < 8; k++) { MK.local(0, 0, 0, ((k + 0.5) * Math.PI) / 4, q => q.box(0.16, 9.56, 0.16, BM.trim, 0, 5.25, 2.25, -Math.atan(taper)));   // vita hörnlister
+    MK.local(0, 0, 0, (k * Math.PI) / 4, q => { q.box(0.1, 1.25, 0.1, BM.wood, 0, 3.62, 2.9, 0.62); q.box(0.09, 1.0, 0.09, BM.wood, 0, 4.72, 3.42);          // gångens stöttor, stolpar och räcke
+      q.box(2.62, 0.06, 0.07, BM.wood, 1.209, 5.2, 2.919, 0, Math.PI / 8); q.box(2.62, 0.04, 0.05, BM.wood, 1.209, 4.78, 2.919, 0, Math.PI / 8); }); }
+  MK.cyl(3.6, 3.6, 0.1, BM.woodL, 0, 4.2, 0, 8); MK.cyl(2.05, 2.05, 0.2, BM.trim, 0, 10.05, 0, 12);
+  doorAt(MK, 0, 0.5, face(0.5) + 0.03, 0, 1.1, 2.1, BM.door, { rx: lean }); MK.box(1.8, 0.2, 0.9, BM.stone, 0, 0.38, face(0.5) + 0.5); MK.box(2.2, 0.2, 0.5, BM.stone, 0, 0.2, face(0.5) + 1.1);
+  lanternAt(MK, 1.0, 1.9, face(2.1) + 0.02, 0); flowerTub(MK, -1.25, 0.25, face(0.5) + 0.45, 2);
+  for (const [a, y] of [[0, 6.6], [Math.PI / 2, 2.6], [Math.PI / 2, 6.9], [-Math.PI / 2, 5.9], [Math.PI, 2.5], [Math.PI, 7.3]]) MK.local(0, 0, 0, a, () => windowAt(MK, 0, y, face(y) + 0.03, 0, 0.7, 0.9, { rx: lean, bars: [2, 3] }));
+  const capP = [[2.0, 0], [2.02, 0.3], [1.8, 0.95], [1.3, 1.6], [0.7, 2.1], [0.25, 2.5], [0.06, 2.9]].map(([r, y]) => new THREE.Vector2(r, y));
+  MK.add(new THREE.LatheGeometry(capP, 14), BM.shingle, 0, 10.1, 0); MK.add(new THREE.SphereGeometry(0.16, 8, 6), BM.iron, 0, 13.1, 0);
+  MK.cyl(0.15, 0.15, 1.5, BM.iron, 0, 10.7, 1.75, 8, Math.PI / 2);
+  MK.build(mill);
+  const blades = new THREE.Group(), BK = kit(); blades.position.set(0, 10.7, 2.5); mill.add(blades);
+  BK.cyl(0.3, 0.3, 0.3, BM.iron, 0, 0, -0.05, 10, Math.PI / 2);
+  for (let k = 0; k < 4; k++) { BK.M = new THREE.Matrix4().makeRotationZ((k * Math.PI) / 2);
+    BK.box(0.15, 7.3, 0.13, BM.dark, 0, 3.65, 0); BK.box(0.05, 5.7, 0.05, BM.dark, 1.45, 4.35, 0); for (const x of [0.5, 0.98]) BK.box(0.03, 5.7, 0.03, BM.dark, x, 4.35, 0);
+    for (let y = 1.5; y <= 7.21; y += 0.475) BK.box(1.42, 0.045, 0.045, BM.dark, 0.76, y, 0);
+    BK.box(1.34, 3.7, 0.012, BM.cloth, 0.78, 5.3, -0.035); }
+  BK.M = null; BK.build(blades);
   scene.add(mill);
   for (const c of CABINS) {
-    const cy = terrainAt(c.x, c.z), cab = new THREE.Group(), wall = new THREE.MeshLambertMaterial({ color: c.col });
+    const cy = terrainAt(c.x, c.z), cab = new THREE.Group(), K = kit(), wall = BM.wall(c.col, cy), hw = c.hw, hd = c.hd, WH = 2.75, RISE = 1.75, F = -hd - 0.01;
     cab.position.set(c.x, cy, c.z);
-    const body = MOB(new THREE.BoxGeometry(c.hw * 2, 2.7, c.hd * 2), wall, cab); body.position.y = 1.35; body.castShadow = true;
-    const fnd = MOB(new THREE.BoxGeometry(c.hw * 2 + 0.3, 0.5, c.hd * 2 + 0.3), new THREE.MeshLambertMaterial({ color: '#8f8f8a' }), cab); fnd.position.y = -0.1;
-    for (const s of [-1, 1]) {
-      const r = MOB(new THREE.BoxGeometry(c.hw * 2 + 0.7, 0.18, 3.2), dark, cab); r.position.set(0, 3.4, s * 1.22); r.rotation.x = s * 0.62; r.castShadow = true;
-      const sh = new THREE.Shape(); sh.moveTo(-c.hd, 0); sh.lineTo(c.hd, 0); sh.lineTo(0, 1.6); sh.lineTo(-c.hd, 0);
-      const gb = MOB(new THREE.ShapeGeometry(sh), new THREE.MeshLambertMaterial({ color: c.col, side: THREE.DoubleSide }), cab); gb.rotation.y = Math.PI / 2; gb.position.set(s * (c.hw - 0.01), 2.7, 0);
-      const cn = MOB(new THREE.BoxGeometry(0.16, 2.8, 0.16), white, cab); cn.position.set(s * c.hw, 1.4, -c.hd);
-    }
-    const ch = MOB(new THREE.BoxGeometry(0.7, 1.8, 0.7), new THREE.MeshLambertMaterial({ color: '#8f8f8a' }), cab); ch.position.set(1.6, 4, 0.6); ch.castShadow = true;
-    const cd = MOB(new THREE.BoxGeometry(0.95, 1.95, 0.1), dark, cab); cd.position.set(-1, 0.98, -c.hd - 0.02);
-    const fr = MOB(new THREE.BoxGeometry(1.2, 0.14, 0.14), white, cab); fr.position.set(-1, 2.02, -c.hd - 0.03);
-    const step = MOB(new THREE.BoxGeometry(1.6, 0.18, 0.8), wood, cab); step.position.set(-1, 0.05, -c.hd - 0.45);
-    const win = MOB(new THREE.BoxGeometry(1.1, 0.9, 0.08), new THREE.MeshBasicMaterial({ color: '#ffd98a' }), cab); win.position.set(1.3, 1.6, -c.hd - 0.02);
-    const wf = MOB(new THREE.BoxGeometry(1.3, 0.1, 0.12), white, cab); wf.position.set(1.3, 2.1, -c.hd - 0.03);
-    const wf2 = MOB(new THREE.BoxGeometry(1.3, 0.1, 0.12), white, cab); wf2.position.set(1.3, 1.1, -c.hd - 0.03);
-    scene.add(cab);
+    K.box(hw * 2 + 0.24, 1.1, hd * 2 + 0.24, BM.stone, 0, -0.2, 0); K.box(hw * 2, WH - 0.35, hd * 2, wall, 0, (WH + 0.35) / 2, 0);
+    const sh = new THREE.Shape(); sh.moveTo(-hd, 0); sh.lineTo(hd, 0); sh.lineTo(0, RISE - 0.08); sh.lineTo(-hd, 0);
+    for (const s of [-1, 1]) { K.add(new THREE.ShapeGeometry(sh), BM.wall(c.col, cy, true), s * (hw - 0.005), WH, 0, 0, s * Math.PI / 2); K.box(0.07, 0.16, hd * 2 + 0.2, BM.trim, s * (hw + 0.02), WH, 0);
+      for (const t of [-1, 1]) K.box(0.2, WH - 0.35, 0.2, BM.trim, s * hw, (WH + 0.35) / 2, t * hd);
+      windowAt(K, s * (hw + 0.01), 1.7, -0.3 * s, s * Math.PI / 2, 0.9, 1.05, { shutters: BM.door }); windowAt(K, s * (hw + 0.01), WH + 0.5, 0, s * Math.PI / 2, 0.36, 0.4); }
+    gableRoof(K, 0, WH, hd, RISE, hw * 2 + 0.9, { over: 0.5, rd: 0.36, wallZ: hd, gable: 0.45, pipes: [1], ground: -0.3 });
+    chimneyAt(K, 1.6, WH + 0.55, 0.6, 2.15);
+    // Framsidan: farstu med tegeltak på två stolpar, stentrappa, brädörr, lykta och fönster med luckor och blomlåda
+    doorAt(K, -1, 0.35, F, Math.PI, 0.95, 1.95, BM.door);
+    K.box(1.9, 0.22, 1.0, BM.stone, -1, 0.24, -hd - 0.5); K.box(2.3, 0.2, 0.5, BM.stone, -1, 0.05, -hd - 1.2);
+    leanRoof(K, -1, 2.72, -hd, Math.PI, 2.2, 1.15, 0.32);
+    for (const s of [-1, 1]) { K.box(0.11, 2.05, 0.11, BM.trim, -1 + s * 0.9, 1.37, -hd - 0.92); K.box(0.06, 0.06, 0.9, BM.trim, -1 + s * 0.9, 1.25, -hd - 0.46); }
+    K.box(1.9, 0.1, 0.1, BM.trim, -1, 2.38, -hd - 0.92);
+    lanternAt(K, -2.35, 1.75, F, Math.PI);
+    windowAt(K, 1.35, 1.7, F, Math.PI, 1.0, 1.05, { shutters: BM.door, flowers: true, seed: c.x & 3 });
+    // Baksidan: två fönster och en vedtrave
+    for (const x of [-1.5, 1.5]) windowAt(K, x, 1.7, hd + 0.01, 0, 0.9, 1.05, { shutters: BM.door });
+    woodStack(K, 0, 0.1, hd + 0.02, 0, 1.5, 0.95); flowerTub(K, 0.25, 0.3, -hd - 0.5, c.z & 3);
+    K.build(cab); scene.add(cab);
   }
   const pole = MOB(new THREE.CylinderGeometry(0.06, 0.08, 7, 6), white, scene); pole.position.set(Z.mount.x + 6, terrainAt(Z.mount.x + 6, Z.mount.z - 4) + 3.5, Z.mount.z - 4);
   const flag = MOB(new THREE.BoxGeometry(1.8, 1.1, 0.04), new THREE.MeshLambertMaterial({ color: '#e0a92b' }), scene); flag.position.set(Z.mount.x + 6.95, pole.position.y + 2.9, Z.mount.z - 4);
@@ -1177,7 +1192,7 @@ export function buildWorld(scene, q) {
         u.uTop.value.lerp(_c.set('#040817'), night); u.uHor.value.lerp(_c.set('#1a2748'), night); u.uSunCol.value.lerp(_c.set('#cfdcff'), night);
         u.uLit.value.lerp(_c.set('#3b4668'), night); u.uDark.value.lerp(_c.set('#141a30'), night);
       }
-      u.uNight.value = night; WIND.value += dt;
+      u.uNight.value = night; NIGHT.value = night; WIND.value += dt;
       scene.fog.color.copy(u.uHor.value).lerp(_c.set('#9dbde6'), 0.3 * (1 - warm) * (1 - night));   // blått dis på avstånd
       WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSun.value.copy(dir); WU.uSunCol.value.copy(u.uSunCol.value); WU.uTime.value += dt;
       // Morgondimma som lättar under förmiddagen.

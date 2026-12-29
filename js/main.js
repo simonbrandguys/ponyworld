@@ -10,7 +10,8 @@ import { createGame, fmtTime, CHARGE_T } from './game.js';
 import { buildInteriors } from './interiors.js';
 import { buildBirds, buildAnimals } from './birds.js';
 import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome } from './save.js';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift } from './save.js';
+onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
 import { initAudio, resumeAudio, setSound, hoof, sfx, ambience } from './audio.js';
 import { createNet } from './net.js';
 import { buildAlive } from './alive.js';
@@ -360,13 +361,15 @@ function startTravel(t) { const S = game.S; if (S.mode !== 'ride') { toast('Sitt
 // Små föremål långt bort ritas inte alls. Världen har många hundra små delar (staketstolpar, bommar, skyltar),
 // och var och en kostar en egen ritning även när den bara är någon bildpunkt stor. De flyttas till ett eget lager
 // som kameran inte ser, i stället för att göras osynliga, så att annan kod som visar och gömmer saker inte störs.
-const cull = { list: [], at: 0, scanT: 0, dist: qName === 'low' ? 230 : qName === 'med' ? 380 : 650, v: new THREE.Vector3() };
+const cull = { list: [], skin: [], at: 0, scanT: 0, dist: qName === 'low' ? 230 : qName === 'med' ? 380 : 650, v: new THREE.Vector3() };
 function updateCull(dt) {
-  if ((cull.scanT -= dt) <= 0) { cull.scanT = 3; cull.list.length = 0;
-    scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.geometry || o.geometry.isInstancedBufferGeometry || !o.frustumCulled) return;
+  if ((cull.scanT -= dt) <= 0) { cull.scanT = 3; cull.list.length = 0; cull.skin.length = 0;
+    scene.traverse(o => { if (o.isSkinnedMesh) cull.skin.push(o); if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.geometry || o.geometry.isInstancedBufferGeometry || !o.frustumCulled) return;
       const g = o.geometry, n = g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0; if (n > 1800 || n === 0) return;
       if (!g.boundingSphere) g.computeBoundingSphere(); cull.list.push(o); }); }
   const L = cull.list, n = Math.min(L.length, 170), cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+  // Hästar och personer är de dyraste figurerna. Långt bort, där de bara är några bildpunkter, ritas de inte.
+  for (const o of cull.skin) { const e = o.matrixWorld.elements, far = Math.hypot(e[12] - cx, e[13] - cy, e[14] - cz) > cull.dist * 0.75; if (far !== (o.layers.mask === 2)) o.layers.set(far ? 1 : 0); }
   for (let k = 0; k < n; k++) { const o = L[(cull.at = (cull.at + 1) % L.length)], bs = o.geometry.boundingSphere, v = cull.v.copy(bs.center).applyMatrix4(o.matrixWorld);
     const far = Math.hypot(v.x - cx, v.y - cy, v.z - cz) - bs.radius * Math.max(o.matrixWorld.elements[0], 1) > cull.dist;
     if (far !== (o.layers.mask === 2)) o.layers.set(far ? 1 : 0); }
@@ -380,16 +383,19 @@ function driveAuto() {
   const dx = t.x - S.x, dz = t.z - S.z, d = Math.hypot(dx, dz), ang = angDiff(S.yaw, Math.atan2(dx, dz));
   if (last() && d < 5) { S.gait = 0; toast(`Framme vid ${auto.name}.`); sfx('good'); auto = null; return; }
   // Står något i vägen? Hästen känner av en bit framför sig och väljer den närmaste fria riktningen runt hindret.
-  let go = ang, blocked = false;
-  if (!S.jump) { const want = S.yaw + ang, free = a => { for (const L of [2.2, 4.4, 6.6]) { _ap.x = S.x + Math.sin(a) * L; _ap.z = S.z + Math.cos(a) * L; if (collide(_ap, 0.75, S.speed > 4.2)) return false; } return true; };   // i låg fart går hästen runt hinder i stället för att hoppa
+  let go = ang, blocked = false, tight = false;
+  if (!S.jump) { const want = S.yaw + ang, free = a => { for (const L of (S.speed > 6 ? [2.2, 4.4, 6.6, 9, 11.5] : [2.2, 4.4, 6.6])) { _ap.x = S.x + Math.sin(a) * L; _ap.z = S.z + Math.cos(a) * L; if (collide(_ap, 0.75, S.speed > 4.2)) return false; } return true; };   // i låg fart går hästen runt hinder i stället för att hoppa
     if (!free(want)) { blocked = true; const first = auto.side || 1; let found = false;
-      for (const k of [0.4, 0.75, 1.1, 1.5, 1.9]) { for (const s of [first, -first]) if (free(want + s * k)) { go = ang + s * k; auto.side = s; auto.sideT = 1.2; found = true; break; } if (found) break; }
-      if (!found) go = ang + (auto.side || 1) * 2.2; }
+      for (const k of [0.25, 0.5, 0.8, 1.1, 1.5, 1.9]) { for (const s of [first, -first]) if (free(want + s * k)) { go = ang + s * k; auto.side = s; auto.sideT = 1.2; found = true; tight = k > 0.8; break; } if (found) break; }
+      if (!found) { go = ang + (auto.side || 1) * 2.2; tight = true; } }
     else if (auto.sideT > 0) auto.sideT -= 1 / 60; else auto.side = 0; }
   // Har den ändå kört fast backar den ur och tar en ny riktning.
   if (auto.back > 0) { auto.back -= 1 / 60; go = auto.backDir * 1.6; }
   input.steer = clamp(-go * 1.7, -1, 1);
-  if (!S.jump) S.gait = auto.back > 0 ? 1 : blocked ? 2 : Math.abs(ang) > 0.9 ? 1 : last() && d < 16 ? 1 : d > 18 && Math.abs(ang) < 0.5 ? 3 : 2;
+  // Jämn galopp hela vägen. Hästen saktar bara in för tvära svängar, trånga passager och de sista metrarna.
+  if (!S.jump) { const want = auto.back > 0 ? 1 : tight || Math.abs(go) > 1.25 ? 2 : last() && d < 9 ? 1 : last() && d < 22 ? 2 : 3;
+    if (want < 3) auto.slowT = 0.5; else if (auto.slowT > 0) auto.slowT -= 1 / 60;
+    S.gait = want < 3 ? want : auto.slowT > 0 && S.gait < 3 ? S.gait : 3; }
   // Hinder på vägen hoppar hästen själv.
   if (!S.jump && S.speed > 4) for (const j of JUMPS) { const ax = j.x - S.x, az = j.z - S.z, f = ax * Math.sin(S.yaw) + az * Math.cos(S.yaw), sd = Math.abs(ax * Math.cos(S.yaw) - az * Math.sin(S.yaw)); if (f > 2.6 && f < 5.2 && sd < j.hw + 0.4) { game.jump(0.9); break; } }
   // Kör den fast? Det mäts på hur långt hästen faktiskt har kommit, inte på farten.
@@ -460,13 +466,13 @@ addEventListener('keydown', e => {
   else if (k === 'q') act(!game.S.inside && home.nearGate(...footPos()) ? 'home' : 'door');
   else if (k === 'f') act(herdNear() ? 'hpat' : 'pat');
   else if (k === 'g') act(game.nearShop() ? 'shop' : feedOrCarrots());
-  else if (k === 't') act(herdNear() ? 'hswap' : 'station');
+  else if (k === 'y') act(herdNear() ? 'hswap' : 'station');
   else if (k === 'p') act('talk');
   else if (k === 'h') act('hoof');
   else if (k === 'b') act('brush');
   else if (k === 'r') act('call');
   else if (k === 'v') doEmote('hej');
-  else if (k === 'enter') { social.btn.click(); const i = $('#social input'); if (i) i.focus(); }
+  else if (k === 'enter' || k === 't') { e.preventDefault(); social.btn.click(); const i = $('#social input'); if (i) i.focus(); }
   else if (k === 'c') nextCam();
   else if (k === 'k') enterPhoto();
 });
@@ -478,7 +484,7 @@ function readInput() {
   input.steer = input.mx = clamp(kx + joy.x, -1, 1); input.my = clamp(ky - joy.y, -1, 1);
   { const mv = Math.hypot(input.mx, input.my) > 0.1; if (mv && !wasWalking && game.S.mode === 'foot') cam.yaw = game.S.fyaw; wasWalking = mv; }
   // På pekskärm bestämmer spaken farten: lite är skritt, mer är trav och ända ut i kanten är galopp. Släpper man stannar hästen.
-  driveAuto();
+  driveAuto(); game.S.auto = !!auto;
   if (touch && game.S.mode === 'ride' && !game.S.jump && !follow && !auto) {
     const mag = Math.hypot(joy.x, joy.y);
     game.S.gait = joy.id == null ? 0 : joy.y > 0.55 && Math.abs(joy.x) < 0.5 ? 0 : mag > 0.85 ? 3 : mag > 0.5 ? 2 : mag > 0.18 ? 1 : 0;
@@ -560,13 +566,13 @@ function actionList() {
   const gate = !S.inside && home.nearGate(...footPos()) ? [{ id: 'home', label: homeS.in ? 'Lämna stallgården' : 'Gå in i ditt stall', key: 'Q', dim: S.mode === 'ride' && S.speed > 3 }] : [];
   if (S.mode === 'ride') return [...gate, ...(S.course.active || S.lap.active ? [{ id: 'abort', label: S.course.active ? 'Avbryt banan' : 'Avbryt varvet', key: 'Z' }] : []), { id: 'toggle', label: 'Sitt av', key: 'E', dim: S.speed > 0.4 }];
   const out = [...gate], door = game.nearDoor(), hq = herdNear();
-  if (hq) out.push({ id: 'hswap', label: `Rid ${hq.name} i stället`, key: 'T' }, { id: 'hpat', label: `Klappa ${hq.name}`, key: 'F' });
+  if (hq) out.push({ id: 'hswap', label: `Rid ${hq.name} i stället`, key: 'Y' }, { id: 'hpat', label: `Klappa ${hq.name}`, key: 'F' });
   if (door) out.push({ id: 'door', label: S.inside ? 'Gå ut' : `Öppna dörren till ${door.name.toLowerCase()}`, key: 'Q' });
   if (S.inside) return out;
   const npc = game.nearNpc(), stn = game.nearStation(), near = game.nearHorse();
   if (npc) out.push({ id: 'talk', label: `Prata med ${npc.name.toLowerCase()}`, key: 'P' });
   if (game.nearShop()) out.push({ id: 'shop', label: 'Köp 5 morötter · 1 hästsko', key: 'G', dim: save.shoes < 1 });
-  if (stn) out.push({ id: 'station', key: 'T', label: { groom: 'Ställ hästen på putsplatsen', wash: 'Duscha hästen', hay: 'Ge hästen hö', tack: 'Byt utrustning', style: 'Ändra hästens utseende', farrier: 'Låt hovslagaren se över hovarna', vet: 'Hälsokontroll hos veterinären' }[stn.id] });
+  if (stn) out.push({ id: 'station', key: 'Y', label: { groom: 'Ställ hästen på putsplatsen', wash: 'Duscha hästen', hay: 'Ge hästen hö', tack: 'Byt utrustning', style: 'Ändra hästens utseende', farrier: 'Låt hovslagaren se över hovarna', vet: 'Hälsokontroll hos veterinären' }[stn.id] });
   if (near && !S.hmove) {
     out.push({ id: 'toggle', label: 'Sitt upp', key: 'E' }, { id: 'pat', label: 'Klappa', key: 'F' }, { id: 'feed', label: `Mata (${save.carrots})`, key: 'G', dim: save.carrots < 1 }, { id: 'brush', label: 'Borsta', key: 'B' });
     if (inStable(S.x, S.z)) out.push({ id: 'hoof', label: 'Kratsa hovarna', key: 'H' });
@@ -802,15 +808,15 @@ function renderPanel() {
     // Knapparna står här i menyn, så att de inte behöver ligga på spelskärmen.
     if (!touch) { kids.push(el('h3', '', 'Knappar'));
       for (const [k, t] of [['W / S', 'Fortare och saktare'], ['A / D', 'Styr'], ['Mellanslag', 'Håll in och släpp för att hoppa'], ['X', 'Stanna hästen'], ['Z', 'Avbryt en bana eller ett varv'], ['E', 'Sitt av och sitt upp'], ['F', 'Klappa'], ['G', 'Mata'], ['B', 'Borsta'], ['H', 'Kratsa hovarna'],
-        ['R', 'Ropa på hästen'], ['Q', 'Öppna dörrar'], ['T', 'Använd en station i stallet'], ['P', 'Prata med personer'], ['V', 'Vinka'], ['Enter', 'Chatt och emotes'], ['C', 'Byt kameravy'], ['K', 'Fotoläge'], ['M', 'Karta'], ['Shift', 'Spring till fots'], ['Mus', 'Dra för att se dig omkring, rulla för att zooma'], ['Esc', 'Öppna och stäng menyn']]) { const r = row(t, ''); const kb = el('kbd', '', k); r.lastChild.append(kb); kids.push(r); } }
+        ['R', 'Ropa på hästen'], ['Q', 'Öppna dörrar'], ['Y', 'Använd en station i stallet'], ['P', 'Prata med personer'], ['V', 'Vinka'], ['T', 'Chatt och emotes'], ['C', 'Byt kameravy'], ['K', 'Fotoläge'], ['M', 'Karta'], ['Shift', 'Spring till fots'], ['Mus', 'Dra för att se dig omkring, rulla för att zooma'], ['Esc', 'Öppna och stäng menyn']]) { const r = row(t, ''); const kb = el('kbd', '', k); r.lastChild.append(kb); kids.push(r); } }
     kids.push(el('h3', '', 'Rekord'));
     kids.push(row('Hinderbanan', save.best.course ? fmtTime(save.best.course) : 'Inte riden än'), row('Travbanan, ett varv', save.best.lap ? fmtTime(save.best.lap) : 'Inte riden än'),
       row('Hoppoäng', String(save.points)), row('Möten med Månhästen', String(save.moons)), row('Flest felfria i rad', String(save.bestStreak)),
       row('Riden sträcka', (save.dist / 1000).toFixed(1).replace('.', ',') + ' km'), row('Hopp över hinder', String(save.jumps)), row('Band till hästen', 'Nivå ' + bondLevel(save.bondXp)));
     kids.push(el('h3', '', 'Konto'));
     kids.push(row('Användarnamn', save.username), row('Spelet sparas', accountMode() === 'cloud' || accountMode() === 'server' ? 'På ditt konto' : 'I den här webbläsaren'));
-    { const on = pref('ponyworld.horse2', '0') === '1', hb = el('button', 'sm alt', on ? 'Byt till den gamla hästmodellen' : 'Testa den nya hästmodellen'), hf = el('div', 'field');
-      hb.addEventListener('click', () => { setPref('ponyworld.horse2', on ? '0' : '1'); saveNow(); setTimeout(() => location.reload(), 500); }); hf.append(hb); kids.push(el('h3', '', 'Hästmodell'), hf, el('p', 'note', 'Den nya modellen är ett test. Spelet laddas om när du byter.')); }
+    { const on = pref('ponyworld.horse2', '1') !== '0', hb = el('button', 'sm alt', on ? 'Byt till den äldre hästmodellen' : 'Byt till den detaljerade hästmodellen'), hf = el('div', 'field');
+      hb.addEventListener('click', () => { setPref('ponyworld.horse2', on ? '0' : '1'); saveNow(); setTimeout(() => location.reload(), 500); }); hf.append(hb); kids.push(el('h3', '', 'Hästmodell'), hf, el('p', 'note', 'Spelet laddas om när du byter.')); }
     if (accountMode() === 'server') { const lo = el('button', 'sm alt', 'Logga ut'), lf = el('div', 'field'); lo.addEventListener('click', () => { saveNow(); setTimeout(() => { logout(); location.reload(); }, 600); }); lf.append(lo); kids.push(lf); }
     const f = el('div', 'field'), inp = el('input'), sv = el('button', 'sm', 'Byt namn');
     inp.maxLength = 16; inp.value = save.horseName; inp.setAttribute('aria-label', 'Hästens namn');
@@ -1175,5 +1181,5 @@ async function boot(hotData) {
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot((hot && hot.data) || {});
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
-window.__pw = { scene, camera, THREE, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
+window.__pw = { scene, camera, THREE, heightAt, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
   stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = v; } };

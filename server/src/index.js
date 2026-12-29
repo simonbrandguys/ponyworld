@@ -75,8 +75,14 @@ export class Lobby extends DurableObject {
   }
 }
 
+// Engångsgåvor av hästskor till testkonton. Delas ut en gång per konto och gåva.
+const GIFTS = { sippidippi: { id: 'test1', n: 100000 } };
 export class Account extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.tries = { t: 0, n: 0 }; }
+  // Gåvan märks i själva sparningen. En sparning som saknar märket får den, så att en äldre kopia i en öppen flik inte kan skriva över den.
+  gift(acc, save) { const g = acc && GIFTS[acc.name.toLowerCase()]; if (!g || !save) return null;
+    const got = Array.isArray(save.gifts) ? save.gifts.filter(x => typeof x === 'string').slice(0, 20) : []; if (got.includes(g.id)) return null;
+    save.shoes = (Number.isFinite(save.shoes) ? save.shoes : 0) + g.n; save.gifts = [...got, g.id]; return g; }
   async auth(req, acc) { const tok = (req.headers.get('authorization') || '').replace(/^Bearer /, ''); return !!acc && !!tok && acc.toks.includes(await sha(tok)); }
   async fetch(req) {
     const op = new URL(req.url).pathname.split('/').pop(), st = this.ctx.storage, acc = await st.get('acc'), now = Date.now();
@@ -93,7 +99,8 @@ export class Account extends DurableObject {
       }
       if (!acc || (await hashPass(pass, acc.salt)) !== acc.hash) return json({ error: 'Fel användarnamn eller lösenord.' }, 401);
       const token = rnd(32); acc.toks = [...acc.toks.slice(-4), await sha(token)]; await st.put('acc', acc);
-      return json({ token, save: (await st.get('save')) || null });
+      const sv = (await st.get('save')) || null; if (this.gift(acc, sv)) await st.put('save', sv);
+      return json({ token, save: sv });
     }
     if (op === 'check') return json({ ok: await this.auth(req, acc) });
     // Får den här besökaren komma in i stallet? Svarar i så fall med det som syns där.
@@ -107,7 +114,7 @@ export class Account extends DurableObject {
     }
     if (op === 'save') {
       if (!(await this.auth(req, acc))) return json({ error: 'Logga in igen.' }, 401);
-      if (req.method === 'GET') return json({ save: (await st.get('save')) || null });
+      if (req.method === 'GET') { const sv = (await st.get('save')) || null; if (this.gift(acc, sv)) await st.put('save', sv); return json({ save: sv }); }
       const text = await req.text(); if (text.length > 90000) return json({ error: 'För stor sparning.' }, 413);
       let b; try { b = JSON.parse(text); } catch (e) { return json({ error: 'Trasig sparning.' }, 400); }
       const save = b && b.save; if (!save || typeof save !== 'object') return json({ error: 'Trasig sparning.' }, 400);
@@ -116,8 +123,9 @@ export class Account extends DurableObject {
       const prev = await st.get('save'), meta = (await st.get('meta')) || { t: now };
       if (prev && Number.isFinite(prev.shoes) && Number.isFinite(save.shoes)) { const max = prev.shoes + 70 + ((now - meta.t) / 60000) * 14; if (save.shoes > max) save.shoes = Math.floor(max); }
       else if (!prev && save.shoes > 150) save.shoes = 150;
+      const g = this.gift(acc, save);
       await st.put('save', save); await st.put('meta', { t: now });
-      return json({ ok: true, shoes: save.shoes });
+      return json({ ok: true, shoes: save.shoes, gift: g ? g.n : 0, giftId: g ? g.id : '' });
     }
     return json({ error: 'Okänd väg.' }, 404);
   }
