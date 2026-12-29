@@ -1,9 +1,9 @@
 // Samridning: visar andra ryttare som har spelet öppet just nu.
 // Allt som kommer från andra spelare behandlas som opålitligt och städas innan det används.
-import { clamp } from './util.js?v=1798557596';
-import { normalizeSave } from './data.js?v=1798557596';
-import { cleanChat } from './filter.js?v=1798557596';
-import { SERVER } from './config.js?v=1798557596';
+import { clamp } from './util.js?v=1798558676';
+import { normalizeSave } from './data.js?v=1798558676';
+import { cleanChat } from './filter.js?v=1798558676';
+import { SERVER } from './config.js?v=1798558676';
 
 const num = (v, a, b, d = 0) => (typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d);
 function clean(p) {

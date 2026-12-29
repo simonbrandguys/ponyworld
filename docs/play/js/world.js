@@ -1,8 +1,8 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798557596';
-import { buildGrass } from './grass.js?v=1798557596';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798557596';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798558676';
+import { buildGrass } from './grass.js?v=1798558676';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798558676';
 
 export const SIZE = 2000, LIMIT = 765, EDGE = 715, MAPW = 1640, WATER_Y = 0;
 export const Z = {
