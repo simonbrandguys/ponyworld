@@ -1,8 +1,8 @@
 // Hästen: byggd av enkla former i kod, med kodade gångarter.
 // Hela modellen ligger bakom buildHorse() så att den kan bytas mot en köpt modell senare.
 import * as THREE from 'three';
-import { clamp, lerp, smooth, rng } from './util.js?v=1798580678';
-import { colorOf } from './data.js?v=1798580678';
+import { clamp, lerp, smooth, rng } from './util.js?v=1798580983';
+import { colorOf } from './data.js?v=1798580983';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 

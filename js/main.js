@@ -721,7 +721,8 @@ addEventListener('keydown', e => {
   else if (k === 'e' && (wildS.ride || (wildNear() && !game.nearHorse()))) act('wride');
   else if (k === 'g' && wildNear() && wildOf(wildNear()).trust >= 100) act('wfeed');
   else if (k === 'e') act(game.nearDoor() && !(game.nearHorse() && !game.S.inside) ? 'door' : !game.nearHorse() && game.nearNpc() ? 'talk' : 'toggle');
-  else if (k === 'q') act(!game.S.inside && home.nearGate(...footPos()) ? 'home' : 'door');
+  else if (k === 'q') wheel.tap();                                    // samma som att trycka på den runda knappen
+  else if (k === 'o') act(!game.S.inside && home.nearGate(...footPos()) ? 'home' : 'door');
   else if ((k === 'f' || k === 'b' || k === 'g') && ghostNear() && !game.nearHorse() && !herdNear() && !game.nearShop()) act(k === 'f' ? 'gpat' : k === 'b' ? 'gbrush' : 'gfeed');
   else if (k === 'f') act(herdNear() ? 'hpat' : 'pat');
   else if (k === 'g') act(game.nearShop() ? 'shop' : feedOrCarrots());
@@ -854,11 +855,11 @@ const wheel = buildWheel($('#actions'), id => act(id), tr);
 function actionList() {
   const S = game.S;
   if (wildS.ride) return [{ id: 'wride', label: 'Hoppa av vildhästen', key: 'E' }];
-  const gate = !S.inside && home.nearGate(...footPos()) ? [{ id: 'home', label: homeS.in ? 'Lämna stallgården' : 'Gå in i ditt stall', key: 'Q', dim: S.mode === 'ride' && S.speed > 3 }] : [];
+  const gate = !S.inside && home.nearGate(...footPos()) ? [{ id: 'home', label: homeS.in ? 'Lämna stallgården' : 'Gå in i ditt stall', key: 'O', dim: S.mode === 'ride' && S.speed > 3 }] : [];
   if (S.mode === 'ride') return [...gate, ...(S.course.active || S.lap.active ? [{ id: 'abort', label: S.course.active ? 'Avbryt banan' : 'Avbryt varvet', key: 'Z' }] : []), { id: 'toggle', label: 'Sitt av', key: 'E', dim: S.speed > 0.4 }, ...(canDrink() ? [{ id: 'drink', label: 'Låt hästen dricka', key: 'J' }] : []), { id: 'talk2', label: talkS.open ? 'Sluta prata' : `Prata med ${save.horseName}`, key: 'N' }];
   const out = [...gate], door = game.nearDoor(), hq = herdNear();
   if (hq) out.push({ id: 'hswap', label: `Rid ${hq.name} i stället`, key: 'Y' }, { id: 'hpat', label: `Klappa ${hq.name}`, key: 'F' });
-  if (door) out.push({ id: 'door', label: S.inside ? 'Gå ut' : `Öppna dörren till ${door.name.toLowerCase()}`, key: 'Q' });
+  if (door) out.push({ id: 'door', label: S.inside ? 'Gå ut' : `Öppna dörren till ${door.name.toLowerCase()}`, key: 'O' });
   if (S.inside) return out;
   { const gq = ghostNear(); if (gq && !game.nearHorse() && !herdNear()) { const hn = gq.d.hn || tr('hästen'); out.push({ id: 'gpat', label: `Klappa ${hn}`, key: 'F' }, { id: 'gbrush', label: `Borsta ${hn}`, key: 'B' }, { id: 'gfeed', label: `Ge ${hn} en morot`, key: 'G', dim: save.carrots < 1 }); } }
   { const wq = wildNear(); if (wq && !game.nearHorse()) { const w = wildOf(wq); out.push({ id: 'wride', label: w.trust >= 100 ? 'Sitt upp på vildhästen' : `Försök rida vildhästen · ${tr('Vana')} ${Math.round(w.trust)} %`, key: 'E' }); if (w.trust >= 100) out.push({ id: 'wfeed', label: `Ge en morot · ${w.car} av 4`, key: 'G', dim: save.carrots < 1 }); } }
@@ -1162,7 +1163,7 @@ function renderPanel() {
     // Knapparna står här i menyn, så att de inte behöver ligga på spelskärmen.
     if (!touch) { kids.push(el('h3', '', 'Knappar'));
       for (const [k, t] of [['W / S', 'Fortare och saktare'], ['A / D', 'Styr'], ['Mellanslag', 'Håll in och släpp för att hoppa'], ['X', 'Stanna hästen'], ['Z', 'Avbryt en bana eller ett varv'], ['E', 'Sitt av och sitt upp'], ['F', 'Klappa'], ['G', 'Mata'], ['B', 'Borsta'], ['H', 'Kratsa hovarna'],
-        ['Shift', 'Håll in för att springa till fots'], ['N', 'Prata med din häst'], ['J', 'Låt hästen dricka vid vatten'], ['R', 'Ropa på hästen'], ['Q', 'Öppna dörrar'], ['Y', 'Använd en station i stallet'], ['P', 'Prata med personer'], ['V', 'Vinka'], ['T', 'Chatt och emotes'], ['C', 'Byt kameravy'], ['K', 'Fotoläge'], ['M', 'Karta'], ['Shift', 'Spring till fots'], ['Mus', 'Dra för att se dig omkring, rulla för att zooma'], ['Esc', 'Öppna och stäng menyn']]) { const r = row(t, ''); const kb = el('kbd', '', k); r.lastChild.append(kb); kids.push(r); } }
+        ['Shift', 'Håll in för att springa till fots'], ['N', 'Prata med din häst'], ['J', 'Låt hästen dricka vid vatten'], ['R', 'Ropa på hästen'], ['Q', 'Öppna valknappen (det du kan göra just nu)'], ['O', 'Öppna dörrar och grinden hem'], ['Y', 'Använd en station i stallet'], ['P', 'Prata med personer'], ['V', 'Vinka'], ['T', 'Chatt och emotes'], ['C', 'Byt kameravy'], ['K', 'Fotoläge'], ['M', 'Karta'], ['Shift', 'Spring till fots'], ['Mus', 'Dra för att se dig omkring, rulla för att zooma'], ['Esc', 'Öppna och stäng menyn']]) { const r = row(t, ''); const kb = el('kbd', '', k); r.lastChild.append(kb); kids.push(r); } }
     kids.push(el('h3', '', 'Rekord'));
     kids.push(row('Hinderbanan', save.best.course ? fmtTime(save.best.course) : 'Inte riden än'), row('Travbanan, ett varv', save.best.lap ? fmtTime(save.best.lap) : 'Inte riden än'),
       row('Hoppoäng', String(save.points)), row('Möten med Månhästen', String(save.moons)), row('Flest felfria i rad', String(save.bestStreak)),

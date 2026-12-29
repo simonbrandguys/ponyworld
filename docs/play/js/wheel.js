@@ -1,4 +1,4 @@
-import { icon as svgIcon } from './icons.js?v=1798580678';
+import { icon as svgIcon } from './icons.js?v=1798580983';
 // Åtgärdshjulet: en enda rund knapp i hörnet. Håll in och dra mot ett val, eller tryck för att fälla ut valen och tryck sedan på ett.
 // Det ersätter högen av textknappar för att klappa, borsta, mata och allt annat man kan göra just där man står.
 const ICON = { pat: 'pat', gpat: 'pat', hpat: 'pat', brush: 'brush', gbrush: 'brush', feed: 'carrot', gfeed: 'carrot', wfeed: 'carrot', carrots: 'basket', hoof: 'hoof', talk2: 'talk', talk: 'say', drink: 'drink',
@@ -34,6 +34,8 @@ export function buildWheel(host, onPick, tr = s => s) {
   main.addEventListener('pointerup', up); main.addEventListener('pointercancel', e => { if (st.drag && st.drag.id === e.pointerId) { st.drag = null; setOpen(false); } });
   main.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('pointerdown', e => { if (st.open && !host.contains(e.target)) setOpen(false); });
-  return { set(list) { const sig = list.map(a => a.id + a.label + (a.dim ? 1 : 0) + (a.need ? 1 : 0) + a.key).join('|'); if (sig === st.sig) return; st.sig = sig; st.list = list.slice(0, 8); layout(); if (st.open && list.length < 2) setOpen(false); },
+  main.append(el('kbd', '', 'Q'));
+  return { tap() { if (!st.list.length) return; if (st.list.length === 1) pick(0); else setOpen(!st.open); },
+    set(list) { const sig = list.map(a => a.id + a.label + (a.dim ? 1 : 0) + (a.need ? 1 : 0) + a.key).join('|'); if (sig === st.sig) return; st.sig = sig; st.list = list.slice(0, 8); layout(); if (st.open && list.length < 2) setOpen(false); },
     close() { setOpen(false); }, get open() { return st.open; }, pickIndex(i) { pick(i); setOpen(false); } };
 }

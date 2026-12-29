@@ -34,6 +34,8 @@ export function buildWheel(host, onPick, tr = s => s) {
   main.addEventListener('pointerup', up); main.addEventListener('pointercancel', e => { if (st.drag && st.drag.id === e.pointerId) { st.drag = null; setOpen(false); } });
   main.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('pointerdown', e => { if (st.open && !host.contains(e.target)) setOpen(false); });
-  return { set(list) { const sig = list.map(a => a.id + a.label + (a.dim ? 1 : 0) + (a.need ? 1 : 0) + a.key).join('|'); if (sig === st.sig) return; st.sig = sig; st.list = list.slice(0, 8); layout(); if (st.open && list.length < 2) setOpen(false); },
+  main.append(el('kbd', '', 'Q'));
+  return { tap() { if (!st.list.length) return; if (st.list.length === 1) pick(0); else setOpen(!st.open); },
+    set(list) { const sig = list.map(a => a.id + a.label + (a.dim ? 1 : 0) + (a.need ? 1 : 0) + a.key).join('|'); if (sig === st.sig) return; st.sig = sig; st.list = list.slice(0, 8); layout(); if (st.open && list.length < 2) setOpen(false); },
     close() { setOpen(false); }, get open() { return st.open; }, pickIndex(i) { pick(i); setOpen(false); } };
 }
