@@ -127,7 +127,7 @@ export function rosettes(save) {
 }
 export function defaultSave() {
   return {
-    v: 1, rxp: 0, wild: {}, username: '', horseName: 'Stjärna', created: Date.now(), lastSeen: Date.now(),
+    v: 1, keys: 3, rxp: 0, wild: {}, username: '', horseName: 'Stjärna', created: Date.now(), lastSeen: Date.now(),
     look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
       rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga',
       helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a', body: 'tjej' },
@@ -167,6 +167,7 @@ export function normalizeSave(raw) {
   for (const k of ['moons', 'boxes', 'pity', 'shoesFound', 'shoes', 'carrots', 'bondXp', 'dist', 'jumps', 'points', 'bestStreak', 'cleanJumps', 'cares', 'day', 'tut']) out[k] = Number.isFinite(+out[k]) ? +out[k] : d[k];
   out.username = String(out.username || '').slice(0, 16);
   out.horseName = String(out.horseName || d.horseName).slice(0, 16);
+  out.keys = Number.isFinite(raw.keys) ? Math.max(0, Math.min(999, Math.floor(raw.keys))) : 3;   // tre nycklar att börja med
   out.skills = normalizeSkills(raw.skills); out.tal = normalizeTal(raw.tal, seedOf((out.horseName || '') + ':' + (raw.hid || 0)));
   out.home = normalizeHome(raw.home); out.herd = normalizeHerd(raw.herd, out.home.slots - 1); out.hid = Number.isInteger(raw.hid) ? raw.hid : 0; out.hborn = typeof raw.hborn === 'number' ? raw.hborn : 0;
   return out;

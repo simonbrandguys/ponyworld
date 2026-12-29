@@ -1,16 +1,16 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
-import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798586153';
-import { HOME as YARDPOS } from './world.js?v=1798586153';
-import { buildHome, YARD } from './home.js?v=1798586153';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798586153';
-import { buildHorse, HORSE_OPT } from './horse.js?v=1798586153';
-import { buildRider, HIP } from './rider.js?v=1798586153';
-import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798586153';
-import { buildInteriors } from './interiors.js?v=1798586153';
-import { buildBirds, buildAnimals } from './birds.js?v=1798586153';
-import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798586153';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798586153';
+import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798586487';
+import { HOME as YARDPOS } from './world.js?v=1798586487';
+import { buildHome, YARD } from './home.js?v=1798586487';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798586487';
+import { buildHorse, HORSE_OPT } from './horse.js?v=1798586487';
+import { buildRider, HIP } from './rider.js?v=1798586487';
+import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798586487';
+import { buildInteriors } from './interiors.js?v=1798586487';
+import { buildBirds, buildAnimals } from './birds.js?v=1798586487';
+import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798586487';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798586487';
 { const q = new URLSearchParams(location.search).get('inv'); if (q && /^[\p{L}\p{N}_]{3,16}$/u.test(q)) { try { localStorage.setItem('ponyworld.inv', q); } catch (e) { /* ingen lagring */ } } }
 onInvite((names, by) => { const fresh = names.filter(n => !(save.inv || []).includes(n)), mine = by && save.invBy !== by ? by : '', k = fresh.length + (mine ? 1 : 0); if (!k) return;
   save.inv = [...(save.inv || []), ...fresh]; if (mine) save.invBy = mine; save.shoes += INVITE.shoes * k; game.riderXp(INVITE.xp * k);
@@ -52,19 +52,19 @@ function inviteCard() {
   c.append(a, t, b); return c;
 }
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798586153';
-import { createNet } from './net.js?v=1798586153';
-import { buildAlive } from './alive.js?v=1798586153';
-import { buildPost } from './post.js?v=1798586153';
-import { BUILD } from './config.js?v=1798586153';
-import { buildWeather } from './weather.js?v=1798586153';
-import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798586153';
-import { askHorse } from './talk.js?v=1798586153';
-import { buildWheel } from './wheel.js?v=1798586153';
-import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js?v=1798586153';
-import { icon } from './icons.js?v=1798586153';
-import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798586153';
-import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798586153';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798586487';
+import { createNet } from './net.js?v=1798586487';
+import { buildAlive } from './alive.js?v=1798586487';
+import { buildPost } from './post.js?v=1798586487';
+import { BUILD } from './config.js?v=1798586487';
+import { buildWeather } from './weather.js?v=1798586487';
+import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798586487';
+import { askHorse } from './talk.js?v=1798586487';
+import { buildWheel } from './wheel.js?v=1798586487';
+import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js?v=1798586487';
+import { icon } from './icons.js?v=1798586487';
+import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798586487';
+import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798586487';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = tr(text); return e; };
@@ -80,7 +80,7 @@ let boxBack = 'shop', boxBusy = false;
 // Öppna en Pony Box i två steg. Först ute i världen, där alla i närheten ser lådan dimpa ner, skaka och spricka upp i sin färg.
 // Sedan visas saken stort för en själv, med hästen bredvid som har den på sig.
 function openBoxFlow() {
-  if (boxBusy) return; if (save.shoes < BOX.cost) { toast(`${tr('Du behöver')} ${BOX.cost} ${tr('hästskor')}. ${tr('Du har')} ${save.shoes}.`); return; }
+  if (boxBusy) return; if (!(save.keys >= 1)) { toast(tr('Du har ingen boxnyckel. Du får nycklar av dagens uppdrag, nya nivåer, svåra uppdrag och regnbågens skatt.'), 6000); return; }
   const r = game.openBox(); if (!r) return; boxBusy = true; boxRes = null; hudT = 0; if (menuOpen) closeMenu(); { const o = $('#boxOv'); if (o) o.remove(); document.body.classList.remove('boxing'); }
   const ti = BOX.tiers.findIndex(t => t[0] === r.tier), label = r.kind === 'item' ? `${tr(r.T[1])}: ${tr(r.it.n)}` : r.kind === 'carrots' ? tr(`${r.n} morötter`) : tr('Hästskor') + ' +' + r.n, col = r.kind === 'item' && r.it.c ? r.it.c : '', S = game.S;
   playBox(() => { const rd = S.mode === 'ride', x0 = rd ? S.x : S.fx, z0 = rd ? S.z : S.fz, yw = rd ? S.yaw : S.fyaw, x = x0 + Math.sin(yw) * 3.6 + Math.cos(yw) * 1.2, z = z0 + Math.cos(yw) * 3.6 - Math.sin(yw) * 1.2; return { x, y: heightAt(x, z), z }; }, ti, label, col, true);
@@ -111,7 +111,7 @@ function boxReveal(r, quick) {
     const back = keep => { document.body.classList.remove('boxing'); if (prev !== null && !keep) { save.look[r.key] = prev; applyLook(); } };
     const done = () => { back(false); ov.classList.add('bye'); setTimeout(() => ov.remove(), 260); boxRes = null; if (menuOpen) openMenu(boxBack); };
     if (r.kind === 'item') { const w = el('button', 'sm go', tr('Ta på nu')); w.addEventListener('click', () => { back(true); cb.saveSoon(); ov.remove(); boxRes = null; shop.on = false; shop.side = side; catSel[side] = r.key; openMenu(side); }); btns.append(w); }
-    if (save.shoes >= BOX.cost) { const a = el('button', 'sm alt'); a.append(document.createTextNode(tr('Öppna en till') + ' · ' + BOX.cost), ic('shoe')); a.addEventListener('click', () => { back(false); ov.remove(); openBoxFlow(); }); btns.append(a); }
+    if (save.keys >= 1) { const a = el('button', 'sm alt'); a.append(document.createTextNode(tr('Öppna en till') + ' · ' + save.keys + ' '), icon('key')); a.addEventListener('click', () => { back(false); ov.remove(); openBoxFlow(); }); btns.append(a); }
     { const c = el('button', 'sm alt', tr('Klar')); c.addEventListener('click', done); btns.append(c); }
     if (ti >= 3 && horse) horse.emote('proud', 2.5);
   }, wait);
@@ -597,8 +597,8 @@ function updateRainbow(dt) { RB.t -= dt; if (RB.g && RB.on) { { const u = RB.g.c
       scene.add(g); RB.g = g; RB.on = true; } }
   if (!RB.on || !playing) return; const S = game.S, px = S.mode === 'ride' ? S.x : S.fx, pz = S.mode === 'ride' ? S.z : S.fz;
   if (!RB.told && !menuOpen) { RB.told = true; toast('En regnbåge! Det sägs att det finns en skatt där den slutar.', 7000); sfx('good'); }
-  for (const c of RB.ends) if (c.m.visible && Math.hypot(px - c.x, pz - c.z) < 4.5) { c.m.visible = false; save.rb = [...(save.rb || []), c.key].slice(-8); const n = 12 + Math.floor(Math.random() * 9); save.shoes += n; game.riderXp(40); save.rbFound = (save.rbFound || 0) + 1;
-    sfx('boxbig'); confetti(70); spawnFx('brush'); toast(`${tr('Regnbågens skatt!')} +${n} ${tr('hästskor')} ${tr('och')} +40 XP`, 6000); hudT = 0; cb.saveSoon(); }
+  for (const c of RB.ends) if (c.m.visible && Math.hypot(px - c.x, pz - c.z) < 4.5) { c.m.visible = false; save.rb = [...(save.rb || []), c.key].slice(-8); const n = 12 + Math.floor(Math.random() * 9); save.shoes += n; save.keys = (save.keys || 0) + 1; game.riderXp(40); save.rbFound = (save.rbFound || 0) + 1;
+    sfx('boxbig'); confetti(70); spawnFx('brush'); toast(`${tr('Regnbågens skatt!')} +${n} ${tr('hästskor')}, ${tr('en boxnyckel')} ${tr('och')} +40 XP`, 6000); hudT = 0; cb.saveSoon(); }
 }
 function updateBoxFx(dt, T) {
   for (let i = boxFx.length - 1; i >= 0; i--) { const f = boxFx[i]; f.t += dt; const p = f.g.position, t = f.t;
@@ -909,7 +909,7 @@ function flyShoes(n) {
 function lvlCard(show) {
   const c = $('#lvlCard'); if (!show) { c.classList.add('hide'); return; }
   const rl = riderLevel(save.rxp || 0), lo = riderNext(rl - 1), hi = riderNext(rl), xp = el('div', 'xp'), xb = el('b'); xb.style.width = Math.round((((save.rxp || 0) - lo) / (hi - lo)) * 100) + '%'; xp.append(xb);
-  const purse = el('div', 'purse'), ps = el('b'), pc = el('span'), pb = el('button', 'sm', tr('Butik')); ps.append(ic('shoe'), document.createTextNode(' ' + save.shoes)); pc.append(ic('car'), document.createTextNode(' ' + save.carrots)); pb.addEventListener('click', () => { lvlCard(false); openMenu('shop'); }); purse.append(ps, pc, pb);
+  const purse = el('div', 'purse'), ps = el('b'), pc = el('span'), pb = el('button', 'sm', tr('Butik')); ps.append(ic('shoe'), document.createTextNode(' ' + save.shoes)); pc.append(ic('car'), document.createTextNode(' ' + save.carrots + '  '), icon('key'), document.createTextNode(' ' + (save.keys || 0))); pb.addEventListener('click', () => { lvlCard(false); openMenu('shop'); }); purse.append(ps, pc, pb);
   const kids = [purse, el('h4', '', `${tr('Ryttarnivå')} ${rl}`), xp, el('small', '', `${Math.floor((save.rxp || 0) - lo)} / ${hi - lo} XP ${tr('till nivå')} ${rl + 1}`), el('h5', '', tr('Dagens uppdrag'))];
   for (const q of questList(save)) { const u = el('u'); u.append(document.createTextNode('+' + q.pay), ic('shoe')); kids.push(questCard(q.t, q.k, q.have, q.need, q.done, u, q.unit)); }
   const n = achReady(save), all = el('button', 'sm' + (n ? '' : ' alt'), n ? `${n} ${tr('uppdrag att hämta')}` : tr('Alla uppdrag')); all.addEventListener('click', () => { lvlCard(false); openMenu('quests'); $('#panel').scrollTop = 0; }); kids.push(all);
@@ -976,6 +976,7 @@ function updateHud(dt) {
   { // Dagens uppdrag: klara uppdrag betalas ut direkt, och rutan visar alltid nästa sak att sikta på.
     { const sn = startDay(save); if (sn > 0) { const pay = streakPay(sn); save.shoes += pay; cb.saveSoon(); setTimeout(() => { toast(sn > 1 ? `${tr('Dag')} ${sn} ${tr('i rad')}! +${pay} ${tr('hästskor')}` : `${tr('Dagens gåva')}: +${pay} ${tr('hästskor')}`); sfx('good'); }, 5000); } }
     for (const q of claimQuests(save)) { save.shoes += q.pay; game.riderXp(15); sfx('boxpop'); confetti(); toast(`${tr('Uppdrag klart')}: ${tr(q.t)}! +${q.pay} ${tr('hästskor')}`); cb.saveSoon(); }
+    if (save.daily && !save.daily.key && questList(save).length && questList(save).every(q => q.got)) { save.daily.key = true; save.keys = (save.keys || 0) + 1; sfx('boxbig'); toast('Alla dagens uppdrag klara! Du får en boxnyckel.', 6000); cb.saveSoon(); }
     // Nivåbrickan lyser när det finns nya uppdrag för dagen som man inte har tittat på, eller en belöning att hämta.
     $('#lvl').classList.toggle('shine', !!(save.daily && !save.daily.seen) || achReady(save) > 0); if (menuOpen) lvlCard(false); }
   $('#bond').textContent = tr(`Band nivå ${lvl} · ${Math.floor(save.bondXp)}/${bondNext(lvl)}`);
@@ -1156,8 +1157,8 @@ function renderPanel() {
   } else if (curTab === 'shop') {
     // ---------- Butikens förstasida ----------
     const n = el('div', 'shead'); n.append(el('h2', 'stitle', tr('Butiken')), wallet()); kids.push(n, el('p', 'note lead', 'Allt du köper ger erfarenhet. Ju finare sak, desto mer XP!'));
-    const hero = el('button', 'hero'), ha = el('span', 'ha'); ha.append(icon('gift')); const ht = el('span', 'ht'); ht.append(el('b', '', 'Pony Box'), el('span', '', tr('Vad gömmer sig i den? Sällsynta saker som inte går att köpa.')));
-    const hp = el('span', 'pr'); hp.append(ic('shoe'), el('b', '', String(BOX.cost))); hero.append(ha, ht, hp); hero.addEventListener('click', openBoxFlow); kids.push(hero);
+    const hero = el('button', 'hero'), ha = el('span', 'ha'); ha.append(icon('gift')); const ht = el('span', 'ht'); ht.append(el('b', '', 'Pony Box'), el('span', '', tr('Öppnas med en boxnyckel. Nycklar tjänar du i spelet och de går inte att köpa.')));
+    const hp = el('span', 'pr'); hp.append(icon('key'), el('b', '', '× ' + (save.keys || 0))); hero.append(ha, ht, hp); hero.addEventListener('click', openBoxFlow); kids.push(hero);
     { const od = el('button', 'sm alt odds', tr('Se chanserna')); od.addEventListener('click', () => { boxRes = null; openMenu('box'); }); kids.push(od); }
     const sg = el('div', 'shelves');
     for (const gk of Object.keys(GROUPS)) { const G = GROUPS[gk], cnt = G.keys.reduce((s, k) => s + OPTIONS[k].items.filter(it => !owned(k, it)).length, 0), afford = G.keys.reduce((s, k) => s + OPTIONS[k].items.filter(it => !owned(k, it) && !it.box && it.cost <= save.shoes).length, 0);
@@ -1200,7 +1201,7 @@ function renderPanel() {
   } else if (curTab === 'home') { renderHome(kids);
   } else if (curTab === 'box') {
     // Pony Box: öppnas för hästskor. Chanserna står alltid utskrivna.
-    const can = save.shoes >= BOX.cost, card = el('div', 'boxcard' + (boxRes ? ' got' : ''));
+    const can = save.keys >= 1, card = el('div', 'boxcard' + (boxRes ? ' got' : ''));
     if (boxRes) {
       const r = boxRes; card.style.borderColor = r.T[3];
       const tag = el('span', 'tier', r.T[1]); tag.style.background = r.T[3]; card.append(tag);
@@ -1209,10 +1210,10 @@ function renderPanel() {
       else card.append(el('b', '', r.kind === 'carrots' ? `${r.n} morötter` : `Du har redan allt på den här nivån. ${r.n} hästskor tillbaka.`));
     } else { const art = el('div', 'boxart'); art.append(icon('gift')); card.append(art, el('b', '', 'Pony Box')); }
     kids.push(card);
-    const open = el('button', 'sm big', can ? `Öppna en box · ${BOX.cost} hästskor` : `Du behöver ${BOX.cost} hästskor · du har ${save.shoes}`); open.disabled = !can;
+    const open = el('button', 'sm big', can ? `${tr('Öppna en box')} · ${tr('du har')} ${save.keys} ${tr(save.keys === 1 ? 'nyckel' : 'nycklar')}` : tr('Du har ingen boxnyckel')); open.disabled = !can;
     open.addEventListener('click', openBoxFlow);
     kids.push(open);
-    kids.push(el('p', 'note', 'Hästskor hittar du ute i världen: silver är värd 1, guld 3, blå 5, lila 10 och den sällsynta regnbågsskon 50. Saker du redan har kommer aldrig igen, och var tionde box ger minst något sällsynt.'));
+    kids.push(el('p', 'note', 'Boxnycklar får du när du klarar alla dagens uppdrag, når en ny ryttarnivå, hämtar ett svårt uppdrag eller hittar regnbågens skatt. De går inte att köpa. Saker du redan har kommer aldrig igen, och var tionde box ger minst något sällsynt.'));
     kids.push(el('h3', '', 'Chanser'));
     for (const t of BOX.tiers) { const n = boxPool(t[0]), have = n.filter(o => save.owned.includes(o.key + ':' + o.it.id)).length, r = row(t[1], `${String(t[2]).replace('.', ',')} % · ${have} av ${n.length}`); r.firstChild.style.color = t[3]; kids.push(r); }
     kids.push(row('Öppnade boxar', String(save.boxes)));
@@ -1220,7 +1221,7 @@ function renderPanel() {
     kids.push(inviteCard(), el('p', 'note', 'Tryck på ett uppdrag för att få en ledtråd.'), el('h3', '', 'Dagens uppdrag'), ...questList(save).map(q => { const u = el('u'); u.append(document.createTextNode('+' + q.pay), ic('shoe')); return questCard(q.t, q.k, q.have, q.need, q.done, u, q.unit); }),
       el('p', 'note', `${tr('Dagar i rad')}: ${(save.streak && save.streak.n) || 1}. ${tr('Nya uppdrag kommer varje dag.')}`));
     const all = achList(save), row2 = a => { let right;
-      if (a.done && !a.got) { right = el('button', 'sm', `${tr('Hämta')} +${a.xp} XP`); right.addEventListener('click', () => { const c = claimAch(save, a.id); if (!c) return; save.shoes += c.pay; game.riderXp(c.xp); sfx('boxbig'); confetti(34); toast(`${tr(c.t)}: +${c.xp} XP ${tr('och')} +${c.pay} ${tr('hästskor')}`); hudT = 0; cb.saveSoon(); openMenu('quests'); }); }
+      if (a.done && !a.got) { right = el('button', 'sm', `${tr('Hämta')} +${a.xp} XP`); right.addEventListener('click', () => { const c = claimAch(save, a.id); if (!c) return; save.shoes += c.pay; if (a.tier >= 2) save.keys = (save.keys || 0) + 1; game.riderXp(c.xp); sfx('boxbig'); confetti(34); toast(`${tr(c.t)}: +${c.xp} XP ${tr('och')} +${c.pay} ${tr('hästskor')}`); hudT = 0; cb.saveSoon(); openMenu('quests'); }); }
       else { right = el('u'); right.append(document.createTextNode(`+${a.xp} XP`)); }
       return questCard(a.t, a.k, a.have, a.n, a.got, right, ''); };
     const ready = all.filter(a => a.done && !a.got); if (ready.length) kids.push(el('h3', '', 'Klara att hämta'), ...ready.map(row2));

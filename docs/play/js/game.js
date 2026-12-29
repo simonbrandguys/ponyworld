@@ -1,8 +1,8 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798586153';
-import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798586153';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798586153';
+import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798586487';
+import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798586487';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798586487';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -37,7 +37,7 @@ export function createGame(save, cb) {
   }
   // Ryttarens erfarenhet hör till kontot. Den kommer från ridning, skötsel och köp.
   function riderXp(n) { if (!(n > 0)) return; const rb = riderLevel(save.rxp || 0); save.rxp = (save.rxp || 0) + n; const ra = riderLevel(save.rxp);
-    if (ra > rb) { save.shoes += 5; cb.sfx('boxpop'); say('rlvl' + ra, `Du nådde ryttarnivå ${ra}! +5 hästskor`, 0); cb.saveSoon(); } }
+    if (ra > rb) { save.shoes += 5; save.keys = (save.keys || 0) + (ra - rb); cb.sfx('boxpop'); say('rlvl' + ra, `Du nådde ryttarnivå ${ra}! +5 hästskor och en boxnyckel`, 0); cb.saveSoon(); } }
   // Köp ger erfarenhet, och mer ju dyrare köpet är.
   const buyXp = cost => riderXp(Math.max(2, Math.round(cost * 0.6)));
   function addXp(n, rider = n) {
@@ -333,8 +333,9 @@ export function createGame(save, cb) {
     halt() { if (S.mode === 'ride' && !S.jump) S.gait = 0; },
     // Öppnar en Pony Box. Slumpen avgör nivån, och saker man redan har kommer inte igen.
     openBox(rnd = Math.random) {
-      if (save.shoes < BOX.cost) return null;
-      save.shoes -= BOX.cost; save.boxes++; save.pity++; buyXp(BOX.cost);
+      // Pony Box öppnas med en boxnyckel. Nycklar går bara att tjäna i spelet och kan aldrig köpas, varken för hästskor eller pengar.
+      if (!(save.keys >= 1)) return null;
+      save.keys--; save.boxes++; save.pity++; riderXp(15);
       let r = rnd() * 100, tier = 'c';
       for (const t of BOX.tiers) { if (r < t[2]) { tier = t[0]; break; } r -= t[2]; }
       if (save.pity >= BOX.pity && (tier === 'c' || tier === 'u')) tier = 'r';
