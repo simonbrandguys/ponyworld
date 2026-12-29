@@ -9,9 +9,9 @@ const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's',
 const norm = w => { let o = ''; for (const ch of w.toLowerCase()) { const c = LEET[ch] || ch; if (/[a-z]/.test(c) && !(o.length > 1 && o[o.length - 1] === c && o[o.length - 2] === c)) o += c; } return o.replace(/(.)\1+/g, '$1'); };
 const squash = s => s.replace(/(.)\1+/g, '$1');
 const bad = n => !!n && (EXACT.includes(n) || STEMS.some(s => n.includes(squash(s))) || APPS.includes(n));
-export function cleanChat(text) {
+export function cleanChat(text, max = 80) {
   if (typeof text !== 'string') return '';
-  let t = text.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/https?:\S+|www\.\S+|\S+\.(com|se|net|org|gg|io|no|dk|fi|de)\b\S*/gi, ' ').replace(/\S*@\S*/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  let t = text.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/https?:\S+|www\.\S+|\S+\.(com|se|net|org|gg|io|no|dk|fi|de)\b\S*/gi, ' ').replace(/\S*@\S*/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
   const words = t.split(' '), out = [];
   for (let i = 0; i < words.length; i++) {
     const w = words[i], n = norm(w), two = i + 1 < words.length ? n + norm(words[i + 1]) : '';

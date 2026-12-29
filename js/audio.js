@@ -2,7 +2,7 @@
 let ctx = null, master = null, noiseBuf = null, wind = null, water = null, on = true, dst = null;
 // Fyra reglage: musik, natur (vind, vatten, fåglar), hästar (hovar, frustanden, gnägg) och övriga ljud.
 const VOL = { music: 0.6, amb: 0.8, horse: 0.8, fx: 0.8 }, BUS = {};
-const HORSE_SFX = { snort: 1, land: 1, crunch: 1, brush: 1, hop: 1, whinny: 1, wash: 1 }, AMB_SFX = { wolf: 1, flutter: 1 };
+const HORSE_SFX = { drink: 1, snort: 1, land: 1, crunch: 1, brush: 1, hop: 1, whinny: 1, wash: 1 }, AMB_SFX = { wolf: 1, flutter: 1 };
 const use = k => { dst = BUS[k] || master; };
 const after = (name, fn, ms) => setTimeout(() => { use(HORSE_SFX[name] ? 'horse' : AMB_SFX[name] ? 'amb' : 'fx'); fn(); use('fx'); }, ms);
 export function setVolume(k, v) { if (!(k in VOL)) return; VOL[k] = Math.max(0, Math.min(1, v)); if (BUS[k]) { BUS[k].gain.cancelScheduledValues(0); BUS[k].gain.value = VOL[k] * VOL[k]; } }   // kvadrat: reglaget känns jämnare för örat
@@ -39,7 +39,9 @@ function burst(freq, q, dur, vol, type = 'bandpass') {
 }
 export function hoof(surface, gait, k = 1) {   // k: hur nära hästen är (1 = den egna, mindre för andras hästar längre bort)
   const v = (0.25 + gait * 0.12) * k, r = 0.9 + Math.random() * 0.2; use('horse');
-  if (surface === 'water') burst(2200 * r, 0.7, 0.22, v * 0.7, 'highpass');
+  // Vatten ska låta som vatten: ett mjukt plask med ett par gluckande bubblor, inte ett väsande brus.
+  if (surface === 'water' || surface === 'swim') { const sw = surface === 'swim', q = sw ? 0.55 : 0.8;
+    burst(380 * r, 0.7, sw ? 0.22 : 0.16, v * 0.5 * q, 'lowpass'); tone(210 * r, 0, 0.11, 0.1 * q, 'sine', 2.2); if (sw || Math.random() < 0.6) tone(330 * r, 0.08 + Math.random() * 0.05, 0.09, 0.08 * q, 'sine', 1.8); if (sw) tone(160 * r, 0.2, 0.14, 0.07, 'sine', 2.4); }
   else if (surface === 'sand') burst(120 * r, 1.2, 0.09, v * 1.3);
   else if (surface === 'dirt' || surface === 'rock') { burst(260 * r, 2.5, 0.06, v * 1.5); burst(900 * r, 3, 0.03, v * 0.4); }
   else burst(150 * r, 1.5, 0.08, v * 1.4);
@@ -74,6 +76,7 @@ export function sfx(name) {
   else if (name === 'boxpop') { burst(300, 1, 0.25, 0.6); tone(784, 0, 0.14, 0.14); tone(1047, 0.1, 0.3, 0.14); }
   else if (name === 'boxbig') { burst(200, 1, 0.4, 0.8); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.1, 0.5, 0.13, 'triangle')); tone(1568, 0.5, 0.9, 0.1); }
   else if (name === 'wolf') { for (const [d, f] of [[0, 300], [0.9, 360], [2.3, 270]]) { tone(f, d, 0.9, 0.11, 'sine', 1.5); tone(f * 1.5, d + 0.85, 1.9, 0.1, 'sine', 0.74); tone(f * 3, d + 0.85, 1.4, 0.02, 'sine', 0.74); } }
+  else if (name === 'drink') { for (let i = 0; i < 7; i++) { tone(190 + Math.random() * 60, 0.3 + i * 0.42, 0.13, 0.11, 'sine', 1.9); tone(300 + Math.random() * 80, 0.42 + i * 0.42, 0.08, 0.06, 'sine', 1.6); } }
   else if (name === 'whistle') { tone(1500, 0, 0.18, 0.12, 'sine', 1.5); tone(2200, 0.2, 0.25, 0.12, 'sine', 0.8); }
   use('fx');
 }

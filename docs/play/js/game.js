@@ -1,8 +1,8 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798562301';
-import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798562301';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798562301';
+import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798562818';
+import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798562818';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798562818';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -322,7 +322,7 @@ export function createGame(save, cb) {
     }
   }
   refreshShoes();
-  return { S, buyXp, riderXp, nearHorse, nearFeed,
+  return { S, buyXp, riderXp, bond: addXp, nearHorse, nearFeed,
     gaitUp() {
       if (S.mode !== 'ride' || S.jump) return;
       const max = st.energy < 5 ? 2 : 3;

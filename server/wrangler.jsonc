@@ -3,6 +3,8 @@
   "name": "ponyworld-server",
   "main": "src/index.js",
   "compatibility_date": "2025-04-01",
+  // Språkmodellen som skriver hästens repliker (Workers AI). Ingen nyckel behövs: den följer med kontot.
+  "ai": { "binding": "AI" },
   "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "World" }, { "name": "LOBBY", "class_name": "Lobby" }, { "name": "ACCOUNT", "class_name": "Account" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World"] }, { "tag": "v2", "new_sqlite_classes": ["Lobby", "Account"] }]
 }

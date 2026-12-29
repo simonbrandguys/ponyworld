@@ -322,7 +322,7 @@ export function createGame(save, cb) {
     }
   }
   refreshShoes();
-  return { S, buyXp, riderXp, nearHorse, nearFeed,
+  return { S, buyXp, riderXp, bond: addXp, nearHorse, nearFeed,
     gaitUp() {
       if (S.mode !== 'ride' || S.jump) return;
       const max = st.energy < 5 ? 2 : 3;
