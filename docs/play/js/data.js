@@ -114,7 +114,7 @@ export function rosettes(save) {
 }
 export function defaultSave() {
   return {
-    v: 1, rxp: 0, username: '', horseName: 'Stjärna', created: Date.now(), lastSeen: Date.now(),
+    v: 1, rxp: 0, wild: {}, username: '', horseName: 'Stjärna', created: Date.now(), lastSeen: Date.now(),
     look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
       rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga',
       helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a', body: 'tjej' },

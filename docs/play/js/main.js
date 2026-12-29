@@ -1,26 +1,26 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
-import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798561376';
-import { HOME as YARDPOS } from './world.js?v=1798561376';
-import { buildHome, YARD } from './home.js?v=1798561376';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798561376';
-import { buildHorse, HORSE_OPT } from './horse.js?v=1798561376';
-import { buildRider, HIP } from './rider.js?v=1798561376';
-import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798561376';
-import { buildInteriors } from './interiors.js?v=1798561376';
-import { buildBirds, buildAnimals } from './birds.js?v=1798561376';
-import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798561376';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus } from './save.js?v=1798561376';
+import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798561992';
+import { HOME as YARDPOS } from './world.js?v=1798561992';
+import { buildHome, YARD } from './home.js?v=1798561992';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798561992';
+import { buildHorse, HORSE_OPT } from './horse.js?v=1798561992';
+import { buildRider, HIP } from './rider.js?v=1798561992';
+import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798561992';
+import { buildInteriors } from './interiors.js?v=1798561992';
+import { buildBirds, buildAnimals } from './birds.js?v=1798561992';
+import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798561992';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus } from './save.js?v=1798561992';
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798561376';
-import { createNet } from './net.js?v=1798561376';
-import { buildAlive } from './alive.js?v=1798561376';
-import { buildPost } from './post.js?v=1798561376';
-import { BUILD } from './config.js?v=1798561376';
-import { buildWeather } from './weather.js?v=1798561376';
-import { forestAt, riverAt, JUMPS } from './world.js?v=1798561376';
-import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798561376';
-import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798561376';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798561992';
+import { createNet } from './net.js?v=1798561992';
+import { buildAlive } from './alive.js?v=1798561992';
+import { buildPost } from './post.js?v=1798561992';
+import { BUILD } from './config.js?v=1798561992';
+import { buildWeather } from './weather.js?v=1798561992';
+import { forestAt, riverAt, JUMPS } from './world.js?v=1798561992';
+import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798561992';
+import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798561992';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = tr(text); return e; };
@@ -106,7 +106,7 @@ const npcs = [];
     const h = buildHorse();
     h.setLook({ ...defaultSave().look, coat: ['black', 'svart', 'vit'][i], mane: ['ljus', 'svart', 'vit'][i], blaze: 'ingen', legs: 'pals', maneStyle: 'lang' }, false, false);
     scene.add(h.root);
-    npcs.push({ h, R, zx: Z.meadow.x, zz: Z.meadow.z, zw: 150, zd: 120, x: Z.meadow.x + (R() - 0.5) * 100, z: Z.meadow.z + (R() - 0.5) * 80, yaw: R() * 6, tx: 0, tz: 0, wait: 2 + R() * 10, speed: 0 });
+    npcs.push({ h, R, wild: true, wslot: i, wid: 'w' + i, zx: Z.meadow.x, zz: Z.meadow.z, zw: 150, zd: 120, x: Z.meadow.x + (R() - 0.5) * 100, z: Z.meadow.z + (R() - 0.5) * 80, yaw: R() * 6, tx: 0, tz: 0, wait: 2 + R() * 10, speed: 0 });
   }
 }
 // Fölhagen: två ston och tre föl som leker. Fölen är små, nyfikna och springer ibland ikapp.
@@ -117,6 +117,8 @@ const npcs = [];
     npcs.push({ h, R, zx: f.x, zz: f.z, zw: 44, zd: 44, x: f.x + (R() - 0.5) * 36, z: f.z + (R() - 0.5) * 36, yaw: R() * 6, tx: 0, tz: 0, wait: 1 + R() * 6, speed: 0, top: foal ? 3.4 : 1.4, rest: foal ? 0.35 : 1 }); } }
 function updateNpcs(dt, fx, fz) {
   for (const n of npcs) {
+    if (n === wildS.ride) continue;
+    if (n.wild && n.hidden) { if (Date.now() > wildOf(n).until) refreshWild(); continue; }
     if (Math.hypot(n.x - fx, n.z - fz) > 260) continue;
     if (n.wait > 0) {
       n.wait -= dt; n.speed = Math.max(0, n.speed - 3 * dt);
@@ -124,11 +126,86 @@ function updateNpcs(dt, fx, fz) {
     } else {
       const dx = n.tx - n.x, dz = n.tz - n.z;
       if (Math.hypot(dx, dz) < 1.5) n.wait = (6 + n.R() * 14) * (n.rest || 1);
-      else { n.yaw += clamp(angDiff(n.yaw, Math.atan2(dx, dz)), -1.6 * dt, 1.6 * dt); n.speed = Math.min(n.top || 1.5, n.speed + 1.5 * dt); n.x += Math.sin(n.yaw) * n.speed * dt; n.z += Math.cos(n.yaw) * n.speed * dt; }
+      else { const fl = n.fleeT > 0; n.fleeT = Math.max(0, (n.fleeT || 0) - dt);   // en skrämd vildhäst galopperar undan
+        n.yaw += clamp(angDiff(n.yaw, Math.atan2(dx, dz)), -(fl ? 3 : 1.6) * dt, (fl ? 3 : 1.6) * dt); n.speed = fl ? Math.min(7.5, n.speed + 6 * dt) : Math.max(Math.min(n.top || 1.5, n.speed + 1.5 * dt), Math.min(n.speed, n.speed - 4 * dt)); n.x += Math.sin(n.yaw) * n.speed * dt; n.z += Math.cos(n.yaw) * n.speed * dt; }
     }
-    n.h.root.position.set(n.x, heightAt(n.x, n.z), n.z); n.h.root.rotation.y = n.yaw;
+    n.h.root.position.set(n.x, heightAt(n.x, n.z), n.z); n.h.root.rotation.y = n.yaw; n.h.root.rotation.x = 0;
     n.h.update(dt, { speed: n.speed, steer: 0, jump: -1, mode: n.wait > 0 && n.speed < 0.1 ? 'graze' : 'idle', react: null, slope: 0 });
   }
+}
+// Vildhästar: man kan sitta upp på dem. De försöker kasta av en, men vänjer sig för varje ritt.
+// En häst som har vant sig tar emot morötter, och efter två till fyra morötter finns en chans att den blir tam och flyttar hem.
+const WILD_NAMES = ['Storm', 'Dimma', 'Ljung', 'Bris', 'Skugga', 'Regn', 'Vilde', 'Tuva', 'Frost', 'Ask', 'Lo', 'Myr'];
+const wildS = { ride: null, t: 0, bal: 0, steer: 0, feedT: 0, bar: null, tip: false };
+const wildOf = n => { const w = save.wild && typeof save.wild === 'object' ? save.wild : (save.wild = {}); const o = w[n.wid] && typeof w[n.wid] === 'object' ? w[n.wid] : (w[n.wid] = {});
+  for (const k of ['gen', 'trust', 'car', 'until']) if (!Number.isFinite(o[k])) o[k] = 0; return o; };
+function wildLook(n) { const R = rng(700 + n.wslot * 37 + wildOf(n).gen * 101), pick = a => a[Math.floor(R() * a.length)];
+  return { ...defaultSave().look, coat: pick(OPTIONS.coat.items.filter(c => c.cost < 999)).id, mane: pick(OPTIONS.mane.items.filter(c => c.cost === 0)).id, pattern: 'ingen', blaze: pick(['ingen', 'stjarn', 'blas']), legs: pick(['pals', 'morka', 'strumpor']), maneStyle: 'lang' }; }
+function refreshWild() { for (const n of npcs) if (n.wild) { n.h.setLook(wildLook(n), false, false); n.hidden = Date.now() < wildOf(n).until; n.h.root.visible = !n.hidden; } }
+const wildNear = () => { const S = game.S; if (S.mode !== 'foot' || S.inside || homeS.in) return null; for (const n of npcs) if (n.wild && !n.hidden && Math.hypot(n.x - S.fx, n.z - S.fz) < 3.4) return n; return null; };
+const wildRun = (n, t) => { n.fleeT = t; n.wait = 0; n.tx = n.zx + (n.R() - 0.5) * n.zw; n.tz = n.zz + (n.R() - 0.5) * n.zd; };
+function wildBar(on) {
+  if (!wildS.bar && on) { const b = wildS.bar = el('div'); b.style.cssText = 'position:fixed;left:50%;top:max(150px,27%);transform:translateX(-50%);width:min(300px,62vw);z-index:6;pointer-events:none;text-align:center;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(40,28,18,.9)';
+    const tr2 = el('div'); tr2.style.cssText = 'position:relative;height:16px;border-radius:9px;background:linear-gradient(90deg,#c93a2e 0,#e0a92b 22%,#5b8a3a 40%,#5b8a3a 60%,#e0a92b 78%,#c93a2e 100%);box-shadow:0 0 0 3px rgba(40,28,18,.55)';
+    const mk = el('div'); mk.style.cssText = 'position:absolute;top:-5px;width:8px;height:26px;margin-left:-4px;border-radius:4px;background:#fff;box-shadow:0 0 0 2px #3a2a1c'; tr2.append(mk);
+    const tx = el('div'); tx.style.marginTop = '8px'; b.append(tr2, tx); b.mk = mk; b.tx = tx; document.body.append(b); }
+  if (wildS.bar) wildS.bar.style.display = on ? 'block' : 'none';
+}
+function wildOn(n) {
+  wildS.ride = n; wildS.t = 0; wildS.bal = 0; n.wait = 0; n.fleeT = 0; n.h.seat.add(riderHolder); riderHolder.position.set(0, 0, 0); riderHolder.rotation.y = 0;
+  const calm = wildOf(n).trust >= 100; wildBar(!calm); sfx('whinny');
+  if (calm) toast('Hästen står lugnt och låter dig sitta upp.'); else { toast(wildS.tip ? 'Håll balansen!' : 'Håll balansen! Styr åt vänster och höger så att markören stannar i det gröna.'); wildS.tip = true; }
+}
+function wildOff(thrown) {
+  const n = wildS.ride, S = game.S, w = wildOf(n); if (!n) return; wildS.ride = null; wildBar(false); scene.add(riderHolder); n.h.root.rotation.x = 0;
+  const side = wildS.bal < 0 ? 1 : -1; S.fx = n.x + Math.cos(n.yaw) * 1.7 * side; S.fz = n.z - Math.sin(n.yaw) * 1.7 * side; S.fy = heightAt(S.fx, S.fz); S.fyaw = n.yaw; S.fspeed = 0;
+  if (thrown) { w.trust = Math.max(0, w.trust - 4); sfx('land'); sfx('snort'); camShake = 0.9; wildRun(n, 4.5); toast(`Du blev avkastad! Hästen har vant sig till ${Math.round(w.trust)} %. Försök igen.`); }
+  else { n.wait = 6; n.speed = 0; }
+  cb.saveSoon();
+}
+function tameWild(n) {
+  const w = wildOf(n), L = wildLook(n), look = {}; for (const k of HORSE_KEYS) look[k] = L[k];
+  const free = WILD_NAMES.filter(x => x !== save.horseName && !save.herd.some(h => h.name === x)), name = free.length ? free[Math.floor(Math.random() * free.length)] : 'Vilde';
+  save.herd.push({ id: Math.max(save.hid, 0, ...save.herd.map(o => o.id)) + 1, name, look, stats: { energy: 100, mood: 85, clean: 60 }, bondXp: 40, skills: { hopp: 0, fart: 0, kond: 0, smid: 0 }, born: Date.now(), t: Date.now() });
+  w.gen++; w.trust = 0; w.car = 0; w.until = Date.now() + 3 * 3600e3; game.riderXp(60); sfx('boxbig'); n.h.emote('happy', 2.5);
+  toast(`${name} litar på dig och följer med hem! Den står i ditt stall på Stallgården.`); setTimeout(() => { refreshWild(); refreshHome(); }, 2600); saveNow();
+}
+function wildAct(id) {
+  if (id !== 'wride' && id !== 'wfeed') return false;
+  if (id === 'wride') { if (wildS.ride) wildOff(false); else { const n = wildNear(); if (n) wildOn(n); } return true; }
+  const n = wildNear(); if (!n || wildS.feedT > 0) return true; const w = wildOf(n);
+  if (w.trust < 100) { toast('Hästen är för skygg för att äta ur handen. Rid den tills den har vant sig vid dig.'); return true; }
+  if (save.herd.length >= save.home.slots - 1) { toast('Du behöver en ledig stallplats hemma innan du kan tämja en häst.'); return true; }
+  if (save.carrots < 1) { toast('Du har inga morötter. Köp fler i stallet.'); sfx('no'); return true; }
+  wildS.feedT = 1.8; save.carrots--; w.car++; sfx('crunch'); n.h.emote('happy', 1.6); n.wait = Math.max(n.wait, 8); n.speed = 0;
+  // Efter den andra moroten finns en chans att hästen blir tam, och chansen växer för varje morot.
+  if (w.car >= 2 && Math.random() < [0, 0, 0.35, 0.6, 0.85][Math.min(4, w.car)]) tameWild(n);
+  else if (w.car >= 4) { w.car = 0; w.trust = 70; wildRun(n, 5); sfx('snort'); toast('Hästen blev skygg och sprang iväg. Rid den en stund till och försök igen.'); }
+  else toast(w.car < 2 ? 'Hästen äter moroten ur din hand. Ge den en till.' : 'Hästen tvekar. Ge den en morot till.');
+  cb.saveSoon(); return true;
+}
+function updateWild(dt) {
+  if (wildS.feedT > 0) wildS.feedT -= dt;
+  const n = wildS.ride; if (!n) return; const S = game.S, w = wildOf(n), calm = w.trust >= 100, k = calm ? 0 : lerp(1, 0.35, w.trust / 100);
+  wildS.t += dt;
+  if (calm) n.speed = Math.max(0, n.speed - 4 * dt);
+  else { n.speed = Math.min(7.5, n.speed + 5 * dt);
+    const far = Math.hypot(n.x - n.zx, n.z - n.zz) > Math.min(n.zw, n.zd) * 0.5, back = angDiff(n.yaw, Math.atan2(n.zx - n.x, n.zz - n.z));
+    n.yaw += (far ? clamp(back, -1, 1) * 1.8 : Math.sin(wildS.t * 1.3) * 1.2 + Math.sin(wildS.t * 3.1) * 0.8) * dt; }
+  { const p = { x: n.x + Math.sin(n.yaw) * n.speed * dt, z: n.z + Math.cos(n.yaw) * n.speed * dt }; if (collide(p, 0.7)) n.yaw += 2.2 * dt; n.x = p.x; n.z = p.z; }
+  const buck = Math.sin(wildS.t * 8.5) * k;
+  n.h.root.position.set(n.x, heightAt(n.x, n.z) + Math.max(0, buck) * 0.16, n.z); n.h.root.rotation.y = n.yaw; n.h.root.rotation.x = buck * 0.13;
+  n.h.update(dt, { speed: n.speed, steer: 0, jump: -1, mode: 'idle', react: null, slope: 0 });
+  // Balansen: hästen kastar en åt sidorna, och man parerar genom att styra emot.
+  if (calm) wildS.bal *= Math.max(0, 1 - dt * 4);
+  else { const push = (Math.sin(wildS.t * 1.9 + 1) + 0.7 * Math.sin(wildS.t * 4.3)) * 0.72 * k * Math.min(1, 0.25 + wildS.t / 3);   // de första sekunderna är hästen lite lugnare
+    wildS.bal += (push + wildS.steer * 1.45 + wildS.bal * 0.4) * dt;
+    w.trust = Math.min(100, w.trust + dt * 2.4);
+    if (w.trust >= 100) { wildBar(false); sfx('good'); n.h.emote('happy', 2); toast('Hästen har vant sig vid dig! Hoppa av och bjud den på morötter.'); cb.saveSoon(); } }
+  S.fx = n.x; S.fz = n.z; S.fy = heightAt(n.x, n.z); S.fyaw = n.yaw; S.fspeed = 0;
+  if (wildS.bar) { wildS.bar.mk.style.left = (50 + clamp(wildS.bal, -1, 1) * 50) + '%'; wildS.bar.tx.textContent = `${tr('Vana')} ${Math.round(w.trust)} %`; }
+  if (Math.abs(wildS.bal) > 1) wildOff(true);
+  if (menuOpen || S.mode !== 'foot') wildOff(false);
 }
 // Gyllene hästskor
 const shoeGroup = new THREE.Group(); scene.add(shoeGroup);
@@ -447,7 +524,7 @@ const cb = { toast, spook() { horse.emote('alert', 3); camShake = 0.9; auto = nu
 const keys = {}, input = { steer: 0, mx: 0, my: 0, run: false }, joy = { x: 0, y: 0, id: null, up: false, down: false };
 const cam = { mode: +pref('ponyworld.cam', '0') || 0, yaw: 0, off: 0, pitch: 0.24, zoom: 1, idle: 9, drag: null, pos: new THREE.Vector3(), tgt: new THREE.Vector3() };
 function feedOrCarrots() { return game.nearFeed() && (!game.nearHorse() || save.carrots < 1) ? 'carrots' : 'feed'; }
-function act(id) { if (!playing || menuOpen) return; initAudio(); resumeAudio(); if (!homeAct(id)) game.action(id); hudT = 0; }
+function act(id) { if (!playing || menuOpen) return; initAudio(); resumeAudio(); if (wildS.ride && id !== 'wride') return; if (!wildAct(id) && !homeAct(id)) game.action(id); hudT = 0; }
 addEventListener('keydown', e => {
   if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   const k = e.key.toLowerCase();
@@ -466,6 +543,8 @@ addEventListener('keydown', e => {
   else if (k === ' ') game.chargeStart();
   else if (k === 'x') game.halt();
   else if (k === 'z') act('abort');
+  else if (k === 'e' && (wildS.ride || (wildNear() && !game.nearHorse()))) act('wride');
+  else if (k === 'g' && wildNear() && wildOf(wildNear()).trust >= 100) act('wfeed');
   else if (k === 'e') act(game.nearDoor() && !(game.nearHorse() && !game.S.inside) ? 'door' : !game.nearHorse() && game.nearNpc() ? 'talk' : 'toggle');
   else if (k === 'q') act(!game.S.inside && home.nearGate(...footPos()) ? 'home' : 'door');
   else if (k === 'f') act(herdNear() ? 'hpat' : 'pat');
@@ -562,6 +641,7 @@ function nextCam() {
 }
 $('#btnCam').addEventListener('click', nextCam);
 // Hästikonen uppe till vänster: tryck för att se hur hästen mår. En röd prick visar att något behöver ses till.
+$('#lvl').addEventListener('click', () => { if (playing) openMenu('more'); });
 { const sb = $('#statsBtn'), box = $('#stats'), set = on => { box.classList.toggle('hide', !on); sb.setAttribute('aria-expanded', on ? 'true' : 'false'); };
   sb.addEventListener('click', e => { e.stopPropagation(); set(box.classList.contains('hide')); });
   canvas.addEventListener('pointerdown', () => set(false)); }
@@ -573,12 +653,14 @@ const HINTS = touch
   : ['Tryck W för att börja skritta. Styr med A och D.', 'Tryck W igen för trav, och en gång till för galopp. S saktar ner.', 'Håll in mellanslag i trav eller galopp och släpp när ringen är halvfull. Då hoppar hästen högst.', 'Stanna och tryck E för att sitta av. Sedan kan du klappa, mata och borsta din häst.', 'Hästskor dyker upp överallt i världen. Färgen visar värdet. Samla dem och byt mot en Pony Box.'];
 function actionList() {
   const S = game.S;
+  if (wildS.ride) return [{ id: 'wride', label: 'Hoppa av vildhästen', key: 'E' }];
   const gate = !S.inside && home.nearGate(...footPos()) ? [{ id: 'home', label: homeS.in ? 'Lämna stallgården' : 'Gå in i ditt stall', key: 'Q', dim: S.mode === 'ride' && S.speed > 3 }] : [];
   if (S.mode === 'ride') return [...gate, ...(S.course.active || S.lap.active ? [{ id: 'abort', label: S.course.active ? 'Avbryt banan' : 'Avbryt varvet', key: 'Z' }] : []), { id: 'toggle', label: 'Sitt av', key: 'E', dim: S.speed > 0.4 }];
   const out = [...gate], door = game.nearDoor(), hq = herdNear();
   if (hq) out.push({ id: 'hswap', label: `Rid ${hq.name} i stället`, key: 'Y' }, { id: 'hpat', label: `Klappa ${hq.name}`, key: 'F' });
   if (door) out.push({ id: 'door', label: S.inside ? 'Gå ut' : `Öppna dörren till ${door.name.toLowerCase()}`, key: 'Q' });
   if (S.inside) return out;
+  { const wq = wildNear(); if (wq && !game.nearHorse()) { const w = wildOf(wq); out.push({ id: 'wride', label: w.trust >= 100 ? 'Sitt upp på vildhästen' : `Försök rida vildhästen · ${tr('Vana')} ${Math.round(w.trust)} %`, key: 'E' }); if (w.trust >= 100) out.push({ id: 'wfeed', label: `Ge en morot · ${w.car} av 4`, key: 'G', dim: save.carrots < 1 }); } }
   const npc = game.nearNpc(), stn = game.nearStation(), near = game.nearHorse();
   if (npc) out.push({ id: 'talk', label: `Prata med ${npc.name.toLowerCase()}`, key: 'P' });
   if (game.nearShop()) out.push({ id: 'shop', label: 'Köp 5 morötter · 1 hästsko', key: 'G', dim: save.shoes < 1 });
@@ -598,6 +680,9 @@ function updateHud(dt) {
   hudT = 0.12;
   const S = game.S, st = save.stats, lvl = bondLevel(save.bondXp);
   for (const [k] of SKILLS) { const xp = save.skills[k], e = $('#sk_' + k); if (e && e.dataset.x !== String(Math.floor(xp * 4))) { e.dataset.x = String(Math.floor(xp * 4)); const l = skillLevel(xp); e.querySelector('em').textContent = l >= SKILL_MAX ? 'max' : String(l); e.querySelector('b').style.width = Math.round(skillPart(xp) * 100) + '%'; } }
+  { // Ryttarnivån i hörnet: siffran är nivån, och ringen runt fylls tills nästa nivå är nådd.
+    const rl = riderLevel(save.rxp || 0), lo = riderNext(rl - 1), part = clamp(((save.rxp || 0) - lo) / (riderNext(rl) - lo), 0, 1), b = $('#lvl'), key = rl + ':' + Math.round(part * 100);
+    if (b.dataset.k !== key) { b.dataset.k = key; b.querySelector('span').textContent = rl; b.querySelector('.fg').setAttribute('stroke-dashoffset', (125.66 * (1 - part)).toFixed(1)); b.title = `${tr('Din ryttarnivå')}: ${rl} · ${Math.round(part * 100)} %`; } }
   $('#statsDot').classList.toggle('on', Math.min(st.energy, st.mood, st.clean) < 30);
   $('#bEnergy').style.width = st.energy + '%'; $('#bMood').style.width = st.mood + '%'; $('#bClean').style.width = st.clean + '%';
   $('#nShoes').textContent = save.shoes; $('#nCarrots').textContent = save.carrots;
@@ -1015,7 +1100,7 @@ function tick(dt) {
   if (photo) dt = 0;
   // Tiden på dygnet följer klockan, så att alla spelare har dag och natt samtidigt. Ett dygn i spelet är 25 minuter.
   T += dt; tod = todTest === null ? (Date.now() / 1500e3) % 1 : (todTest = (todTest + dt / 1500) % 1);
-  if (playing && !photo) { readInput(); game.update(dt, input, cam.yaw); }
+  if (playing && !photo) { readInput(); if (wildS.ride) { wildS.steer = input.mx; input.mx = input.my = input.steer = 0; } game.update(dt, input, cam.yaw); updateWild(dt); }
   const S = playing ? game.S : demo, ride = S.mode === 'ride';
   if (S.mode !== lastMode) {
     lastMode = S.mode;
@@ -1033,9 +1118,9 @@ function tick(dt) {
     greetT -= dt;
   }
   horse.update(dt, { speed: S.speed, steer: S.steer, jump: S.jump ? S.jump.t : -1, mode: 'idle', react: S.react, slope: S.slope, look: lookA });
-  if (!ride) { riderHolder.position.set(S.fx, S.fy + HIP, S.fz); riderHolder.rotation.y = S.fyaw; }
+  if (!ride && !wildS.ride) { riderHolder.position.set(S.fx, S.fy + HIP, S.fz); riderHolder.rotation.y = S.fyaw; }
   if (!ride && S.fj >= 0) rider.root.rotation.x = -Math.sin(Math.PI * S.fj) * 0.25; else rider.root.rotation.x = 0;
-  rider.update(dt, { mounted: ride, speed: S.fspeed, gait: horse.state.gTo, stride: horse.state.ph, action: S.react, wave: S.wave, jump: S.jump ? S.jump.t : -1, emote: myEmote });
+  rider.update(dt, { mounted: ride || !!wildS.ride, speed: S.fspeed, gait: (wildS.ride ? wildS.ride.h : horse).state.gTo, stride: (wildS.ride ? wildS.ride.h : horse).state.ph, action: S.react, wave: S.wave, jump: S.jump ? S.jump.t : -1, emote: myEmote });
   if (myEmote) { myEmote.t += dt / 2.2; if (myEmote.t >= 1) myEmote = null; }
   myBubble.update(dt); social.update(dt); myBubble.sprite.position.set(ride ? S.x : S.fx, (ride ? S.y + 3.9 : S.fy + 3.0), ride ? S.z : S.fz);
   if (playing) horse.setDirt((100 - save.stats.clean) / 100);
@@ -1157,7 +1242,7 @@ requestAnimationFrame(frame);
 
 // ---------- Konto och start ----------
 function begin(data) {
-  save = data; applyLook();
+  save = data; applyLook(); refreshWild();
   setTimeout(() => $('#keys').classList.add('gone'), 40000);   // tangenthjälpen tonas bort när man kommit igång
   // På mobil ska spelet fylla hela skärmen. Android går i helskärm direkt. På iPhone tillåter webbläsaren inte det,
   // så där visas ett tips om att lägga spelet på hemskärmen, vilket öppnar det utan webbläsarens fält.
@@ -1224,5 +1309,5 @@ async function boot(hotData) {
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot((hot && hot.data) || {});
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
-window.__pw = { scene, camera, THREE, heightAt, musicState, get net() { return net; }, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
+window.__pw = { scene, camera, THREE, heightAt, musicState, get net() { return net; }, npcs, wildS, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
   stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = todTest = v; } };

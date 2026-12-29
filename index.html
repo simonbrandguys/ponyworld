@@ -83,8 +83,11 @@ input,select{font:inherit;color:inherit}
 @media (max-width:640px) and (orientation:portrait){#spinHint{transform:translateX(-50%);bottom:calc(58% + 10px)}}
 @media (max-width:760px) and (orientation:landscape){#spinHint{left:max(14px,env(safe-area-inset-left));transform:none}}
 #gait{display:none!important}
+#lvl{position:absolute;left:calc(max(12px,env(safe-area-inset-left)) + 60px);top:calc(max(12px,env(safe-area-inset-top)) + 3px);width:46px;height:46px;padding:0;border-radius:50%;background:var(--panel,#fbf6ec);display:grid;place-items:center;pointer-events:auto;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:900;font-size:17px;color:var(--ink,#3a2a1c)}
+#lvl svg{position:absolute;inset:0;transform:rotate(-90deg)}#lvl circle{fill:none;stroke-width:4}#lvl .bg{stroke:rgba(127,110,90,.22)}#lvl .fg{stroke:#e0a92b;stroke-linecap:round;transition:stroke-dashoffset .5s}#lvl span{position:relative}
+body.touch #lvl{left:calc(max(12px,env(safe-area-inset-left)) + 52px);width:40px;height:40px;font-size:15px}
 #statsDot{position:absolute;right:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#d8452f;border:2px solid #fff;display:none}#statsDot.on{display:block}
-#stats{position:absolute;left:calc(max(12px,env(safe-area-inset-left)) + 62px);top:max(12px,env(safe-area-inset-top));padding:10px 12px;width:190px}#stats.hide{display:none}
+#stats{position:absolute;left:calc(max(12px,env(safe-area-inset-left)) + 62px);top:calc(max(12px,env(safe-area-inset-top)) + 54px);padding:10px 12px;width:190px}#stats.hide{display:none}
 #horseName{font-size:17px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #bond,#pts{font-size:12px;color:var(--soft)}#pts{margin-bottom:6px}
 #pop{position:absolute;left:50%;top:30%;transform:translate(-50%,0) scale(.6);font-size:34px;font-weight:900;color:#fff;text-shadow:0 2px 0 #3a2a1c,0 0 14px rgba(224,169,43,.9);opacity:0;pointer-events:none;white-space:nowrap}
@@ -142,6 +145,7 @@ body.touch #stats{width:170px;padding:8px 10px} body.touch #statsBtn{width:46px;
 @media (max-height:480px){body.touch #gait{top:84px} body.touch #toast{top:62px;max-width:calc(100% - 440px);font-size:13px;padding:8px 12px} body.touch #hint{top:auto;bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100% - 400px)} body.touch #pop{top:36%;font-size:26px}}
 </style>
 <div id="hud" class="hide">
+  <button id="lvl" aria-label="Din ryttarnivå"><svg viewBox="0 0 46 46"><circle class="bg" cx="23" cy="23" r="20"/><circle class="fg" cx="23" cy="23" r="20" stroke-dasharray="125.66" stroke-dashoffset="125.66"/></svg><span>1</span></button>
   <button id="statsBtn" class="pill" aria-label="Hästens mående" aria-expanded="false"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M20.2 3.2l1.5 3.9c3.3 1.7 5.3 4.9 5.6 8.9l.5 9.6c.1 1.5-1 2.6-2.5 2.6h-9.6c-.9 0-1.5-.7-1.3-1.6l.9-4.3-4.4 3.6c-.9.8-2.2.8-3.1.1l-2.3-1.9c-.9-.8-1-2-.3-2.9l6.600-8.300c.5-2.500 1.900-4.600 4-6l.5-3.900c.1-.7 1-.9 1.400-.3l1.200 1.800.3-.9c.2-.6.8-.700 1.000-.400z"/><circle cx="16.300" cy="11.800" r="1.200" fill="#fff"/></svg><span id="statsDot"></span></button>
   <div id="stats" class="pill hide">
     <div id="horseName"></div><div id="bond"></div><div id="pts"></div>
