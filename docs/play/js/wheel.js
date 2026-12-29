@@ -1,7 +1,8 @@
+import { icon as svgIcon } from './icons.js?v=1798567997';
 // Åtgärdshjulet: en enda rund knapp i hörnet. Håll in och dra mot ett val, eller tryck för att fälla ut valen och tryck sedan på ett.
 // Det ersätter högen av textknappar för att klappa, borsta, mata och allt annat man kan göra just där man står.
-const ICON = { pat: '🤚', gpat: '🤚', hpat: '🤚', brush: '🧹', gbrush: '🧹', feed: '🥕', gfeed: '🥕', wfeed: '🥕', carrots: '🧺', hoof: '🔨', talk2: '💬', talk: '🗣️', drink: '💧',
-  door: '🚪', home: '🏡', shop: '🛒', station: '⭐', call: '📣', wride: '🤠', hswap: '🔄', abort: '✖️' };
+const ICON = { pat: 'pat', gpat: 'pat', hpat: 'pat', brush: 'brush', gbrush: 'brush', feed: 'carrot', gfeed: 'carrot', wfeed: 'carrot', carrots: 'basket', hoof: 'hoof', talk2: 'talk', talk: 'say', drink: 'drink',
+  door: 'door', home: 'home', shop: 'shop', station: 'star', call: 'call', wride: 'wild', hswap: 'swap', abort: 'x' };
 const SHORT = { pat: 'Klappa', gpat: 'Klappa', hpat: 'Klappa', brush: 'Borsta', gbrush: 'Borsta', feed: 'Mata', gfeed: 'Mata', wfeed: 'Morot', carrots: 'Morötter', hoof: 'Hovar', talk2: 'Prata', talk: 'Prata', drink: 'Drick',
   door: 'Dörr', home: 'Stall', shop: 'Köp', station: 'Använd', call: 'Ropa', wride: 'Rid', hswap: 'Byt häst', abort: 'Avbryt' };
 export function buildWheel(host, onPick, tr = s => s) {
@@ -9,7 +10,7 @@ export function buildWheel(host, onPick, tr = s => s) {
   const main = el('button', 'wmain'), mi = el('span', 'wi'), ml = el('span', 'wl'), dot = el('i', 'wdot'), ring = el('div', 'wring'), tip = el('div', 'wtip');
   main.append(mi, ml, dot); host.replaceChildren(ring, tip, main);
   const st = { list: [], sig: '', open: false, drag: null, hi: -1, opts: [] };
-  const icon = a => (a.id === 'toggle' ? (/upp|Mount/i.test(a.label) ? '🏇' : '🧍') : ICON[a.id] || '👉');
+  const icon = a => svgIcon(a.id === 'toggle' ? (/upp|Mount/i.test(a.label) ? 'mount' : 'dismount') : ICON[a.id] || 'point');
   const short = a => (a.id === 'toggle' ? a.label : a.id === 'feed' ? a.label : a.id === 'wride' && /Hoppa av/.test(a.label) ? 'Hoppa av' : SHORT[a.id] ? tr(SHORT[a.id]) : a.label.split(' ').slice(0, 2).join(' '));
   function setHi(i) { if (i === st.hi) return; st.hi = i; st.opts.forEach((o, k) => o.classList.toggle('hi', k === i)); tip.textContent = i >= 0 ? st.list[i].label : ''; tip.classList.toggle('on', i >= 0); }
   function setOpen(v) { st.open = v; host.classList.toggle('open', v); document.body.classList.toggle('wheel-open', v); if (!v) setHi(-1); }
@@ -20,9 +21,9 @@ export function buildWheel(host, onPick, tr = s => s) {
     st.list.forEach((a, i) => { const inner = i < n1, k = inner ? i : i - n1, cnt = inner ? n1 : n2, r = inner ? 116 : 196, a0 = inner ? 96 : 93, a1 = inner ? 174 : 177;
       const ang = ((cnt === 1 ? (a0 + a1) / 2 : a0 + ((a1 - a0) * k) / (cnt - 1)) * Math.PI) / 180;
       const o = el('button', 'wopt' + (a.dim ? ' dim' : '') + (a.need ? ' need' : '')); o.style.setProperty('--dx', (Math.cos(ang) * r).toFixed(0) + 'px'); o.style.setProperty('--dy', (-Math.sin(ang) * r).toFixed(0) + 'px'); o.style.transitionDelay = (i * 18) + 'ms';
-      o.append(el('span', 'wi', icon(a)), el('span', 'wl', short(a))); if (a.key) o.append(el('kbd', '', a.key)); o.setAttribute('aria-label', a.label);
+      { const wi = el('span', 'wi'); wi.append(icon(a)); o.append(wi, el('span', 'wl', short(a))); } if (a.key) o.append(el('kbd', '', a.key)); o.setAttribute('aria-label', a.label);
       o.addEventListener('click', e => { e.stopPropagation(); pick(i); setOpen(false); }); ring.append(o); st.opts.push(o); });
-    const p = st.list.find(a => a.need) || st.list[0]; mi.textContent = p ? icon(p) : ''; ml.textContent = n === 1 ? short(st.list[0]) : n ? tr('Välj') : ''; dot.style.display = st.list.some(a => a.need) ? 'block' : 'none';
+    const p = st.list.find(a => a.need) || st.list[0]; mi.replaceChildren(...(p ? [icon(p)] : [])); ml.textContent = n === 1 ? short(st.list[0]) : n ? tr('Välj') : ''; dot.style.display = st.list.some(a => a.need) ? 'block' : 'none';
     host.style.display = n ? 'block' : 'none'; main.setAttribute('aria-label', n === 1 ? st.list[0].label : tr('Välj vad du vill göra'));
   }
   main.addEventListener('pointerdown', e => { if (!st.list.length) return; e.preventDefault(); try { main.setPointerCapture(e.pointerId); } catch (x) { /* syntetiskt tryck */ } st.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, was: st.open }; if (st.list.length > 1) setOpen(true); });

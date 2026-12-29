@@ -283,9 +283,17 @@ body.touch .wopt kbd{display:none} .wopt.dim{filter:grayscale(.7)} #actions.open
 @media (max-height:480px){#start{align-items:flex-start;overflow-y:auto;padding:8px} #start h1{font-size:30px!important;margin:0!important}}
 #btnChat{width:50px;height:50px}
 @media (max-height:520px){#btnChat{width:48px;height:48px}}
-body.wheel-open #gbtn{opacity:0;pointer-events:none}
+body.wheel-open #gbtn, body.wheel-open #gJump{opacity:0!important;pointer-events:none}
 #social .qk{height:44px;font-size:14px;padding:0 13px}
 .wtip{bottom:286px}
+.ico{width:1em;height:1em;flex:0 0 auto;display:block}
+#tabs button b{font-size:25px;display:block} #tabs button{position:relative} #tabs button.dot::after{content:"";position:absolute;right:8px;top:5px;width:12px;height:12px;border-radius:50%;background:#d8452f;border:2px solid var(--panel)}
+.ib b{font-size:22px;display:block} #btnFull,#btnCam{font-size:24px} #btnChat{font-size:26px;display:grid;place-items:center}
+.wmain .wi{font-size:32px} .wopt .wi{font-size:28px} .wmain .wi,.wopt .wi{display:block;line-height:1;margin-bottom:1px}
+#goal i{font-size:24px;display:block} #goal.ready{background:var(--gold);color:#3a2a1c} #goal.ready small{color:#3a2a1c}
+.opt .price.box{display:flex;align-items:center;gap:5px} .opt .price.box .ico{font-size:16px} .opt .own{display:flex;align-items:center;gap:4px} .opt .own .ico{font-size:15px}
+.boxart{font-size:76px;display:grid;place-items:center} 
+.quest > span{display:block} .quest > span > .ico{display:inline-block;font-size:17px;vertical-align:-3px;margin-right:5px;color:var(--green)} .quest small{display:block;font-size:13px;color:var(--soft);font-weight:700;margin-top:2px} .quest .sm{flex:0 0 auto;height:46px;padding:0 13px;font-size:14px} .quest u{white-space:nowrap;font-size:14px;color:#8a5a12}
 </style>
 <div id="photoBar" class="hide"><span id="photoMsg">Dra för att välja vinkel.</span><button id="photoSave" class="sm">Spara bild</button><button id="photoDone" class="sm alt">Klar</button></div>
 <div id="fade"></div>
@@ -296,6 +304,6 @@ body.wheel-open #gbtn{opacity:0;pointer-events:none}
   <div id="panel"></div>
 </div>
 
-<script type="module" src="js/main.js?v=1798566252"></script>
+<script type="module" src="js/main.js?v=1798567997"></script>
 </body>
 </html>

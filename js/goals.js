@@ -1,3 +1,4 @@
+import { bondLevel, riderLevel } from './data.js';
 // Dagens uppdrag och dagar i rad. Tre små uppdrag väljs varje dag, lika för alla, och räknas på det man ändå gör i spelet.
 const POOL = [
   { id: 'hopp5', t: 'Hoppa över 5 hinder', k: 'jumps', n: 5, pay: 6 }, { id: 'hopp12', t: 'Hoppa över 12 hinder', k: 'jumps', n: 12, pay: 10 },
@@ -28,3 +29,33 @@ export function questList(save) {
 export function claimQuests(save) {
   const out = []; for (const q of questList(save)) if (q.done && !q.got) { save.daily.got = [...(save.daily.got || []), q.id]; out.push(q); } return out;
 }
+
+// ---------- Uppdrag: saker att klara, från lätta till mycket svåra. Belöningen i erfarenhet följer hur mycket som krävs. ----------
+export const TIERS = ['Lätta', 'Medelsvåra', 'Svåra', 'Mycket svåra'];
+const len = a => (Array.isArray(a) ? a.length : 0), V = {
+  jumps: s => +s.jumps || 0, km: s => (+s.dist || 0) / 1000, cares: s => +s.cares || 0, talks: s => +s.talks || 0, drinks: s => +s.drinks || 0, shoes: s => +s.shoesFound || 0, boxes: s => +s.boxes || 0,
+  places: s => len(s.places), found: s => len(s.found), owned: s => len(s.owned), friends: s => len(s.friends), streak: s => +s.bestStreak || 0, moons: s => +s.moons || 0, tamed: s => +s.tamed || 0,
+  bond: s => bondLevel(s.bondXp), level: s => riderLevel(s.rxp || 0), herd: s => 1 + len(s.herd), slots: s => (s.home && s.home.slots) || 1, days: s => (s.streak && s.streak.n) || 0,
+  stamps: s => Object.keys(s.stamps || {}).length, course: s => (s.best && s.best.course > 0 ? 1 : 0), lap: s => (s.best && s.best.lap > 0 ? 1 : 0) };
+const Q = (id, tier, k, n, xp, pay, t) => ({ id, tier, k, n, xp, pay, t });
+export const ACH = [
+  Q('j1', 0, 'jumps', 1, 20, 2, 'Hoppa över ditt första hinder'), Q('j10', 0, 'jumps', 10, 30, 3, 'Hoppa över 10 hinder'), Q('km1', 0, 'km', 1, 25, 3, 'Rid 1 kilometer'), Q('km5', 0, 'km', 5, 40, 4, 'Rid 5 kilometer'),
+  Q('c5', 0, 'cares', 5, 30, 3, 'Sköt om din häst 5 gånger'), Q('t3', 0, 'talks', 3, 30, 3, 'Prata med din häst 3 gånger'), Q('d3', 0, 'drinks', 3, 25, 3, 'Låt hästen dricka 3 gånger'), Q('s10', 0, 'shoes', 10, 30, 3, 'Hitta 10 hästskor'),
+  Q('b1', 0, 'boxes', 1, 25, 3, 'Öppna din första Pony Box'), Q('p3', 0, 'places', 3, 35, 4, 'Upptäck 3 platser'), Q('o1', 0, 'owned', 1, 25, 3, 'Köp din första sak'), Q('f1', 0, 'friends', 1, 30, 4, 'Lägg till en stallkompis'), Q('l3', 0, 'level', 3, 40, 5, 'Nå ryttarnivå 3'),
+  Q('j100', 1, 'jumps', 100, 120, 10, 'Hoppa över 100 hinder'), Q('km25', 1, 'km', 25, 130, 10, 'Rid 25 kilometer'), Q('c30', 1, 'cares', 30, 110, 9, 'Sköt om din häst 30 gånger'), Q('t15', 1, 'talks', 15, 100, 8, 'Prata med din häst 15 gånger'),
+  Q('s100', 1, 'shoes', 100, 120, 10, 'Hitta 100 hästskor'), Q('st10', 1, 'streak', 10, 130, 10, 'Hoppa 10 hinder felfritt i rad'), Q('b5', 1, 'boxes', 5, 90, 8, 'Öppna 5 Pony Box'), Q('m1', 1, 'moons', 1, 150, 12, 'Möt Månhästen'),
+  Q('bo5', 1, 'bond', 5, 140, 10, 'Nå bandnivå 5 med en häst'), Q('l8', 1, 'level', 8, 150, 12, 'Nå ryttarnivå 8'), Q('sl2', 1, 'slots', 2, 100, 8, 'Bygg en andra stallplats'), Q('fo10', 1, 'found', 10, 110, 9, 'Hitta 10 saker till samlarboken'),
+  Q('dy3', 1, 'days', 3, 90, 8, 'Spela 3 dagar i rad'), Q('tr1', 1, 'stamps', 1, 100, 8, 'Rid en hel led'), Q('co1', 1, 'course', 1, 100, 8, 'Klara hinderbanan'), Q('la1', 1, 'lap', 1, 90, 8, 'Rid ett varv på travbanan'),
+  Q('j500', 2, 'jumps', 500, 350, 25, 'Hoppa över 500 hinder'), Q('km100', 2, 'km', 100, 400, 28, 'Rid 100 kilometer'), Q('c150', 2, 'cares', 150, 320, 22, 'Sköt om dina hästar 150 gånger'), Q('t60', 2, 'talks', 60, 280, 20, 'Prata med dina hästar 60 gånger'),
+  Q('w1', 2, 'tamed', 1, 400, 30, 'Tämj en vildhäst'), Q('h3', 2, 'herd', 3, 350, 25, 'Ha tre hästar i stallet'), Q('st25', 2, 'streak', 25, 400, 28, 'Hoppa 25 hinder felfritt i rad'), Q('b20', 2, 'boxes', 20, 260, 20, 'Öppna 20 Pony Box'),
+  Q('bo10', 2, 'bond', 10, 420, 30, 'Nå bandnivå 10 med en häst'), Q('l15', 2, 'level', 15, 450, 30, 'Nå ryttarnivå 15'), Q('dy7', 2, 'days', 7, 300, 22, 'Spela 7 dagar i rad'), Q('s500', 2, 'shoes', 500, 350, 25, 'Hitta 500 hästskor'), Q('tr3', 2, 'stamps', 3, 320, 24, 'Rid tre olika leder'),
+  Q('j2000', 3, 'jumps', 2000, 1200, 80, 'Hoppa över 2 000 hinder'), Q('km500', 3, 'km', 500, 1500, 100, 'Rid 500 kilometer'), Q('c600', 3, 'cares', 600, 1000, 70, 'Sköt om dina hästar 600 gånger'), Q('w5', 3, 'tamed', 5, 1500, 100, 'Tämj fem vildhästar'),
+  Q('h6', 3, 'herd', 6, 1200, 80, 'Fyll stallet med sex hästar'), Q('st50', 3, 'streak', 50, 1300, 90, 'Hoppa 50 hinder felfritt i rad'), Q('l30', 3, 'level', 30, 1500, 100, 'Nå ryttarnivå 30'), Q('dy30', 3, 'days', 30, 1200, 80, 'Spela 30 dagar i rad'),
+  Q('b100', 3, 'boxes', 100, 900, 60, 'Öppna 100 Pony Box'), Q('m5', 3, 'moons', 5, 1000, 70, 'Möt Månhästen fem gånger'),
+];
+export function achList(save) { const got = Array.isArray(save.ach) ? save.ach : []; return ACH.map(a => { const have = Math.min(a.n, V[a.k](save)); return { ...a, have, done: have >= a.n, got: got.includes(a.id) }; }); }
+export const achReady = save => achList(save).filter(a => a.done && !a.got).length;
+// Hämtar belöningen för ett klart uppdrag. Ger tillbaka uppdraget, eller null om det inte gick.
+export function claimAch(save, id) { const a = achList(save).find(x => x.id === id); if (!a || !a.done || a.got) return null; save.ach = [...(Array.isArray(save.ach) ? save.ach : []), id]; return a; }
+// Det uppdrag man är närmast att klara.
+export function achNext(save) { let best = null; for (const a of achList(save)) if (!a.done && (!best || a.have / a.n > best.have / best.n || (a.have / a.n === best.have / best.n && a.tier < best.tier))) best = a; return best; }

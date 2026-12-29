@@ -1,5 +1,6 @@
 // Tillsammans: emotes, färdiga hälsningar och fri chatt med ordfilter.
 // Allt skickas som en del av ryttarens närvaro, så inget sparas någonstans.
+import { icon } from './icons.js';
 import * as THREE from 'three';
 
 export const EMOTES = [['hej', '👋', 'Vinka'], ['jubel', '🙌', 'Jubla'], ['dans', '💃', 'Dansa'], ['klapp', '👏', 'Klappa'],
@@ -32,7 +33,7 @@ export function makeBubble() {
 // ---------- Knappen och panelen ----------
 export function initSocialUI(root, { onEmote, onQuick, onChat, tr }) {
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
-  const btn = el('button', 'pill ib', '💬'); btn.id = 'btnChat'; btn.setAttribute('aria-label', 'Prata och emotes');
+  const btn = el('button', 'pill ib'); btn.append(icon('talk')); btn.id = 'btnChat'; btn.setAttribute('aria-label', 'Prata och emotes');
   const panel = el('div', 'hide'); panel.id = 'social';
   const log = el('div'); log.id = 'chatlog';
   const build = (chatOn) => {
