@@ -1,8 +1,8 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798564093';
-import { buildGrass } from './grass.js?v=1798564093';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798564093';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798564839';
+import { buildGrass } from './grass.js?v=1798564839';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798564839';
 
 export const SIZE = 2000, LIMIT = 765, EDGE = 715, MAPW = 1640, WATER_Y = 0;
 export const Z = {
@@ -514,6 +514,14 @@ function paintGround(W) {
   c.closePath(); c.stroke();
   c.strokeStyle = '#f4efe2'; c.lineWidth = S(0.5);
   c.beginPath(); c.moveTo(X(T.x + 30), X(T.z - RO)); c.lineTo(X(T.x + 30), X(T.z - RI)); c.stroke();
+  // Mjuka mörka fläckar under träd och intill hus. De får sakerna att stå i marken i stället för att sväva,
+  // och de kostar ingenting att rita eftersom de är målade i marken. Gräset hämtar sin färg härifrån och mörknar med.
+  { const tr = Math.max(S(4.4), 2.2);
+    for (const t of TREES) { const x = X(t.x), y = X(t.z), r = tr * (0.8 + 0.4 * (t.s || 1)), g2 = c.createRadialGradient(x, y, 0, x, y, r); g2.addColorStop(0, 'rgba(18,32,12,0.52)'); g2.addColorStop(0.5, 'rgba(18,32,12,0.24)'); g2.addColorStop(1, 'rgba(22,38,16,0)'); c.fillStyle = g2; c.fillRect(x - r, y - r, r * 2, r * 2); }
+    c.save(); c.shadowColor = 'rgba(18,28,12,0.6)'; c.shadowBlur = Math.max(3, S(4.5)); c.fillStyle = 'rgba(18,28,12,0.5)';
+    c.fillRect(X(Z.barn.x - Z.barn.hw), X(Z.barn.z - Z.barn.hd), S(Z.barn.hw * 2), S(Z.barn.hd * 2));
+    for (const b of CABINS) c.fillRect(X(b.x - b.hw), X(b.z - b.hd), S(b.hw * 2), S(b.hd * 2));
+    c.beginPath(); c.arc(X(Z.mill.x), X(Z.mill.z), S(3), 0, 7); c.fill(); c.restore(); }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   return tex;
@@ -649,16 +657,37 @@ async function loadModels(scene, base, chunks, q) {
     return { ...p, geo: ng };
   }
   // Ställer ut en modell på många platser. far = hur långt bort den ritas. lod = avstånd där enklare varianter tar över (bara träd).
+  // Långt bort ritas ett träd som en bild av sig självt på två korsade skivor: åtta trianglar i stället för flera hundra.
+  // Bilden tas en gång när spelet startar, av just den trädmodellen, så att formen stämmer.
+  function impostor(prims) {
+    const rn = q.renderer; if (!rn) return null;
+    try {
+      const box = new THREE.Box3(); for (const p of prims) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); }
+      const r = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z) * 1.02, y0 = box.min.y, y1 = box.max.y * 1.01, rt = new THREE.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+      const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#7d8f6a', Math.PI)); for (const p of prims) { const m = new THREE.InstancedMesh(p.geo, p.mat, 1); m.setMatrixAt(0, new THREE.Matrix4()); if (p.tint) m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = false; sc.add(m); }   // ritas på samma sätt som i världen, så att lövens material beter sig likadant
+      const cam = new THREE.OrthographicCamera(-r, r, y1, y0, 0.1, r * 4 + 20); cam.position.set(0, 0, r * 2 + 8); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+      // Bilden kan tas först när trädets egna bilder (bark och löv) har lästs in. Till dess prövas det igen varje bildruta.
+      const shoot = () => { for (const p of prims) { const im = p.mat.map && p.mat.map.image; if (!im || (im.complete === false) || !(im.width > 0)) return false; }
+        const pt = rn.getRenderTarget(), pc = rn.getClearColor(new THREE.Color()), pa = rn.getClearAlpha(), sh = rn.shadowMap.enabled; rn.shadowMap.enabled = false;
+        rn.setRenderTarget(rt); rn.setClearColor(0x2c4a20, 0); rn.clear(); rn.render(sc, cam); rn.setRenderTarget(pt); rn.setClearColor(pc, pa); rn.shadowMap.enabled = sh; return true; };
+      if (!shoot()) IMP_WAIT.push(shoot);
+      const P = [], N = [], U = [], I = [];
+      for (const a of [0, Math.PI / 2]) for (const flip of [1, -1]) { const cx = Math.cos(a) * r * flip, cz = Math.sin(a) * r * flip, b = P.length / 3;
+        P.push(-cx, y0, -cz, cx, y0, cz, cx, y1, cz, -cx, y1, -cz); U.push(flip > 0 ? 0 : 1, 0, flip > 0 ? 1 : 0, 0, flip > 0 ? 1 : 0, 1, flip > 0 ? 0 : 1, 1); for (let k = 0; k < 4; k++) N.push(0, 1, 0); I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I);
+      return [{ geo, mat: new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.38, color: new THREE.Color(q.impTone || 0.72, q.impTone || 0.72, q.impTone || 0.72) }), tint: true, imp: true }];
+    } catch (e) { return null; }
+  }
   function scatter(prims, items, far, lift, shadow, yellow, lod) {
-    const cells = new Map(), CS = lod ? 64 : 200, levels = lod ? [prims, prims.map(p => simpler(p, 3, 1.7)), prims.map(p => simpler(p, 8, 2.7))] : [prims];
+    const cells = new Map(), CS = lod ? 64 : 200, levels = lod ? [prims, prims.map(p => simpler(p, 3, 1.7)), impostor(prims) || prims.map(p => simpler(p, 8, 2.7))] : [prims];
     for (const t of items) { const key = Math.floor(t.x / CS) + ',' + Math.floor(t.z / CS); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); }
     for (const arr of cells.values()) {
-      const sets = levels.map((lv, li) => lv.map(p => { const m = new THREE.InstancedMesh(p.geo, p.mat, arr.length); m.castShadow = shadow && !LITE && li === 0; if (p.depth) m.customDepthMaterial = p.depth; return m; })), ms = sets.flat();
+      const sets = levels.map((lv, li) => lv.map((p, pi) => { const m = new THREE.InstancedMesh(p.geo, p.mat, arr.length); m.castShadow = shadow && !LITE && li === 0; if (p.depth) m.customDepthMaterial = p.depth; m.userData.tint = p.imp ? true : !!prims[pi % prims.length].tint; return m; })), ms = sets.flat();
       let cx = 0, cz = 0;
       arr.forEach((t, i) => {
         o.position.set(t.x, t.h + lift * t.s, t.z); o.rotation.y = t.rot; o.scale.setScalar(t.s); o.updateMatrix();
         const v = R(); if (yellow && v > 0.88) col.setRGB(0.86, 0.78, 0.3, THREE.SRGBColorSpace); else col.setRGB(0.3 + v * 0.2, 0.6 + v * 0.16, 0.22 + v * 0.1, THREE.SRGBColorSpace);
-        ms.forEach((m, k) => { m.setMatrixAt(i, o.matrix); if (prims[k % prims.length].tint) m.setColorAt(i, col); });
+        ms.forEach(m => { m.setMatrixAt(i, o.matrix); if (m.userData.tint) m.setColorAt(i, col); });
         cx += t.x / arr.length; cz += t.z / arr.length;
       });
       ms.forEach(m => { m.computeBoundingSphere(); scene.add(m); });
@@ -917,7 +946,8 @@ export function weatherWood(mat, base = 0, plank = 0.21) {
   return mat;
 }
 const GROUND = { map: null, det: null, h: null, n: 0 };   // det gräset behöver veta om marken
-const WIND = { value: 0 };   // tiden som driver vinden i löven
+const WIND = { value: 0 };
+const IMP_WAIT = [];   // trädbilder som väntar på att trädens egna bilder ska läsas in   // tiden som driver vinden i löven
 // Vatten som speglar himlen: färgen blandas mellan djupet och himlen beroende på vinkeln man ser det ur,
 // små vågor rör ytan, solen glittrar och kanten mot stranden tonas ut.
 const WU = { uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 } };
@@ -937,7 +967,8 @@ void main(){
   vec3 R = reflect(-V, N); float h = max(R.y, 0.0);
   vec3 sky = mix(uHor, uTop, 1.0 - exp(-h * 3.4));
   vec3 deep = mix(vec3(0.16, 0.36, 0.34), vec3(0.03, 0.14, 0.2), smoothstep(0.0, 2.6, vDepth));
-  vec3 col = mix(deep, sky, fres) + uSunCol * pow(max(dot(R, uSun), 0.0), 180.0) * 1.4;
+  float sr = max(dot(R, uSun), 0.0);
+  vec3 col = mix(deep, sky, fres) + uSunCol * (pow(sr, 180.0) * 1.4 + pow(sr, 28.0) * 0.22 * step(0.55, wn(p * 6.0 + t * 1.5)));   // solgata med glitter
   col = mix(col, vec3(0.92), smoothstep(0.22, 0.03, vDepth) * 0.3 * (0.6 + 0.4 * sin(vDepth * 46.0 - t * 2.0)));
   col = mix(col, uHor, smoothstep(250.0, 1300.0, length(cameraPosition - vWp)) * 0.8);
   gl_FragColor = vec4(col, smoothstep(0.0, 0.3, vDepth) * mix(0.74, 0.98, fres));
@@ -1031,6 +1062,7 @@ void main(){
     float n2 = fbm(uv + normalize(uSun.xz + vec2(1e-4)) * 0.16);
     float lit = clamp(0.62 + (n - n2) * 2.6, 0.0, 1.0) * (1.0 - 0.35 * smoothstep(uCover + 0.1, uCover + 0.45, n));
     vec3 cc = mix(uDark, uLit, lit) + uSunCol * pow(s, 5.0) * 0.22;
+    cc += uSunCol * cov * (1.0 - cov) * pow(s, 3.0) * 1.5;                // molnens kanter lyser upp mot solen
     cc = mix(uHor, cc, smoothstep(0.0, 0.22, d.y));                        // molnen bleknar bort mot horisonten
     c = mix(c, cc, cov * smoothstep(0.015, 0.1, d.y) * 0.94);
     starA *= 1.0 - cov;
@@ -1192,7 +1224,8 @@ export function buildWorld(scene, q) {
         u.uTop.value.lerp(_c.set('#040817'), night); u.uHor.value.lerp(_c.set('#1a2748'), night); u.uSunCol.value.lerp(_c.set('#cfdcff'), night);
         u.uLit.value.lerp(_c.set('#3b4668'), night); u.uDark.value.lerp(_c.set('#141a30'), night);
       }
-      u.uNight.value = night; NIGHT.value = night; WIND.value += dt;
+      u.uNight.value = night; NIGHT.value = night;
+      if (IMP_WAIT.length) for (let k = IMP_WAIT.length - 1; k >= 0; k--) if (IMP_WAIT[k]()) IMP_WAIT.splice(k, 1); WIND.value += dt;
       scene.fog.color.copy(u.uHor.value).lerp(_c.set('#9dbde6'), 0.3 * (1 - warm) * (1 - night));   // blått dis på avstånd
       WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSun.value.copy(dir); WU.uSunCol.value.copy(u.uSunCol.value); WU.uTime.value += dt;
       // Morgondimma som lättar under förmiddagen.

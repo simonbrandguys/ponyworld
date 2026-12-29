@@ -6,8 +6,8 @@ export const EMOTES = [['hej', '👋', 'Vinka'], ['jubel', '🙌', 'Jubla'], ['d
   ['tumme', '👍', 'Tummen upp'], ['hjarta', '❤️', 'Hjärta'], ['stegra', '🐴', 'Stegra'], ['snurra', '🌀', 'Snurra']];
 export const QUICK = ['Hej!', 'Ska vi rida ihop?', 'Ska vi hoppa?', 'Följ mig!', 'Snyggt hopp!', 'Fin häst!', 'Tack!', 'Hej då!'];
 
-export { cleanChat } from './filter.js?v=1798564093';
-import { cleanChat } from './filter.js?v=1798564093';
+export { cleanChat } from './filter.js?v=1798564839';
+import { cleanChat } from './filter.js?v=1798564839';
 
 // ---------- Pratbubbla över huvudet ----------
 export function makeBubble() {

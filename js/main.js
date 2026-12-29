@@ -54,15 +54,17 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = !!q.shadow; renderer.shadowMap.type = q.lite ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 let pixelRatio = Math.min(devicePixelRatio || 1, q.pr);
+// Upplösningen anpassar sig: går det trögt i en tung scen sänks den några procent en stund, och höjs igen när det flyter.
+const dyn = { k: 1, acc: 0, n: 0, upT: 0, fps0: 0, capped: false, last: 0 }, effPR = () => Math.round(pixelRatio * dyn.k * 100) / 100;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.3, 2800);
 // Ritytan följer alltid den yta sidan faktiskt har, även när mobilen vrids.
 let vw = 0, vh = 0, post = null;
 function resize() {
   const w = Math.max(1, canvas.clientWidth || innerWidth), h = Math.max(1, canvas.clientHeight || innerHeight);
-  if (w === vw && h === vh && renderer.getPixelRatio() === pixelRatio) return;
+  if (w === vw && h === vh && renderer.getPixelRatio() === effPR()) return;
   vw = w; vh = h;
-  renderer.setPixelRatio(pixelRatio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-  if (post) post.setSize(w, h, pixelRatio);
+  renderer.setPixelRatio(effPR()); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (post) post.setSize(w, h, effPR());
 }
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250));
 if (window.visualViewport) visualViewport.addEventListener('resize', resize);
@@ -72,9 +74,22 @@ resize();
 // Efterbehandlingen kostar en del, så den körs på datorer och på mobiler som klarar högsta grafiknivån.
 if (!touch || qName === 'high') { post = buildPost(renderer, scene, camera); if (post) post.setSize(vw, vh, pixelRatio); }
 const draw = () => (post ? post.render() : renderer.render(scene, camera));
+// Färgton efter tid på dygnet: ett tunt färgat lager över bilden (gyllene på kvällen, rosa i gryningen, blått i skymning och natt)
+// och en mjuk mörkning mot kanterna. Det ritas av webbläsaren ovanpå spelet och kostar nästan ingenting.
+const grade = (() => { const g = document.createElement('div'), v = document.createElement('div'); g.style.cssText = v.style.cssText = 'position:fixed;inset:0;pointer-events:none';
+  if (!touch) g.style.mixBlendMode = 'soft-light'; v.style.background = 'radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 58%, rgba(20,14,8,' + (post ? 0.1 : 0.26) + ') 100%)';
+  canvas.insertAdjacentElement('afterend', v); canvas.insertAdjacentElement('afterend', g); return { g, key: '' }; })();
+function updateGrade(tod, indoors) {
+  const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, k = touch ? 0.55 : 1;
+  const gold = sm(0.66, 0.8, tod) * (1 - sm(0.86, 0.93, tod)), dusk = sm(0.86, 0.94, tod) * (1 - sm(0.955, 0.985, tod)), dawn = sm(0.03, 0.07, tod) * (1 - sm(0.12, 0.2, tod)), night = clamp(sm(0.955, 0.985, tod) + (1 - sm(0.008, 0.035, tod)), 0, 1);
+  const r = 255 * gold + 255 * dawn + 150 * dusk + 70 * night, g = 176 * gold + 150 * dawn + 110 * dusk + 100 * night, b = 84 * gold + 170 * dawn + 220 * dusk + 210 * night, w = Math.max(gold + dawn + dusk + night, 0.001);
+  const a = Math.min(1, gold * 0.34 + dawn * 0.26 + dusk * 0.3 + night * 0.2) * k * (indoors ? 0.3 : 1), key = `rgba(${Math.round(r / w)},${Math.round(g / w)},${Math.round(b / w)},${a.toFixed(2)})`;
+  if (key !== grade.key) { grade.key = key; grade.g.style.background = a < 0.01 ? 'none' : key; }
+}
 const weather = buildWeather(scene, touch ? 500 : 1100);
 HORSE_OPT.blob = !q.shadow;
 { const d = /[?&]lod=(\d+),(\d+)/.exec(location.search); if (d) q.lod = [+d[1], +d[2]]; }   // för felsökning av de enklare träden
+q.renderer = renderer;
 const world = buildWorld(scene, q), interiors = buildInteriors(scene), birds = buildBirds(scene, touch ? 6 : 10), animals = buildAnimals(scene);
 const horse = buildHorse(), rider = buildRider(), riderHolder = new THREE.Group();
 riderHolder.add(rider.root); scene.add(horse.root); horse.seat.add(riderHolder);
@@ -1204,7 +1219,10 @@ let indoorK = 0;
 let todTest = null;   // bara för testbilder: en påtvingad tid
 let T = 0, tod = (Date.now() / 1500e3) % 1, lastMode = 'ride', fpsAcc = 0, fpsN = 0, fpsDone = false, saveT = 0;
 const focus = new THREE.Vector3(), want = new THREE.Vector3();
+let shadowN = 0;
 function tick(dt) {
+  // Står man still eller rör sig sakta räcker det att räkna om skuggorna varannan bild.
+  if (renderer.shadowMap.enabled) { const S0 = game && game.S, slow = !S0 || (S0.mode === 'ride' ? S0.speed : S0.fspeed) < 2.5; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !slow || (shadowN++ & 1) === 0; }
   if (photo) dt = 0;
   // Tiden på dygnet följer klockan, så att alla spelare har dag och natt samtidigt. Ett dygn i spelet är 25 minuter.
   T += dt; tod = todTest === null ? (Date.now() / 1500e3) % 1 : (todTest = (todTest + dt / 1500) % 1);
@@ -1315,7 +1333,7 @@ function tick(dt) {
   if (playing && S.jump && !care) { camera.rotateX(0.06 * Math.cos(Math.PI * S.jump.t) * Math.sin(Math.PI * Math.min(1, S.jump.t * 1.2))); camera.position.y += Math.sin(Math.PI * S.jump.t) * 0.12; }
   const indoorNow = !!(game && (game.S.inside || inStable(px, pz))); indoorK += ((indoorNow ? 1 : 0) - indoorK) * Math.min(1, dt * 2.2);
   const wx = { ...weather.state(), indoor: indoorK, room: !!(game && game.S.inside) }, indoors = indoorK > 0.5;
-  world.update(dt, tod, focus, camera.position, wx); weather.update(dt, camera.position, Math.min(1, world.sun.intensity / 3), wx.haze, indoors, renderer.getPixelRatio() * vh / 620, world.sun.color);
+  world.update(dt, tod, focus, camera.position, wx); updateGrade(tod, !!S.inside); weather.update(dt, camera.position, Math.min(1, world.sun.intensity / 3), wx.haze, indoors, renderer.getPixelRatio() * vh / 620, world.sun.color);
   interiors.update(dt, playing ? S.inside || (Math.hypot(px + 6, pz + 25) < 60 ? ROOMS[0] : null) : null, px, pz, indoorK);
   {
     const ch = playing ? S.charge : -1, ring = $('#charge');
@@ -1347,7 +1365,17 @@ function saveNow() { if (!game) return; saveT = 0; saveSoonT = -1; game.syncSave
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 addEventListener('pagehide', saveNow);
 let last = performance.now(), loop = true;
+function adaptRes(now) {
+  // Mäts i verklig tid mellan bilderna. Hjälper det inte att sänka (till exempel när skärmen själv är låst till 30 bilder
+  // per sekund) går upplösningen tillbaka och anpassningen stängs av.
+  const d = now - dyn.last; dyn.last = now; if (!playing || document.hidden || d <= 0 || d > 250 || dyn.capped || navigator.webdriver) { dyn.acc = dyn.n = 0; return; }
+  dyn.acc += d; dyn.n++; if (dyn.acc < 1500) return; const fps = (dyn.n * 1000) / dyn.acc; dyn.acc = dyn.n = 0;
+  if (fps < 43 && dyn.k > 0.72) { if (dyn.k === 1) dyn.fps0 = fps; dyn.k = Math.max(0.72, dyn.k - 0.07); dyn.upT = 0; resize(); }
+  else if (fps < 43 && dyn.k <= 0.72 && fps - dyn.fps0 < 3) { dyn.capped = true; dyn.k = 1; resize(); }
+  else if (fps > 57 && dyn.k < 1 && ++dyn.upT >= 3) { dyn.k = Math.min(1, dyn.k + 0.07); dyn.upT = 0; resize(); }
+}
 function frame(now) {
+  adaptRes(now);
   if (!loop) return;
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -1424,5 +1452,5 @@ async function boot(hotData) {
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot((hot && hot.data) || {});
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
-window.__pw = { scene, camera, THREE, heightAt, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
+window.__pw = { scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
   stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = todTest = v; } };
