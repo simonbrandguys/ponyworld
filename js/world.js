@@ -464,9 +464,11 @@ function paintGround(W) {
     r += 16 * md; g += 12 * md;
     const rv = riverAt(x, z);
     if (rv && rv.d < 7) { const k = smooth(7, 3, rv.d); r = lerp(r, 150, k); g = lerp(g, 140, k); b = lerp(b, 110, k); }
-    const rock = smooth(52, 80, h + (n - 0.5) * 20);
+    const edgeK = smooth(EDGE - 15, EDGE + 55, Math.hypot(x, z));   // världens kant är skogsklädda åsar, inte kala berg
+    r = lerp(r, 34 + n * 26, edgeK * 0.9); g = lerp(g, 62 + n * 30, edgeK * 0.9); b = lerp(b, 42 + n * 16, edgeK * 0.9);
+    const rock = smooth(52, 80, h + (n - 0.5) * 20) * (1 - edgeK);
     r = lerp(r, 150 + n * 30, rock); g = lerp(g, 152 + n * 28, rock); b = lerp(b, 158 + n * 26, rock);
-    const snow = smooth(86, 108, h + (n - 0.5) * 16);
+    const snow = smooth(86, 108, h + (n - 0.5) * 16) * (1 - edgeK);
     r = lerp(r, 236, snow); g = lerp(g, 238, snow); b = lerp(b, 240, snow);
     const sh = smooth(1.3, 0.5, h), deep = smooth(0, -3, h);
     r = lerp(r, 214, sh); g = lerp(g, 194, sh); b = lerp(b, 142, sh);
@@ -950,7 +952,7 @@ const WIND = { value: 0 };
 const IMP_WAIT = [];   // trädbilder som väntar på att trädens egna bilder ska läsas in   // tiden som driver vinden i löven
 // Vatten som speglar himlen: färgen blandas mellan djupet och himlen beroende på vinkeln man ser det ur,
 // små vågor rör ytan, solen glittrar och kanten mot stranden tonas ut.
-const WU = { uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 } };
+const WU = { uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 }, uFog: { value: new THREE.Color('#a9c6e6') } };
 function waterMaterial(flat) {
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...WU, uFlat: { value: flat } },
     vertexShader: 'attribute float aDepth; uniform float uFlat; varying vec3 vWp; varying float vDepth; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; vDepth = uFlat > 0.5 ? 1.2 : aDepth; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -1015,21 +1017,51 @@ function buildReeds(scene) {
 // De bleknar mot himlens färg, den bortre mer än den närmare.
 function buildMountains(scene) {
   const out = [];
-  for (const [rad, hmax, haze, seed] of [[1180, 300, 0.34, 3.1], [1560, 520, 0.6, 8.7]]) {
-    const SEG = 220, pos = [], col = [], idx = [], c = new THREE.Color();
-    const tint = hh => { const k = hh / hmax; if (k > 0.62) c.set('#eef1f5'); else if (k > 0.3) c.set('#7c8590').lerp(new THREE.Color('#eef1f5'), smooth(0.5, 0.62, k)); else c.set('#3c5a38').lerp(new THREE.Color('#7c8590'), smooth(0.16, 0.3, k)); return c; };
+  for (const [rad, hmax, haze, seed] of [[1180, 300, 0.2, 3.1], [1560, 520, 0.46, 8.7]]) {
+    const SEG = 220, pos = [], kk = [], idx = [];
     for (let i = 0; i <= SEG; i++) { const a = (i / SEG) * 6.2832, ca = Math.cos(a), sa = Math.sin(a), per = i % SEG;
       const ridge = hmax * (0.32 + 0.68 * Math.pow(fbm(Math.cos((per / SEG) * 6.2832) * 2.6 + seed, Math.sin((per / SEG) * 6.2832) * 2.6 + seed, 4), 1.3)) * (0.75 + 0.5 * noise(per * 0.9 + seed, seed));
-      for (const [dr, hh] of [[-260, -30], [-150, ridge * 0.3], [-60, ridge * 0.72], [0, ridge], [120, ridge * 0.5]]) { pos.push(ca * (rad + dr), hh, sa * (rad + dr)); tint(Math.max(0, hh)); col.push(c.r, c.g, c.b); }
+      // Krönet är byggt lite för högt. Shadern skär sedan ut den riktiga, taggiga kammen ur det, så att silhuetten inte ser ut som raka streck.
+      for (const [dr, k] of [[-260, -0.1], [-150, 0.3], [-60, 0.72], [0, 1.2], [120, 0.5]]) { pos.push(ca * (rad + dr), ridge * k, sa * (rad + dr)); kk.push(k, ridge / hmax); }
       if (i) { const k = i * 5; for (let j = 0; j < 4; j++) idx.push(k - 5 + j, k - 4 + j, k + j, k - 4 + j, k + 1 + j, k + j); } }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    const mat = new THREE.ShaderMaterial({ vertexColors: true, side: THREE.DoubleSide, uniforms: { uHor: WU.uHor, uSun: WU.uSun, uHaze: { value: haze } },
-      vertexShader: 'varying vec3 vC; varying vec3 vN; varying float vY; void main(){ vC = color; vN = normal; vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform vec3 uHor, uSun; uniform float uHaze; varying vec3 vC; varying vec3 vN; varying float vY;\nvoid main(){ vec3 n = normalize(vN); float l = 0.5 + 0.5 * max(dot(n, uSun), dot(-n, uSun) * 0.4); vec3 c = mix(vC * l, uHor, clamp(uHaze + 0.25 * smoothstep(120.0, 0.0, vY), 0.0, 1.0)); gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aK', new THREE.Float32BufferAttribute(kk, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    // All detalj målas i shadern, utan en enda extra triangel: skog nertill, klippor med raviner, snö som ligger kvar i rännorna,
+    // ljus och skugga efter solen, och blått dis som tätnar neråt och med avståndet.
+    const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uHor: WU.uHor, uSun: WU.uSun, uSunCol: WU.uSunCol, uFog: WU.uFog, uHaze: { value: haze }, uSeed: { value: seed }, uH: { value: hmax } },
+      vertexShader: 'attribute vec2 aK; varying vec3 vN; varying vec3 vP; varying vec2 vK; void main(){ vN = normal; vP = position; vK = aK; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform vec3 uHor, uSun, uSunCol, uFog; uniform float uHaze, uSeed, uH; varying vec3 vN; varying vec3 vP; varying vec2 vK;
+float hs(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float vn(vec2 p, float per){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float x1 = mod(i.x + 1.0, per), x0 = mod(i.x, per);
+  return mix(mix(hs(vec2(x0, i.y)), hs(vec2(x1, i.y)), f.x), mix(hs(vec2(x0, i.y + 1.0)), hs(vec2(x1, i.y + 1.0)), f.x), f.y); }
+float fb(vec2 p, float per){ float s = 0.0, a = 0.5; for (int o = 0; o < 4; o++) { s += a * vn(p, per); p *= 2.0; per *= 2.0; a *= 0.5; } return s / 0.9375; }
+void main(){
+  float u = atan(vP.z, vP.x) / 6.2832 + 0.5, k = vK.x;
+  vec2 p = vec2(u * 96.0, vP.y / 70.0 + uSeed);
+  float cut = 1.0 + 0.13 * (fb(vec2(u * 170.0, uSeed), 170.0) - 0.5) + 0.03 * (vn(vec2(u * 900.0, uSeed + 4.0), 900.0) - 0.5);
+  if (k > cut) discard;
+  float n = fb(p, 96.0), streak = fb(vec2(u * 330.0, vP.y / 95.0 + uSeed), 330.0), hk = vP.y / uH;
+  vec3 tang = vec3(-vP.z, 0.0, vP.x) / length(vP.xz);
+  float relief = fb(p + vec2(dot(uSun, tang), uSun.y) * 0.22, 96.0) - n + (fb(vec2(u * 330.0 + dot(uSun, tang) * 0.5, vP.y / 95.0 + uSeed), 330.0) - streak) * 0.6;
+  vec3 nn = normalize(vN); float face = max(dot(nn, uSun), dot(-nn, uSun) * 0.35);
+  float sunUp = smoothstep(-0.12, 0.18, uSun.y), diff = clamp(0.42 + 0.5 * face + relief * 2.6, 0.0, 1.0) * sunUp;
+  vec3 forest = mix(vec3(0.07, 0.13, 0.09), vec3(0.13, 0.21, 0.12), n), rock = mix(vec3(0.2, 0.21, 0.25), vec3(0.4, 0.39, 0.39), streak) * (0.75 + 0.5 * n);
+  float tree = smoothstep(0.42, 0.3, hk + (n - 0.5) * 0.22 + (streak - 0.5) * 0.1), snow = smoothstep(0.66, 0.8, hk + (streak - 0.5) * 0.4 + (n - 0.5) * 0.4) * smoothstep(1.02, 0.9, k / cut + (streak - 0.5) * 0.12 - 0.02 * step(0.5, n));
+  vec3 alb = mix(mix(rock, forest, tree), vec3(0.93, 0.95, 0.98), snow);
+  vec3 sky = uHor * vec3(0.5, 0.58, 0.72);                                   // skuggorna får himlens blå ljus
+  vec3 c = alb * (sky * (0.75 + 0.25 * n) + uSunCol * diff * 0.95);
+  c += uSunCol * snow * pow(diff, 3.0) * 0.12;                               // snön glittrar till i solen
+  float mist = smoothstep(0.42, -0.02, hk) * 0.55 * (0.7 + 0.6 * vn(vec2(u * 60.0, uSeed + 9.0), 60.0));   // dis i dalarna
+  c = mix(c, uFog, clamp(uHaze + mist, 0.0, 0.96));
+  c = mix(c, uHor, smoothstep(0.05, -0.08, hk));                             // foten smälter in i horisonten
+  gl_FragColor = vec4(c, 1.0);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}` });
     const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = -5; scene.add(m); out.push(m);
   }
   return out;
 }
+
 // Himlen ritas helt i en shader: en mjuk övergång från horisont till zenit, sol med dis runt, och moln
 // som byggs av brus, driver långsamt och får ljus från solens håll.
 function buildSky(scene, detail) {
@@ -1176,7 +1208,7 @@ export function buildWorld(scene, q) {
     const c = sun.shadow.camera, e = q.lite ? 9 : q.shadow >= 4096 ? 36 : 30; c.left = c.bottom = -e; c.right = c.top = e; c.near = 1; c.far = 300; sun.shadow.radius = q.shadow >= 4096 ? 1.6 : 1.3;
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.025;
   }
-  scene.fog = new THREE.Fog('#cfe3f5', 260, q.fog);
+  scene.fog = new THREE.Fog('#cfe3f5', 260, q.fog); WU.uFog.value = scene.fog.color;
   const C = (a, b, t, out) => out.set(a).lerp(_c.set(b), t), _c = new THREE.Color(), _c2 = new THREE.Color(), dir = new THREE.Vector3(), _sf = new THREE.Vector3(), _lx = new THREE.Vector3(), _ly = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   return { terrain, water, markers, sun,
     knock(id) { if (fx[id]) fx[id].t = 0; },
@@ -1226,7 +1258,7 @@ export function buildWorld(scene, q) {
       }
       u.uNight.value = night; NIGHT.value = night;
       if (IMP_WAIT.length) for (let k = IMP_WAIT.length - 1; k >= 0; k--) if (IMP_WAIT[k]()) IMP_WAIT.splice(k, 1); WIND.value += dt;
-      scene.fog.color.copy(u.uHor.value).lerp(_c.set('#9dbde6'), 0.3 * (1 - warm) * (1 - night));   // blått dis på avstånd
+      scene.fog.color.copy(u.uHor.value).lerp(_c.set('#7fa3d4'), (0.62 - 0.3 * warm) * (1 - night)).multiplyScalar(1 - 0.1 * (1 - night));   // blått dis på avstånd
       WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSun.value.copy(dir); WU.uSunCol.value.copy(u.uSunCol.value); WU.uTime.value += dt;
       // Morgondimma som lättar under förmiddagen.
       { const mist = smooth(0.15, 0.03, tod); scene.fog.near = lerp(170, 25, mist); scene.fog.far = lerp(q.fog, 230, mist); }

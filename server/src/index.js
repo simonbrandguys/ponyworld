@@ -77,6 +77,7 @@ export class Lobby extends DurableObject {
 }
 
 // Engångsgåvor av hästskor till testkonton. Delas ut en gång per konto och gåva.
+const INV = { xp: 250, shoes: 25, day: 5, max: 50 };
 const GIFTS = { sippidippi: { id: 'test1', n: 100000 } };
 export class Account extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.tries = { t: 0, n: 0 }; }
@@ -84,25 +85,37 @@ export class Account extends DurableObject {
   gift(acc, save) { const g = acc && GIFTS[acc.name.toLowerCase()]; if (!g || !save) return null;
     const got = Array.isArray(save.gifts) ? save.gifts.filter(x => typeof x === 'string').slice(0, 20) : []; if (got.includes(g.id)) return null;
     save.shoes = (Number.isFinite(save.shoes) ? save.shoes : 0) + g.n; save.gifts = [...got, g.id]; return g; }
+  // Inbjudningar: den som bjöd in får 250 XP och 25 hästskor för varje vän som går med, och vännen får lika mycket.
+  // Märks i sparningen på samma sätt som gåvan, så att varje vän bara räknas en gång.
+  async invites(st, save) { if (!save) return { fresh: [], by: '' };
+    const list = ((await st.get('inv')) || []).map(x => x.n), by = (await st.get('invBy')) || '', got = Array.isArray(save.inv) ? save.inv.filter(x => typeof x === 'string').slice(0, 60) : [];
+    const fresh = list.filter(n => !got.includes(n)), mine = by && save.invBy !== by ? by : '', k = fresh.length + (mine ? 1 : 0); if (!k) return { fresh: [], by: '' };
+    save.shoes = (Number.isFinite(save.shoes) ? save.shoes : 0) + INV.shoes * k; save.rxp = (Number.isFinite(save.rxp) ? save.rxp : 0) + INV.xp * k; save.inv = [...got, ...fresh]; if (mine) save.invBy = mine;
+    return { fresh, by: mine }; }
   async auth(req, acc) { const tok = (req.headers.get('authorization') || '').replace(/^Bearer /, ''); return !!acc && !!tok && acc.toks.includes(await sha(tok)); }
   async fetch(req) {
     const op = new URL(req.url).pathname.split('/').pop(), st = this.ctx.storage, acc = await st.get('acc'), now = Date.now();
     if (op === 'register' || op === 'login') {
       if (now - this.tries.t > 60000) this.tries = { t: now, n: 0 };
       if (++this.tries.n > 8) return json({ error: 'För många försök. Vänta en minut.' }, 429);
-      const b = await req.json().catch(() => ({})), name = String(b.name || ''), pass = String(b.pass || '');
+      const b = await req.json().catch(() => ({})), name = String(b.name || ''), pass = String(b.pass || ''), inv = String(b.inv || '');
       if (!NAME.test(name) || pass.length < 6 || pass.length > 64) return json({ error: 'Användarnamnet ska vara 3–16 tecken: bokstäver, siffror eller _.' }, 400);
       if (op === 'register') {
         if (acc) return json({ error: 'Namnet är upptaget. Prova ett annat.' }, 409);
         const salt = rnd(16), token = rnd(32);
         await st.put('acc', { name, salt, hash: await hashPass(pass, salt), toks: [await sha(token)], created: now });
+        if (NAME.test(inv) && inv.toLowerCase() !== name.toLowerCase()) { try { const r = await this.env.ACCOUNT.get(this.env.ACCOUNT.idFromName(inv.toLowerCase())).fetch(new Request('https://acc/invited', { method: 'POST', body: JSON.stringify({ name }) })), j = await r.json(); if (j.ok) await st.put('invBy', j.name); } catch (e) { /* inbjudan gick inte att bokföra */ } }
         return json({ token, save: null });
       }
       if (!acc || (await hashPass(pass, acc.salt)) !== acc.hash) return json({ error: 'Fel användarnamn eller lösenord.' }, 401);
       const token = rnd(32); acc.toks = [...acc.toks.slice(-4), await sha(token)]; await st.put('acc', acc);
-      const sv = (await st.get('save')) || null; if (this.gift(acc, sv)) await st.put('save', sv);
+      const sv = (await st.get('save')) || null, g0 = this.gift(acc, sv), i0 = await this.invites(st, sv); if (g0 || i0.fresh.length || i0.by) await st.put('save', sv);
       return json({ token, save: sv });
     }
+    // Anropas bara inifrån servern, när någon har skapat ett konto via den här spelarens länk.
+    if (op === 'invited') { if (!acc) return json({ ok: false }); const b = await req.json().catch(() => ({})), n = String(b.name || ''), list = (await st.get('inv')) || [];
+      if (!NAME.test(n) || list.some(x => x.n.toLowerCase() === n.toLowerCase()) || list.length >= INV.max || list.filter(x => now - x.t < 864e5).length >= INV.day) return json({ ok: false });
+      list.push({ n, t: now }); await st.put('inv', list); return json({ ok: true, name: acc.name }); }
     if (op === 'check') return json({ ok: await this.auth(req, acc) });
     // Samtal med hästen: bara inloggade, och högst 60 frågor i timmen per konto.
     if (op === 'talk') { if (!(await this.auth(req, acc))) return json({ ok: false }); const k = this.talk || (this.talk = { t: now, n: 0 }); if (now - k.t > 3600e3) { k.t = now; k.n = 0; } return json(++k.n > 60 ? { ok: false, limit: true } : { ok: true }); }
@@ -117,7 +130,7 @@ export class Account extends DurableObject {
     }
     if (op === 'save') {
       if (!(await this.auth(req, acc))) return json({ error: 'Logga in igen.' }, 401);
-      if (req.method === 'GET') { const sv = (await st.get('save')) || null; if (this.gift(acc, sv)) await st.put('save', sv); return json({ save: sv }); }
+      if (req.method === 'GET') { const sv = (await st.get('save')) || null, g0 = this.gift(acc, sv), i0 = await this.invites(st, sv); if (g0 || i0.fresh.length || i0.by) await st.put('save', sv); return json({ save: sv }); }
       const text = await req.text(); if (text.length > 90000) return json({ error: 'För stor sparning.' }, 413);
       let b; try { b = JSON.parse(text); } catch (e) { return json({ error: 'Trasig sparning.' }, 400); }
       const save = b && b.save; if (!save || typeof save !== 'object') return json({ error: 'Trasig sparning.' }, 400);
@@ -128,9 +141,9 @@ export class Account extends DurableObject {
       const extra = b.code === 'motherload' ? Math.max(0, Math.min(200000, Math.floor(+b.bonus || 0))) : 0;
       if (prev && Number.isFinite(prev.shoes) && Number.isFinite(save.shoes)) { const max = prev.shoes + 70 + ((now - meta.t) / 60000) * 14 + extra; if (save.shoes > max) save.shoes = Math.floor(max); }
       else if (!prev && save.shoes > 150 + extra) save.shoes = 150 + extra;
-      const g = this.gift(acc, save);
+      const g = this.gift(acc, save), iv = await this.invites(st, save);
       await st.put('save', save); await st.put('meta', { t: now });
-      return json({ ok: true, shoes: save.shoes, gift: g ? g.n : 0, giftId: g ? g.id : '' });
+      return json({ ok: true, shoes: save.shoes, gift: g ? g.n : 0, giftId: g ? g.id : '', inv: iv.fresh, invBy: iv.by });
     }
     return json({ error: 'Okänd väg.' }, 404);
   }

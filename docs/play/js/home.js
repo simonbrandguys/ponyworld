@@ -1,10 +1,10 @@
 // Stallgården: varje spelares egna stall. Samma plats i världen för alla, men det som står där inne
 // byggs upp efter den vars stall man tittar på: stallplatser, färger, inredning, hage, ridbana och hästarna som är hemma.
 import * as THREE from 'three';
-import { HOME, heightAt, setHomeSegs, signTexture, JUMPS, weatherWood } from './world.js?v=1798578567';
-import { STALL } from './data.js?v=1798578567';
-import { buildHorse } from './horse.js?v=1798578567';
-import { rng, clamp, angDiff } from './util.js?v=1798578567';
+import { HOME, heightAt, setHomeSegs, signTexture, JUMPS, weatherWood } from './world.js?v=1798580678';
+import { STALL } from './data.js?v=1798580678';
+import { buildHorse } from './horse.js?v=1798580678';
+import { rng, clamp, angDiff } from './util.js?v=1798580678';
 
 // Mått inne på gården, räknat från gårdens mitt. +z är söderut, mot grinden.
 export const YARD = { rowZ: -27.2, boxW: 4.2, back: -29.6, front: -24.8, hage: { x: -27, z: 2, hw: 11, hd: 20 }, bana: { x: 27, z: 3, hw: 11, hd: 19 } };
@@ -60,7 +60,65 @@ export function buildHome(scene) {
       segs.push({ x1: HOME.x + x1, z1: HOME.z + z1, x2: HOME.x + x2, z2: HOME.z + z2, r: 0.18, fh }); } };
   const plate = (g, text, x, y, z, w = 2.2) => { const t = signTexture(text); if (t) add(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t }), x, y, z, g); };
 
+  // ----- Stallhunden: bor på gården, springer fram och hälsar, följer efter en stund och lägger sig sedan och vilar -----
+  const dog = (() => { const g = new THREE.Group(), fur = M({ color: '#c98a4b' }), pale = M({ color: '#f4e6cf' }), dark = M({ color: '#2a2018' }), part = (geo, mat, x, y, z, par = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; };
+    const body = new THREE.Group(); body.position.y = 0.42; g.add(body);
+    const torso = part(new THREE.SphereGeometry(0.2, 10, 8), fur, 0, 0, 0, body); torso.scale.set(0.95, 0.92, 1.9); const chest = part(new THREE.SphereGeometry(0.17, 8, 6), pale, 0, -0.05, 0.2, body); chest.scale.set(0.9, 0.85, 1.1);
+    const head = new THREE.Group(); head.position.set(0, 0.16, 0.36); body.add(head);
+    part(new THREE.SphereGeometry(0.15, 10, 8), fur, 0, 0.04, 0.02, head); const sn = part(new THREE.BoxGeometry(0.12, 0.1, 0.17), pale, 0, -0.01, 0.16, head); sn.geometry.translate(0, 0, 0); part(new THREE.SphereGeometry(0.035, 6, 5), dark, 0, 0.03, 0.25, head);
+    for (const s of [-1, 1]) { part(new THREE.SphereGeometry(0.022, 6, 5), dark, s * 0.065, 0.09, 0.13, head); const ear = part(new THREE.ConeGeometry(0.06, 0.15, 5), fur, s * 0.1, 0.13, -0.02, head); ear.rotation.z = -s * 0.5; ear.rotation.x = -0.2; }
+    const legs = []; for (const [x, z] of [[-0.1, 0.24], [0.1, 0.24], [-0.1, -0.24], [0.1, -0.24]]) { const L = new THREE.Group(); L.position.set(x, -0.08, z); body.add(L); const m = part(new THREE.CylinderGeometry(0.045, 0.035, 0.34, 6), fur, 0, -0.17, 0, L); part(new THREE.SphereGeometry(0.045, 6, 4), pale, 0, -0.33, 0.015, L); legs.push(L); m.castShadow = false; }
+    const tail = new THREE.Group(); tail.position.set(0, 0.1, -0.36); body.add(tail); const tm = part(new THREE.ConeGeometry(0.04, 0.3, 5), fur, 0, 0.12, -0.05, tail); tm.rotation.x = -0.5;
+    g.visible = false; root.add(g);
+    const d = { g, body, head, legs, tail, x: 4, z: -6, yaw: 0, speed: 0, tx: 4, tz: -6, wait: 2, mood: 0, greet: 0, ph: 0, U: null };
+    // Den riktiga hundmodellen laddas vid sidan av. Den har inget skelett, så benen, svansen och huvudet rörs i shadern efter var på kroppen en punkt sitter.
+    fetch('assets/dog.json').then(r => r.json()).then(j => {
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(j.p, 3)); geo.setIndex(j.i); geo.computeVertexNormals();
+      const U = { uPh: { value: 0 }, uSw: { value: 0 }, uRun: { value: 0 }, uWag: { value: 0 }, uWagA: { value: 0.3 }, uHead: { value: 0 } }, mat = M({ color: '#ffffff' });
+      mat.onBeforeCompile = s => { Object.assign(s.uniforms, U);
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uPh, uSw, uRun, uWag, uWagA, uHead; varying vec3 vOp; varying vec3 vOn;')
+          .replace('#include <begin_vertex>', `vec3 transformed = vec3(position); vOp = position; vOn = normal;
+  { float leg = smoothstep(0.47, 0.3, transformed.y), fr = step(-0.07, transformed.z), sd = step(0.0, transformed.x);
+    float off = uRun > 0.5 ? (fr > 0.5 ? 0.0 : 2.6) + sd * 0.5 : (fr == sd ? 0.0 : 3.1416), a = sin(uPh + off) * uSw * leg;
+    vec2 piv = vec2(0.47, fr > 0.5 ? 0.23 : -0.34), dd = transformed.yz - piv; float c = cos(a), sn = sin(a); transformed.yz = piv + vec2(dd.x * c - dd.y * sn, dd.x * sn + dd.y * c);
+    float tw = smoothstep(-0.475, -0.56, position.z) * step(0.13, position.y); transformed.x += sin(uWag) * uWagA * tw;
+    float hw = smoothstep(0.12, 0.3, position.z) * smoothstep(0.62, 0.76, position.y); vec2 hp = vec2(0.68, 0.2), hd = transformed.yz - hp; float hc = cos(uHead * hw), hs = sin(uHead * hw); transformed.yz = hp + vec2(hd.x * hc + hd.y * hs, -hd.x * hs + hd.y * hc); }`);
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOp; varying vec3 vOn;')
+          .replace('#include <color_fragment>', `{ vec3 gold = vec3(0.78, 0.5, 0.2), pale = vec3(0.96, 0.87, 0.70), n = normalize(vOn);
+    float under = smoothstep(0.1, -0.5, n.y) * smoothstep(0.75, 0.5, vOp.y), paw = smoothstep(0.09, 0.03, vOp.y), muzzle = smoothstep(0.47, 0.55, vOp.z) * smoothstep(0.86, 0.78, vOp.y), chest = smoothstep(0.2, 0.34, vOp.z) * smoothstep(0.68, 0.5, vOp.y) * smoothstep(0.3, 0.42, vOp.y);
+    vec3 c = mix(gold, pale, clamp(under * 0.45 + paw * 0.8 + muzzle * 0.7 + chest * 0.35, 0.0, 1.0));
+    c *= 0.9 + 0.2 * smoothstep(0.3, 0.9, vOp.y);                                  // lite mörkare ben, ljusare rygg
+    c = mix(c, vec3(0.62, 0.40, 0.2), smoothstep(0.045, 0.08, abs(vOp.x)) * smoothstep(0.3, 0.2, vOp.z) * smoothstep(0.78, 0.84, vOp.y) * 0.0);
+    c = mix(c, vec3(0.08, 0.06, 0.05), smoothstep(0.572, 0.59, vOp.z) * smoothstep(0.7, 0.74, vOp.y) * smoothstep(0.83, 0.79, vOp.y));   // nosen
+    diffuseColor.rgb *= c; }`); };
+      const m = new THREE.Mesh(geo, mat); m.scale.setScalar(0.64); m.castShadow = true; m.frustumCulled = false; g.add(m); body.visible = false; d.U = U; d.mesh = m;
+      for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), new THREE.MeshBasicMaterial({ color: '#17110c' })); e.position.set(s * EYE[0], EYE[1], EYE[2]); m.add(e); }
+    }).catch(() => { /* lådhunden får duga */ });
+    return d; })();
+  const EYE = [0.085, 0.865, 0.43];
+  function updateDog(dt, px, pz, T) { const d = dog; if (!d.g.visible) return;
+    const lx = px - HOME.x, lz = pz - HOME.z, here = Math.abs(lx) < HOME.hw + 3 && Math.abs(lz) < HOME.hd + 3, dp = Math.hypot(lx - d.x, lz - d.z);
+    if (here && !d.was) { d.greet = 9; d.wait = 0; } d.was = here;            // någon kommer hem: spring dit och hälsa
+    d.greet = Math.max(0, d.greet - dt);
+    let goal = 0;                                                               // 0 strosar, 1 springer till spelaren
+    if (here && (d.greet > 0 || dp < 7) && dp > 1.9) { d.tx = clamp(lx, -HOME.hw + 2, HOME.hw - 2); d.tz = clamp(lz, -HOME.hd + 2, HOME.hd - 2); goal = 1; d.wait = 0; }
+    else if (here && dp <= 1.9) { d.wait = Math.max(d.wait, 1.5); }
+    if (d.wait > 0 && !goal) { d.wait -= dt; d.speed = Math.max(0, d.speed - 6 * dt); if (d.wait <= 0) { d.tx = (R() - 0.5) * (HOME.hw * 2 - 8); d.tz = (R() - 0.5) * (HOME.hd * 2 - 12) + 2; } }
+    else { const dx = d.tx - d.x, dz = d.tz - d.z, dist = Math.hypot(dx, dz); if (dist < (goal ? 1.8 : 0.8)) { d.wait = goal ? 1.5 : 3 + R() * 9; }
+      else { d.yaw += clamp(angDiff(d.yaw, Math.atan2(dx, dz)), -5 * dt, 5 * dt); d.speed = Math.min(goal ? 5.2 : 1.5, d.speed + 7 * dt); d.x += Math.sin(d.yaw) * d.speed * dt; d.z += Math.cos(d.yaw) * d.speed * dt; } }
+    const still = d.speed < 0.1, happy = here && dp < 4; if (still && happy) d.yaw += clamp(angDiff(d.yaw, Math.atan2(lx - d.x, lz - d.z)), -4 * dt, 4 * dt);
+    d.mood += ((still && !happy && d.wait > 3 ? 1 : 0) - d.mood) * Math.min(1, dt * 2);   // lägger sig när inget händer
+    d.ph += dt * (4 + d.speed * 3.2); const sw = Math.min(1, d.speed / 2.5), run = d.speed > 2.6;
+    d.legs.forEach((L, i) => { const ph = d.ph + (run ? (i < 2 ? 0 : 2.6) + (i % 2) * 0.5 : (i === 0 || i === 3 ? 0 : Math.PI)); L.rotation.x = Math.sin(ph) * 0.75 * sw + (i < 2 ? -1 : 1) * d.mood * 1.25; });
+    d.body.position.y = 0.42 - d.mood * 0.22 + Math.abs(Math.sin(d.ph)) * 0.05 * sw + (still && happy ? Math.abs(Math.sin(T * 7)) * 0.05 : 0); d.body.rotation.x = run ? Math.sin(d.ph) * 0.07 : 0;
+    d.tail.rotation.z = Math.sin(T * (happy ? 17 : 5)) * (happy ? 0.75 : 0.25); d.tail.rotation.x = happy ? 0.5 : -0.1 - d.mood * 0.6;
+    d.head.rotation.x = -d.mood * 0.25 + (still && happy ? -0.3 : 0) + Math.sin(T * 1.3) * 0.05; d.head.rotation.z = still && !happy ? Math.sin(T * 0.6) * 0.12 : 0;
+    if (d.U) { d.U.uPh.value = d.ph; d.U.uSw.value = sw * (run ? 0.85 : 0.5); d.U.uRun.value = run ? 1 : 0; d.U.uWag.value = T * (happy ? 16 : 4); d.U.uWagA.value = happy ? 0.07 : 0.025; d.U.uHead.value += ((still && happy ? 0.35 : 0) + Math.sin(T * 1.3) * 0.04 - d.U.uHead.value) * Math.min(1, dt * 5);
+      d.mesh.position.y = Math.abs(Math.sin(d.ph)) * 0.03 * sw + (still && happy ? Math.abs(Math.sin(T * 7)) * 0.03 : 0); d.mesh.rotation.x = run ? Math.sin(d.ph) * 0.06 : 0; }
+    d.g.position.set(d.x, 0, d.z); d.g.rotation.y = d.yaw;
+  }
   function apply(view) {
+    dog.g.visible = !!(view && view.home && view.home.dog);
     root.remove(dyn); dyn.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); } });
     dyn = new THREE.Group(); root.add(dyn);
     for (const q of horses) q.h.root.visible = false;
@@ -126,11 +184,12 @@ export function buildHome(scene) {
       const look = !q.out && near ? clamp(angDiff(q.yaw, Math.atan2(px - HOME.x - q.x, pz - HOME.z - q.z)), -0.9, 0.9) : 0;
       q.h.update(dt, { speed: q.speed, steer: 0, jump: -1, mode: q.out && q.wait > 0 && q.speed < 0.1 ? 'graze' : 'idle', react: null, slope: 0, look });
     }
+    updateDog(dt, px, pz, T);
     dyn.traverse(o => { if (o.userData.flag) o.rotation.y = Math.sin(T * 1.7) * 0.18; });
   }
   // Vilken av hästarna hemma står man bredvid? Svarar med hästens plats i listan, eller -1.
   const nearHorse = (x, z) => { let best = null, bd = 3.4; for (const q of horses) { if (q.idx < 0) continue; const d = Math.hypot(x - HOME.x - q.x, z - HOME.z - q.z); if (d < bd) { bd = d; best = q; } } return best; };
-  const api = { apply, update, nearHorse, horses, view: null,
+  const api = { apply, update, nearHorse, horses, dog, view: null,
     inside: (x, z) => Math.abs(x - HOME.x) < HOME.hw && Math.abs(z - HOME.z) < HOME.hd,
     nearGate: (x, z) => Math.hypot(x - HOME.gate.x, z - HOME.gate.z) < 7.5,
     spotIn: () => ({ x: HOME.x, z: HOME.gate.z - 6, yaw: Math.PI }), spotOut: () => ({ x: HOME.x, z: HOME.gate.z + 6, yaw: 0 }) };

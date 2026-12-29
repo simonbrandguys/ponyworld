@@ -1,4 +1,4 @@
-import { bondLevel, riderLevel } from './data.js?v=1798578567';
+import { bondLevel, riderLevel } from './data.js?v=1798580678';
 // Dagens uppdrag och dagar i rad. Tre små uppdrag väljs varje dag, lika för alla, och räknas på det man ändå gör i spelet.
 const POOL = [
   { id: 'hopp5', t: 'Hoppa över 5 hinder', k: 'jumps', n: 5, pay: 6 }, { id: 'hopp12', t: 'Hoppa över 12 hinder', k: 'jumps', n: 12, pay: 10 },
@@ -68,9 +68,9 @@ const TIPS = {
   talks: 'Välj Prata i hjulet när du sitter på hästen eller står bredvid den, och svara på det den säger.',
   drinks: 'Rid ner till en sjö eller en å och stanna vid vattenkanten. Då dyker Drick upp i hjulet.',
   shoes: 'Hästskor svävar och glittrar ute i världen. Titta noga längs stigar och i gläntor.',
-  boxes: 'Pony Box öppnar du med gåvoknappen uppe i hörnet. En box kostar 25 hästskor, och vad som finns i den vet man aldrig.',
+  boxes: 'Pony Box hittar du överst i Butiken. En box kostar 25 hästskor, och vad som finns i den vet man aldrig.',
   places: 'Nya platser upptäcker du genom att rida dit. Kartan visar det du redan har hittat, resten är dolt.',
-  owned: 'Öppna menyn, välj Häst eller Ryttare och tryck på något som har ett pris.',
+  owned: 'Öppna Butiken, välj en hylla och tryck på något du gillar för att prova det. Köpknappen kommer längst ner.',
   friends: 'Under Vänner i menyn ser du andra ryttare och kan lägga till dem som stallkompisar.',
   level: 'Ryttarnivån stiger av allt du gör: rida, hoppa, sköta om din häst, köpa saker och klara uppdrag.',
   streak: 'Ett hopp är felfritt när hästen inte river. Håll jämn fart och hoppa i rätt ögonblick. River du börjar räkningen om.',
