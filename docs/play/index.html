@@ -367,6 +367,10 @@ body.boxing #menu{visibility:hidden} body.boxing #hud,body.boxing #joy,body.boxi
 #boxOv.show3d .bxbtns{flex-wrap:nowrap;gap:6px} #boxOv.show3d .bxbtns .sm{padding:0 12px;font-size:15px;height:50px;white-space:nowrap} @media (max-height:480px){#boxOv.show3d .bxorb{width:78px;height:78px;font-size:38px} .bxs{gap:5px} .bxname{font-size:30px}}
 #lvl svg.me{inset:0;border-radius:0;overflow:hidden} #lvl span{top:29px;color:var(--panel,#fbf6ec)} #lvl{overflow:visible}
 #chathist{max-height:min(170px,32vh);overflow-y:auto;margin-bottom:8px;padding:8px 10px;border-radius:12px;background:rgba(127,110,90,.1);font-size:14px;line-height:1.35;overscroll-behavior:contain;-webkit-overflow-scrolling:touch} #chathist .hl{margin:2px 0;word-break:break-word} #chathist .hl i{font-style:normal;font-size:11px;opacity:.55;margin-right:6px} #chathist .hl b{font-weight:900} #chathist .none{opacity:.6}
+.offers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 14px} @media (max-width:560px){.offers{grid-template-columns:1fr}}
+.offer{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:18px;background:rgba(127,110,90,.1)} .offer b{font-size:17px;font-weight:900} .offer .sw2{width:54px;height:54px;border-radius:50%;box-shadow:inset 0 0 0 3px rgba(255,255,255,.7),0 2px 6px rgba(0,0,0,.2)} .offer .sm{width:100%;height:48px;display:flex;align-items:center;justify-content:center;gap:3px} .offer .sm .ic{width:18px;height:18px} .offer.gone{opacity:.5}
+.offer .tl{width:100%;font-size:13px;font-weight:800} .offer .tl div{display:flex;justify-content:space-between;gap:4px} .tl s,.bar.sk s{text-decoration:none;color:#e0a92b;letter-spacing:1px;white-space:nowrap} .tl s.t1,.tl s.t2{color:#a89a88} .tl s.t5{color:#e58a1f}
+.offer.star{background:linear-gradient(160deg,rgba(255,224,138,.55),rgba(255,154,208,.3),rgba(143,208,255,.35));box-shadow:0 0 0 3px #e0a92b,0 6px 18px rgba(224,169,43,.4)} .bar.sk s{font-size:12px;margin:0 6px 0 auto}
 </style>
 <div id="photoBar" class="hide"><span id="photoMsg">Dra för att välja vinkel.</span><button id="photoSave" class="sm">Spara bild</button><button id="photoDone" class="sm alt">Klar</button></div>
 <div id="fade"></div>
@@ -377,6 +381,6 @@ body.boxing #menu{visibility:hidden} body.boxing #hud,body.boxing #joy,body.boxi
   <div id="panel"></div>
 </div>
 
-<script type="module" src="js/main.js?v=1798584760"></script>
+<script type="module" src="js/main.js?v=1798585745"></script>
 </body>
 </html>

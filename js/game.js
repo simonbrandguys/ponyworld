@@ -73,7 +73,7 @@ export function createGame(save, cb) {
     if (S.mode !== 'ride' || S.jump) return false;
     if (S.swim) return false;
     if (S.speed < 3.6) { say('slowj', 'Hästen behöver trav eller galopp för att hoppa.', 4); return false; }
-    S.jump = { t: 0, dur: 0.58 + 0.34 * power, v: S.speed, peak: (0.5 + 1.4 * power) * (0.92 + 0.035 * (lv('hopp') - 1)), power, crossed: false };
+    S.jump = { t: 0, dur: 0.58 + 0.34 * power, v: S.speed, peak: (0.5 + 1.4 * power) * (0.92 + 0.035 * (lv('hopp') - 1)) * (0.91 + 0.03 * tl('hopp')), power, crossed: false };
     cb.jumped(power);
     return true;
   }
@@ -84,7 +84,7 @@ export function createGame(save, cb) {
     return null;
   }
   // Färdigheter: hästen blir bättre på det man tränar med den.
-  const lv = k => skillLevel(save.skills[k]);
+  const lv = k => skillLevel(save.skills[k]), tl = k => (save.tal && save.tal[k]) || 3;   // tl: hästens medfödda talang, 1–5 stjärnor
   function train(k, n) {
     const before = lv(k); save.skills[k] += n; const after = lv(k);
     if (after > before) { const s = SKILLS.find(q => q[0] === k); msgT['skill' + k] = -99; say('skill' + k, `${save.horseName} har nått nivå ${after} i ${s[1].toLowerCase()} och ${s[3]}.`, 0); cb.sfx('good'); if (cb.skillUp) cb.skillUp(k, after); cb.saveSoon(); }
@@ -172,7 +172,7 @@ export function createGame(save, cb) {
     const h0 = heightAt(S.x, S.z), surf = surfaceAt(S.x, S.z, h0), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
     S.surface = surf;
     S.slope = Math.atan2(heightAt(S.x + fx * 1.2, S.z + fz * 1.2) - h0, 1.2);
-    let target = SPEED[S.gait] * clamp(1 - S.slope * 0.7, 0.55, 1.1) * (S.gait === 3 ? 1 + 0.012 * (lv('fart') - 1) : 1);
+    let target = SPEED[S.gait] * clamp(1 - S.slope * 0.7, 0.55, 1.1) * (S.gait === 3 ? (1 + 0.012 * (lv('fart') - 1)) * (0.955 + 0.015 * tl('fart')) : 1);
     if (surf === 'water') target *= 0.55;
     if (S.swim) target = Math.min(target, 2.6);
     if (S.boost > 0) { S.boost -= dt; if (S.gait >= 2) target *= 1.28; }
@@ -188,7 +188,7 @@ export function createGame(save, cb) {
       if (rr < LIMIT - 70 || S.spook.t > 14) { S.spook = null; S.gait = 2; msgT.calm = -99; say('calm', `${save.horseName} lugnar sig. Du styr igen.`, 0); } }
     S.steer = lerp(S.steer, steerIn, Math.min(1, dt * 8));
     const g = S.speed < 0.15 ? 0 : S.speed < 2.9 ? 1 : S.speed < 6.3 ? 2 : 3;
-    S.yaw -= S.steer * TURN[g] * (1 + 0.03 * (lv('smid') - 1)) * dt;
+    S.yaw -= S.steer * TURN[g] * (1 + 0.03 * (lv('smid') - 1)) * (0.88 + 0.04 * tl('smid')) * dt;
     if (S.speed > 2.9 && Math.abs(S.steer) > 0.35) train('smid', Math.abs(S.steer) * dt / 6);
     const p = { x: S.x + Math.sin(S.yaw) * S.speed * dt, z: S.z + Math.cos(S.yaw) * S.speed * dt };
     if (collide(p, 0.75)) {
@@ -279,7 +279,7 @@ export function createGame(save, cb) {
   }
   function tickStats(dt) {
     const g = S.speed < 0.15 ? 0 : S.speed < 2.9 ? 1 : S.speed < 6.3 ? 2 : 3, moving = S.mode === 'ride' && g > 0;
-    st.energy = clamp(st.energy + [0.45, 0.12, -0.07, -0.36][g] * (g >= 2 ? 1 - 0.035 * (lv('kond') - 1) : 1) * dt, 0, 100);
+    st.energy = clamp(st.energy + [0.45, 0.12, -0.07, -0.36][g] * (g >= 2 ? (1 - 0.035 * (lv('kond') - 1)) * (1.12 - 0.04 * tl('kond')) : 1) * dt, 0, 100);
     st.mood = clamp(st.mood - 0.012 * dt, 0, 100);
     const surf = S.mode === 'ride' ? S.surface : 'grass';
     st.clean = clamp(st.clean + (surf === 'water' ? 1.5 : moving ? (surf === 'dirt' ? -0.07 : -0.03) : 0) * dt, 0, 100);

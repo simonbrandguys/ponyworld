@@ -1,16 +1,16 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
-import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798584760';
-import { HOME as YARDPOS } from './world.js?v=1798584760';
-import { buildHome, YARD } from './home.js?v=1798584760';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798584760';
-import { buildHorse, HORSE_OPT } from './horse.js?v=1798584760';
-import { buildRider, HIP } from './rider.js?v=1798584760';
-import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798584760';
-import { buildInteriors } from './interiors.js?v=1798584760';
-import { buildBirds, buildAnimals } from './birds.js?v=1798584760';
-import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798584760';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798584760';
+import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798585745';
+import { HOME as YARDPOS } from './world.js?v=1798585745';
+import { buildHome, YARD } from './home.js?v=1798585745';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798585745';
+import { buildHorse, HORSE_OPT } from './horse.js?v=1798585745';
+import { buildRider, HIP } from './rider.js?v=1798585745';
+import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798585745';
+import { buildInteriors } from './interiors.js?v=1798585745';
+import { buildBirds, buildAnimals } from './birds.js?v=1798585745';
+import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798585745';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798585745';
 { const q = new URLSearchParams(location.search).get('inv'); if (q && /^[\p{L}\p{N}_]{3,16}$/u.test(q)) { try { localStorage.setItem('ponyworld.inv', q); } catch (e) { /* ingen lagring */ } } }
 onInvite((names, by) => { const fresh = names.filter(n => !(save.inv || []).includes(n)), mine = by && save.invBy !== by ? by : '', k = fresh.length + (mine ? 1 : 0); if (!k) return;
   save.inv = [...(save.inv || []), ...fresh]; if (mine) save.invBy = mine; save.shoes += INVITE.shoes * k; game.riderXp(INVITE.xp * k);
@@ -18,6 +18,23 @@ onInvite((names, by) => { const fresh = names.filter(n => !(save.inv || []).incl
   sfx('boxbig'); confetti(90); hudT = 0; toast(mine ? `${tr('Välkommen! Du gick med via')} ${mine}: +${INVITE.xp} XP` : `${fresh.join(', ')} ${tr('gick med via din länk!')} +${INVITE.xp * fresh.length} XP`, 6000); });
 // Kortet "Bjud in en vän": en egen länk att dela. Ligger överst bland uppdragen och bland vännerna.
 const DOG_COST = 1500;
+// Hästskötaren: anställs en vecka i taget. Hästarna som står hemma hålls mätta, rena och glada, och tränas lite varje timme,
+// så att de långsamt blir bättre även när man rider en annan häst.
+const GROOM = { cost: 60, days: 7, xp: 0.35 };
+let groomNpc = null, groomT = 0;
+function groomTick() { if (!save) return; const now = Date.now(), end = save.groom || 0;
+  for (const h of save.herd) { const from = h.gt || now, to = Math.min(now, end), hrs = Math.max(0, Math.min(24 * GROOM.days, (to - from) / 3600e3)); h.gt = now;
+    if (hrs > 0) { for (const [k] of SKILLS) h.skills[k] = Math.min(2000, (h.skills[k] || 0) + hrs * GROOM.xp); h.bondXp = (h.bondXp || 0) + hrs * 0.5; }
+    if (end > now) { h.stats.energy = 100; h.stats.mood = Math.max(h.stats.mood, 90); h.stats.clean = Math.max(h.stats.clean, 90); h.t = now; } }
+  const show = end > now && homeS.in && !homeS.visit;
+  if (show && !groomNpc) { const r = buildRider(), g = new THREE.Group(), x = YARDPOS.x + 7, z = YARDPOS.z - 17; r.setLook({ ...defaultSave().look, top: 'gron', helmet: 'ingen', hairStyle: 'kort' }); g.add(r.root); g.position.set(x, heightAt(x, z) + HIP, z); g.rotation.y = 0.6; r.update(1, { mounted: false, speed: 0, gait: 0, stride: 0, action: null, wave: -1, jump: -1 });
+    const tag = nameTag(tr('Hästskötaren')); tag.position.set(x, heightAt(x, z) + 2.25, z); tag.scale.set(3, 0.75, 1); groomNpc = new THREE.Group(); groomNpc.add(g, tag); scene.add(groomNpc); }
+  if (groomNpc) groomNpc.visible = show; }
+function groomCard() { const left = Math.max(0, ((save.groom || 0) - Date.now()) / 864e5), on = left > 0, b = el('button', 'shelf dogc' + (on ? ' own' : save.shoes < GROOM.cost ? ' poor' : '')), bi = el('span', 'si'); bi.append(icon('brush')); const pr = el('em'); pr.append(ic('shoe'), document.createTextNode(`${GROOM.cost} · ${tr('en vecka')}`));
+  b.append(bi, el('b', '', tr('Hästskötare')), el('span', '', on ? `${tr('Anställd i')} ${left < 1 ? tr('mindre än en dag') : Math.ceil(left) + ' ' + tr('dagar till')}. ${tr('Tryck för att förlänga en vecka.')}` : tr('Tar hand om hästarna som står hemma: mat, borstning och lite träning varje dag, så att de blir bättre även när du rider en annan.')), pr);
+  let sure = 0; b.addEventListener('click', () => { if (!homeS.in) { toast('Rid hem till ditt stall för att handla i stallshopen.'); return; } if (save.shoes < GROOM.cost) { toast(`${tr('Du behöver')} ${GROOM.cost} ${tr('hästskor')}. ${tr('Du har')} ${save.shoes}.`); return; }
+    if (Date.now() - sure > 4000) { sure = Date.now(); pr.textContent = tr('Tryck igen för att köpa'); return; }
+    const from = b.getBoundingClientRect(), x0 = save.rxp || 0; groomTick(); save.shoes -= GROOM.cost; game.buyXp(GROOM.cost); save.groom = Math.max(Date.now(), save.groom || 0) + GROOM.days * 864e5; groomTick(); cb.saveSoon(); celebrate((save.rxp || 0) - x0, from, tr('Hästskötaren')); renderPanel(); }); return b; }
 // Stallhunden: dyr, köps i stallshopen hemma på gården och bor sedan där.
 function dogCard() { const has = !!save.home.dog, poor = save.shoes < DOG_COST, b = el('button', 'shelf dogc' + (has ? ' own' : poor ? ' poor' : '')), bi = el('span', 'si'); bi.append(icon('dog')); const pr = el('em'); if (has) pr.textContent = tr('Bor på din gård'); else pr.append(ic('shoe'), document.createTextNode(String(DOG_COST)));
       b.append(bi, el('b', '', tr('Stallhund')), el('span', '', has ? tr('Den väntar på dig hemma.') : tr('En egen hund som springer runt på din stallgård och blir glad när du kommer hem.')), pr); if (!has) b.append(el('u', '', `+${Math.round(DOG_COST * 0.6)} XP`));
@@ -35,19 +52,19 @@ function inviteCard() {
   c.append(a, t, b); return c;
 }
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798584760';
-import { createNet } from './net.js?v=1798584760';
-import { buildAlive } from './alive.js?v=1798584760';
-import { buildPost } from './post.js?v=1798584760';
-import { BUILD } from './config.js?v=1798584760';
-import { buildWeather } from './weather.js?v=1798584760';
-import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798584760';
-import { askHorse } from './talk.js?v=1798584760';
-import { buildWheel } from './wheel.js?v=1798584760';
-import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor } from './goals.js?v=1798584760';
-import { icon } from './icons.js?v=1798584760';
-import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798584760';
-import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798584760';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798585745';
+import { createNet } from './net.js?v=1798585745';
+import { buildAlive } from './alive.js?v=1798585745';
+import { buildPost } from './post.js?v=1798585745';
+import { BUILD } from './config.js?v=1798585745';
+import { buildWeather } from './weather.js?v=1798585745';
+import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798585745';
+import { askHorse } from './talk.js?v=1798585745';
+import { buildWheel } from './wheel.js?v=1798585745';
+import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js?v=1798585745';
+import { icon } from './icons.js?v=1798585745';
+import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798585745';
+import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798585745';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = tr(text); return e; };
@@ -186,6 +203,10 @@ if (!q.shadow) {
   blob.rotation.x = -Math.PI / 2; blob.scale.set(0.75, 1.45, 1); scene.add(blob);
 }
 // Hästarna i hagen
+const RARE = [
+  { id: 'dim', name: 'Dimhästen', x: 440 + 40, z: -335 + 30, look: { coat: 'silver', mane: 'vit', pattern: 'apel' }, when: (t, wx) => (t > 0.03 && t < 0.16) || wx.haze > 0.45, tip: 'Något silvergrått rör sig i dimman vid Spegeltjärnen.' },
+  { id: 'natt', name: 'Natthästen', x: 520 - 26, z: -120 + 20, look: { coat: 'natt', mane: 'svart', pattern: 'stjarnor' }, when: t => t > 0.945 || t < 0.04, tip: 'Det glimmar som stjärnor mellan träden vid den hemliga gläntan.' },
+  { id: 'guld', name: 'Solhästen', x: -150, z: -72 - 70, look: { coat: 'palomino', mane: 'ljus', pattern: 'ingen' }, when: t => t > 0.82 && t < 0.93, tip: 'I kvällssolen står en gyllene häst på kullen norr om hagen.' }];
 const npcs = [];
 {
   const R = rng(42), coats = ['brun', 'morkbrun', 'skimmel', 'isabell'], manes = ['svart', 'brun', 'gra', 'ljus'];
@@ -195,6 +216,9 @@ const npcs = [];
     scene.add(h.root);
     npcs.push({ h, R, zx: Z.pasture.x, zz: Z.pasture.z, zw: 96, zd: 64, x: Z.pasture.x + (R() - 0.5) * 80, z: Z.pasture.z + (R() - 0.5) * 55, yaw: R() * 6, tx: 0, tz: 0, wait: 2 + R() * 10, speed: 0 });
   }
+  // Sällsynta vildhästar: var och en finns bara på en plats, och bara en kort stund varje dygn i spelet. Tiden är densamma för alla spelare.
+  RARE.forEach((q, i) => { const h = buildHorse(); scene.add(h.root); h.root.visible = false;
+    npcs.push({ h, R, wild: true, rare: q, hidden: true, wslot: 10 + i, wid: 'r' + i, zx: q.x, zz: q.z, zw: 46, zd: 46, x: q.x + (R() - 0.5) * 20, z: q.z + (R() - 0.5) * 20, yaw: R() * 6, tx: 0, tz: 0, wait: 2 + R() * 6, speed: 0 }); });
   // En liten vild flock på blomsterängen
   for (let i = 0; i < 3; i++) {
     const h = buildHorse();
@@ -212,7 +236,7 @@ const npcs = [];
 function updateNpcs(dt, fx, fz) {
   for (const n of npcs) {
     if (n === wildS.ride) continue;
-    if (n.wild && n.hidden) { if (Date.now() > wildOf(n).until) refreshWild(); continue; }
+    if (n.wild && n.hidden) { if (!n.rare && Date.now() > wildOf(n).until) refreshWild(); continue; }
     if (Math.hypot(n.x - fx, n.z - fz) > 260) continue;
     if (n.wait > 0) {
       n.wait -= dt; n.speed = Math.max(0, n.speed - 3 * dt);
@@ -229,13 +253,20 @@ function updateNpcs(dt, fx, fz) {
 }
 // Vildhästar: man kan sitta upp på dem. De försöker kasta av en, men vänjer sig för varje ritt.
 // En häst som har vant sig tar emot morötter, och efter två till fyra morötter finns en chans att den blir tam och flyttar hem.
+let rareT = 0;
+function updateRare(dt) { rareT -= dt; if (rareT > 0 || !game) return; rareT = 1.5; const wx = weather.state(), S = game.S, px = S.mode === 'ride' ? S.x : S.fx, pz = S.mode === 'ride' ? S.z : S.fz;
+  for (const n of npcs) { if (!n.rare || wildS.ride === n) continue; const on = n.rare.when(tod, wx) && Date.now() > wildOf(n).until;
+    if (on && n.hidden) { n.hidden = false; n.h.setLook(wildLook(n), false, false); n.h.root.visible = true; n.x = n.zx + (n.R() - 0.5) * 20; n.z = n.zz + (n.R() - 0.5) * 20; if (playing && !menuOpen && Math.hypot(px - n.x, pz - n.z) < 420) toast(n.rare.tip, 6000); }
+    else if (!on && !n.hidden) { n.hidden = true; n.h.root.visible = false; } } }
 const WILD_NAMES = ['Storm', 'Dimma', 'Ljung', 'Bris', 'Skugga', 'Regn', 'Vilde', 'Tuva', 'Frost', 'Ask', 'Lo', 'Myr'];
 const wildS = { ride: null, t: 0, bal: 0, steer: 0, feedT: 0, bar: null, tip: false };
 const wildOf = n => { const w = save.wild && typeof save.wild === 'object' ? save.wild : (save.wild = {}); const o = w[n.wid] && typeof w[n.wid] === 'object' ? w[n.wid] : (w[n.wid] = {});
   for (const k of ['gen', 'trust', 'car', 'until']) if (!Number.isFinite(o[k])) o[k] = 0; return o; };
-function wildLook(n) { const R = rng(700 + n.wslot * 37 + wildOf(n).gen * 101), pick = a => a[Math.floor(R() * a.length)];
+function wildLook(n) { if (n.rare) return { ...defaultSave().look, blaze: 'ingen', legs: 'pals', maneStyle: 'lang', ...n.rare.look };
+  const R = rng(700 + n.wslot * 37 + wildOf(n).gen * 101), pick = a => a[Math.floor(R() * a.length)];
   return { ...defaultSave().look, coat: pick(OPTIONS.coat.items.filter(c => c.cost < 999)).id, mane: pick(OPTIONS.mane.items.filter(c => c.cost === 0)).id, pattern: 'ingen', blaze: pick(['ingen', 'stjarn', 'blas']), legs: pick(['pals', 'morka', 'strumpor']), maneStyle: 'lang' }; }
-function refreshWild() { for (const n of npcs) if (n.wild) { n.h.setLook(wildLook(n), false, false); n.hidden = Date.now() < wildOf(n).until; n.h.root.visible = !n.hidden; } }
+const wildTal = n => rollTalents(seedOf('wild' + n.wid + ':' + wildOf(n).gen + ':' + (save.username || '')), !!n.rare && seedOf('st' + n.wid + wildOf(n).gen + (save.username || '')) % 5 === 0);
+function refreshWild() { rareT = 0; for (const n of npcs) if (n.wild && !n.rare) { n.h.setLook(wildLook(n), false, false); n.hidden = Date.now() < wildOf(n).until; n.h.root.visible = !n.hidden; } }
 const wildNear = () => { const S = game.S; if (S.mode !== 'foot' || S.inside || homeS.in) return null; for (const n of npcs) if (n.wild && !n.hidden && Math.hypot(n.x - S.fx, n.z - S.fz) < 3.4) return n; return null; };
 const wildRun = (n, t) => { n.fleeT = t; n.wait = 0; n.tx = n.zx + (n.R() - 0.5) * n.zw; n.tz = n.zz + (n.R() - 0.5) * n.zd; };
 function wildBar(on) {
@@ -260,9 +291,9 @@ function wildOff(thrown) {
 function tameWild(n) {
   const w = wildOf(n), L = wildLook(n), look = {}; for (const k of HORSE_KEYS) look[k] = L[k];
   const free = WILD_NAMES.filter(x => x !== save.horseName && !save.herd.some(h => h.name === x)), name = free.length ? free[Math.floor(Math.random() * free.length)] : 'Vilde';
-  save.herd.push({ id: Math.max(save.hid, 0, ...save.herd.map(o => o.id)) + 1, name, look, stats: { energy: 100, mood: 85, clean: 60 }, bondXp: 40, skills: { hopp: 0, fart: 0, kond: 0, smid: 0 }, born: Date.now(), t: Date.now() });
+  save.herd.push({ id: Math.max(save.hid, 0, ...save.herd.map(o => o.id)) + 1, name, look, stats: { energy: 100, mood: 85, clean: 60 }, bondXp: 40, skills: { hopp: 0, fart: 0, kond: 0, smid: 0 }, tal: wildTal(n), born: Date.now(), t: Date.now() });
   save.tamed = (save.tamed || 0) + 1; w.gen++; w.trust = 0; w.car = 0; w.until = Date.now() + 3 * 3600e3; game.riderXp(60); sfx('boxbig'); n.h.emote('happy', 2.5);
-  toast(`${name} litar på dig och följer med hem! Den står i ditt stall på Stallgården.`); setTimeout(() => { refreshWild(); refreshHome(); }, 2600); saveNow();
+  { const t = wildTal(n); toast(`${name} ${tr('litar på dig och följer med hem!')} ${isStar(t) ? tr('Det är en stjärnhäst!') + ' ' : ''}${TAL.map(k => tr(SKILLS.find(s => s[0] === k)[1]) + ' ' + stars(t[k])).join(' · ')}`, 9000); } setTimeout(() => { refreshWild(); refreshHome(); }, 2600); saveNow();
 }
 function wildAct(id) {
   if (id !== 'wride' && id !== 'wfeed') return false;
@@ -545,6 +576,29 @@ function playBox(pos, tier, label, color, near) {
   boxFx.push({ g, body, lid, beam, wave, prize, ring, ring2, conf, cp, vel, N, tag, t: 0, tier, label, burst: false, near });
   if (near) sfx('boxroll');
 }
+// Regnbågen: då och då, på dagen, står en regnbåge över landskapet i tio minuter. Den är på samma plats för alla,
+// och där den slutar står en liten skatt i varje ände som var och en får öppna en gång.
+const RB = { slot: -1, on: false, g: null, ends: [], told: false, t: 0 };
+function rainbowAt(slot) { const R = rng(9100 + slot * 7); if (R() > 0.3) return null; const mid = ((slot + 0.5) * 600e3 / 1500e3) % 1; if (mid < 0.2 || mid > 0.8) return null;
+  for (let k = 0; k < 12; k++) { const a = R() * 6.283, d = R() * 330, cx = Math.cos(a) * d, cz = Math.sin(a) * d, dir = R() * 3.1416, rad = 120 + R() * 60, e = [[cx + Math.cos(dir) * rad, cz + Math.sin(dir) * rad], [cx - Math.cos(dir) * rad, cz - Math.sin(dir) * rad]];
+    if (e.every(([x, z]) => Math.hypot(x, z) < 690 && heightAt(x, z) > 0.8 && !home.inside(x, z))) return { cx, cz, dir, rad, e }; }
+  return null; }
+function updateRainbow(dt) { RB.t -= dt; if (RB.g && RB.on) { { const u = RB.g.children[0].material.uniforms.opacity; u.value += (0.5 - u.value) * Math.min(1, dt); } for (const c of RB.ends) { c.m.rotation.y += dt * 1.2; c.m.position.y = 0.9 + Math.sin(T * 2 + c.i) * 0.15; } }
+  if (RB.t > 0 || !game) return; RB.t = 0.5; const slot = Math.floor(Date.now() / 600e3);
+  if (slot !== RB.slot) { RB.slot = slot; if (RB.g) { scene.remove(RB.g); RB.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); RB.g = null; } RB.ends = []; RB.on = false; RB.told = false;
+    const r = rainbowAt(slot); if (r) { const g = new THREE.Group(), y0 = Math.min(heightAt(r.e[0][0], r.e[0][1]), heightAt(r.e[1][0], r.e[1][1])) - 2;
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(r.rad, 10, 3, 64, Math.PI), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { opacity: { value: 0 }, uR: { value: r.rad } },
+        vertexShader: 'varying float vD; uniform float uR; void main(){ vD = (length(position.xy) - uR) / 10.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: 'varying float vD; uniform float opacity; void main(){ float t = clamp((vD + 0.5) / 1.5, 0.0, 1.0); float h = (1.0 - t) * 0.76; vec3 c = clamp(abs(fract(h + vec3(0.0, 0.6667, 0.3333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); c = mix(c, vec3(1.0), 0.22); float a = smoothstep(0.0, 0.18, t) * smoothstep(1.0, 0.82, t); gl_FragColor = vec4(c, a * opacity); }' }));
+      arc.position.set(r.cx, y0, r.cz); arc.rotation.y = -r.dir; arc.frustumCulled = false; arc.renderOrder = 3; g.add(arc);
+      r.e.forEach(([x, z], i) => { const key = slot + ':' + i, m = new THREE.Group(), box = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.6, 0.6), new THREE.MeshStandardMaterial({ color: '#c8862e', emissive: '#e0a92b', emissiveIntensity: 0.5, metalness: 0.4, roughness: 0.4 })), glow = new THREE.Sprite(glowMats[1].clone()); glow.scale.setScalar(4); m.add(box, glow);
+        m.position.set(x, 0.9, z); const holder = new THREE.Group(); holder.position.y = heightAt(x, z); holder.add(m); g.add(holder); m.visible = !(save.rb || []).includes(key); RB.ends.push({ x, z, i, key, m }); });
+      scene.add(g); RB.g = g; RB.on = true; } }
+  if (!RB.on || !playing) return; const S = game.S, px = S.mode === 'ride' ? S.x : S.fx, pz = S.mode === 'ride' ? S.z : S.fz;
+  if (!RB.told && !menuOpen) { RB.told = true; toast('En regnbåge! Det sägs att det finns en skatt där den slutar.', 7000); sfx('good'); }
+  for (const c of RB.ends) if (c.m.visible && Math.hypot(px - c.x, pz - c.z) < 4.5) { c.m.visible = false; save.rb = [...(save.rb || []), c.key].slice(-8); const n = 12 + Math.floor(Math.random() * 9); save.shoes += n; game.riderXp(40); save.rbFound = (save.rbFound || 0) + 1;
+    sfx('boxbig'); confetti(70); spawnFx('brush'); toast(`${tr('Regnbågens skatt!')} +${n} ${tr('hästskor')} ${tr('och')} +40 XP`, 6000); hudT = 0; cb.saveSoon(); }
+}
 function updateBoxFx(dt, T) {
   for (let i = boxFx.length - 1; i >= 0; i--) { const f = boxFx[i]; f.t += dt; const p = f.g.position, t = f.t;
     if (t < 1.7) { // lådan dimper ner, studsar och skakar allt mer
@@ -585,10 +639,11 @@ async function enterHome(owner) {
 function leaveHome(msg) { if (!homeS.in) return; homeS.in = false; homeS.owner = ''; homeS.visit = null; refreshHome(); movePlayer(home.spotOut()); if (net && accountMode() === 'server') net.join(''); if (msg) toast(msg); }
 // Byta ridhäst: hästen man red ställs in i stallet och den man valde blir ens ridhäst.
 function swapHorse(q) {
+  groomTick();
   const i = q.idx, o = save.herd[i], S = game.S; if (!o) return;
-  const cur = { id: save.hid, name: save.horseName, look: {}, stats: { ...save.stats }, bondXp: save.bondXp, skills: { ...save.skills }, born: save.hborn || save.created, t: Date.now() }; for (const k of HORSE_KEYS) cur.look[k] = save.look[k];
+  const cur = { id: save.hid, name: save.horseName, look: {}, stats: { ...save.stats }, bondXp: save.bondXp, skills: { ...save.skills }, tal: { ...save.tal }, born: save.hborn || save.created, t: Date.now() }; for (const k of HORSE_KEYS) cur.look[k] = save.look[k];
   const hrs = (Date.now() - o.t) / 3600e3;   // hästen har vilat medan den stod hemma
-  save.hid = o.id; save.horseName = o.name; save.hborn = o.born; save.bondXp = o.bondXp; for (const [k] of SKILLS) save.skills[k] = (o.skills && o.skills[k]) || 0; for (const k of HORSE_KEYS) save.look[k] = o.look[k];
+  save.hid = o.id; save.horseName = o.name; save.hborn = o.born; save.bondXp = o.bondXp; for (const [k] of SKILLS) save.skills[k] = (o.skills && o.skills[k]) || 0; save.tal = { ...(o.tal || rollTalents(seedOf(o.name + ':' + o.id))) }; for (const k of HORSE_KEYS) save.look[k] = o.look[k];
   Object.assign(save.stats, { energy: Math.min(100, o.stats.energy + hrs * 40), mood: Math.max(35, o.stats.mood - hrs * 1.5), clean: o.stats.clean });
   save.herd[i] = cur;
   const out = q.out, x0 = -((save.home.slots - 1) * YARD.boxW) / 2;
@@ -691,7 +746,7 @@ function updateArea(dt, px, pz) {
   if (areaT > 0) { areaT -= dt; if (areaT <= 0) $('#area').classList.remove('on'); }
 }
 let toastT = 0, saveSoonT = -1;
-function toast(msg) { const t = $('#toast'); t.textContent = tr(msg); t.classList.add('on'); toastT = 4; }
+function toast(msg, ms) { const t = $('#toast'); t.textContent = tr(msg); t.classList.add('on'); toastT = ms ? ms / 1000 : 4; }
 let popT = 0;
 function pop(pts, perfect, streak) {
   const e = $('#pop');
@@ -909,7 +964,7 @@ function updateHud(dt) {
   if (hudT > 0) return;
   hudT = 0.12;
   const S = game.S, st = save.stats, lvl = bondLevel(save.bondXp);
-  for (const [k] of SKILLS) { const xp = save.skills[k], e = $('#sk_' + k); if (e && e.dataset.x !== String(Math.floor(xp * 4))) { e.dataset.x = String(Math.floor(xp * 4)); const l = skillLevel(xp); e.querySelector('em').textContent = l >= SKILL_MAX ? 'max' : String(l); e.querySelector('b').style.width = Math.round(skillPart(xp) * 100) + '%'; } }
+  for (const [k] of SKILLS) { const xp = save.skills[k], e = $('#sk_' + k); const tk = Math.floor(xp * 4) + ':' + ((save.tal && save.tal[k]) || 3) + save.horseName; if (e && e.dataset.x !== tk) { e.dataset.x = tk; const l = skillLevel(xp); e.querySelector('em').textContent = l >= SKILL_MAX ? 'max' : String(l); let st = e.querySelector('s'); if (!st) { st = document.createElement('s'); e.querySelector('span').after(st); } st.textContent = stars((save.tal && save.tal[k]) || 3); e.querySelector('b').style.width = Math.round(skillPart(xp) * 100) + '%'; } }
   { // Ryttarnivån i hörnet: siffran är nivån, och ringen runt fylls tills nästa nivå är nådd.
     const rl = riderLevel(save.rxp || 0), lo = riderNext(rl - 1), part = clamp(((save.rxp || 0) - lo) / (riderNext(rl) - lo), 0, 1), b = $('#lvl'), key = rl + ':' + Math.round(part * 100);
     if (b.dataset.k !== key) { b.dataset.k = key; b.querySelector('span').textContent = rl; b.dataset.d = String(rl).length; b.querySelector('.fg').setAttribute('stroke-dashoffset', (125.66 * (1 - part)).toFixed(1)); b.title = `${tr('Din ryttarnivå')}: ${rl} · ${Math.round(part * 100)} %`; } }
@@ -997,12 +1052,18 @@ function drawMap(cv) {
 function row(a, b) { const r = el('div', 'row'); r.append(el('span', '', a), el('span', '', b)); return r; }
 // Stallfliken: vem som får komma in, hästarna, stallplatser, inredning och utbyggnader.
 let newCoat = 'fux';
+// Dagens tre hästar till salu: samma för en spelare hela dygnet, nya nästa dag. Någon enstaka gång är en av dem en stjärnhäst.
+function horseOffers(day) { const out = [];
+  for (let i = 0; i < 3; i++) { const sd = seedOf('offer' + day + ':' + i + ':' + (save.username || '')), R = rng(sd), pick = a => a[Math.floor(R() * a.length)], star = R() < 0.035, look = {}; for (const k of HORSE_KEYS) look[k] = defaultSave().look[k];
+    Object.assign(look, { coat: pick(OPTIONS.coat.items.filter(c => c.cost < 999)).id, pattern: 'ingen', mane: pick(OPTIONS.mane.items.filter(q => q.cost === 0)).id, maneStyle: pick(['kort', 'lang', 'flatad']), blaze: pick(['ingen', 'stjarn', 'blas']), legs: pick(['pals', 'morka', 'strumpor']) });
+    const tal = rollTalents(sd, star), sum = talSum(tal); out.push({ look, tal, star, cost: star ? 600 : Math.max(20, Math.round((STALL.horseCost + (sum - 11) * 9) / 5) * 5) }); }
+  return out; }
 function renderHome(kids) {
   const hm = save.home, redo = () => { refreshHome(); cb.saveSoon(); renderPanel(); }, pay = c => { if (save.shoes < c) { toast('Du har inte tillräckligt med hästskor.'); return false; } save.shoes -= c; game.buyXp(c); sfx('good'); return true; };
   const btn = (label, fn, cls = 'sm') => { const b = el('button', cls, label); b.addEventListener('click', fn); return b; }, field = (...c) => { const f = el('div', 'field'); f.append(...c); return f; };
   if (homeS.visit) { kids.push(el('p', 'note', `Du är på besök i stallet hos ${homeS.owner}.`), field(btn('Rid hem igen', () => { closeMenu(); leaveHome(); }))); return; }
   if (!homeS.in) kids.push(el('p', 'note', 'Ditt stall ligger på Stallgården, norr om det stora stallet. Rid dit och gå in genom grinden.'), field(btn('Rid till Stallgården', () => { closeMenu(); startTravel(TRAVEL.find(t => t[0] === 'Stallgården')); }, 'sm alt')));
-  kids.push(el('h3', '', 'Stallshop'), el('p', 'note', homeS.in ? 'Här köper du det som hör till din gård. Byggen och färger hittar du längre ner.' : 'Stallshopen är öppen när du är hemma på din gård.')); { const sg = el('div', 'shelves'); sg.append(dogCard()); kids.push(sg); }
+  kids.push(el('h3', '', 'Stallshop'), el('p', 'note', homeS.in ? 'Här köper du det som hör till din gård. Byggen och färger hittar du längre ner.' : 'Stallshopen är öppen när du är hemma på din gård.')); { const sg = el('div', 'shelves'); sg.append(groomCard(), dogCard()); kids.push(sg); }
   kids.push(el('h3', '', 'Vem får komma in'));
   const og = el('div', 'grid'); STALL.open.forEach((n, i) => { const b = el('button', 'opt' + (hm.open === i ? ' on' : '')); b.append(el('span', '', n)); b.addEventListener('click', () => { hm.open = i; saveNow(); renderPanel(); }); og.append(b); }); kids.push(og);
   kids.push(el('p', 'note', accountMode() === 'server' ? 'Stallkompisar är de du har lagt till under Vänner. De besöker dig från sin vänlista.' : 'Besök mellan spelare fungerar när spelet körs på den egna servern. Här är stallet bara ditt.'));
@@ -1012,13 +1073,16 @@ function renderHome(kids) {
   if (!homeS.in) kids.push(el('p', 'note', 'Köpa hästar, bygga och inreda gör du på plats i ditt stall. Då ser du gården uppifrån medan du bygger.'));
   else {
   const free = hm.slots - 1 - save.herd.length;
-  if (free > 0) { kids.push(el('h3', '', 'Köp en häst'));
-    const g = el('div', 'grid'); for (const it of OPTIONS.coat.items.filter(c => c.cost < 999)) { const b = el('button', 'opt' + (newCoat === it.id ? ' on' : '')), sw = el('span', 'sw'); sw.style.background = it.c; b.append(sw, el('span', '', it.n)); b.addEventListener('click', () => { newCoat = it.id; renderPanel(); }); g.append(b); } kids.push(g);
-    const inp = el('input'); inp.maxLength = 16; inp.placeholder = tr('Hästens namn'); inp.setAttribute('aria-label', tr('Hästens namn'));
-    kids.push(field(inp, btn(`Köp · ${STALL.horseCost} hästskor`, () => { const name = inp.value.replace(/[<>]/g, '').trim().slice(0, 16); if (!name) { toast('Ge hästen ett namn först.'); return; } if (!pay(STALL.horseCost)) return;
-      const pick = arr => arr[Math.floor(Math.random() * arr.length)], look = {}; for (const k of HORSE_KEYS) look[k] = defaultSave().look[k];
-      Object.assign(look, { coat: newCoat, pattern: 'ingen', mane: pick(OPTIONS.mane.items.filter(m => m.cost === 0)).id, maneStyle: pick(['kort', 'lang', 'flatad']), blaze: pick(['ingen', 'stjarn', 'blas']), legs: pick(['pals', 'morka', 'strumpor']) });
-      save.herd.push({ id: Math.max(save.hid, 0, ...save.herd.map(o => o.id)) + 1, name, look, stats: { energy: 100, mood: 85, clean: 95 }, bondXp: 0, skills: { hopp: 0, fart: 0, kond: 0, smid: 0 }, born: Date.now(), t: Date.now() }); toast(`${name} har flyttat in i ditt stall.`); redo(); }))); }
+  if (free > 0) { kids.push(el('h3', '', 'Hästar till salu i dag'), el('p', 'note', 'Tre nya hästar varje dag. Stjärnorna visar vad hästen är född till: hoppning, snabbhet, kondition och smidighet. Träning lägger sig ovanpå.'));
+    const day = dayNow(), sold = save.sold && save.sold.d === day ? save.sold.i : [], inp = el('input'); inp.maxLength = 16; inp.placeholder = tr('Hästens namn'); inp.setAttribute('aria-label', tr('Hästens namn'));
+    const og = el('div', 'offers');
+    horseOffers(day).forEach((o, oi) => { const gone = sold.includes(oi), c = el('div', 'offer' + (o.star ? ' star' : '') + (gone ? ' gone' : '')), sw = el('span', 'sw2'); sw.style.background = OPTIONS.coat.items.find(x => x.id === o.look.coat).c; const tl = el('div', 'tl');
+      for (const k of TAL) { const r = el('div'); r.append(el('span', '', tr(SKILLS.find(s => s[0] === k)[1])), el('s', 't' + o.tal[k], stars(o.tal[k]))); tl.append(r); }
+      const b = btn('', () => { const name = inp.value.replace(/[<>]/g, '').trim().slice(0, 16); if (!name) { toast('Ge hästen ett namn först.'); inp.focus(); return; } if (!pay(o.cost)) return;
+        save.herd.push({ id: Math.max(save.hid, 0, ...save.herd.map(q => q.id)) + 1, name, look: o.look, stats: { energy: 100, mood: 85, clean: 95 }, bondXp: 0, skills: { hopp: 0, fart: 0, kond: 0, smid: 0 }, tal: o.tal, born: Date.now(), t: Date.now() });
+        save.sold = { d: day, i: [...sold, oi] }; confetti(o.star ? 160 : 50); sfx(o.star ? 'boxbig' : 'good'); toast(`${name} ${tr('har flyttat in i ditt stall.')}`); redo(); }, 'sm go'); b.append(document.createTextNode(gone ? tr('Såld') : tr('Köp') + ' '), ...(gone ? [] : [ic('shoe'), document.createTextNode(' ' + o.cost)])); b.disabled = gone;
+      c.append(sw, el('b', '', o.star ? tr('Stjärnhäst') : tr(OPTIONS.coat.items.find(x => x.id === o.look.coat).n)), tl, b); og.append(c); });
+    kids.push(field(inp), og); }
   else kids.push(el('p', 'note', hm.slots < STALL.maxSlots ? 'Alla stallplatser är upptagna. Bygg en stallplats till för att kunna köpa en häst.' : 'Stallet är fullt utbyggt.'));
   if (hm.slots < STALL.maxSlots) { const c = STALL.slotCost[hm.slots]; kids.push(field(btn(`Bygg stallplats ${hm.slots + 1} · ${c} hästskor`, () => { if (!pay(c)) return; hm.slots++; toast('En ny stallplats är byggd.'); redo(); }))); }
   const sw = (kind, title) => { kids.push(el('h3', '', title)); const g = el('div', 'grid');
@@ -1509,7 +1573,8 @@ function tick(dt) {
   animals.update(dt, px, pz, ride ? S.speed : S.fspeed, tod, Z.lake);
   if (!playing || !S.inside) birds.update(dt, px, pz, ride ? S.speed : S.fspeed, () => playing && sfx('flutter'));
   shoeGroup.children.forEach((g, i) => { const bob = Math.sin(T * 1.8 + i) * 0.14; g.children[0].rotation.y = T * 1.5 + i; g.children[0].position.y = bob; g.children[1].position.y = bob; g.children[1].scale.setScalar(g.userData.k * (2.3 + 0.35 * Math.sin(T * 3.1 + i * 1.7))); });
-  updateFades(dt, T); updateBoxFx(dt, T);
+  groomT -= dt; if (groomT < 0) { groomT = 20; groomTick(); }
+  updateFades(dt, T); updateBoxFx(dt, T); updateRare(dt); updateRainbow(dt);
   for (const h of hearts) { h.t += dt / 1.5; const v = h.t > 0 && h.t < 1; h.s.visible = v; if (v) { h.s.position.set(h.x, h.y + h.t * 1.3, h.z); h.s.material.opacity = 1 - h.t * h.t; } }
   if (playing) {
     if (!photo) updateHud(dt); { const px = ride ? S.x : S.fx, pz = ride ? S.z : S.fz, rv = S.inside ? null : riverAt(px, pz), dusk = smooth(0.8, 0.93, tod), fo = forestAt(px, pz);
@@ -1550,7 +1615,7 @@ requestAnimationFrame(frame);
 
 // ---------- Konto och start ----------
 function begin(data) {
-  save = data; applyLook(); refreshWild();
+  save = data; if (!save.tal) save.tal = rollTalents(seedOf(save.horseName + ':' + (save.username || '') + ':' + (save.hid || 0))); applyLook(); refreshWild(); groomTick();
   setTimeout(() => $('#keys').classList.add('gone'), 40000);   // tangenthjälpen tonas bort när man kommit igång
   // På mobil ska spelet fylla hela skärmen. Android går i helskärm direkt. På iPhone tillåter webbläsaren inte det,
   // så där visas ett tips om att lägga spelet på hemskärmen, vilket öppnar det utan webbläsarens fält.
@@ -1618,4 +1683,4 @@ async function boot(hotData) {
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
 window.__pw = { scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
-  stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = todTest = v; } };
+  RB, rainbowAt, horseOffers, rare: () => npcs.filter(n => n.rare), stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = todTest = v; } };

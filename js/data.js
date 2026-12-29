@@ -79,6 +79,18 @@ export const SKILL_MAX = 10;
 export const skillLevel = xp => Math.min(SKILL_MAX, Math.floor(Math.pow(Math.max(0, xp || 0) / 10, 1 / 1.7)) + 1);
 export const skillNeed = lvl => 10 * Math.pow(lvl, 1.7);   // så mycket träning krävs för att nå nivån efter lvl
 export const skillPart = xp => { const l = skillLevel(xp); if (l >= SKILL_MAX) return 1; const a = l > 1 ? skillNeed(l - 1) : 0; return Math.min(1, Math.max(0, ((xp || 0) - a) / (skillNeed(l) - a))); };
+// Talanger: det hästen är född med. En till fem stjärnor i varje gren; tre är en vanlig häst.
+// Träningen (färdigheterna ovan) lägger sig ovanpå, så en häst med få stjärnor blir också bättre, men aldrig lika bra som en med många.
+export const TAL = ['hopp', 'fart', 'kond', 'smid'];
+const rnd32 = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+export const seedOf = str => { let h = 2166136261; for (const c of String(str)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+export function rollTalents(seed, star) { const R = rnd32(seed), one = () => { const r = R(); return r < 0.14 ? 1 : r < 0.44 ? 2 : r < 0.76 ? 3 : r < 0.94 ? 4 : 5; }, t = {}; for (const k of TAL) t[k] = one();
+  const best = TAL[Math.floor(R() * 4)]; t[best] = Math.max(t[best], 4);                          // varje häst är särskilt bra på något
+  if (star) { for (const k of TAL) t[k] = Math.max(4, t[k]); t[best] = 5; t[TAL[(TAL.indexOf(best) + 1 + Math.floor(R() * 3)) % 4]] = 5; }   // stjärnhäst: nästan max på allt
+  return t; }
+export const normalizeTal = (raw, seed) => (raw && TAL.every(k => Number.isInteger(raw[k]) && raw[k] >= 1 && raw[k] <= 5) ? Object.fromEntries(TAL.map(k => [k, raw[k]])) : rollTalents(seed));
+export const talSum = t => TAL.reduce((s, k) => s + ((t && t[k]) || 3), 0), isStar = t => !!t && TAL.every(k => t[k] >= 4) && talSum(t) >= 18;
+export const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
 export const normalizeSkills = raw => { const o = {}; for (const [id] of SKILLS) { const v = raw && raw[id]; o[id] = typeof v === 'number' && isFinite(v) ? Math.min(2000, Math.max(0, v)) : 0; } return o; };
 // Det egna stallet. Hästens egna delar av utseendet följer med hästen när man byter häst.
 export const HORSE_KEYS = ['coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs', 'rug', 'saddle', 'pad', 'bridle', 'wraps'];
@@ -104,7 +116,7 @@ export function normalizeHerd(raw, max) {
   const d = defaultSave0.look;
   return raw.filter(h => h && typeof h === 'object').slice(0, Math.max(0, max)).map((h, i) => { const look = {}; for (const k of HORSE_KEYS) look[k] = OPTIONS[k].items.some(it => it.id === (h.look || {})[k]) ? h.look[k] : d[k];
     const st = h.stats || {}, n = v => (typeof v === 'number' && isFinite(v) ? Math.min(100, Math.max(0, v)) : 80);
-    return { id: Number.isInteger(h.id) ? h.id : i + 1, name: String(h.name || 'Häst').replace(/[<>]/g, '').slice(0, 16), look, stats: { energy: n(st.energy), mood: n(st.mood), clean: n(st.clean) }, bondXp: typeof h.bondXp === 'number' && isFinite(h.bondXp) ? Math.max(0, h.bondXp) : 0, skills: normalizeSkills(h.skills), born: typeof h.born === 'number' ? h.born : Date.now(), t: typeof h.t === 'number' ? h.t : Date.now() }; });
+    return { id: Number.isInteger(h.id) ? h.id : i + 1, name: String(h.name || 'Häst').replace(/[<>]/g, '').slice(0, 16), look, stats: { energy: n(st.energy), mood: n(st.mood), clean: n(st.clean) }, bondXp: typeof h.bondXp === 'number' && isFinite(h.bondXp) ? Math.max(0, h.bondXp) : 0, skills: normalizeSkills(h.skills), tal: normalizeTal(h.tal, seedOf((h.name || '') + ':' + (h.id || i))), born: typeof h.born === 'number' ? h.born : Date.now(), t: typeof h.t === 'number' ? h.t : Date.now() }; });
 }
 const defaultSave0 = { look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor', rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga' } };
 // Rosetter man har förtjänat. De hänger på stallväggen.
@@ -155,7 +167,7 @@ export function normalizeSave(raw) {
   for (const k of ['moons', 'boxes', 'pity', 'shoesFound', 'shoes', 'carrots', 'bondXp', 'dist', 'jumps', 'points', 'bestStreak', 'cleanJumps', 'cares', 'day', 'tut']) out[k] = Number.isFinite(+out[k]) ? +out[k] : d[k];
   out.username = String(out.username || '').slice(0, 16);
   out.horseName = String(out.horseName || d.horseName).slice(0, 16);
-  out.skills = normalizeSkills(raw.skills);
+  out.skills = normalizeSkills(raw.skills); out.tal = normalizeTal(raw.tal, seedOf((out.horseName || '') + ':' + (raw.hid || 0)));
   out.home = normalizeHome(raw.home); out.herd = normalizeHerd(raw.herd, out.home.slots - 1); out.hid = Number.isInteger(raw.hid) ? raw.hid : 0; out.hborn = typeof raw.hborn === 'number' ? raw.hborn : 0;
   return out;
 }
