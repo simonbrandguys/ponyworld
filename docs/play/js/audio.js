@@ -2,7 +2,7 @@
 let ctx = null, master = null, noiseBuf = null, wind = null, water = null, on = true, dst = null;
 // Fyra reglage: musik, natur (vind, vatten, fåglar), hästar (hovar, frustanden, gnägg) och övriga ljud.
 const VOL = { music: 0.6, amb: 0.8, horse: 0.8, fx: 0.8 }, BUS = {};
-const HORSE_SFX = { drink: 1, snort: 1, land: 1, crunch: 1, brush: 1, hop: 1, whinny: 1, wash: 1 }, AMB_SFX = { wolf: 1, flutter: 1 };
+const HORSE_SFX = { nicker: 1, neigh2: 1, drink: 1, snort: 1, land: 1, crunch: 1, brush: 1, hop: 1, whinny: 1, wash: 1 }, AMB_SFX = { wolf: 1, flutter: 1 };
 const use = k => { dst = BUS[k] || master; };
 const after = (name, fn, ms) => setTimeout(() => { use(HORSE_SFX[name] ? 'horse' : AMB_SFX[name] ? 'amb' : 'fx'); fn(); use('fx'); }, ms);
 export function setVolume(k, v) { if (!(k in VOL)) return; VOL[k] = Math.max(0, Math.min(1, v)); if (BUS[k]) { BUS[k].gain.cancelScheduledValues(0); BUS[k].gain.value = VOL[k] * VOL[k]; } }   // kvadrat: reglaget känns jämnare för örat
@@ -26,7 +26,7 @@ export function initAudio() {
     const ws = ctx.createBufferSource(), wf = ctx.createBiquadFilter(), wg = ctx.createGain();
     ws.buffer = noiseBuf; ws.loop = true; wf.type = 'bandpass'; wf.frequency.value = 1100; wf.Q.value = 0.6; wg.gain.value = 0;
     ws.connect(wf).connect(wg).connect(BUS.amb); ws.start(); water = wg;
-    musicUnlock();
+    musicUnlock(); loadNeighs();
   } catch (e) { ctx = null; }
 }
 export function setSound(v) { on = v; if (master) master.gain.value = v ? 0.9 : 0; if (MUS.el) { if (!v) MUS.el.pause(); else if (MUS.state === 'play') MUS.el.play().catch(() => {}); } }
@@ -55,6 +55,32 @@ function tone(freq, t0, dur, vol, type = 'sine', slide = 0) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(dst || master); o.start(t); o.stop(t + dur + 0.05);
 }
+// Gnägg. Finns inspelade gnägg (assets/neigh1.mp3 till neigh4.mp3) spelas ett av dem. Annars byggs ett gnägg av ljudvågor:
+// en ton som stiger snabbt och sedan faller, med den darrning som gör att det låter som en häst, formad av två resonanser
+// som i en hästs hals och mun, lite andningsbrus, och ett par låga hummanden på slutet.
+const NEIGH = [];
+function loadNeighs() { for (let i = 1; i <= 4; i++) fetch(`assets/neigh${i}.mp3`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(b => ctx.decodeAudioData(b)).then(buf => NEIGH.push(buf)).catch(() => {}); }
+function neigh(kind) {
+  if (!ctx || !on) return; const out = BUS.horse || master, t0 = ctx.currentTime + 0.02;
+  if (NEIGH.length) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = NEIGH[Math.floor(Math.random() * NEIGH.length)]; s.playbackRate.value = (kind === 'neigh2' ? 1.08 : kind === 'nicker' ? 0.9 : 1) * (0.95 + Math.random() * 0.1); g.gain.value = 0.8; s.connect(g).connect(out); s.start(t0); return; }
+  const nick = kind === 'nicker', dur = nick ? 0.7 : kind === 'neigh2' ? 1.05 : 1.45, p = (kind === 'neigh2' ? 1.15 : 1) * (0.94 + Math.random() * 0.12);
+  const mix = ctx.createGain(), f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter(), env = ctx.createGain(), trem = ctx.createGain(), lfo = ctx.createOscillator(), lfoF = ctx.createGain(), lfoA = ctx.createGain();
+  f1.type = 'bandpass'; f1.frequency.value = 1150; f1.Q.value = 2.2; f2.type = 'bandpass'; f2.frequency.value = 2700; f2.Q.value = 3; const fm = ctx.createGain(); fm.gain.value = 0.6;
+  mix.connect(f1).connect(trem); mix.connect(f2).connect(fm).connect(trem); trem.connect(env).connect(out);
+  // Darrningen: snabb i början, långsammare mot slutet. Den styr både tonhöjd och styrka.
+  lfo.type = 'triangle'; lfo.frequency.setValueAtTime(nick ? 16 : 13, t0); lfo.frequency.linearRampToValueAtTime(nick ? 12 : 7.5, t0 + dur); lfo.connect(lfoF); lfo.connect(lfoA); lfoA.gain.value = 0.42; trem.gain.value = 0.62; lfoA.connect(trem.gain);
+  const top = (nick ? 330 : 1250) * p, start = (nick ? 240 : 760) * p, end = (nick ? 170 : 430) * p;
+  for (const [mul, type, vol] of [[1, 'sawtooth', 0.5], [0.5, 'sawtooth', 0.28], [1.5, 'square', 0.07]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; g.gain.value = vol;
+    o.frequency.setValueAtTime(start * mul, t0); o.frequency.exponentialRampToValueAtTime(top * mul, t0 + dur * 0.14); o.frequency.exponentialRampToValueAtTime(top * 0.8 * mul, t0 + dur * 0.5); o.frequency.exponentialRampToValueAtTime(end * mul, t0 + dur);
+    const dev = ctx.createGain(); dev.gain.setValueAtTime(top * mul * 0.075, t0); dev.gain.linearRampToValueAtTime(end * mul * 0.11, t0 + dur); lfoF.connect(dev); dev.connect(o.frequency);
+    o.connect(g).connect(mix); o.start(t0); o.stop(t0 + dur + 0.05); }
+  lfoF.gain.value = 1; lfo.start(t0); lfo.stop(t0 + dur + 0.05);
+  { const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain(); n.buffer = noiseBuf; n.loop = true; nf.type = 'bandpass'; nf.frequency.value = 1900; nf.Q.value = 0.8; ng.gain.value = 0.16; n.connect(nf).connect(ng).connect(trem); n.start(t0, Math.random()); n.stop(t0 + dur + 0.05); }
+  env.gain.setValueAtTime(0.0001, t0); env.gain.exponentialRampToValueAtTime(nick ? 0.22 : 0.3, t0 + 0.07); env.gain.setValueAtTime(nick ? 0.22 : 0.3, t0 + dur * 0.55); env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  // De låga hummandena efter gnägget
+  if (!nick) for (let i = 0; i < 3; i++) { const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(), t = t0 + dur * 0.86 + i * 0.13; o.type = 'sawtooth'; o.frequency.setValueAtTime(210 * p, t); o.frequency.exponentialRampToValueAtTime(150 * p, t + 0.1); f.type = 'lowpass'; f.frequency.value = 900;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11 - i * 0.025, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11); o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + 0.14); }
+}
 export function sfx(name) {
   use(HORSE_SFX[name] ? 'horse' : AMB_SFX[name] ? 'amb' : 'fx');
   if (name === 'shoe') { tone(880, 0, 0.18, 0.2); tone(1320, 0.09, 0.3, 0.2); }
@@ -70,7 +96,7 @@ export function sfx(name) {
   else if (name === 'wash') { for (let i = 0; i < 16; i++) after(name, () => burst(2600 + Math.random() * 1500, 0.6, 0.3, 0.14, 'highpass'), i * 250); }
   else if (name === 'flutter') { for (let i = 0; i < 7; i++) after(name, () => burst(1800 + Math.random() * 900, 1.2, 0.05, 0.16, 'highpass'), i * 55); }
   else if (name === 'no') tone(220, 0, 0.2, 0.12, 'triangle', 0.7);
-  else if (name === 'whinny') { for (let i = 0; i < 9; i++) tone((i < 3 ? 700 + i * 170 : 1250 - i * 95) * (0.97 + Math.random() * 0.06), i * 0.085, 0.13, 0.07, 'sawtooth', i % 2 ? 0.9 : 1.08); }
+  else if (name === 'whinny' || name === 'neigh2' || name === 'nicker') neigh(name);
   else if (name === 'boost') { burst(1800, 0.7, 0.45, 0.16, 'highpass'); tone(520, 0, 0.22, 0.05, 'sine', 1.9); }
   else if (name === 'boxroll') { for (let i = 0; i < 14; i++) after(name, () => burst(700 + i * 90, 3, 0.05, 0.22), i * i * 8); }
   else if (name === 'boxpop') { burst(300, 1, 0.25, 0.6); tone(784, 0, 0.14, 0.14); tone(1047, 0.1, 0.3, 0.14); }

@@ -1,8 +1,8 @@
 // Hästen: byggd av enkla former i kod, med kodade gångarter.
 // Hela modellen ligger bakom buildHorse() så att den kan bytas mot en köpt modell senare.
 import * as THREE from 'three';
-import { clamp, lerp, smooth, rng } from './util.js?v=1798562818';
-import { colorOf } from './data.js?v=1798562818';
+import { clamp, lerp, smooth, rng } from './util.js?v=1798564093';
+import { colorOf } from './data.js?v=1798564093';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -340,7 +340,10 @@ export function buildHorse() {
     rx('tail001', lift * 0.8);
     ['tail001', 'tail002', 'tail003', 'tail004'].forEach((n, i) => ryz(n, 0, Math.sin(S.t * 2.3 - i * 0.7) * tailSw * 0.55));
   }
-  const api = { root, body, seat, head, onHoof: null, state: S,
+  const api = { root, body, seat, head, onHoof: null, state: S, headPos(v) { return (rig && rig.bones.head ? rig.bones.head : head).getWorldPosition(v); },
+    // Var mulen och ögonen är just nu, i världen. Används när kameran ska visa hästens ansikte.
+    mouthPos(v) { if (rig && rig.MD.bits) { v.copy(rig.MD.bits[0]).add(rig.MD.bits[1]).multiplyScalar(0.5); return rig.bones.head.localToWorld(v); } v.set(0, 0.4, 0.04); return head.localToWorld(v); },
+    eyePos(v) { if (rig && rig.MD.eyes) { v.copy(rig.MD.eyes[0].p).add(rig.MD.eyes[1].p).multiplyScalar(0.5); return rig.bones.head.localToWorld(v); } v.set(0, 0.13, -0.035); return head.localToWorld(v); },
     // Känslor som syns: 'proud' efter ett fint hopp, 'happy' vid omsorg, 'annoyed' vid rivning, 'alert' när något händer.
     emote(kind, dur = 1.5) { emo.kind = kind; emo.t = 0; emo.dur = dur; },
     // Konster: 'stegra' reser hästen på bakbenen, 'snurra' vänder den ett helt varv.

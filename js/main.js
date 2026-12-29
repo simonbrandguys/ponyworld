@@ -222,6 +222,7 @@ function ghostAct(id) {
 }
 // Prata med hästen: hästen gnäggar, och under står vad den menar. Man svarar med ett förslag eller egna ord.
 // Replikerna skrivs av en språkmodell när en sådan går att nå, annars tas de ur ett förråd av färdiga repliker.
+const _tv = new THREE.Vector3(), _tv2 = new THREE.Vector3();
 const talkS = { open: false, busy: false, hist: [], el: null, nextT: 200 + Math.random() * 160, pend: false, turns: 0, xp: [], typeT: 0, seq: 0 };
 const canTalk = () => playing && !!game && !game.S.inside && !wildS.ride && (game.S.mode === 'ride' || !!game.nearHorse());
 function talkFacts() {
@@ -234,38 +235,41 @@ function talkFacts() {
   if (save.carrots > 0) f.push('Ryttaren har morötter med sig.'); if (S.speed > 6) f.push('Ni galopperar just nu.');
   return f;
 }
+// Det hästen säger står fritt över dess huvud, utan ruta. Svarsförslagen ligger som små brickor längst ner.
 function talkPanel() {
   if (talkS.el) return talkS.el;
-  const p = talkS.el = el('div'); p.id = 'talk';
-  p.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);width:min(520px,94vw);z-index:7;pointer-events:auto;background:var(--panel,#fbf6ec);color:var(--ink,#3a2a1c);border-radius:18px;padding:12px 14px;box-shadow:0 8px 28px rgba(0,0,0,.28);' + (touch ? 'top:max(58px,env(safe-area-inset-top));' : 'bottom:max(18px,env(safe-area-inset-bottom));');
-  const head = el('div'); head.style.cssText = 'display:flex;align-items:baseline;gap:8px;margin-bottom:4px';
-  const nm = el('strong'); nm.style.fontSize = '16px'; const sub = el('em'); sub.style.cssText = 'flex:1;font-size:13px;opacity:.7';
-  const x = el('button', 'sm alt', '×'); x.setAttribute('aria-label', tr('Stäng')); x.style.cssText = 'min-width:34px;height:30px;padding:0'; x.addEventListener('click', () => closeTalk());
-  head.append(nm, sub, x);
-  const say = el('p'); say.style.cssText = 'margin:2px 0 10px;font-size:17px;line-height:1.35;font-weight:700;min-height:46px';
-  const rp = el('div'); rp.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px';
-  const fm = el('form'); fm.style.cssText = 'display:flex;gap:6px;margin-top:8px'; const inp = el('input'); inp.maxLength = 120; inp.autocomplete = 'off';
-  inp.style.cssText = 'flex:1;min-width:0;height:40px;border-radius:12px;border:2px solid var(--line,#d9cdb8);background:transparent;color:inherit;padding:0 12px;font:inherit;font-size:15px;user-select:text;-webkit-user-select:text';
-  const go = el('button', 'sm', tr('Säg')); go.type = 'submit'; fm.append(inp, go);
-  fm.addEventListener('submit', e => { e.preventDefault(); const t = cleanChat(inp.value, 120).trim(); inp.value = ''; if (t && !t.includes('♥♥♥')) horseSay(t, -1); else if (t) toast('Säg något snällt till din häst.'); });
-  p.append(head, say, rp, fm); Object.assign(p, { nm, sub, say, rp, fm, inp }); document.body.append(p); return p;
+  const p = talkS.el = el('div'); p.id = 'talk'; p.style.cssText = 'position:fixed;inset:0;z-index:7;pointer-events:none';
+  const box = el('div'); box.style.cssText = 'position:absolute;left:50%;top:30%;transform:translate(-50%,-100%);width:max-content;max-width:min(440px,82vw);text-align:center;color:#fff;text-shadow:0 2px 5px rgba(30,20,10,.95),0 0 2px rgba(0,0,0,.9),0 0 14px rgba(30,20,10,.55)';
+  const sub = el('em'); sub.style.cssText = 'display:block;font-size:14px;font-weight:700;color:#ffe9b8;margin-bottom:3px';
+  const say = el('div'); say.style.cssText = 'font-size:clamp(17px,2.3vw,22px);line-height:1.3;font-weight:800';
+  box.append(sub, say);
+  const low = el('div'); low.style.cssText = 'position:absolute;left:50%;transform:translateX(-50%);bottom:max(' + (touch ? '128px' : '22px') + ',env(safe-area-inset-bottom));width:min(560px,' + (touch ? '58vw' : '92vw') + ');display:flex;flex-direction:column;align-items:center;gap:8px';
+  const rp = el('div'); rp.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:center;gap:7px';
+  const fm = el('form'); fm.style.cssText = 'display:none;gap:6px;width:100%;pointer-events:auto'; const inp = el('input'); inp.maxLength = 120; inp.autocomplete = 'off';
+  inp.style.cssText = 'flex:1;min-width:0;height:40px;border-radius:999px;border:0;background:rgba(40,28,18,.62);color:#fff;padding:0 16px;font:inherit;font-size:15px;user-select:text;-webkit-user-select:text;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)';
+  const go = el('button', '', tr('Säg')); go.type = 'submit'; go.style.cssText = PILL + ';background:rgba(91,138,58,.92)'; fm.append(inp, go);
+  fm.addEventListener('submit', e => { e.preventDefault(); const t = cleanChat(inp.value, 120).trim(); inp.value = ''; fm.style.display = 'none'; if (t && !t.includes('♥♥♥')) horseSay(t, -1); else if (t) toast('Säg något snällt till din häst.'); });
+  low.append(rp, fm); p.append(box, low); Object.assign(p, { box, sub, say, rp, fm, inp }); document.body.append(p); return p;
 }
-function talkReplies(list, picker) {
-  const p = talkPanel(); p.rp.replaceChildren();
-  list.forEach((t, i) => { const b = el('button', 'sm alt', (touch ? '' : (i + 1) + '  ') + t); b.style.cssText = 'height:auto;min-height:36px;padding:6px 12px;text-align:left;white-space:normal'; b.addEventListener('click', () => picker(t, i)); p.rp.append(b); });
+const PILL = 'pointer-events:auto;cursor:pointer;border:0;border-radius:999px;padding:8px 15px;min-height:36px;font:inherit;font-size:14.5px;font-weight:800;color:#fff;background:rgba(40,28,18,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 2px 8px rgba(0,0,0,.25)';
+function talkReplies(list, picker, extras = true) {
+  const p = talkPanel(); p.rp.replaceChildren(); p.fm.style.display = 'none';
+  const pill = (t, fn, dim) => { const b = el('button', '', t); b.style.cssText = PILL + (dim ? ';background:rgba(40,28,18,.38);font-weight:700' : ''); b.addEventListener('click', fn); p.rp.append(b); return b; };
+  list.forEach((t, i) => pill(t, () => picker(t, i)));
+  if (extras) { if (chatOn) pill(tr('Skriv själv …'), () => { p.fm.style.display = 'flex'; p.inp.focus(); }, true); pill(tr('Hej då'), () => closeTalk(), true); }
 }
 function openTalk() {
   if (!canTalk()) { toast('Gå fram till din häst för att prata med den.'); return; }
   if (menuOpen) closeMenu(); const p = talkPanel(); p.style.display = 'block'; talkS.open = true; talkS.turns = 0; talkS.hist = [];
-  p.nm.textContent = save.horseName; p.inp.placeholder = tr('Skriv till din häst …'); p.fm.style.display = chatOn ? 'flex' : 'none';
+  p.inp.placeholder = tr('Skriv till din häst …');
   if (talkS.pend) { talkS.pend = false; horseSay('', -1); }
-  else { p.sub.textContent = tr('spetsar öronen och lyssnar'); p.say.textContent = '';
+  else { sfx('nicker'); p.sub.textContent = `${save.horseName} ${tr('spetsar öronen och lyssnar')}`; p.say.textContent = '';
     talkReplies([tr('Hur mår du i dag?'), tr('Vad tänker du på?'), tr('Vart vill du rida?')], t => horseSay(t, -1)); }
 }
 function closeTalk() { if (!talkS.open) return; talkS.open = false; talkS.seq++; talkS.busy = false; if (talkS.el) { talkS.el.style.display = 'none'; talkS.el.inp.blur(); } canvas.focus(); }
 async function horseSay(text, pick) {
   if (talkS.busy || !talkS.open) return; talkS.busy = true; const seq = ++talkS.seq, p = talkPanel(), tr8 = OPTIONS.coat.items.find(c => c.id === save.look.coat), T = horseTraits(save);
-  p.rp.replaceChildren(); p.sub.textContent = tr('tänker efter …'); if (text) p.say.textContent = '„' + text + '”';
+  p.rp.replaceChildren(); p.fm.style.display = 'none'; p.sub.textContent = `${save.horseName} ${tr('tänker efter …')}`; p.say.textContent = '';
   const input = { lang: getLang() === 'en' ? 'en' : 'sv', horse: { name: save.horseName, coat: tr8 ? tr8.n : '', treat: T.treat, place: T.place, quirk: T.quirk, bond: bondLevel(save.bondXp) }, facts: talkFacts(), hist: talkS.hist.slice(-8), text };
   if (text) talkS.hist.push({ r: 'p', t: text });
   let res = null; try { res = await askHorse(input, pick); } catch (e) { res = null; }
@@ -273,14 +277,14 @@ async function horseSay(text, pick) {
   if (!res) { p.sub.textContent = ''; p.say.textContent = tr('Hästen frustar bara. Försök igen om en stund.'); return; }
   talkS.hist.push({ r: 'h', t: res.say }); talkS.turns++;
   // Gnägget först, sedan vad hästen menar.
-  sfx(res.feel === 'orolig' || res.feel === 'trott' ? 'snort' : 'whinny'); horse.emote(res.feel === 'orolig' ? 'alert' : res.feel === 'stolt' ? 'proud' : 'happy', 2);
-  p.sub.textContent = tr({ glad: 'gnäggar glatt', orolig: 'gnäggar oroligt', stolt: 'gnäggar stolt', trott: 'frustar trött', nyfiken: 'gnäggar nyfiket' }[res.feel] || 'gnäggar');
+  sfx(res.feel === 'trott' ? 'snort' : res.feel === 'orolig' ? 'neigh2' : res.feel === 'nyfiken' ? 'nicker' : 'whinny'); horse.emote(res.feel === 'orolig' ? 'alert' : res.feel === 'stolt' ? 'proud' : 'happy', 2);
+  p.sub.textContent = save.horseName + ' ' + tr({ glad: 'gnäggar glatt', orolig: 'gnäggar oroligt', stolt: 'gnäggar stolt', trott: 'frustar trött', nyfiken: 'gnäggar nyfiket' }[res.feel] || 'gnäggar');
   p.say.textContent = ''; let k = 0; clearInterval(talkS.typeT); talkS.typeT = setInterval(() => { k += 2; p.say.textContent = res.say.slice(0, k); if (k >= res.say.length) clearInterval(talkS.typeT); }, 22);
   // Ett vänligt svar stärker bandet. Högst sex gånger per tio minuter, så att det inte går att tjata sig till nivåer.
   if (text && res.ok) { const now = Date.now(); talkS.xp = talkS.xp.filter(t => now - t < 600e3); if (talkS.xp.length < 6) { talkS.xp.push(now); game.bond(3, 3); save.stats.mood = clamp(save.stats.mood + 2, 0, 100); cb.saveSoon(); } }
   const more = talkS.turns < 6 && res.replies && res.replies.length;
   if (more) talkReplies(res.replies, (t, i) => horseSay(t, i));
-  else talkReplies(talkS.turns < 6 ? [tr('Berätta mer.'), tr('Vi ses, min vän.')] : [tr('Vi ses, min vän.')], (t, i, n) => { if (t === tr('Berätta mer.')) horseSay('', -1); else closeTalk(); });
+  else talkReplies(talkS.turns < 6 ? [tr('Berätta mer.')] : [], () => horseSay('', -1));
 }
 function updateTalk(dt) {
   if (talkS.open && (!canTalk() || menuOpen)) closeTalk();
@@ -637,6 +641,7 @@ addEventListener('keydown', e => {
   else if (k === 'n') act('talk2');
   else if (k === 'j') act('drink');
   else if (talkS.open && !talkS.busy && (k === '1' || k === '2' || k === '3')) { const b = talkS.el.rp.children[+k - 1]; if (b) b.click(); }
+  else if (talkS.open && k === 'enter' && chatOn) { e.preventDefault(); talkS.el.fm.style.display = 'flex'; talkS.el.inp.focus(); }
   else if (k === 'e' && (wildS.ride || (wildNear() && !game.nearHorse()))) act('wride');
   else if (k === 'g' && wildNear() && wildOf(wildNear()).trust >= 100) act('wfeed');
   else if (k === 'e') act(game.nearDoor() && !(game.nearHorse() && !game.S.inside) ? 'door' : !game.nearHorse() && game.nearNpc() ? 'talk' : 'toggle');
@@ -1279,7 +1284,14 @@ function tick(dt) {
     careK = Math.min(1, careK + dt * 3);
     camera.position.lerp(want, careK); cam.tgt.lerp(want.set(tx, S.y + fy, tz), careK); camera.lookAt(cam.tgt);
   } else careK = Math.max(0, careK - dt * 3);
-  // Ryttarens ögon: kameran sitter i huvudhöjd och ryttaren själv döljs.
+  // När man pratar med hästen, och den står still eller går sakta, flyttar kameran fram så att man ser dess ansikte och mun.
+  { const on = playing && talkS.open && S.speed < 2 && !menuOpen && !care; talkS.camK = clamp((talkS.camK || 0) + (on ? dt * 2.2 : -dt * 3), 0, 1);
+    if (talkS.camK > 0) { const e = talkS.camK * talkS.camK * (3 - 2 * talkS.camK), mo = horse.mouthPos(_tv), ey = horse.eyePos(_tv2), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
+      const mx = (mo.x + ey.x) / 2, my = (mo.y + ey.y) / 2, mz = (mo.z + ey.z) / 2;   // mitt i ansiktet, mellan ögon och mule
+      want.set(mx + fx * 1.55 - fz * 1.25, my + 0.12, mz + fz * 1.55 + fx * 1.25); want.y = Math.max(want.y, heightAt(want.x, want.z) + 0.5);
+      camera.position.lerp(want, e); cam.tgt.lerp(want.set(mx, my - 0.05, mz), e); camera.lookAt(cam.tgt); }
+    if (talkS.open && talkS.el) { camera.updateMatrixWorld(); const hp = horse.eyePos(_tv); hp.y += 0.4; hp.project(camera); const bx = clamp((hp.x * 0.5 + 0.5) * vw, 170, vw - 170), by = clamp((-hp.y * 0.5 + 0.5) * vh, 150, vh - 200);
+      talkS.el.box.style.left = bx.toFixed(0) + 'px'; talkS.el.box.style.top = (hp.z < 1 ? by : vh * 0.3).toFixed(0) + 'px'; } }
   const pov = playing && cam.mode === 2 && !menuOpen && !care && careK === 0;
   riderHolder.visible = !pov;
   if (pov) {
