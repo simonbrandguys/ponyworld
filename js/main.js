@@ -21,7 +21,7 @@ import { buildWeather } from './weather.js';
 import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js';
 import { askHorse } from './talk.js';
 import { buildWheel } from './wheel.js';
-import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext } from './goals.js';
+import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor } from './goals.js';
 import { icon } from './icons.js';
 import { tr, setLang, getLang, LANGS, trDom } from './i18n.js';
 import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js';
@@ -764,11 +764,28 @@ function nextCam() {
 }
 $('#btnCam').addEventListener('click', nextCam);
 // Hästikonen uppe till vänster: tryck för att se hur hästen mår. En röd prick visar att något behöver ses till.
-$('#lvl').addEventListener('click', () => { if (playing) openMenu('more'); });
+// Ett uppdrag som kort: tryck på det för att läsa en kort ledtråd.
+function questCard(title, k, have, need, done, right, unit) {
+  const r = el('div', 'quest' + (done ? ' done' : '')), s = el('span'), pb = el('span', 'pb'), b = el('b'), tip = el('div', 'tip', tr(tipFor(k))), mo = el('span', 'more', '⌄');
+  b.style.width = Math.round((Math.min(have, need) / need) * 100) + '%'; pb.append(b); if (done) s.append(icon('check')); s.append(document.createTextNode(tr(title)));
+  if (!done) s.append(el('small', '', `${have % 1 ? (Math.floor(have * 10) / 10).toFixed(1).replace('.', ',') : Math.floor(have)} / ${need}${unit ? ' ' + unit : ''}`)); s.append(pb);
+  r.append(s, right, mo, tip); r.addEventListener('click', e => { if (e.target.closest('button')) return; r.classList.toggle('open'); }); return r;
+}
+function lvlCard(show) {
+  const c = $('#lvlCard'); if (!show) { c.classList.add('hide'); return; }
+  const rl = riderLevel(save.rxp || 0), lo = riderNext(rl - 1), hi = riderNext(rl), xp = el('div', 'xp'), xb = el('b'); xb.style.width = Math.round((((save.rxp || 0) - lo) / (hi - lo)) * 100) + '%'; xp.append(xb);
+  const kids = [el('h4', '', `${tr('Ryttarnivå')} ${rl}`), xp, el('small', '', `${Math.floor((save.rxp || 0) - lo)} / ${hi - lo} XP ${tr('till nivå')} ${rl + 1}`), el('h5', '', tr('Dagens uppdrag'))];
+  for (const q of questList(save)) { const u = el('u'); u.append(document.createTextNode('+' + q.pay), ic('shoe')); kids.push(questCard(q.t, q.k, q.have, q.need, q.done, u, q.unit)); }
+  const n = achReady(save), all = el('button', 'sm' + (n ? '' : ' alt'), n ? `${n} ${tr('uppdrag att hämta')}` : tr('Alla uppdrag')); all.addEventListener('click', () => { lvlCard(false); openMenu('quests'); $('#panel').scrollTop = 0; }); kids.push(all);
+  c.replaceChildren(...kids); c.classList.remove('hide'); $('#stats').classList.add('hide');
+  if (save.daily && !save.daily.seen) { save.daily.seen = true; cb.saveSoon(); } hudT = 0;
+}
+$('#lvl').addEventListener('click', e => { e.stopPropagation(); if (playing) lvlCard($('#lvlCard').classList.contains('hide')); });
+document.addEventListener('pointerdown', e => { if (!$('#lvlCard').classList.contains('hide') && !e.target.closest('#lvlCard, #lvl')) lvlCard(false); });
+{ const bb = $('#btnBox'); bb.append(icon('gift')); bb.addEventListener('click', () => { if (!playing) return; boxRes = null; openMenu('box'); }); }
 { const tips = { bEnergy: 'Energi: ge hästen en morot eller hö, låt den dricka, eller skritta en stund.', bMood: 'Humör: klappa hästen, prata med den och sköt om den.', bClean: 'Renhet: sitt av och borsta hästen, eller duscha den i stallet.' };
   for (const id in tips) $('#' + id).closest('.bar').addEventListener('click', () => toast(tips[id]));
   for (const k of ['hopp', 'fart', 'kond', 'smid']) $('#sk_' + k).addEventListener('click', () => toast({ hopp: 'Hoppning: hoppa över hinder, så hoppar hästen högre med tiden.', fart: 'Snabbhet: galoppera långa sträckor.', kond: 'Kondition: rid länge i trav och galopp.', smid: 'Smidighet: sväng mycket i fart, till exempel på hinderbanan.' }[k])); }
-$('#goal').addEventListener('click', () => { if (playing) { openMenu('quests'); $('#panel').scrollTop = 0; } });
 // Egna ikoner på knapparna i toppraden och på chattknappen
 { const put = (sel, name) => { const e = $(sel); if (e) e.replaceChildren(icon(name)); }; put('#btnMap b', 'map'); put('#btnMenu b', 'menu'); put('#btnFull', 'full'); put('#btnCam', 'camera'); }
 { const sb = $('#statsBtn'), box = $('#stats'), set = on => { box.classList.toggle('hide', !on); sb.setAttribute('aria-expanded', on ? 'true' : 'false'); };
@@ -821,11 +838,8 @@ function updateHud(dt) {
   { // Dagens uppdrag: klara uppdrag betalas ut direkt, och rutan visar alltid nästa sak att sikta på.
     { const sn = startDay(save); if (sn > 0) { const pay = streakPay(sn); save.shoes += pay; cb.saveSoon(); setTimeout(() => { toast(sn > 1 ? `${tr('Dag')} ${sn} ${tr('i rad')}! +${pay} ${tr('hästskor')}` : `${tr('Dagens gåva')}: +${pay} ${tr('hästskor')}`); sfx('good'); }, 5000); } }
     for (const q of claimQuests(save)) { save.shoes += q.pay; game.riderXp(15); sfx('boxpop'); confetti(); toast(`${tr('Uppdrag klart')}: ${tr(q.t)}! +${q.pay} ${tr('hästskor')}`); cb.saveSoon(); }
-    const qs = questList(save), nx = qs.find(q => !q.done), g = $('#goal'), ready = achReady(save), an = achNext(save), fmt = v => (v % 1 ? v.toFixed(1).replace('.', ',') : String(v));
-    const txt = ready ? `${ready} ${tr(ready === 1 ? 'uppdrag att hämta' : 'uppdrag att hämta')}!` : nx ? tr(nx.t) : an ? tr(an.t) : tr('Alla uppdrag klara'),
-      sub = ready ? tr('Tryck för att hämta belöningen') : nx ? `${nx.unit ? Math.floor(nx.have) + ' / ' + nx.need + ' ' + nx.unit : nx.have + ' / ' + nx.need} · ${tr('dagens uppdrag')}` : an ? `${fmt(Math.floor(an.have * 10) / 10)} / ${an.n} · +${an.xp} XP` : '', key = txt + sub;
-    if (g.dataset.k !== key) { g.dataset.k = key; const w = el('span'), gi = el('i'); gi.append(icon(ready ? 'trophy' : nx ? 'target' : 'quests')); w.append(document.createTextNode(txt), el('small', '', sub)); g.replaceChildren(gi, w); g.classList.toggle('ready', !!ready); }
-    g.classList.toggle('hide', menuOpen || !!photo || talkS.open || !!wildS.ride || !$('#stats').classList.contains('hide')); }
+    // Nivåbrickan lyser när det finns nya uppdrag för dagen som man inte har tittat på, eller en belöning att hämta.
+    $('#lvl').classList.toggle('shine', !!(save.daily && !save.daily.seen) || achReady(save) > 0); if (menuOpen) lvlCard(false); }
   $('#bond').textContent = tr(`Band nivå ${lvl} · ${Math.floor(save.bondXp)}/${bondNext(lvl)}`);
   $('#pts').textContent = tr(`Hoppoäng ${save.points}`) + (S.streak > 1 ? ' · ' + tr(`${S.streak} i rad`) : '');
   document.querySelectorAll('#gait span').forEach((s, i) => s.classList.toggle('on', S.mode === 'ride' && i === S.gait));
@@ -1026,13 +1040,12 @@ function renderPanel() {
     for (const t of BOX.tiers) { const n = boxPool(t[0]), have = n.filter(o => save.owned.includes(o.key + ':' + o.it.id)).length, r = row(t[1], `${String(t[2]).replace('.', ',')} % · ${have} av ${n.length}`); r.firstChild.style.color = t[3]; kids.push(r); }
     kids.push(row('Öppnade boxar', String(save.boxes)));
   } else if (curTab === 'quests') {
-    const bar = (have, need) => { const pb = el('span', 'pb'), b = el('b'); b.style.width = Math.round((have / need) * 100) + '%'; pb.append(b); return pb; }, fmt = v => (v % 1 ? (Math.floor(v * 10) / 10).toFixed(1).replace('.', ',') : String(v));
-    kids.push(el('h3', '', 'Dagens uppdrag'), ...questList(save).map(q => { const r = el('div', 'quest' + (q.done ? ' done' : '')), s = el('span'), u = el('u'); if (q.done) s.append(icon('check')); s.append(document.createTextNode(tr(q.t)), bar(q.have, q.need)); u.append(document.createTextNode('+' + q.pay), ic('shoe')); r.append(s, u); return r; }),
+    kids.push(el('p', 'note', 'Tryck på ett uppdrag för att få en ledtråd.'), el('h3', '', 'Dagens uppdrag'), ...questList(save).map(q => { const u = el('u'); u.append(document.createTextNode('+' + q.pay), ic('shoe')); return questCard(q.t, q.k, q.have, q.need, q.done, u, q.unit); }),
       el('p', 'note', `${tr('Dagar i rad')}: ${(save.streak && save.streak.n) || 1}. ${tr('Nya uppdrag kommer varje dag.')}`));
-    const all = achList(save), row2 = a => { const r = el('div', 'quest' + (a.got ? ' done' : '')), s = el('span'), u = el('u');
-      if (a.got) s.append(icon('check')); s.append(document.createTextNode(tr(a.t))); if (!a.got) { s.append(el('small', '', `${fmt(a.have)} / ${a.n}`), bar(a.have, a.n)); }
-      if (a.done && !a.got) { const b = el('button', 'sm', `${tr('Hämta')} +${a.xp} XP`); b.addEventListener('click', () => { const c = claimAch(save, a.id); if (!c) return; save.shoes += c.pay; game.riderXp(c.xp); sfx('boxbig'); confetti(34); toast(`${tr(c.t)}: +${c.xp} XP ${tr('och')} +${c.pay} ${tr('hästskor')}`); hudT = 0; cb.saveSoon(); openMenu('quests'); }); r.append(s, b); }
-      else { u.append(document.createTextNode(`+${a.xp} XP`)); r.append(s, u); } return r; };
+    const all = achList(save), row2 = a => { let right;
+      if (a.done && !a.got) { right = el('button', 'sm', `${tr('Hämta')} +${a.xp} XP`); right.addEventListener('click', () => { const c = claimAch(save, a.id); if (!c) return; save.shoes += c.pay; game.riderXp(c.xp); sfx('boxbig'); confetti(34); toast(`${tr(c.t)}: +${c.xp} XP ${tr('och')} +${c.pay} ${tr('hästskor')}`); hudT = 0; cb.saveSoon(); openMenu('quests'); }); }
+      else { right = el('u'); right.append(document.createTextNode(`+${a.xp} XP`)); }
+      return questCard(a.t, a.k, a.have, a.n, a.got, right, ''); };
     const ready = all.filter(a => a.done && !a.got); if (ready.length) kids.push(el('h3', '', 'Klara att hämta'), ...ready.map(row2));
     TIERS.forEach((name, ti) => { const list = all.filter(a => a.tier === ti && !(a.done && !a.got)), left = list.filter(a => !a.got); kids.push(el('h3', '', `${tr(name)} · ${list.filter(a => a.got).length + ready.filter(a => a.tier === ti).length} ${tr('av')} ${all.filter(a => a.tier === ti).length}`), ...left.sort((x, y) => y.have / y.n - x.have / x.n).map(row2), ...list.filter(a => a.got).map(row2)); });
     { const rb = el('button', 'sm alt big', tr('Öppna ridboken')); rb.addEventListener('click', () => openMenu('book')); kids.push(rb); }

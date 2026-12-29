@@ -1,4 +1,4 @@
-import { bondLevel, riderLevel } from './data.js?v=1798567997';
+import { bondLevel, riderLevel } from './data.js?v=1798578567';
 // Dagens uppdrag och dagar i rad. Tre små uppdrag väljs varje dag, lika för alla, och räknas på det man ändå gör i spelet.
 const POOL = [
   { id: 'hopp5', t: 'Hoppa över 5 hinder', k: 'jumps', n: 5, pay: 6 }, { id: 'hopp12', t: 'Hoppa över 12 hinder', k: 'jumps', n: 12, pay: 10 },
@@ -23,7 +23,7 @@ export const streakPay = n => Math.min(3 + n, 10);
 // Läget för dagens tre uppdrag: [{ t, have, need, done, pay, unit }]
 export function questList(save) {
   const q = save.daily; if (!q || !Array.isArray(q.q)) return [];
-  return q.q.map(id => POOL.find(p => p.id === id)).filter(Boolean).map(p => { const have = Math.max(0, Math.min(p.n, val(save, p.k) - (+(q.base || {})[p.k] || 0))); return { id: p.id, t: p.t, have, need: p.n, done: have >= p.n, pay: p.pay, unit: p.unit || '', got: (q.got || []).includes(p.id) }; });
+  return q.q.map(id => POOL.find(p => p.id === id)).filter(Boolean).map(p => { const have = Math.max(0, Math.min(p.n, val(save, p.k) - (+(q.base || {})[p.k] || 0))); return { id: p.id, k: p.k, t: p.t, have, need: p.n, done: have >= p.n, pay: p.pay, unit: p.unit || '', got: (q.got || []).includes(p.id) }; });
 }
 // Betalar ut klara uppdrag en gång. Ger tillbaka dem som blev klara just nu.
 export function claimQuests(save) {
@@ -59,3 +59,30 @@ export const achReady = save => achList(save).filter(a => a.done && !a.got).leng
 export function claimAch(save, id) { const a = achList(save).find(x => x.id === id); if (!a || !a.done || a.got) return null; save.ach = [...(Array.isArray(save.ach) ? save.ach : []), id]; return a; }
 // Det uppdrag man är närmast att klara.
 export function achNext(save) { let best = null; for (const a of achList(save)) if (!a.done && (!best || a.have / a.n > best.have / best.n || (a.have / a.n === best.have / best.n && a.tier < best.tier))) best = a; return best; }
+
+// Korta ledtrådar till uppdragen. De hjälper en på traven utan att avslöja allt.
+const TIPS = {
+  jumps: 'Hinder finns på hinderbanan vid stallet och längs lederna. Rid i trav eller galopp och tryck Hoppa strax före hindret.',
+  km: 'All ridning räknas. Titta på kartan och välj en plats långt bort.', dist: 'All ridning räknas. Titta på kartan och välj en plats långt bort.',
+  cares: 'Sitt av bredvid din häst och välj Borsta, Mata eller Klappa i hjulet nere i hörnet. Inne i stallet finns fler sätt att sköta om den.',
+  talks: 'Välj Prata i hjulet när du sitter på hästen eller står bredvid den, och svara på det den säger.',
+  drinks: 'Rid ner till en sjö eller en å och stanna vid vattenkanten. Då dyker Drick upp i hjulet.',
+  shoes: 'Hästskor svävar och glittrar ute i världen. Titta noga längs stigar och i gläntor.',
+  boxes: 'Pony Box öppnar du med gåvoknappen uppe i hörnet. En box kostar 25 hästskor, och vad som finns i den vet man aldrig.',
+  places: 'Nya platser upptäcker du genom att rida dit. Kartan visar det du redan har hittat, resten är dolt.',
+  owned: 'Öppna menyn, välj Häst eller Ryttare och tryck på något som har ett pris.',
+  friends: 'Under Vänner i menyn ser du andra ryttare och kan lägga till dem som stallkompisar.',
+  level: 'Ryttarnivån stiger av allt du gör: rida, hoppa, sköta om din häst, köpa saker och klara uppdrag.',
+  streak: 'Ett hopp är felfritt när hästen inte river. Håll jämn fart och hoppa i rätt ögonblick. River du börjar räkningen om.',
+  moons: 'Det sägs att en skimrande häst visar sig för den som har tur, när natten är klar och allt är stilla. Var den håller till får du lista ut själv.',
+  bond: 'Bandet växer när du rider, sköter om och pratar med samma häst.',
+  slots: 'Rid till ditt eget stall på Stallgården och öppna Stall i menyn. Där kan du bygga fler stallplatser.',
+  found: 'Svampar, blommor och annat till samlarboken finns ute i naturen. Rid nära för att plocka dem.',
+  days: 'Gå in i spelet varje dag. Missar du en dag börjar räkningen om.',
+  stamps: 'Lederna börjar vid skyltar ute i världen. Följ markeringarna hela vägen runt.',
+  course: 'Hinderbanan ligger nära stallet. Rid in genom starten och ta hindren i tur och ordning.',
+  lap: 'Travbanan ligger en bit från stallet. Rid ett helt varv runt.',
+  tamed: 'Vilda hästar går på Blomsterängen. Gå fram till fots och försök rida en. När den har vant sig vid dig kan du bjuda på morötter.',
+  herd: 'Fler hästar får du genom att köpa dem i ditt stall eller tämja vilda. Varje häst behöver en egen stallplats.',
+};
+export const tipFor = k => TIPS[k] || '';

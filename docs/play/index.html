@@ -167,12 +167,13 @@ body.touch #stats{width:170px;padding:8px 10px} body.touch #statsBtn{width:46px;
   <div id="top">
     <div class="pill count" title="Hästskor" aria-label="Hästskor"><svg class="ic"><use href="#iShoe"/></svg><span id="nShoes">0</span></div>
     <div class="pill count" title="Morötter" aria-label="Morötter"><svg class="ic"><use href="#iCar"/></svg><span id="nCarrots">0</span></div>
+    <button class="pill ib" id="btnBox" aria-label="Pony Box" title="Pony Box"></button>
     <button class="pill ib" id="btnFull" aria-label="Helskärm" title="Helskärm">⛶</button>
     <button class="pill ib" id="btnCam" aria-label="Byt kameravy" title="Byt kameravy"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
     <button class="pill ib" id="btnMap" aria-label="Karta"><b>🗺️</b><span>Karta</span></button>
     <button class="pill ib" id="btnMenu" aria-label="Meny"><b>☰</b><span>Meny</span></button>
   </div>
-  <button id="goal" class="pill hide"></button>
+  <div id="lvlCard" class="pill hide"></div>
   <div id="timer" class="pill hide"><span id="timerT"></span><small id="timerL"></small></div>
   <div id="toast" class="pill" role="status"></div>
   <div id="pop"></div>
@@ -294,6 +295,13 @@ body.wheel-open #gbtn, body.wheel-open #gJump{opacity:0!important;pointer-events
 .opt .price.box{display:flex;align-items:center;gap:5px} .opt .price.box .ico{font-size:16px} .opt .own{display:flex;align-items:center;gap:4px} .opt .own .ico{font-size:15px}
 .boxart{font-size:76px;display:grid;place-items:center} 
 .quest > span{display:block} .quest > span > .ico{display:inline-block;font-size:17px;vertical-align:-3px;margin-right:5px;color:var(--green)} .quest small{display:block;font-size:13px;color:var(--soft);font-weight:700;margin-top:2px} .quest .sm{flex:0 0 auto;height:46px;padding:0 13px;font-size:14px} .quest u{white-space:nowrap;font-size:14px;color:#8a5a12}
+#btnBox{font-size:26px}
+#lvl.shine{animation:lvs 1.3s ease-in-out infinite} #lvl.shine::after{content:"";position:absolute;right:-2px;top:-2px;width:14px;height:14px;border-radius:50%;background:#d8452f;border:2px solid #fff}
+@keyframes lvs{0%,100%{box-shadow:0 2px 8px rgba(0,0,0,.18)}50%{box-shadow:0 0 0 7px rgba(224,169,43,.5),0 0 22px 6px rgba(240,185,58,.8)}}
+#lvlCard{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 58px);width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow-y:auto;border-radius:18px;padding:14px 16px;display:block;pointer-events:auto;z-index:5;font-size:15px}
+#lvlCard.hide{display:none} #lvlCard h4{margin:0 0 2px;font-size:19px;font-weight:900} #lvlCard .xp{height:12px;border-radius:7px;background:var(--line);overflow:hidden;margin:6px 0 3px} #lvlCard .xp b{display:block;height:100%;background:var(--gold);border-radius:7px} #lvlCard small{font-size:13px;color:var(--soft);font-weight:700} #lvlCard h5{margin:14px 0 2px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)} #lvlCard .sm{width:100%;height:48px;margin-top:12px;font-size:15px}
+.quest{cursor:pointer;flex-wrap:wrap} .quest .tip{display:none;flex:0 0 100%;margin:8px 0 2px;padding:10px 12px;border-radius:12px;background:rgba(127,110,90,.12);font-size:14px;font-weight:600;line-height:1.4;color:var(--ink)} .quest.open .tip{display:block}
+.quest > span::after{content:"";} .quest .more{flex:0 0 auto;font-size:18px;color:var(--soft);transition:transform .15s} .quest.open .more{transform:rotate(180deg)}
 </style>
 <div id="photoBar" class="hide"><span id="photoMsg">Dra för att välja vinkel.</span><button id="photoSave" class="sm">Spara bild</button><button id="photoDone" class="sm alt">Klar</button></div>
 <div id="fade"></div>
@@ -304,6 +312,6 @@ body.wheel-open #gbtn, body.wheel-open #gJump{opacity:0!important;pointer-events
   <div id="panel"></div>
 </div>
 
-<script type="module" src="js/main.js?v=1798567997"></script>
+<script type="module" src="js/main.js?v=1798578567"></script>
 </body>
 </html>
