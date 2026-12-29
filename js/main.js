@@ -501,7 +501,7 @@ function readInput() {
     input.steer = dist > 3 ? clamp(-angDiff(S.yaw, Math.atan2(dx, dz)) * 1.6, -1, 1) : 0;
     if (!S.jump) S.gait = dist > 26 ? 3 : dist > 11 ? 2 : dist > 4.5 ? 1 : 0;
   }
-  input.run = !!keys.shift || Math.hypot(joy.x, joy.y) > 0.8;   // drar man spaken hårt springer personen
+  { const jl = Math.hypot(joy.x, joy.y); input.runK = keys.shift ? 1 : clamp((jl - 0.5) / 0.4, 0, 1); input.run = input.runK > 0.5; }   // Shift springer; på mobil springer man när spaken dras långt
   if (game.S.mode === 'ride') {
     if (joy.y < -0.75 && !joy.up) { joy.up = true; game.gaitUp(); } else if (joy.y > -0.4) joy.up = false;
     if (joy.y > 0.75 && !joy.down) { joy.down = true; game.gaitDown(); } else if (joy.y < 0.4) joy.down = false;
@@ -818,7 +818,7 @@ function renderPanel() {
     // Knapparna står här i menyn, så att de inte behöver ligga på spelskärmen.
     if (!touch) { kids.push(el('h3', '', 'Knappar'));
       for (const [k, t] of [['W / S', 'Fortare och saktare'], ['A / D', 'Styr'], ['Mellanslag', 'Håll in och släpp för att hoppa'], ['X', 'Stanna hästen'], ['Z', 'Avbryt en bana eller ett varv'], ['E', 'Sitt av och sitt upp'], ['F', 'Klappa'], ['G', 'Mata'], ['B', 'Borsta'], ['H', 'Kratsa hovarna'],
-        ['R', 'Ropa på hästen'], ['Q', 'Öppna dörrar'], ['Y', 'Använd en station i stallet'], ['P', 'Prata med personer'], ['V', 'Vinka'], ['T', 'Chatt och emotes'], ['C', 'Byt kameravy'], ['K', 'Fotoläge'], ['M', 'Karta'], ['Shift', 'Spring till fots'], ['Mus', 'Dra för att se dig omkring, rulla för att zooma'], ['Esc', 'Öppna och stäng menyn']]) { const r = row(t, ''); const kb = el('kbd', '', k); r.lastChild.append(kb); kids.push(r); } }
+        ['Shift', 'Håll in för att springa till fots'], ['R', 'Ropa på hästen'], ['Q', 'Öppna dörrar'], ['Y', 'Använd en station i stallet'], ['P', 'Prata med personer'], ['V', 'Vinka'], ['T', 'Chatt och emotes'], ['C', 'Byt kameravy'], ['K', 'Fotoläge'], ['M', 'Karta'], ['Shift', 'Spring till fots'], ['Mus', 'Dra för att se dig omkring, rulla för att zooma'], ['Esc', 'Öppna och stäng menyn']]) { const r = row(t, ''); const kb = el('kbd', '', k); r.lastChild.append(kb); kids.push(r); } }
     kids.push(el('h3', '', 'Rekord'));
     kids.push(row('Hinderbanan', save.best.course ? fmtTime(save.best.course) : 'Inte riden än'), row('Travbanan, ett varv', save.best.lap ? fmtTime(save.best.lap) : 'Inte riden än'),
       row('Hoppoäng', String(save.points)), row('Möten med Månhästen', String(save.moons)), row('Flest felfria i rad', String(save.bestStreak)),
@@ -853,7 +853,7 @@ function renderPanel() {
       r.addEventListener('input', () => { setVolume(k, r.value / 100); setPref('ponyworld.vol.' + k, String(r.value / 100)); });
       r.addEventListener('change', () => { if (k === 'horse') hoof('dirt', 2); else if (k === 'fx') sfx('soft'); });
       row.append(nm, r); kids.push(row); }
-    if (touch) kids.push(el('p', 'note', 'Dra på skärmen för att se dig omkring.'));
+    if (touch) kids.push(el('p', 'note', 'Dra på skärmen för att se dig omkring.'), el('p', 'note', 'Till fots: dra spaken lite för att gå och långt för att springa.'));
   }
   p.replaceChildren(...kids); p.scrollTop = sc;
 }

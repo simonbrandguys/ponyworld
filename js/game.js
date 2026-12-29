@@ -205,8 +205,10 @@ export function createGame(save, cb) {
   function foot(dt, input, camYaw) {
     const len = Math.hypot(input.mx, input.my), busy = !!S.react;
     if (busy && S.ft) { const k = Math.min(1, dt * 7); S.fx = lerp(S.fx, S.ft.x, k); S.fz = lerp(S.fz, S.ft.z, k); S.fyaw += angDiff(S.fyaw, S.ft.yaw) * k; }
-    const sp = len > 0.1 && !busy ? (input.run ? 3.6 : 1.7) * Math.min(1, len) : 0;
-    S.fspeed = lerp(S.fspeed, sp, Math.min(1, dt * 10));
+    // Gång och löpning: Shift på datorn, eller hur långt man drar spaken på mobilen. Inomhus springer man lugnare.
+    const rk = input.runK !== undefined ? input.runK : input.run ? 1 : 0, top = S.inside ? 3.4 : 6.4;
+    const sp = len > 0.1 && !busy ? lerp(1.9, top, rk) * Math.min(1, len * 2) : 0;
+    S.fspeed = lerp(S.fspeed, sp, Math.min(1, dt * (sp > S.fspeed ? 5 : 10)));
     if (sp > 0) {
       const s = Math.sin(camYaw), c = Math.cos(camYaw), dx = s * input.my - c * input.mx, dz = c * input.my + s * input.mx;
       S.fyaw += angDiff(S.fyaw, Math.atan2(dx, dz)) * Math.min(1, dt * 12);

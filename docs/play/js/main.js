@@ -1,26 +1,26 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
-import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798559185';
-import { HOME as YARDPOS } from './world.js?v=1798559185';
-import { buildHome, YARD } from './home.js?v=1798559185';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798559185';
-import { buildHorse, HORSE_OPT } from './horse.js?v=1798559185';
-import { buildRider, HIP } from './rider.js?v=1798559185';
-import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798559185';
-import { buildInteriors } from './interiors.js?v=1798559185';
-import { buildBirds, buildAnimals } from './birds.js?v=1798559185';
-import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798559185';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift } from './save.js?v=1798559185';
+import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798559327';
+import { HOME as YARDPOS } from './world.js?v=1798559327';
+import { buildHome, YARD } from './home.js?v=1798559327';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798559327';
+import { buildHorse, HORSE_OPT } from './horse.js?v=1798559327';
+import { buildRider, HIP } from './rider.js?v=1798559327';
+import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798559327';
+import { buildInteriors } from './interiors.js?v=1798559327';
+import { buildBirds, buildAnimals } from './birds.js?v=1798559327';
+import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798559327';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift } from './save.js?v=1798559327';
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798559185';
-import { createNet } from './net.js?v=1798559185';
-import { buildAlive } from './alive.js?v=1798559185';
-import { buildPost } from './post.js?v=1798559185';
-import { BUILD } from './config.js?v=1798559185';
-import { buildWeather } from './weather.js?v=1798559185';
-import { forestAt, riverAt, JUMPS } from './world.js?v=1798559185';
-import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798559185';
-import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798559185';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798559327';
+import { createNet } from './net.js?v=1798559327';
+import { buildAlive } from './alive.js?v=1798559327';
+import { buildPost } from './post.js?v=1798559327';
+import { BUILD } from './config.js?v=1798559327';
+import { buildWeather } from './weather.js?v=1798559327';
+import { forestAt, riverAt, JUMPS } from './world.js?v=1798559327';
+import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798559327';
+import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798559327';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = tr(text); return e; };
@@ -501,7 +501,7 @@ function readInput() {
     input.steer = dist > 3 ? clamp(-angDiff(S.yaw, Math.atan2(dx, dz)) * 1.6, -1, 1) : 0;
     if (!S.jump) S.gait = dist > 26 ? 3 : dist > 11 ? 2 : dist > 4.5 ? 1 : 0;
   }
-  input.run = !!keys.shift || Math.hypot(joy.x, joy.y) > 0.8;   // drar man spaken hårt springer personen
+  { const jl = Math.hypot(joy.x, joy.y); input.runK = keys.shift ? 1 : clamp((jl - 0.5) / 0.4, 0, 1); input.run = input.runK > 0.5; }   // Shift springer; på mobil springer man när spaken dras långt
   if (game.S.mode === 'ride') {
     if (joy.y < -0.75 && !joy.up) { joy.up = true; game.gaitUp(); } else if (joy.y > -0.4) joy.up = false;
     if (joy.y > 0.75 && !joy.down) { joy.down = true; game.gaitDown(); } else if (joy.y < 0.4) joy.down = false;
@@ -818,7 +818,7 @@ function renderPanel() {
     // Knapparna står här i menyn, så att de inte behöver ligga på spelskärmen.
     if (!touch) { kids.push(el('h3', '', 'Knappar'));
       for (const [k, t] of [['W / S', 'Fortare och saktare'], ['A / D', 'Styr'], ['Mellanslag', 'Håll in och släpp för att hoppa'], ['X', 'Stanna hästen'], ['Z', 'Avbryt en bana eller ett varv'], ['E', 'Sitt av och sitt upp'], ['F', 'Klappa'], ['G', 'Mata'], ['B', 'Borsta'], ['H', 'Kratsa hovarna'],
-        ['R', 'Ropa på hästen'], ['Q', 'Öppna dörrar'], ['Y', 'Använd en station i stallet'], ['P', 'Prata med personer'], ['V', 'Vinka'], ['T', 'Chatt och emotes'], ['C', 'Byt kameravy'], ['K', 'Fotoläge'], ['M', 'Karta'], ['Shift', 'Spring till fots'], ['Mus', 'Dra för att se dig omkring, rulla för att zooma'], ['Esc', 'Öppna och stäng menyn']]) { const r = row(t, ''); const kb = el('kbd', '', k); r.lastChild.append(kb); kids.push(r); } }
+        ['Shift', 'Håll in för att springa till fots'], ['R', 'Ropa på hästen'], ['Q', 'Öppna dörrar'], ['Y', 'Använd en station i stallet'], ['P', 'Prata med personer'], ['V', 'Vinka'], ['T', 'Chatt och emotes'], ['C', 'Byt kameravy'], ['K', 'Fotoläge'], ['M', 'Karta'], ['Shift', 'Spring till fots'], ['Mus', 'Dra för att se dig omkring, rulla för att zooma'], ['Esc', 'Öppna och stäng menyn']]) { const r = row(t, ''); const kb = el('kbd', '', k); r.lastChild.append(kb); kids.push(r); } }
     kids.push(el('h3', '', 'Rekord'));
     kids.push(row('Hinderbanan', save.best.course ? fmtTime(save.best.course) : 'Inte riden än'), row('Travbanan, ett varv', save.best.lap ? fmtTime(save.best.lap) : 'Inte riden än'),
       row('Hoppoäng', String(save.points)), row('Möten med Månhästen', String(save.moons)), row('Flest felfria i rad', String(save.bestStreak)),
@@ -853,7 +853,7 @@ function renderPanel() {
       r.addEventListener('input', () => { setVolume(k, r.value / 100); setPref('ponyworld.vol.' + k, String(r.value / 100)); });
       r.addEventListener('change', () => { if (k === 'horse') hoof('dirt', 2); else if (k === 'fx') sfx('soft'); });
       row.append(nm, r); kids.push(row); }
-    if (touch) kids.push(el('p', 'note', 'Dra på skärmen för att se dig omkring.'));
+    if (touch) kids.push(el('p', 'note', 'Dra på skärmen för att se dig omkring.'), el('p', 'note', 'Till fots: dra spaken lite för att gå och långt för att springa.'));
   }
   p.replaceChildren(...kids); p.scrollTop = sc;
 }

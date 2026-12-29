@@ -223,14 +223,14 @@ export function buildRider() {
         for (const l of legs) { set(l.th, -0.78 + jm * 0.15, 0, l.s * 0.62, k); set(l.sh, 1.05 + jm * 0.2, 0, -l.s * 0.5, k); }
       } else {
         const sp = st.speed || 0;
-        ph += dt * (3 + sp * 2.4);
-        const sw = clamp(sp / 1.6, 0, 1.4) * 0.5, s1 = Math.sin(ph), a = st.action, e = a ? Math.sin(Math.PI * clamp(a.t, 0, 1)) : 0;
+        ph += dt * (3 + Math.min(sp, 2.6) * 2.4 + Math.max(0, sp - 2.6) * 0.75);
+        const run = clamp((sp - 2.4) / 3, 0, 1), sw = (clamp(sp / 1.6, 0, 1.4) * 0.5 + run * 0.28), s1 = Math.sin(ph), a = st.action, e = a ? Math.sin(Math.PI * clamp(a.t, 0, 1)) : 0;
         root.position.y = lerp(root.position.y, Math.abs(Math.cos(ph)) * 0.03 * Math.min(1, sp), k);
         set(torso, 0.03 + sp * 0.03 + (a && a.kind === 'feed' ? e * 0.25 : a && a.kind === 'hoof' ? Math.min(1, e * 2) * 0.95 : 0), 0, 0, k);
         legs.forEach((l, i) => { const d = i ? -1 : 1; set(l.th, -s1 * d * sw, 0, 0, k); set(l.sh, Math.max(0, -Math.cos(ph) * d) * sw * 1.5, 0, 0, k); });
         arms.forEach((ar, i) => {
           const d = i ? -1 : 1;
-          let ux = s1 * d * sw * 0.9, lx = -0.15 - sw * 0.5, uz = -ar.s * 0.08;
+          let ux = s1 * d * sw * 0.9, lx = -0.15 - sw * 0.5 - run * 0.75, uz = -ar.s * 0.08;
           if (i === 0 && a) {
             const hold = Math.min(1, e * 2.2);
             if (a.kind === 'pat') { ux = (-1.5 + Math.sin(T * 4.5) * 0.22) * hold; lx = (-0.35 + Math.sin(T * 4.5 + 1) * 0.2) * hold; }
