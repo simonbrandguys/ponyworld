@@ -1,26 +1,26 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
-import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798558676';
-import { HOME as YARDPOS } from './world.js?v=1798558676';
-import { buildHome, YARD } from './home.js?v=1798558676';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798558676';
-import { buildHorse, HORSE_OPT } from './horse.js?v=1798558676';
-import { buildRider, HIP } from './rider.js?v=1798558676';
-import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798558676';
-import { buildInteriors } from './interiors.js?v=1798558676';
-import { buildBirds, buildAnimals } from './birds.js?v=1798558676';
-import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798558676';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift } from './save.js?v=1798558676';
+import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798559185';
+import { HOME as YARDPOS } from './world.js?v=1798559185';
+import { buildHome, YARD } from './home.js?v=1798559185';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798559185';
+import { buildHorse, HORSE_OPT } from './horse.js?v=1798559185';
+import { buildRider, HIP } from './rider.js?v=1798559185';
+import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798559185';
+import { buildInteriors } from './interiors.js?v=1798559185';
+import { buildBirds, buildAnimals } from './birds.js?v=1798559185';
+import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798559185';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift } from './save.js?v=1798559185';
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798558676';
-import { createNet } from './net.js?v=1798558676';
-import { buildAlive } from './alive.js?v=1798558676';
-import { buildPost } from './post.js?v=1798558676';
-import { BUILD } from './config.js?v=1798558676';
-import { buildWeather } from './weather.js?v=1798558676';
-import { forestAt, riverAt, JUMPS } from './world.js?v=1798558676';
-import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798558676';
-import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798558676';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798559185';
+import { createNet } from './net.js?v=1798559185';
+import { buildAlive } from './alive.js?v=1798559185';
+import { buildPost } from './post.js?v=1798559185';
+import { BUILD } from './config.js?v=1798559185';
+import { buildWeather } from './weather.js?v=1798559185';
+import { forestAt, riverAt, JUMPS } from './world.js?v=1798559185';
+import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798559185';
+import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798559185';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = tr(text); return e; };
@@ -992,11 +992,13 @@ const demo = { mode: 'ride', x: 2, z: 9, y: heightAt(2, 9), yaw: 0.4, speed: 0, 
 let chargeOn = false, careK = 0;
 const chargeArc = $('#chargeArc');
 let indoorK = 0;
-let T = 0, tod = 0.03, lastMode = 'ride', fpsAcc = 0, fpsN = 0, fpsDone = false, saveT = 0;
+let todTest = null;   // bara för testbilder: en påtvingad tid
+let T = 0, tod = (Date.now() / 1500e3) % 1, lastMode = 'ride', fpsAcc = 0, fpsN = 0, fpsDone = false, saveT = 0;
 const focus = new THREE.Vector3(), want = new THREE.Vector3();
 function tick(dt) {
   if (photo) dt = 0;
-  T += dt; tod = (tod + dt / 1500) % 1;
+  // Tiden på dygnet följer klockan, så att alla spelare har dag och natt samtidigt. Ett dygn i spelet är 25 minuter.
+  T += dt; tod = todTest === null ? (Date.now() / 1500e3) % 1 : (todTest = (todTest + dt / 1500) % 1);
   if (playing && !photo) { readInput(); game.update(dt, input, cam.yaw); }
   const S = playing ? game.S : demo, ride = S.mode === 'ride';
   if (S.mode !== lastMode) {
@@ -1205,4 +1207,4 @@ async function boot(hotData) {
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
 window.__pw = { scene, camera, THREE, heightAt, musicState, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
-  stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = v; } };
+  stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = todTest = v; } };
