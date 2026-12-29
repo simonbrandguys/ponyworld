@@ -18,6 +18,12 @@ onInvite((names, by) => { const fresh = names.filter(n => !(save.inv || []).incl
   sfx('boxbig'); confetti(90); hudT = 0; toast(mine ? `${tr('Välkommen! Du gick med via')} ${mine}: +${INVITE.xp} XP` : `${fresh.join(', ')} ${tr('gick med via din länk!')} +${INVITE.xp * fresh.length} XP`, 6000); });
 // Kortet "Bjud in en vän": en egen länk att dela. Ligger överst bland uppdragen och bland vännerna.
 const DOG_COST = 1500;
+// Stallhunden: dyr, köps i stallshopen hemma på gården och bor sedan där.
+function dogCard() { const has = !!save.home.dog, poor = save.shoes < DOG_COST, b = el('button', 'shelf dogc' + (has ? ' own' : poor ? ' poor' : '')), bi = el('span', 'si'); bi.append(icon('dog')); const pr = el('em'); if (has) pr.textContent = tr('Bor på din gård'); else pr.append(ic('shoe'), document.createTextNode(String(DOG_COST)));
+      b.append(bi, el('b', '', tr('Stallhund')), el('span', '', has ? tr('Den väntar på dig hemma.') : tr('En egen hund som springer runt på din stallgård och blir glad när du kommer hem.')), pr); if (!has) b.append(el('u', '', `+${Math.round(DOG_COST * 0.6)} XP`));
+      let sure = 0; b.addEventListener('click', () => { if (!has && !homeS.in) { toast('Rid hem till ditt stall för att handla i stallshopen.'); return; } if (has) { toast('Din hund bor på stallgården. Gå hem och hälsa på!'); return; } if (save.shoes < DOG_COST) { toast(`${tr('Du behöver')} ${DOG_COST} ${tr('hästskor')}. ${tr('Du har')} ${save.shoes}.`); return; }
+        if (Date.now() - sure > 4000) { sure = Date.now(); pr.textContent = tr('Tryck igen för att köpa'); return; }
+        const from = b.getBoundingClientRect(), x0 = save.rxp || 0; save.shoes -= DOG_COST; game.buyXp(DOG_COST); save.home.dog = 1; refreshHome(); cb.saveSoon(); celebrate((save.rxp || 0) - x0, from, tr('Stallhunden')); confetti(120); renderPanel(); }); return b; }
 function inviteCard() {
   const c = el('div', 'invite'), a = el('span', 'ia'), t = el('span', 'it'), ok = accountMode() === 'server' && save.username, n = (save.inv || []).length;
   a.append(icon('friends')); t.append(el('b', '', 'Bjud in en vän'), el('span', '', `${tr('Skicka din länk. När din vän går med får ni båda')} ${INVITE.xp} XP ${tr('och')} ${INVITE.shoes} ${tr('hästskor')}. ${tr('Du kan bjuda in hur många du vill.')}`));
@@ -53,7 +59,9 @@ function confetti(n = 26) { for (let i = 0; i < n; i++) { const c = document.cre
   c.style.setProperty('--x', (Math.cos(a) * d).toFixed(0) + 'px'); c.style.setProperty('--y', (Math.sin(a) * d * 0.8 + 90).toFixed(0) + 'px'); c.style.setProperty('--r', ((Math.random() - 0.5) * 900).toFixed(0) + 'deg'); document.body.append(c); setTimeout(() => c.remove(), 1200); } }
 // Öppningen av en Pony Box. Boxen skakar, spricker upp, och saken svävar fram så att man ser precis vad det är:
 // vad den heter, vad den sitter på och hur sällsynt den är. Ju sällsyntare, desto längre spänning och större fyrverkeri.
+let boxBack = 'shop';
 function boxReveal(r) {
+  if (!document.querySelector('#boxOv') && !document.body.classList.contains('boxing')) boxBack = curTab === 'box' ? 'box' : 'shop';
   const ti = BOX.tiers.findIndex(t => t[0] === r.tier), col = r.T[3], ov = el('div'), stage = el('div', 'bxs'), box = el('div', 'bxbox'), rays = el('div', 'bxrays'), flash = el('div', 'bxflash');
   ov.id = 'boxOv'; ov.className = 't' + ti; ov.style.setProperty('--tc', col); box.append(icon('gift')); stage.append(rays, box); ov.append(flash, stage); document.body.append(ov);
   const wait = [900, 1150, 1600, 2300, 3200][ti]; box.style.animationDuration = [0.5, 0.42, 0.34, 0.26, 0.2][ti] + 's'; sfx('boxroll');
@@ -74,9 +82,9 @@ function boxReveal(r) {
     if (r.kind === 'item') { prev = save.look[r.key]; save.look[r.key] = r.it.id; applyLook(); }
     if (wide) { ov.classList.add('show3d'); document.body.classList.add('boxing'); curTab = 'horse'; }
     const back = keep => { document.body.classList.remove('boxing'); if (prev !== null && !keep) { save.look[r.key] = prev; applyLook(); } };
-    const done = () => { back(false); ov.classList.add('bye'); setTimeout(() => ov.remove(), 260); boxRes = null; if (menuOpen) openMenu('box'); };
+    const done = () => { back(false); ov.classList.add('bye'); setTimeout(() => ov.remove(), 260); boxRes = null; if (menuOpen) openMenu(boxBack); };
     if (r.kind === 'item') { const w = el('button', 'sm go', tr('Ta på nu')); w.addEventListener('click', () => { back(true); cb.saveSoon(); ov.remove(); boxRes = null; shop.on = false; shop.side = side; catSel[side] = r.key; openMenu(side); }); btns.append(w); }
-    if (save.shoes >= BOX.cost) { const a = el('button', 'sm alt'); a.append(document.createTextNode(tr('Öppna en till') + ' · ' + BOX.cost), ic('shoe')); a.addEventListener('click', () => { back(false); const r2 = game.openBox(); ov.remove(); if (menuOpen) openMenu('box'); if (r2) { hudT = 0; boxReveal(r2); } }); btns.append(a); }
+    if (save.shoes >= BOX.cost) { const a = el('button', 'sm alt'); a.append(document.createTextNode(tr('Öppna en till') + ' · ' + BOX.cost), ic('shoe')); a.addEventListener('click', () => { back(false); const r2 = game.openBox(); ov.remove(); if (menuOpen) openMenu(boxBack); if (r2) { hudT = 0; boxReveal(r2); } }); btns.append(a); }
     { const c = el('button', 'sm alt', tr('Klar')); c.addEventListener('click', done); btns.append(c); }
     if (ti >= 3 && horse) horse.emote('proud', 2.5);
   }, wait);
@@ -825,10 +833,19 @@ function questCard(title, k, have, need, done, right, unit) {
   if (!done) s.append(el('small', '', `${have % 1 ? (Math.floor(have * 10) / 10).toFixed(1).replace('.', ',') : Math.floor(have)} / ${need}${unit ? ' ' + unit : ''}`)); s.append(pb);
   r.append(s, right, mo, tip); r.addEventListener('click', e => { if (e.target.closest('button')) return; r.classList.toggle('open'); }); return r;
 }
+// Nya hästskor flyger in i ryttarikonen uppe i hörnet, så att man ser var de hamnar och var man hittar dem sedan.
+let shoesSeen = null;
+function flyShoes(n) {
+  const to = $('#lvl').getBoundingClientRect(), tx = to.left + to.width / 2 - 14, ty = to.top + to.height / 2 - 14, k = Math.min(7, Math.max(1, Math.round(Math.sqrt(n))));
+  for (let i = 0; i < k; i++) { const f = el('div', 'flyshoe'); f.append(ic('shoe')); const x0 = innerWidth * (0.42 + Math.random() * 0.16), y0 = innerHeight * (0.5 + Math.random() * 0.14); f.style.left = x0 + 'px'; f.style.top = y0 + 'px'; document.body.append(f);
+    setTimeout(() => { f.style.transform = `translate(${tx - x0}px, ${ty - y0}px) scale(.55) rotate(${200 + i * 40}deg)`; f.style.opacity = '.85'; }, 60 + i * 90); setTimeout(() => f.remove(), 900 + i * 90); }
+  setTimeout(() => { const l = $('#lvl'), p = el('i', 'plus', '+' + n); l.append(p); l.classList.add('pop'); setTimeout(() => l.classList.remove('pop'), 500); setTimeout(() => p.remove(), 1500); }, 760 + k * 90);
+}
 function lvlCard(show) {
   const c = $('#lvlCard'); if (!show) { c.classList.add('hide'); return; }
   const rl = riderLevel(save.rxp || 0), lo = riderNext(rl - 1), hi = riderNext(rl), xp = el('div', 'xp'), xb = el('b'); xb.style.width = Math.round((((save.rxp || 0) - lo) / (hi - lo)) * 100) + '%'; xp.append(xb);
-  const kids = [el('h4', '', `${tr('Ryttarnivå')} ${rl}`), xp, el('small', '', `${Math.floor((save.rxp || 0) - lo)} / ${hi - lo} XP ${tr('till nivå')} ${rl + 1}`), el('h5', '', tr('Dagens uppdrag'))];
+  const purse = el('div', 'purse'), ps = el('b'), pc = el('span'), pb = el('button', 'sm', tr('Butik')); ps.append(ic('shoe'), document.createTextNode(' ' + save.shoes)); pc.append(ic('car'), document.createTextNode(' ' + save.carrots)); pb.addEventListener('click', () => { lvlCard(false); openMenu('shop'); }); purse.append(ps, pc, pb);
+  const kids = [purse, el('h4', '', `${tr('Ryttarnivå')} ${rl}`), xp, el('small', '', `${Math.floor((save.rxp || 0) - lo)} / ${hi - lo} XP ${tr('till nivå')} ${rl + 1}`), el('h5', '', tr('Dagens uppdrag'))];
   for (const q of questList(save)) { const u = el('u'); u.append(document.createTextNode('+' + q.pay), ic('shoe')); kids.push(questCard(q.t, q.k, q.have, q.need, q.done, u, q.unit)); }
   const n = achReady(save), all = el('button', 'sm' + (n ? '' : ' alt'), n ? `${n} ${tr('uppdrag att hämta')}` : tr('Alla uppdrag')); all.addEventListener('click', () => { lvlCard(false); openMenu('quests'); $('#panel').scrollTop = 0; }); kids.push(all);
   c.replaceChildren(...kids); c.classList.remove('hide'); $('#stats').classList.add('hide');
@@ -841,6 +858,7 @@ document.addEventListener('pointerdown', e => { if (!$('#lvlCard').classList.con
   for (const id in tips) $('#' + id).closest('.bar').addEventListener('click', () => toast(tips[id]));
   for (const k of ['hopp', 'fart', 'kond', 'smid']) $('#sk_' + k).addEventListener('click', () => toast({ hopp: 'Hoppning: hoppa över hinder, så hoppar hästen högre med tiden.', fart: 'Snabbhet: galoppera långa sträckor.', kond: 'Kondition: rid länge i trav och galopp.', smid: 'Smidighet: sväng mycket i fart, till exempel på hinderbanan.' }[k])); }
 // Egna ikoner på knapparna i toppraden och på chattknappen
+{ const mh = $('#menuHead'), tools = el('span', 'mtools'); tools.append($('#btnFull'), $('#btnCam')); mh.insertBefore(tools, $('#menuClose')); }
 { const put = (sel, name) => { const e = $(sel); if (e) e.replaceChildren(icon(name)); }; put('#btnMap b', 'map'); put('#btnMenu b', 'menu'); put('#btnFull', 'full'); put('#btnCam', 'camera'); }
 { const sb = $('#statsBtn'), box = $('#stats'), set = on => { box.classList.toggle('hide', !on); sb.setAttribute('aria-expanded', on ? 'true' : 'false'); };
   sb.addEventListener('click', e => { e.stopPropagation(); set(box.classList.contains('hide')); });
@@ -889,6 +907,7 @@ function updateHud(dt) {
   $('#statsDot').classList.toggle('on', Math.min(st.energy, st.mood, st.clean) < 30);
   $('#bEnergy').style.width = st.energy + '%'; $('#bMood').style.width = st.mood + '%'; $('#bClean').style.width = st.clean + '%';
   $('#nShoes').textContent = save.shoes; $('#nCarrots').textContent = save.carrots;
+  if (shoesSeen !== null && save.shoes > shoesSeen && playing) flyShoes(save.shoes - shoesSeen); shoesSeen = save.shoes;
   { // Dagens uppdrag: klara uppdrag betalas ut direkt, och rutan visar alltid nästa sak att sikta på.
     { const sn = startDay(save); if (sn > 0) { const pay = streakPay(sn); save.shoes += pay; cb.saveSoon(); setTimeout(() => { toast(sn > 1 ? `${tr('Dag')} ${sn} ${tr('i rad')}! +${pay} ${tr('hästskor')}` : `${tr('Dagens gåva')}: +${pay} ${tr('hästskor')}`); sfx('good'); }, 5000); } }
     for (const q of claimQuests(save)) { save.shoes += q.pay; game.riderXp(15); sfx('boxpop'); confetti(); toast(`${tr('Uppdrag klart')}: ${tr(q.t)}! +${q.pay} ${tr('hästskor')}`); cb.saveSoon(); }
@@ -974,6 +993,7 @@ function renderHome(kids) {
   const btn = (label, fn, cls = 'sm') => { const b = el('button', cls, label); b.addEventListener('click', fn); return b; }, field = (...c) => { const f = el('div', 'field'); f.append(...c); return f; };
   if (homeS.visit) { kids.push(el('p', 'note', `Du är på besök i stallet hos ${homeS.owner}.`), field(btn('Rid hem igen', () => { closeMenu(); leaveHome(); }))); return; }
   if (!homeS.in) kids.push(el('p', 'note', 'Ditt stall ligger på Stallgården, norr om det stora stallet. Rid dit och gå in genom grinden.'), field(btn('Rid till Stallgården', () => { closeMenu(); startTravel(TRAVEL.find(t => t[0] === 'Stallgården')); }, 'sm alt')));
+  kids.push(el('h3', '', 'Stallshop'), el('p', 'note', homeS.in ? 'Här köper du det som hör till din gård. Byggen och färger hittar du längre ner.' : 'Stallshopen är öppen när du är hemma på din gård.')); { const sg = el('div', 'shelves'); sg.append(dogCard()); kids.push(sg); }
   kids.push(el('h3', '', 'Vem får komma in'));
   const og = el('div', 'grid'); STALL.open.forEach((n, i) => { const b = el('button', 'opt' + (hm.open === i ? ' on' : '')); b.append(el('span', '', n)); b.addEventListener('click', () => { hm.open = i; saveNow(); renderPanel(); }); og.append(b); }); kids.push(og);
   kids.push(el('p', 'note', accountMode() === 'server' ? 'Stallkompisar är de du har lagt till under Vänner. De besöker dig från sin vänlista.' : 'Besök mellan spelare fungerar när spelet körs på den egna servern. Här är stallet bara ditt.'));
@@ -1061,7 +1081,10 @@ function renderPanel() {
     // ---------- Butikens förstasida ----------
     const n = el('div', 'shead'); n.append(el('h2', 'stitle', tr('Butiken')), wallet()); kids.push(n, el('p', 'note lead', 'Allt du köper ger erfarenhet. Ju finare sak, desto mer XP!'));
     const hero = el('button', 'hero'), ha = el('span', 'ha'); ha.append(icon('gift')); const ht = el('span', 'ht'); ht.append(el('b', '', 'Pony Box'), el('span', '', tr('Vad gömmer sig i den? Sällsynta saker som inte går att köpa.')));
-    const hp = el('span', 'pr'); hp.append(ic('shoe'), el('b', '', String(BOX.cost))); hero.append(ha, ht, hp); hero.addEventListener('click', () => { boxRes = null; openMenu('box'); }); kids.push(hero);
+    const hp = el('span', 'pr'); hp.append(ic('shoe'), el('b', '', String(BOX.cost))); hero.append(ha, ht, hp); hero.addEventListener('click', () => { if (save.shoes < BOX.cost) { toast(`${tr('Du behöver')} ${BOX.cost} ${tr('hästskor')}. ${tr('Du har')} ${save.shoes}.`); return; } const r = game.openBox(); if (!r) return; boxRes = null;
+      const label = r.kind === 'item' ? `${tr(r.T[1])}: ${tr(r.it.n)}` : r.kind === 'carrots' ? tr(`${r.n} morötter`) : tr('Hästskor') + ' +' + r.n; boxStamp = Date.now(); boxSend = { bt: BOX.tiers.findIndex(t => t[0] === r.tier), bl: label.slice(0, 30), bc: r.kind === 'item' && r.it.c ? r.it.c : '' };
+      hudT = 0; boxReveal(r); renderPanel(); }); kids.push(hero);
+    { const od = el('button', 'sm alt odds', tr('Se chanserna')); od.addEventListener('click', () => { boxRes = null; openMenu('box'); }); kids.push(od); }
     const sg = el('div', 'shelves');
     for (const gk of Object.keys(GROUPS)) { const G = GROUPS[gk], cnt = G.keys.reduce((s, k) => s + OPTIONS[k].items.filter(it => !owned(k, it)).length, 0), afford = G.keys.reduce((s, k) => s + OPTIONS[k].items.filter(it => !owned(k, it) && !it.box && it.cost <= save.shoes).length, 0);
       const b = el('button', 'shelf'), bi = el('span', 'si'); bi.append(icon(G.ic)); b.append(bi, el('b', '', tr(G.t)), el('span', '', cnt ? `${cnt} ${tr('saker')}` : tr('Du äger allt'))); if (afford) b.append(el('em', '', `${afford} ${tr('har du råd med')}`));
@@ -1069,13 +1092,7 @@ function renderPanel() {
     { const full = save.carrots >= 10, b = el('button', 'shelf' + (full || save.shoes < 1 ? ' poor' : '')), bi = el('span', 'si'); bi.append(icon('carrot')); const pr = el('em'); pr.append(ic('shoe'), document.createTextNode('1'));
       b.append(bi, el('b', '', tr('5 morötter')), el('span', '', full ? tr('Du bär redan 10') : `${tr('Du har')} ${save.carrots}`), pr);
       b.addEventListener('click', () => { if (save.carrots >= 10) { toast('Du kan bära högst 10 morötter.'); return; } if (save.shoes < 1) { toast('Du har inga hästskor.'); return; } const from = b.getBoundingClientRect(); save.shoes--; game.buyXp(1); save.carrots = Math.min(10, save.carrots + 5); cb.saveSoon(); celebrate(2, from, tr('Morötter')); renderPanel(); }); sg.append(b); }
-    // Stallhunden: dyr, och bor sedan på den egna gården.
-    { const has = !!save.home.dog, poor = save.shoes < DOG_COST, b = el('button', 'shelf dogc' + (has ? ' own' : poor ? ' poor' : '')), bi = el('span', 'si'); bi.append(icon('dog')); const pr = el('em'); if (has) pr.textContent = tr('Bor på din gård'); else pr.append(ic('shoe'), document.createTextNode(String(DOG_COST)));
-      b.append(bi, el('b', '', tr('Stallhund')), el('span', '', has ? tr('Den väntar på dig hemma.') : tr('En egen hund som springer runt på din stallgård och blir glad när du kommer hem.')), pr); if (!has) b.append(el('u', '', `+${Math.round(DOG_COST * 0.6)} XP`));
-      let sure = 0; b.addEventListener('click', () => { if (has) { toast('Din hund bor på stallgården. Gå hem och hälsa på!'); return; } if (save.shoes < DOG_COST) { toast(`${tr('Du behöver')} ${DOG_COST} ${tr('hästskor')}. ${tr('Du har')} ${save.shoes}.`); return; }
-        if (Date.now() - sure > 4000) { sure = Date.now(); pr.textContent = tr('Tryck igen för att köpa'); return; }
-        const from = b.getBoundingClientRect(), x0 = save.rxp || 0; save.shoes -= DOG_COST; game.buyXp(DOG_COST); save.home.dog = 1; refreshHome(); cb.saveSoon(); celebrate((save.rxp || 0) - x0, from, tr('Stallhunden')); confetti(120); renderPanel(); }); sg.append(b); }
-    kids.push(sg, el('p', 'note', 'Hästskor hittar du ute i världen, och du får dem för uppdrag, nya nivåer och dagliga gåvor.'));
+    kids.push(sg, el('p', 'note', 'Hästskor hittar du ute i världen, och du får dem för uppdrag, nya nivåer och dagliga gåvor. Saker till gården, som stallhunden, köper du i stallshopen: fliken Stall när du är hemma.'));
   } else if (curTab === 'friends') {
     kids.unshift(inviteCard());
     // Var man är uppkopplad, så att två som inte ser varandra kan jämföra.
