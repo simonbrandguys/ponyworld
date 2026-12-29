@@ -567,11 +567,11 @@ function buildTerrain(q) {
  vec2 dU = vMapUv * 760.0, dU2 = vMapUv * 173.0;
  vec3 d1 = texture2D( uDet, dU ).rgb, d2 = texture2D( uDet, dU2 ).rgb; float big = texture2D( uDet, vMapUv * 37.0 ).b;
  float hG = d1.r * 0.65 + d2.r * 0.35, hS = d1.g * 0.6 + d2.g * 0.4, hgt = mix(hS, hG, grassy);
- float e = 1.0 / 512.0;
- float hx = mix(texture2D( uDet, dU + vec2(e, 0.0) ).g, texture2D( uDet, dU + vec2(e, 0.0) ).r, grassy) - mix(d1.g, d1.r, grassy);
- float hz = mix(texture2D( uDet, dU + vec2(0.0, e) ).g, texture2D( uDet, dU + vec2(0.0, e) ).r, grassy) - mix(d1.g, d1.r, grassy);
+${LITE ? ' gBump = vec3(0.0);   // på svagare enheter hoppas reliefen över, den kostar flera uppslag per bildpunkt' : ` float e = 1.0 / 512.0;
+ vec3 dx1 = texture2D( uDet, dU + vec2(e, 0.0) ).rgb, dz1 = texture2D( uDet, dU + vec2(0.0, e) ).rgb;
+ float hx = mix(dx1.g, dx1.r, grassy) - mix(d1.g, d1.r, grassy), hz = mix(dz1.g, dz1.r, grassy) - mix(d1.g, d1.r, grassy);
  float nearK = smoothstep(120.0, 12.0, vViewPosition.z > 0.0 ? vViewPosition.z : -vViewPosition.z);
- gBump = vec3(-hx, 0.0, hz) * mix(2.2, 3.4, grassy) * nearK;
+ gBump = vec3(-hx, 0.0, hz) * mix(2.2, 3.4, grassy) * nearK;`}
  diffuseColor.rgb *= mix(0.72 + 0.62 * hS, 0.6 + 0.9 * hG, grassy) * (0.86 + 0.28 * big);
  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.04, 0.72), grassy * smoothstep(0.55, 0.8, texture2D( uDet, vMapUv * 91.0 ).b) * 0.5);   // gulnade fläckar i gräset
  float cs = smoothstep(0.42, 0.62, texture2D( uDet, vMapUv * 0.31 + uCl * vec2(0.0011, 0.0004) ).b * 0.6 + texture2D( uDet, vMapUv * 0.12 - uCl * vec2(0.0003, 0.0007) ).b * 0.4); diffuseColor.rgb *= 1.0 - 0.24 * cs;   // molnskuggor som driver över marken`)
@@ -635,27 +635,39 @@ async function loadModels(scene, base, chunks, q) {
     });
   }
   const o = new THREE.Object3D(), col = new THREE.Color(), R = rng(606);
-  // Ställer ut en modell på många platser. far = hur långt bort den ritas.
-  function scatter(prims, items, far, lift, shadow, yellow) {
-    const cells = new Map();
-    for (const t of items) { const key = Math.floor(t.x / 200) + ',' + Math.floor(t.z / 200); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); }
+  // Enklare varianter av ett träd, för träd som står längre bort. Lövverket består av små ytor: en del av dem behålls
+  // och görs större, så att kronan ser lika fyllig ut på håll. Av stammen behålls bara själva stammen, inte grenarna.
+  function simpler(p, every, grow) {
+    const g = p.geo, pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, idx = g.index.array, P = [], N = [], U = [], bark = !p.depth;
+    let rMax = 0, yMax = 0; for (let i = 0; i < pos.count; i++) { rMax = Math.max(rMax, Math.hypot(pos.getX(i), pos.getZ(i))); yMax = Math.max(yMax, pos.getY(i)); }
+    const put = (i, cx, cy, cz, k) => { P.push(cx + (pos.getX(i) - cx) * k, cy + (pos.getY(i) - cy) * k, cz + (pos.getZ(i) - cz) * k); N.push(nor.getX(i), nor.getY(i), nor.getZ(i)); U.push(uv.getX(i), uv.getY(i)); };
+    if (bark) { const lim = rMax * (every > 4 ? 0.16 : 0.26);
+      for (let t = 0; t < idx.length; t += 3) { let ok = true; for (let k = 0; k < 3; k++) { const i = idx[t + k]; if (Math.hypot(pos.getX(i), pos.getZ(i)) > lim && pos.getY(i) > yMax * 0.22) ok = false; } if (ok) for (let k = 0; k < 3; k++) put(idx[t + k], 0, 0, 0, 1); } }
+    else for (let t = 0, n = 0; t + 5 < idx.length; t += 6, n++) { if (n % every) continue; let cx = 0, cy = 0, cz = 0; for (let k = 0; k < 6; k++) { const i = idx[t + k]; cx += pos.getX(i) / 6; cy += pos.getY(i) / 6; cz += pos.getZ(i) / 6; } for (let k = 0; k < 6; k++) put(idx[t + k], cx, cy, cz, grow); }
+    const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ng.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); ng.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    return { ...p, geo: ng };
+  }
+  // Ställer ut en modell på många platser. far = hur långt bort den ritas. lod = avstånd där enklare varianter tar över (bara träd).
+  function scatter(prims, items, far, lift, shadow, yellow, lod) {
+    const cells = new Map(), CS = lod ? 64 : 200, levels = lod ? [prims, prims.map(p => simpler(p, 3, 1.7)), prims.map(p => simpler(p, 8, 2.7))] : [prims];
+    for (const t of items) { const key = Math.floor(t.x / CS) + ',' + Math.floor(t.z / CS); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); }
     for (const arr of cells.values()) {
-      const ms = prims.map(p => { const m = new THREE.InstancedMesh(p.geo, p.mat, arr.length); m.castShadow = shadow && !LITE; if (p.depth) m.customDepthMaterial = p.depth; return m; });
+      const sets = levels.map((lv, li) => lv.map(p => { const m = new THREE.InstancedMesh(p.geo, p.mat, arr.length); m.castShadow = shadow && !LITE && li === 0; if (p.depth) m.customDepthMaterial = p.depth; return m; })), ms = sets.flat();
       let cx = 0, cz = 0;
       arr.forEach((t, i) => {
         o.position.set(t.x, t.h + lift * t.s, t.z); o.rotation.y = t.rot; o.scale.setScalar(t.s); o.updateMatrix();
         const v = R(); if (yellow && v > 0.88) col.setRGB(0.86, 0.78, 0.3, THREE.SRGBColorSpace); else col.setRGB(0.3 + v * 0.2, 0.6 + v * 0.16, 0.22 + v * 0.1, THREE.SRGBColorSpace);
-        ms.forEach((m, k) => { m.setMatrixAt(i, o.matrix); if (prims[k].tint) m.setColorAt(i, col); });
+        ms.forEach((m, k) => { m.setMatrixAt(i, o.matrix); if (prims[k % prims.length].tint) m.setColorAt(i, col); });
         cx += t.x / arr.length; cz += t.z / arr.length;
       });
       ms.forEach(m => { m.computeBoundingSphere(); scene.add(m); });
-      chunks.push({ x: cx, z: cz, ms, far });
+      chunks.push({ x: cx, z: cz, ms, far, sets: lod ? sets : null, lod, cs: CS, cur: -2 });
     }
   }
   try {
     const [birch, maple] = await Promise.all([model('birch'), model('maple')]);
-    scatter(birch, base.list.filter((t, i) => i % 3 === 0).map(t => ({ ...t, s: t.s * 2.0, h: t.h - 0.15 })), q.treeDist, 0, true, true);
-    scatter(maple, base.list.filter((t, i) => i % 3 !== 0).map(t => ({ ...t, s: t.s * 2.4, h: t.h - 0.15 })), q.treeDist, 0, true, false);
+    scatter(birch, base.list.filter((t, i) => i % 3 === 0).map(t => ({ ...t, s: t.s * 2.0, h: t.h - 0.15 })), q.treeDist, 0, true, true, q.lod || [150, 340]);
+    scatter(maple, base.list.filter((t, i) => i % 3 !== 0).map(t => ({ ...t, s: t.s * 2.4, h: t.h - 0.15 })), q.treeDist, 0, true, false, q.lod || [150, 340]);
     base.leafMesh.visible = false; base.trunkMesh.visible = false;
     const [bush, bushFl, flower] = await Promise.all([model('Bush'), model('Bush_Flowers'), model('Flower_1_Clump')]);
     scatter(bush, BUSHES.filter((b, i) => i % 3 !== 0), 300, 0.5, true, false);
@@ -1038,7 +1050,11 @@ function buildTufts(scene, count, dense) {
   im.frustumCulled = false;
   scene.add(im);
   const o = new THREE.Object3D(); let lx = 1e9, lz = 1e9;
+  let skipT = 0;
   return { im, update(px, pz) {
+      // Med det täta gräset behövs tuvorna bara för ängens blommor. Långt från ängen görs ingenting alls.
+      if (dense) { const far = Math.hypot(px - Z.meadow.x, pz - Z.meadow.z) > Z.meadow.r + 45; im.visible = !far; if (far) return; }
+      if ((skipT ^= 1) && dense) return;   // varannan bild räcker
     if (Math.hypot(px - lx, pz - lz) < 3) return;
     lx = px; lz = pz;
     for (let i = 0; i < count; i++) {
@@ -1120,7 +1136,13 @@ export function buildWorld(scene, q) {
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
     update(dt, tod, focus, camPos, wx = { cover: 0.3, haze: 0 }) {
       extras.blades.rotation.z += dt * 0.5;
-      for (const c of treeChunks) { const v = Math.hypot(c.x - focus.x, c.z - focus.z) < c.far + 150; for (const m of c.ms) m.visible = v; }
+      // Träd nära kameran ritas i full detalj, träd längre bort i enklare varianter. Bytet sker ruta för ruta,
+      // med lite marginal så att en ruta inte växlar fram och tillbaka.
+      for (const c of treeChunks) { const d = Math.hypot(c.x - camPos.x, c.z - camPos.z);
+        if (!c.sets) { const v = Math.hypot(c.x - focus.x, c.z - focus.z) < c.far + 150; if (v !== c.cur) { c.cur = v; for (const m of c.ms) m.visible = v; } continue; }
+        const h = c.cs * 0.5, m0 = c.cur === 0 ? 10 : 0, m1 = c.cur === 1 ? 10 : 0;
+        const lv = d > c.far + 150 ? -1 : d < c.lod[0] + h + m0 ? 0 : d < c.lod[1] + h + m1 ? 1 : 2;
+        if (lv !== c.cur) { c.cur = lv; c.sets.forEach((set, k) => { for (const m of set) m.visible = k === lv; }); } }
       if (extras.fall) extras.fall.material.map.offset.y += dt * 0.9;
       for (const k in extras.finds) extras.finds[k].children[extras.finds[k].children.length - 1].position.y = 1.15 + Math.sin(tod * 4000 + k) * 0.08;
       for (const f of fx) if (f && f.t >= 0) {

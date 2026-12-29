@@ -8,8 +8,9 @@ export function buildAlive(scene) {
   for (let i = 0; i < T; i++) P.push({ k: 0, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1, ph: Math.random() * 6.28, r: 1, g: 1, b: 1 });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aCol', new THREE.BufferAttribute(col, 4)); geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-    vertexShader: 'attribute vec4 aCol; attribute float aSize; varying vec4 vC; void main(){ vC = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * 520.0 / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }',
+  const uK = { value: 520 };   // partiklarnas storlek följer skärmens höjd, så att de inte blir klumpar på små skärmar
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uK },
+    vertexShader: 'uniform float uK; attribute vec4 aCol; attribute float aSize; varying vec4 vC; void main(){ vC = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uK / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }',
     fragmentShader: 'varying vec4 vC; void main(){ float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(0.5, 0.15, d));\n#include <colorspace_fragment>\n}' });
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5; scene.add(pts);
   let dustI = 0;
@@ -24,7 +25,7 @@ export function buildAlive(scene) {
     else { p.k = 0; p.y = gy + 0.3 + Math.random() * 3.5; p.max = 6 + Math.random() * 6; p.r = 1; p.g = 0.98; p.b = 0.85; }
     p.life = p.max;
   }
-  return {
+  return { uK,
     // Damm från hovarna på grus och sand, stänk i vatten.
     puff(x, y, z, kind) {
       const n = kind === 'water' ? 5 : 3;

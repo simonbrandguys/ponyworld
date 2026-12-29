@@ -32,9 +32,9 @@ setLang(pref('ponyworld.lang', /^sv/i.test(navigator.language || 'sv') ? 'sv' : 
 
 // ---------- Grafiknivå ----------
 const QUAL = {
-  low: { pr: 1.5, shadow: 1024, lite: true, grass: [9000, 9000], treeDist: 330, tall: 2200, tufts: 1400, fog: 760, tex: 2048, aa: false },
-  med: { pr: 1.5, shadow: 2048, grass: [22000, 26000], treeDist: 520, tall: 4500, tufts: 2600, fog: 1250, tex: 2048, aa: true },
-  high: { pr: 2, shadow: 4096, grass: [42000, 52000], treeDist: 950, tall: 8000, tufts: 4200, fog: 1600, tex: 4096, aa: true },
+  low: { pr: 1.5, shadow: 1024, lite: true, lod: [55, 150], grass: [9000, 9000], treeDist: 330, tall: 2200, tufts: 1400, fog: 760, tex: 2048, aa: false },
+  med: { pr: 1.5, shadow: 2048, lod: [100, 250], grass: [22000, 26000], treeDist: 520, tall: 4500, tufts: 2600, fog: 1250, tex: 2048, aa: true },
+  high: { pr: 2, shadow: 4096, lod: [170, 400], grass: [42000, 52000], treeDist: 950, tall: 8000, tufts: 4200, fog: 1600, tex: 4096, aa: true },
 };
 let qPref = pref('ponyworld.quality', 'auto');
 const qName = QUAL[qPref] ? qPref : !touch ? 'high' : (navigator.deviceMemory || 4) <= 4 || (navigator.hardwareConcurrency || 4) <= 4 ? 'low' : 'med';
@@ -71,6 +71,7 @@ if (!touch || qName === 'high') { post = buildPost(renderer, scene, camera); if 
 const draw = () => (post ? post.render() : renderer.render(scene, camera));
 const weather = buildWeather(scene, touch ? 500 : 1100);
 HORSE_OPT.blob = !q.shadow;
+{ const d = /[?&]lod=(\d+),(\d+)/.exec(location.search); if (d) q.lod = [+d[1], +d[2]]; }   // för felsökning av de enklare träden
 const world = buildWorld(scene, q), interiors = buildInteriors(scene), birds = buildBirds(scene, touch ? 6 : 10), animals = buildAnimals(scene);
 const horse = buildHorse(), rider = buildRider(), riderHolder = new THREE.Group();
 riderHolder.add(rider.root); scene.add(horse.root); horse.seat.add(riderHolder);
@@ -130,8 +131,8 @@ const shoeGroup = new THREE.Group(); scene.add(shoeGroup);
 // Hästskorna: riktiga skor med sömhål som svävar, snurrar och omges av ett mjukt sken som syns på håll.
 const shoeGeo = (() => { const sh = new THREE.Shape(), a0 = -Math.PI / 2 + 0.62, a1 = Math.PI * 1.5 - 0.62, R = 0.34, r = 0.2;
   sh.absarc(0, 0, R, a0, a1, false); sh.absarc(0, 0, r, a1, a0, true); sh.closePath();
-  for (let i = 0; i < 6; i++) { const a = a0 + 0.35 + (i < 3 ? i * 0.42 : (a1 - a0) - 0.7 - (5 - i) * 0.42), h = new THREE.Path(); h.absarc(Math.cos(a) * 0.27, Math.sin(a) * 0.27, 0.022, 0, Math.PI * 2, true); sh.holes.push(h); }
-  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.018, bevelSegments: 2, curveSegments: 22 }); g.translate(0, 0, -0.035); g.scale(1, 1.14, 1); return g; })();
+  for (let i = 0; i < 6; i++) { const a = a0 + 0.35 + (i < 3 ? i * 0.42 : (a1 - a0) - 0.7 - (5 - i) * 0.42), h = new THREE.Path(); h.moveTo(Math.cos(a) * 0.27 + 0.022, Math.sin(a) * 0.27); for (let k = 1; k <= 6; k++) h.lineTo(Math.cos(a) * 0.27 + Math.cos(-k * Math.PI / 3) * 0.022, Math.sin(a) * 0.27 + Math.sin(-k * Math.PI / 3) * 0.022); sh.holes.push(h); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.018, bevelSegments: 1, curveSegments: 10 }); g.translate(0, 0, -0.035); g.scale(1, 1.14, 1); return g; })();
 const beamGeo = new THREE.CylinderGeometry(0.32, 0.32, 9, 12, 1, true);
 const glowTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'), g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
   g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.25, 'rgba(255,255,255,0.35)'); g.addColorStop(0.6, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(cv); })();
@@ -356,6 +357,20 @@ function routeTo(fx, fz, tx, tz) {
 }
 let auto = null, pendingTravel = null;
 function startTravel(t) { const S = game.S; if (S.mode !== 'ride') { toast('Sitt upp på hästen först.'); return; } follow = null; auto = { name: t[0], pts: routeTo(S.x, S.z, t[1], t[2]), i: 0, stuck: 0 }; closeMenu(); toast(`${save.horseName} rider till ${t[0]}. Styr själv för att avbryta.`); }
+// Små föremål långt bort ritas inte alls. Världen har många hundra små delar (staketstolpar, bommar, skyltar),
+// och var och en kostar en egen ritning även när den bara är någon bildpunkt stor. De flyttas till ett eget lager
+// som kameran inte ser, i stället för att göras osynliga, så att annan kod som visar och gömmer saker inte störs.
+const cull = { list: [], at: 0, scanT: 0, dist: qName === 'low' ? 230 : qName === 'med' ? 380 : 650, v: new THREE.Vector3() };
+function updateCull(dt) {
+  if ((cull.scanT -= dt) <= 0) { cull.scanT = 3; cull.list.length = 0;
+    scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.geometry || o.geometry.isInstancedBufferGeometry || !o.frustumCulled) return;
+      const g = o.geometry, n = g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0; if (n > 1800 || n === 0) return;
+      if (!g.boundingSphere) g.computeBoundingSphere(); cull.list.push(o); }); }
+  const L = cull.list, n = Math.min(L.length, 170), cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+  for (let k = 0; k < n; k++) { const o = L[(cull.at = (cull.at + 1) % L.length)], bs = o.geometry.boundingSphere, v = cull.v.copy(bs.center).applyMatrix4(o.matrixWorld);
+    const far = Math.hypot(v.x - cx, v.y - cy, v.z - cz) - bs.radius * Math.max(o.matrixWorld.elements[0], 1) > cull.dist;
+    if (far !== (o.layers.mask === 2)) o.layers.set(far ? 1 : 0); }
+}
 const _ap = { x: 0, z: 0 };
 function driveAuto() {
   const S = game.S; if (!auto) return;
@@ -1069,6 +1084,8 @@ function tick(dt) {
       const wat = S.inside ? 0 : Math.max(1 - smooth(Z.lake.r - 5, Z.lake.r + 45, Math.hypot(px - Z.lake.x, pz - Z.lake.z)), rv ? 1 - smooth(4, 40, rv.d) : 0);
       ambience(dt, ride ? S.speed : 0, { water: wat, dusk, forest: fo > 0.58 });
       updateHome(dt, px, pz, T);
+      updateCull(dt);
+      alive.uK.value = renderer.domElement.height * 0.42;
       if (!S.inside) { alive.update(dt, camera.position, { forest: fo, dusk, water: wat, meadow: Math.hypot(px - Z.meadow.x, pz - Z.meadow.z) < Z.meadow.r + 20 }, T); if (!photo) updateArea(dt, px, pz); updateMoon(dt, px, pz); fogT -= dt; if (fogT <= 0) { fogT = 0.6; reveal(px, pz); updateBoards(); } } }
     updateGhosts(dt); sendPresence();
     saveT += dt;
@@ -1158,5 +1175,5 @@ async function boot(hotData) {
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot((hot && hot.data) || {});
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
-window.__pw = { ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
+window.__pw = { scene, camera, THREE, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
   stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = v; } };
