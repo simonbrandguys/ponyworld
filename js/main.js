@@ -10,7 +10,7 @@ import { createGame, fmtTime, CHARGE_T } from './game.js';
 import { buildInteriors } from './interiors.js';
 import { buildBirds, buildAnimals } from './birds.js';
 import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift } from './save.js';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus } from './save.js';
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
 import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js';
 import { createNet } from './net.js';
@@ -905,6 +905,8 @@ function doEmote(id) {
 }
 function sayChat(text, q) {
   if (!playing) return;
+  // Fuskkod för testning: skrivs i chatten, syns inte för andra.
+  if (q < 0 && String(text).trim().toLowerCase() === '/motherload') { save.shoes += 10000; cheatBonus(10000); sfx('boxbig'); toast('Motherload! +10 000 hästskor'); hudT = 0; saveNow(); return; }
   const now = Date.now(); if (now - lastChat < 2000) { toast('Vänta lite mellan meddelandena.'); return; }
   const t = q >= 0 ? QUICK[q] : cleanChat(text); if (!t) return;
   if (q < 0 && !chatOn) return;

@@ -1,8 +1,8 @@
 // Konto och sparning.
 // Kontot är spelarens Claude-inloggning plus ett unikt användarnamn. All speldata ligger i spelarens
 // egen, privata del av databasen. Utan inloggning sparas spelet i webbläsaren i stället.
-import { normalizeSave } from './data.js?v=1798559327';
-import { SERVER } from './config.js?v=1798559327';
+import { normalizeSave } from './data.js?v=1798560297';
+import { SERVER } from './config.js?v=1798560297';
 
 // Konto på spelets egen server: användarnamn och lösenord. Inloggningen sparas i webbläsaren som en nyckel,
 // aldrig som lösenord.
@@ -98,7 +98,7 @@ async function flush() {
   if (A.busy || !A.pending) return;
   A.busy = true;
   const d = A.pending; A.pending = null;
-  try { if (A.mode === 'server') { const r = await api('/api/save', 'PUT', { save: d }, A.auth); A.failed = !r.ok; if (r.ok && r.gift > 0 && A.onGift) A.onGift(r.gift, r.giftId); } else { await A.ref.set(d); A.failed = false; } } catch (e) { A.failed = true; }
+  try { if (A.mode === 'server') { const sent = A.bonus || 0, r = await api('/api/save', 'PUT', sent ? { save: d, code: 'motherload', bonus: sent } : { save: d }, A.auth); A.failed = !r.ok; if (r.ok) A.bonus = (A.bonus || 0) - sent; if (r.ok && r.gift > 0 && A.onGift) A.onGift(r.gift, r.giftId); } else { await A.ref.set(d); A.failed = false; } } catch (e) { A.failed = true; }
   A.busy = false;
   if (A.pending) flush();
 }
@@ -110,5 +110,7 @@ export function saveGame(data) {
   if (A.mode === 'cloud' || (A.mode === 'server' && A.auth)) { A.pending = copy; flush(); }
 }
 export const saveFailed = () => A.failed;
+// Fuskkoden: talar om för servern att hästskorna får öka så här mycket extra vid nästa sparning.
+export function cheatBonus(n) { A.bonus = (A.bonus || 0) + n; }
 // En gåva från servern: lägg den även på en sparning som väntar, så att den inte skrivs över.
 export function onGift(fn) { A.onGift = (n, id) => { A.got = A.got || {}; if (A.got[id]) return; A.got[id] = 1; if (A.pending && Number.isFinite(A.pending.shoes)) { A.pending.shoes += n; A.pending.gifts = [...(A.pending.gifts || []), id]; } fn(n, id); }; }

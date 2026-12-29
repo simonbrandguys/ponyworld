@@ -1,26 +1,26 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
-import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798559327';
-import { HOME as YARDPOS } from './world.js?v=1798559327';
-import { buildHome, YARD } from './home.js?v=1798559327';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798559327';
-import { buildHorse, HORSE_OPT } from './horse.js?v=1798559327';
-import { buildRider, HIP } from './rider.js?v=1798559327';
-import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798559327';
-import { buildInteriors } from './interiors.js?v=1798559327';
-import { buildBirds, buildAnimals } from './birds.js?v=1798559327';
-import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798559327';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift } from './save.js?v=1798559327';
+import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798560297';
+import { HOME as YARDPOS } from './world.js?v=1798560297';
+import { buildHome, YARD } from './home.js?v=1798560297';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798560297';
+import { buildHorse, HORSE_OPT } from './horse.js?v=1798560297';
+import { buildRider, HIP } from './rider.js?v=1798560297';
+import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798560297';
+import { buildInteriors } from './interiors.js?v=1798560297';
+import { buildBirds, buildAnimals } from './birds.js?v=1798560297';
+import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798560297';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus } from './save.js?v=1798560297';
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798559327';
-import { createNet } from './net.js?v=1798559327';
-import { buildAlive } from './alive.js?v=1798559327';
-import { buildPost } from './post.js?v=1798559327';
-import { BUILD } from './config.js?v=1798559327';
-import { buildWeather } from './weather.js?v=1798559327';
-import { forestAt, riverAt, JUMPS } from './world.js?v=1798559327';
-import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798559327';
-import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798559327';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798560297';
+import { createNet } from './net.js?v=1798560297';
+import { buildAlive } from './alive.js?v=1798560297';
+import { buildPost } from './post.js?v=1798560297';
+import { BUILD } from './config.js?v=1798560297';
+import { buildWeather } from './weather.js?v=1798560297';
+import { forestAt, riverAt, JUMPS } from './world.js?v=1798560297';
+import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798560297';
+import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798560297';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = tr(text); return e; };
@@ -905,6 +905,8 @@ function doEmote(id) {
 }
 function sayChat(text, q) {
   if (!playing) return;
+  // Fuskkod för testning: skrivs i chatten, syns inte för andra.
+  if (q < 0 && String(text).trim().toLowerCase() === '/motherload') { save.shoes += 10000; cheatBonus(10000); sfx('boxbig'); toast('Motherload! +10 000 hästskor'); hudT = 0; saveNow(); return; }
   const now = Date.now(); if (now - lastChat < 2000) { toast('Vänta lite mellan meddelandena.'); return; }
   const t = q >= 0 ? QUICK[q] : cleanChat(text); if (!t) return;
   if (q < 0 && !chatOn) return;

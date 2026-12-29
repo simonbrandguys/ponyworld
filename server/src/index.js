@@ -121,8 +121,10 @@ export class Account extends DurableObject {
       save.username = acc.name;
       // Rimlighetskoll: hästskorna kan inte öka fortare än vad som går att tjäna i spelet.
       const prev = await st.get('save'), meta = (await st.get('meta')) || { t: now };
-      if (prev && Number.isFinite(prev.shoes) && Number.isFinite(save.shoes)) { const max = prev.shoes + 70 + ((now - meta.t) / 60000) * 14; if (save.shoes > max) save.shoes = Math.floor(max); }
-      else if (!prev && save.shoes > 150) save.shoes = 150;
+      // Fuskkoden /motherload (för testning) höjer taket med det den delar ut.
+      const extra = b.code === 'motherload' ? Math.max(0, Math.min(200000, Math.floor(+b.bonus || 0))) : 0;
+      if (prev && Number.isFinite(prev.shoes) && Number.isFinite(save.shoes)) { const max = prev.shoes + 70 + ((now - meta.t) / 60000) * 14 + extra; if (save.shoes > max) save.shoes = Math.floor(max); }
+      else if (!prev && save.shoes > 150 + extra) save.shoes = 150 + extra;
       const g = this.gift(acc, save);
       await st.put('save', save); await st.put('meta', { t: now });
       return json({ ok: true, shoes: save.shoes, gift: g ? g.n : 0, giftId: g ? g.id : '' });
