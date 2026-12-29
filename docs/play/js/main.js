@@ -1,16 +1,16 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
-import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798581396';
-import { HOME as YARDPOS } from './world.js?v=1798581396';
-import { buildHome, YARD } from './home.js?v=1798581396';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798581396';
-import { buildHorse, HORSE_OPT } from './horse.js?v=1798581396';
-import { buildRider, HIP } from './rider.js?v=1798581396';
-import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798581396';
-import { buildInteriors } from './interiors.js?v=1798581396';
-import { buildBirds, buildAnimals } from './birds.js?v=1798581396';
-import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798581396';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798581396';
+import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798581769';
+import { HOME as YARDPOS } from './world.js?v=1798581769';
+import { buildHome, YARD } from './home.js?v=1798581769';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798581769';
+import { buildHorse, HORSE_OPT } from './horse.js?v=1798581769';
+import { buildRider, HIP } from './rider.js?v=1798581769';
+import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798581769';
+import { buildInteriors } from './interiors.js?v=1798581769';
+import { buildBirds, buildAnimals } from './birds.js?v=1798581769';
+import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798581769';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798581769';
 { const q = new URLSearchParams(location.search).get('inv'); if (q && /^[\p{L}\p{N}_]{3,16}$/u.test(q)) { try { localStorage.setItem('ponyworld.inv', q); } catch (e) { /* ingen lagring */ } } }
 onInvite((names, by) => { const fresh = names.filter(n => !(save.inv || []).includes(n)), mine = by && save.invBy !== by ? by : '', k = fresh.length + (mine ? 1 : 0); if (!k) return;
   save.inv = [...(save.inv || []), ...fresh]; if (mine) save.invBy = mine; save.shoes += INVITE.shoes * k; game.riderXp(INVITE.xp * k);
@@ -35,19 +35,19 @@ function inviteCard() {
   c.append(a, t, b); return c;
 }
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798581396';
-import { createNet } from './net.js?v=1798581396';
-import { buildAlive } from './alive.js?v=1798581396';
-import { buildPost } from './post.js?v=1798581396';
-import { BUILD } from './config.js?v=1798581396';
-import { buildWeather } from './weather.js?v=1798581396';
-import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798581396';
-import { askHorse } from './talk.js?v=1798581396';
-import { buildWheel } from './wheel.js?v=1798581396';
-import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor } from './goals.js?v=1798581396';
-import { icon } from './icons.js?v=1798581396';
-import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798581396';
-import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798581396';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798581769';
+import { createNet } from './net.js?v=1798581769';
+import { buildAlive } from './alive.js?v=1798581769';
+import { buildPost } from './post.js?v=1798581769';
+import { BUILD } from './config.js?v=1798581769';
+import { buildWeather } from './weather.js?v=1798581769';
+import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798581769';
+import { askHorse } from './talk.js?v=1798581769';
+import { buildWheel } from './wheel.js?v=1798581769';
+import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor } from './goals.js?v=1798581769';
+import { icon } from './icons.js?v=1798581769';
+import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798581769';
+import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798581769';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = tr(text); return e; };
@@ -903,7 +903,7 @@ function updateHud(dt) {
   for (const [k] of SKILLS) { const xp = save.skills[k], e = $('#sk_' + k); if (e && e.dataset.x !== String(Math.floor(xp * 4))) { e.dataset.x = String(Math.floor(xp * 4)); const l = skillLevel(xp); e.querySelector('em').textContent = l >= SKILL_MAX ? 'max' : String(l); e.querySelector('b').style.width = Math.round(skillPart(xp) * 100) + '%'; } }
   { // Ryttarnivån i hörnet: siffran är nivån, och ringen runt fylls tills nästa nivå är nådd.
     const rl = riderLevel(save.rxp || 0), lo = riderNext(rl - 1), part = clamp(((save.rxp || 0) - lo) / (riderNext(rl) - lo), 0, 1), b = $('#lvl'), key = rl + ':' + Math.round(part * 100);
-    if (b.dataset.k !== key) { b.dataset.k = key; b.querySelector('span').textContent = rl; b.querySelector('.fg').setAttribute('stroke-dashoffset', (125.66 * (1 - part)).toFixed(1)); b.title = `${tr('Din ryttarnivå')}: ${rl} · ${Math.round(part * 100)} %`; } }
+    if (b.dataset.k !== key) { b.dataset.k = key; b.querySelector('span').textContent = rl; b.dataset.d = String(rl).length; b.querySelector('.fg').setAttribute('stroke-dashoffset', (125.66 * (1 - part)).toFixed(1)); b.title = `${tr('Din ryttarnivå')}: ${rl} · ${Math.round(part * 100)} %`; } }
   $('#statsDot').classList.toggle('on', Math.min(st.energy, st.mood, st.clean) < 30);
   $('#bEnergy').style.width = st.energy + '%'; $('#bMood').style.width = st.mood + '%'; $('#bClean').style.width = st.clean + '%';
   $('#nShoes').textContent = save.shoes; $('#nCarrots').textContent = save.carrots;

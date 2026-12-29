@@ -903,7 +903,7 @@ function updateHud(dt) {
   for (const [k] of SKILLS) { const xp = save.skills[k], e = $('#sk_' + k); if (e && e.dataset.x !== String(Math.floor(xp * 4))) { e.dataset.x = String(Math.floor(xp * 4)); const l = skillLevel(xp); e.querySelector('em').textContent = l >= SKILL_MAX ? 'max' : String(l); e.querySelector('b').style.width = Math.round(skillPart(xp) * 100) + '%'; } }
   { // Ryttarnivån i hörnet: siffran är nivån, och ringen runt fylls tills nästa nivå är nådd.
     const rl = riderLevel(save.rxp || 0), lo = riderNext(rl - 1), part = clamp(((save.rxp || 0) - lo) / (riderNext(rl) - lo), 0, 1), b = $('#lvl'), key = rl + ':' + Math.round(part * 100);
-    if (b.dataset.k !== key) { b.dataset.k = key; b.querySelector('span').textContent = rl; b.querySelector('.fg').setAttribute('stroke-dashoffset', (125.66 * (1 - part)).toFixed(1)); b.title = `${tr('Din ryttarnivå')}: ${rl} · ${Math.round(part * 100)} %`; } }
+    if (b.dataset.k !== key) { b.dataset.k = key; b.querySelector('span').textContent = rl; b.dataset.d = String(rl).length; b.querySelector('.fg').setAttribute('stroke-dashoffset', (125.66 * (1 - part)).toFixed(1)); b.title = `${tr('Din ryttarnivå')}: ${rl} · ${Math.round(part * 100)} %`; } }
   $('#statsDot').classList.toggle('on', Math.min(st.energy, st.mood, st.clean) < 30);
   $('#bEnergy').style.width = st.energy + '%'; $('#bMood').style.width = st.mood + '%'; $('#bClean').style.width = st.clean + '%';
   $('#nShoes').textContent = save.shoes; $('#nCarrots').textContent = save.carrots;
