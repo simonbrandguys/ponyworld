@@ -675,7 +675,7 @@ function row(a, b) { const r = el('div', 'row'); r.append(el('span', '', a), el(
 // Stallfliken: vem som får komma in, hästarna, stallplatser, inredning och utbyggnader.
 let newCoat = 'fux';
 function renderHome(kids) {
-  const hm = save.home, redo = () => { refreshHome(); cb.saveSoon(); renderPanel(); }, pay = c => { if (save.shoes < c) { toast('Du har inte tillräckligt med hästskor.'); return false; } save.shoes -= c; sfx('good'); return true; };
+  const hm = save.home, redo = () => { refreshHome(); cb.saveSoon(); renderPanel(); }, pay = c => { if (save.shoes < c) { toast('Du har inte tillräckligt med hästskor.'); return false; } save.shoes -= c; game.buyXp(c); sfx('good'); return true; };
   const btn = (label, fn, cls = 'sm') => { const b = el('button', cls, label); b.addEventListener('click', fn); return b; }, field = (...c) => { const f = el('div', 'field'); f.append(...c); return f; };
   if (homeS.visit) { kids.push(el('p', 'note', `Du är på besök i stallet hos ${homeS.owner}.`), field(btn('Rid hem igen', () => { closeMenu(); leaveHome(); }))); return; }
   if (!homeS.in) kids.push(el('p', 'note', 'Ditt stall ligger på Stallgården, norr om det stora stallet. Rid dit och gå in genom grinden.'), field(btn('Rid till Stallgården', () => { closeMenu(); startTravel(TRAVEL.find(t => t[0] === 'Stallgården')); }, 'sm alt')));
@@ -720,7 +720,7 @@ function renderPanel() {
       const { key, it } = pendingBuy, box = el('div'), can = save.shoes >= it.cost, btns = el('div');
       box.id = 'buy';
       box.append(el('span', '', can ? `Lås upp ${it.n} för ${it.cost} hästskor? Du har ${save.shoes}.` : `${it.n} kostar ${it.cost} hästskor. Du har ${save.shoes}.`));
-      if (can) { const y = el('button', 'sm', 'Lås upp'); y.addEventListener('click', () => { save.shoes -= it.cost; save.owned.push(key + ':' + it.id); save.look[key] = it.id; pendingBuy = null; applyLook(); sfx('good'); cb.saveSoon(); renderPanel(); }); btns.append(y); }
+      if (can) { const y = el('button', 'sm', 'Lås upp'); y.addEventListener('click', () => { save.shoes -= it.cost; game.buyXp(it.cost); save.owned.push(key + ':' + it.id); save.look[key] = it.id; pendingBuy = null; applyLook(); sfx('good'); cb.saveSoon(); renderPanel(); }); btns.append(y); }
       const n = el('button', 'sm alt', can ? 'Avbryt' : 'Okej'); n.addEventListener('click', () => { pendingBuy = null; applyLook(); renderPanel(); }); btns.append(n);
       box.append(btns); kids.push(box);
     }
@@ -827,7 +827,7 @@ function renderPanel() {
     kids.push(row('Hinderbanan', save.best.course ? fmtTime(save.best.course) : 'Inte riden än'), row('Travbanan, ett varv', save.best.lap ? fmtTime(save.best.lap) : 'Inte riden än'),
       row('Hoppoäng', String(save.points)), row('Möten med Månhästen', String(save.moons)), row('Flest felfria i rad', String(save.bestStreak)),
       row('Riden sträcka', (save.dist / 1000).toFixed(1).replace('.', ',') + ' km'), row('Hopp över hinder', String(save.jumps)), row('Band till hästen', 'Nivå ' + bondLevel(save.bondXp)));
-    { const rl = riderLevel(save.rxp || 0), lo = riderNext(rl - 1), hi = riderNext(rl); kids.push(row('Din ryttarnivå', `${tr('Nivå')} ${rl} · ${Math.floor((save.rxp || 0) - lo)} / ${hi - lo}`), el('p', 'note', 'Ryttarnivån hör till ditt konto och syns bredvid ditt namn för andra. Den stiger när du rider, hoppar, rider leder och sköter om dina hästar.')); }
+    { const rl = riderLevel(save.rxp || 0), lo = riderNext(rl - 1), hi = riderNext(rl); kids.push(row('Din ryttarnivå', `${tr('Nivå')} ${rl} · ${Math.floor((save.rxp || 0) - lo)} / ${hi - lo}`), el('p', 'note', 'Ryttarnivån hör till ditt konto och syns bredvid ditt namn för andra. Den stiger när du rider och hoppar, när du borstar, tvättar och matar dina hästar, och när du köper saker: ju dyrare köp, desto mer.')); }
     kids.push(el('h3', '', 'Konto'));
     kids.push(row('Användarnamn', save.username), row('Spelet sparas', accountMode() === 'cloud' || accountMode() === 'server' ? 'På ditt konto' : 'I den här webbläsaren'));
     { const on = pref('ponyworld.horse2', '1') !== '0', hb = el('button', 'sm alt', on ? 'Byt till den äldre hästmodellen' : 'Byt till den detaljerade hästmodellen'), hf = el('div', 'field');

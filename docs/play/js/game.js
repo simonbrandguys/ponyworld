@@ -1,8 +1,8 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798561151';
-import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798561151';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798561151';
+import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798561376';
+import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798561376';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798561376';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -35,10 +35,13 @@ export function createGame(save, cb) {
     S.shoes = dailyShoes(day).filter(s => !save.collected.includes(s.id));
     cb.shoes(S.shoes);
   }
-  function addXp(n) {
-    // Allt som stärker bandet till hästen ger också ryttaren erfarenhet. Ryttarnivån hör till kontot.
-    { const rb = riderLevel(save.rxp || 0); save.rxp = (save.rxp || 0) + n; const ra = riderLevel(save.rxp);
-      if (ra > rb) { save.shoes += 5; cb.sfx('boxpop'); say('rlvl' + ra, `Du nådde ryttarnivå ${ra}! +5 hästskor`, 0); cb.saveSoon(); } }
+  // Ryttarens erfarenhet hör till kontot. Den kommer från ridning, skötsel och köp.
+  function riderXp(n) { if (!(n > 0)) return; const rb = riderLevel(save.rxp || 0); save.rxp = (save.rxp || 0) + n; const ra = riderLevel(save.rxp);
+    if (ra > rb) { save.shoes += 5; cb.sfx('boxpop'); say('rlvl' + ra, `Du nådde ryttarnivå ${ra}! +5 hästskor`, 0); cb.saveSoon(); } }
+  // Köp ger erfarenhet, och mer ju dyrare köpet är.
+  const buyXp = cost => riderXp(Math.max(2, Math.round(cost * 0.6)));
+  function addXp(n, rider = n) {
+    riderXp(rider);
     const before = bondLevel(save.bondXp);
     save.bondXp += n * (st.mood > 70 ? 1.5 : 1);
     const after = bondLevel(save.bondXp);
@@ -319,7 +322,7 @@ export function createGame(save, cb) {
     }
   }
   refreshShoes();
-  return { S, nearHorse, nearFeed,
+  return { S, buyXp, nearHorse, nearFeed,
     gaitUp() {
       if (S.mode !== 'ride' || S.jump) return;
       const max = st.energy < 5 ? 2 : 3;
@@ -331,7 +334,7 @@ export function createGame(save, cb) {
     // Öppnar en Pony Box. Slumpen avgör nivån, och saker man redan har kommer inte igen.
     openBox(rnd = Math.random) {
       if (save.shoes < BOX.cost) return null;
-      save.shoes -= BOX.cost; save.boxes++; save.pity++;
+      save.shoes -= BOX.cost; save.boxes++; save.pity++; buyXp(BOX.cost);
       let r = rnd() * 100, tier = 'c';
       for (const t of BOX.tiers) { if (r < t[2]) { tier = t[0]; break; } r -= t[2]; }
       if (save.pity >= BOX.pity && (tier === 'c' || tier === 'u')) tier = 'r';
@@ -386,7 +389,7 @@ export function createGame(save, cb) {
         if (!nearShop()) return false;
         if (save.carrots >= 10) { say('shopfull', 'Du har redan tio morötter med dig.', 2); return false; }
         if (save.shoes < 1) { say('shoppoor', 'Fem morötter kostar en hästsko. Leta efter hästskor ute i världen.', 2); cb.sfx('no'); return false; }
-        save.shoes--; save.carrots = Math.min(10, save.carrots + 5); cb.sfx('good'); say('shopok' + save.carrots, 'Du köpte fem morötter för en hästsko.', 0); cb.saveSoon();
+        save.shoes--; buyXp(1); save.carrots = Math.min(10, save.carrots + 5); cb.sfx('good'); say('shopok' + save.carrots, 'Du köpte fem morötter för en hästsko.', 0); cb.saveSoon();
         return true;
       }
       const stn = nearStation();
@@ -394,9 +397,9 @@ export function createGame(save, cb) {
         if (stn.id === 'tack' || stn.id === 'style') { cb.menu(stn.id === 'tack' ? 'tack' : 'horse'); return true; }
         if (S.react || S.hmove) return false;
         if (stn.id === 'groom') return sendHorse(stn, null);
-        if (stn.id === 'wash') return sendHorse(stn, () => { S.react = { kind: 'wash', t: 0, dur: 4.5 }; st.clean = 100; st.mood = clamp(st.mood + 6, 0, 100); save.cares++; addXp(3); cb.sfx('wash'); cb.care('wash'); cb.saveSoon(); say('washed', `${save.horseName} är nyduschad och skinande ren.`, 0); });
+        if (stn.id === 'wash') return sendHorse(stn, () => { S.react = { kind: 'wash', t: 0, dur: 4.5 }; st.clean = 100; st.mood = clamp(st.mood + 6, 0, 100); save.cares++; addXp(3, 8); cb.sfx('wash'); cb.care('wash'); cb.saveSoon(); say('washed', `${save.horseName} är nyduschad och skinande ren.`, 0); });
         if (stn.id === 'farrier') return sendHorse(stn, () => { S.react = { kind: 'hoof', t: 0, dur: 4 }; st.clean = clamp(st.clean + 10, 0, 100); st.mood = clamp(st.mood + 5, 0, 100); save.cares++; addXp(4); cb.sfx('anvil'); cb.care('brush'); cb.saveSoon(); say('farr', `Hovslagaren har verkat och sett över ${save.horseName}s hovar.`, 0); });
-        if (stn.id === 'vet') return sendHorse(stn, () => { S.react = { kind: 'pat', t: 0, dur: 3.5 }; st.energy = 100; st.mood = clamp(st.mood + 8, 0, 100); save.cares++; addXp(3); cb.sfx('good'); cb.care('pat'); cb.saveSoon(); say('vet', `Veterinären: ${save.horseName} är frisk och pigg.`, 0); });
+        if (stn.id === 'vet') return sendHorse(stn, () => { S.react = { kind: 'pat', t: 0, dur: 3.5 }; st.energy = 100; st.mood = clamp(st.mood + 8, 0, 100); save.cares++; addXp(3, 8); cb.sfx('good'); cb.care('pat'); cb.saveSoon(); say('vet', `Veterinären: ${save.horseName} är frisk och pigg.`, 0); });
         if (stn.id === 'hay') return sendHorse(stn, () => { S.react = { kind: 'hay', t: 0, dur: 4 }; st.energy = 100; st.mood = clamp(st.mood + 4, 0, 100); cb.sfx('crunch'); cb.care('feed'); cb.saveSoon(); say('hay', `${save.horseName} äter hö och får tillbaka all energi.`, 0); });
       }
       if (kind === 'hoof') {
@@ -406,7 +409,7 @@ export function createGame(save, cb) {
         const f = { x: Math.sin(S.yaw), z: Math.cos(S.yaw) }, l = { x: Math.cos(S.yaw), z: -Math.sin(S.yaw) }, x = S.x + f.x * 0.5 + l.x * 0.8, z = S.z + f.z * 0.5 + l.z * 0.8;
         S.ft = { x, z, yaw: Math.atan2(S.x + f.x * 0.4 - x, S.z + f.z * 0.4 - z) };
         st.clean = clamp(st.clean + 15, 0, 100); st.mood = clamp(st.mood + 5, 0, 100);
-        if (S.time - (careT.hoof ?? -99) > 40) { careT.hoof = S.time; addXp(5); }
+        if (S.time - (careT.hoof ?? -99) > 40) { careT.hoof = S.time; addXp(5, 8); }
         cb.sfx('brush'); cb.care('brush'); cb.saveSoon();
         return true;
       }
@@ -442,7 +445,7 @@ export function createGame(save, cb) {
       if (kind === 'pat') st.mood = clamp(st.mood + 12, 0, 100);
       if (kind === 'feed') { save.carrots--; st.energy = clamp(st.energy + 28, 0, 100); st.mood = clamp(st.mood + 6, 0, 100); }
       if (kind === 'brush') { st.clean = clamp(st.clean + 40, 0, 100); st.mood = clamp(st.mood + 8, 0, 100); }
-      if (S.time - (careT[kind] ?? -99) > 40) { careT[kind] = S.time; addXp(4); }
+      if (S.time - (careT[kind] ?? -99) > 40) { careT[kind] = S.time; addXp(4, 8); }
       cb.sfx(kind === 'pat' ? 'snort' : kind === 'feed' ? 'crunch' : 'brush'); cb.care(kind); cb.saveSoon();
       return true;
     },
