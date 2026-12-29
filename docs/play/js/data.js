@@ -95,7 +95,7 @@ export const normalizeSkills = raw => { const o = {}; for (const [id] of SKILLS)
 // Det egna stallet. Hästens egna delar av utseendet följer med hästen när man byter häst.
 export const HORSE_KEYS = ['coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs', 'rug', 'saddle', 'pad', 'bridle', 'wraps'];
 export const STALL = {
-  maxSlots: 6, slotCost: [0, 40, 90, 160, 250, 360], horseCost: 30,
+  maxSlots: 6, slotCost: [0, 40, 90, 160, 250, 360], horseCost: 500,
   open: ['Bara jag', 'Stallkompisar', 'Alla'],
   wall: [['rod', 'Faluröd', '#9c2f25', 0], ['vit', 'Vit', '#efe9dc', 6], ['gul', 'Gul', '#e3b84f', 6], ['bla', 'Blå', '#3f6e9c', 8], ['gron', 'Grön', '#4d7a4a', 8], ['rosa', 'Rosa', '#e39ab4', 12], ['svart', 'Tjärsvart', '#2b2622', 12]],
   roof: [['svart', 'Svart', '#2c2a2a', 0], ['tegel', 'Tegel', '#a4532f', 6], ['gron', 'Grön', '#3f6b4c', 8], ['bla', 'Blå', '#34557a', 8]],
