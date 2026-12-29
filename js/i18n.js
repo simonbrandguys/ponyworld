@@ -116,6 +116,7 @@ const EN = [
   ['Håll in för att springa till fots', 'Hold to run on foot'], ['Till fots: dra spaken lite för att gå och långt för att springa.', 'On foot: pull the stick a little to walk and far to run.'],
   ['rider på', 'riding'], ['med hästen', 'with the horse'],
   ['Din ryttarnivå', 'Your rider level'], ['Nivå', 'Level'], ['Ryttarnivån hör till ditt konto och syns bredvid ditt namn för andra. Den stiger när du rider, hoppar, rider leder och sköter om dina hästar.', 'Your rider level belongs to your account and shows next to your name for others. It rises when you ride, jump, ride trails and care for your horses.'],
+  ['Musen styr kameran. Tryck Esc för att släppa musen.', 'The mouse controls the camera. Press Esc to release the mouse.'],
   // Ditt stall
   ['Du är inte uppkopplad mot andra spelare just nu.', 'You are not connected to other players right now.'], ['Du spelar inne i Claude. Här syns bara de som har öppnat samma sida i Claude. Ryttare här nu: {}.', 'You are playing inside Claude. Only people who opened the same page in Claude are visible here. Riders here now: {1}.'], ['Du är i värld {} på spelets server. Ryttare här nu: {}.', 'You are in world {1} on the game server. Riders here now: {2}.'],
   ['Vargar ylar uppe i bergen! {} blir rädd och vänder.', 'Wolves are howling up in the mountains! {1} gets scared and turns back.'], ['{} lugnar sig. Du styr igen.', '{1} calms down. You are in control again.'], ['Ny plats upptäckt', 'New place discovered'], ['Välkommen hem', 'Welcome home'], ['På besök', 'Visiting'],

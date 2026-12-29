@@ -1,26 +1,26 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
-import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798560702';
-import { HOME as YARDPOS } from './world.js?v=1798560702';
-import { buildHome, YARD } from './home.js?v=1798560702';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798560702';
-import { buildHorse, HORSE_OPT } from './horse.js?v=1798560702';
-import { buildRider, HIP } from './rider.js?v=1798560702';
-import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798560702';
-import { buildInteriors } from './interiors.js?v=1798560702';
-import { buildBirds, buildAnimals } from './birds.js?v=1798560702';
-import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798560702';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus } from './save.js?v=1798560702';
+import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798561151';
+import { HOME as YARDPOS } from './world.js?v=1798561151';
+import { buildHome, YARD } from './home.js?v=1798561151';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798561151';
+import { buildHorse, HORSE_OPT } from './horse.js?v=1798561151';
+import { buildRider, HIP } from './rider.js?v=1798561151';
+import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798561151';
+import { buildInteriors } from './interiors.js?v=1798561151';
+import { buildBirds, buildAnimals } from './birds.js?v=1798561151';
+import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798561151';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus } from './save.js?v=1798561151';
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798560702';
-import { createNet } from './net.js?v=1798560702';
-import { buildAlive } from './alive.js?v=1798560702';
-import { buildPost } from './post.js?v=1798560702';
-import { BUILD } from './config.js?v=1798560702';
-import { buildWeather } from './weather.js?v=1798560702';
-import { forestAt, riverAt, JUMPS } from './world.js?v=1798560702';
-import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798560702';
-import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798560702';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798561151';
+import { createNet } from './net.js?v=1798561151';
+import { buildAlive } from './alive.js?v=1798561151';
+import { buildPost } from './post.js?v=1798561151';
+import { BUILD } from './config.js?v=1798561151';
+import { buildWeather } from './weather.js?v=1798561151';
+import { forestAt, riverAt, JUMPS } from './world.js?v=1798561151';
+import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798561151';
+import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798561151';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = tr(text); return e; };
@@ -486,7 +486,6 @@ function readInput() {
   const kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), ky = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
   if (menuOpen) { input.steer = input.mx = input.my = 0; input.run = false; return; }
   input.steer = input.mx = clamp(kx + joy.x, -1, 1); input.my = clamp(ky - joy.y, -1, 1);
-  { const mv = Math.hypot(input.mx, input.my) > 0.1; if (mv && !wasWalking && game.S.mode === 'foot') cam.yaw = game.S.fyaw; wasWalking = mv; }
   // På pekskärm bestämmer spaken farten: lite är skritt, mer är trav och ända ut i kanten är galopp. Släpper man stannar hästen.
   driveAuto(); game.S.auto = !!auto;
   if (touch && game.S.mode === 'ride' && !game.S.jump && !follow && !auto) {
@@ -531,6 +530,11 @@ function readInput() {
       if (p && p.catch) p.catch(() => toast('Helskärm går inte att slå på här.'));
     } catch (e) { toast('Helskärm går inte att slå på här.'); }
   });
+  // Till fots på dator: ett klick i bilden låter musen styra kameran direkt, utan att man håller in knappen. Esc släpper musen.
+  canvas.addEventListener('click', () => { if (!playing || touch || menuOpen || photo || !game || game.S.mode !== 'foot' || document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
+    try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* går inte här: då drar man som vanligt */ } });
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === canvas && !cam.lockTip) { cam.lockTip = true; toast('Musen styr kameran. Tryck Esc för att släppa musen.'); } });
+  document.addEventListener('mousemove', e => { if (document.pointerLockElement !== canvas) return; cam.yaw -= e.movementX * 0.0026; cam.pitch = clamp(cam.pitch + e.movementY * 0.0022, -0.25, 1.1); cam.idle = 0; });
   canvas.addEventListener('pointerdown', e => { if (!playing) return; cam.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); initAudio(); resumeAudio(); });
   canvas.addEventListener('pointermove', e => {
     const d = cam.drag;
@@ -1037,9 +1041,8 @@ function tick(dt) {
   if (playing) horse.setDirt((100 - save.stats.clean) / 100);
   if (blob) { blob.position.set(S.x, heightAt(S.x, S.z) + 0.04, S.z); blob.rotation.z = S.yaw; blob.visible = !S.jump; }
   // Kamera
-  // Till fots: när man börjar gå hoppar kameran in bakom personen, och följer sedan med när man går rakt fram.
-  // Står man still kan man se sig omkring fritt.
-  if (playing && !ride && !menuOpen && !photo && !cam.drag && Math.hypot(input.mx, input.my) > 0.1 && input.my > 0.35 && Math.abs(input.mx) < 0.5) cam.yaw += angDiff(cam.yaw, S.fyaw) * Math.min(1, dt * 2.5);
+  // Till fots styr man kameran själv, som i andra spel i tredje person: den vrider sig aldrig av sig själv,
+  // och personen springer åt det håll man styr i förhållande till kameran.
   let dist, pitch = cam.pitch;
   if (!playing) { cam.yaw = 2.5 + T * 0.1; dist = 8.5; pitch = 0.16; }
   else if (ride) {
@@ -1048,7 +1051,7 @@ function tick(dt) {
     if (!cam.drag && ((menuOpen && !cam.free) || (!menuOpen && cam.idle > 1.8 && S.speed > 0.5))) cam.off += angDiff(cam.off, home) * Math.min(1, dt * 2);
     cam.yaw = S.yaw + cam.off; dist = (menuOpen ? 5.4 : (cam.mode ? 3.7 : 6.6) * cam.zoom) + S.speed * (cam.mode ? 0.05 : 0.1);
   } else if (S.inside) { dist = 3.4 * cam.zoom; pitch = Math.max(pitch, 0.3); }
-  else dist = (menuOpen ? 5 : (cam.mode ? 2.9 : 4.6) * cam.zoom);
+  else dist = (menuOpen ? 5 : (cam.mode ? 2.6 : 3.9) * cam.zoom);
   // I menyn för hästens utseende och utrustning visas hästen, även när man står bredvid den.
   const showHorse = menuOpen && !ride && (curTab === 'horse' || curTab === 'tack') && Math.hypot(S.fx - S.x, S.fz - S.z) < 14;
   if (showHorse) { cam.yaw += angDiff(cam.yaw, S.yaw + 2.3) * Math.min(1, dt * 3); dist = 5.6; }
@@ -1061,18 +1064,21 @@ function tick(dt) {
   const bird = playing && birdOn();
   if (bird !== birdS.was) { if (bird) birdS.keep = cam.yaw; else cam.yaw = birdS.keep; birdS.was = bird; }
   let bx = px, by = py, bz = pz;
+  const onFoot = playing && !ride && !showHorse && !menuOpen && !photo;
+  if (onFoot) { const so = S.inside ? 0.22 : 0.42; bx -= Math.cos(cam.yaw) * so; bz += Math.sin(cam.yaw) * so; tgtY = 1.55; }   // kameran sitter snett bakom höger axel
   if (bird) { bx = YARDPOS.x; bz = YARDPOS.z - 4; by = heightAt(bx, bz); tgtY = 0; cam.yaw = birdS.yaw; pitch = birdS.pitch; dist = birdS.dist; }
   // I utseendemenyn flyttas bilden så att häst eller ryttare hamnar mitt i den fria ytan bredvid menyn.
   { let ox = 0, oy = 0; if (st || bird) { const mr = $('#menu').getBoundingClientRect(); if (mr.width < vw * 0.9) ox = mr.width / 2; else oy = Math.max(0, vh - mr.top) / 2; }
     studio.ox += (ox - studio.ox) * Math.min(1, dt * 8); studio.oy += (oy - studio.oy) * Math.min(1, dt * 8);
     if (Math.abs(studio.ox) > 0.5 || Math.abs(studio.oy) > 0.5) camera.setViewOffset(vw, vh, studio.ox, studio.oy, vw, vh); else if (camera.view && camera.view.enabled) camera.clearViewOffset(); }
-  cam.tgt.lerp(want.set(bx, by + tgtY, bz), cam.tgt.lengthSq() ? 1 - Math.exp(-dt * (bird || birdS.t > 0 ? 5 : 14)) : 1);
+  cam.tgt.lerp(want.set(bx, by + tgtY, bz), cam.tgt.lengthSq() ? 1 - Math.exp(-dt * (bird || birdS.t > 0 ? 5 : onFoot ? 22 : 14)) : 1);
   birdS.t = bird ? 1 : Math.max(0, (birdS.t || 0) - dt);
   want.set(cam.tgt.x - Math.sin(cam.yaw) * dist * Math.cos(pitch), cam.tgt.y + dist * Math.sin(pitch) + 0.4, cam.tgt.z - Math.cos(cam.yaw) * dist * Math.cos(pitch));
   want.y = Math.max(want.y, heightAt(want.x, want.z) + 0.7);
   // Inne i stallet hålls kameran innanför väggarna och under taket.
   if (playing && inStable(px, pz)) { want.x = clamp(want.x, -28.3, 16.6); want.z = clamp(want.z, -32.3, -17.7); want.y = Math.min(want.y, 10.6); }
-  cam.pos.lerp(want, cam.pos.lengthSq() ? 1 - Math.exp(-dt * (bird || birdS.t > 0 ? 4 : 10)) : 1);
+  cam.pos.lerp(want, cam.pos.lengthSq() ? 1 - Math.exp(-dt * (bird || birdS.t > 0 ? 4 : onFoot ? 18 : 10)) : 1);
+  if (document.pointerLockElement === canvas && !onFoot) document.exitPointerLock();
   camera.position.copy(cam.pos); camera.lookAt(cam.tgt);
   // Kameran lutar sig lite in i svängen och gungar med i hästens steg.
   if (playing && ride && !menuOpen) { leanS = lerp(leanS, clamp(S.steer * Math.min(S.speed, 9) * 0.0032, -0.028, 0.028), Math.min(1, dt * 1.6)); camera.rotateZ(leanS); camera.position.y += horse.body.position.y * 0.6; }

@@ -1,9 +1,9 @@
 // Inredningen i stallet och stugorna. Rummen byggs en gång och ligger långt utanför kartan.
 import * as THREE from 'three';
-import { ROOMS, CABINS, signTexture, weatherWood, Z } from './world.js?v=1798560702';
-import { buildHorse } from './horse.js?v=1798560702';
-import { defaultSave } from './data.js?v=1798560702';
-import { kit, mats, gableRoof, windowAt, roundWindow, doorAt, lanternAt, benchAt, flowerTub, woodStack, vaneAt } from './build.js?v=1798560702';
+import { ROOMS, CABINS, signTexture, weatherWood, Z } from './world.js?v=1798561151';
+import { buildHorse } from './horse.js?v=1798561151';
+import { defaultSave } from './data.js?v=1798561151';
+import { kit, mats, gableRoof, windowAt, roundWindow, doorAt, lanternAt, benchAt, flowerTub, woodStack, vaneAt } from './build.js?v=1798561151';
 
 const L = c => new THREE.MeshLambertMaterial({ color: c });
 const GLOW = c => new THREE.MeshBasicMaterial({ color: c });
