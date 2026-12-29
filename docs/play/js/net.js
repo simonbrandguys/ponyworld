@@ -1,9 +1,9 @@
 // Samridning: visar andra ryttare som har spelet öppet just nu.
 // Allt som kommer från andra spelare behandlas som opålitligt och städas innan det används.
-import { clamp } from './util.js?v=1798560297';
-import { normalizeSave } from './data.js?v=1798560297';
-import { cleanChat } from './filter.js?v=1798560297';
-import { SERVER } from './config.js?v=1798560297';
+import { clamp } from './util.js?v=1798560702';
+import { normalizeSave } from './data.js?v=1798560702';
+import { cleanChat } from './filter.js?v=1798560702';
+import { SERVER } from './config.js?v=1798560702';
 
 const num = (v, a, b, d = 0) => (typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d);
 function clean(p) {
@@ -11,6 +11,8 @@ function clean(p) {
   return { x: num(p.x, -1000, 1000), z: num(p.z, -1000, 1000), yaw: num(p.yaw, -1e4, 1e4), sp: num(p.sp, 0, 14), m: p.m ? 1 : 0,
     fx: num(p.fx, -1000, 1000), fz: num(p.fz, -1000, 1000), fyaw: num(p.fyaw, -1e4, 1e4), wt: num(p.wt, 0, 1e15),
     n: typeof p.n === 'string' ? p.n.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16) : '',
+    lv: Number.isInteger(p.lv) ? clamp(p.lv, 1, 999) : 0,
+    hn: typeof p.hn === 'string' ? cleanChat(p.hn.replace(/[^A-Za-z0-9åäöÅÄÖéü \-]/g, '')).slice(0, 16) : '',   // hästens namn, tvättat som chatten
     e: Number.isInteger(p.e) ? clamp(p.e, 0, 7) : 0, et: num(p.et, 0, 1e15), q: Number.isInteger(p.q) ? clamp(p.q, -1, 7) : -1, c: p.q >= 0 ? '' : cleanChat(typeof p.c === 'string' ? p.c : ''), ct: num(p.ct, 0, 1e15),
     bx: num(p.bx, 0, 1e15), bt: Number.isInteger(p.bt) ? clamp(p.bt, 0, 4) : 0, bl: typeof p.bl === 'string' ? p.bl.replace(/[^A-Za-z0-9åäöÅÄÖéü :\-]/g, '').slice(0, 30) : '', bc: typeof p.bc === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.bc) ? p.bc : '',
     hm: typeof p.hm === 'string' ? p.hm.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16).toLowerCase() : '',

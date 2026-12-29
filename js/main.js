@@ -9,7 +9,7 @@ import { buildRider, HIP } from './rider.js';
 import { createGame, fmtTime, CHARGE_T } from './game.js';
 import { buildInteriors } from './interiors.js';
 import { buildBirds, buildAnimals } from './birds.js';
-import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js';
+import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, skillLevel, skillPart, SKILL_MAX } from './data.js';
 import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus } from './save.js';
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
 import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js';
@@ -201,7 +201,7 @@ for (const n of NPCS) {
   const r = buildRider(), h = new THREE.Group();
   r.setLook({ ...defaultSave().look, ...n.look }); h.add(r.root); h.position.set(n.x, heightAt(n.x, n.z) + HIP, n.z); h.rotation.y = n.yaw;
   r.update(1, { mounted: false, speed: 0, gait: 0, stride: 0, action: null, wave: -1, jump: -1 });
-  const tag = nameTag(tr(n.name)); tag.position.set(n.x, heightAt(n.x, n.z) + 2.25, n.z); tag.scale.set(2, 0.5, 1);
+  const tag = nameTag(tr(n.name)); tag.position.set(n.x, heightAt(n.x, n.z) + 2.25, n.z); tag.scale.set(3, 0.75, 1);
   scene.add(h, tag);
 }
 
@@ -823,6 +823,7 @@ function renderPanel() {
     kids.push(row('Hinderbanan', save.best.course ? fmtTime(save.best.course) : 'Inte riden än'), row('Travbanan, ett varv', save.best.lap ? fmtTime(save.best.lap) : 'Inte riden än'),
       row('Hoppoäng', String(save.points)), row('Möten med Månhästen', String(save.moons)), row('Flest felfria i rad', String(save.bestStreak)),
       row('Riden sträcka', (save.dist / 1000).toFixed(1).replace('.', ',') + ' km'), row('Hopp över hinder', String(save.jumps)), row('Band till hästen', 'Nivå ' + bondLevel(save.bondXp)));
+    { const rl = riderLevel(save.rxp || 0), lo = riderNext(rl - 1), hi = riderNext(rl); kids.push(row('Din ryttarnivå', `${tr('Nivå')} ${rl} · ${Math.floor((save.rxp || 0) - lo)} / ${hi - lo}`), el('p', 'note', 'Ryttarnivån hör till ditt konto och syns bredvid ditt namn för andra. Den stiger när du rider, hoppar, rider leder och sköter om dina hästar.')); }
     kids.push(el('h3', '', 'Konto'));
     kids.push(row('Användarnamn', save.username), row('Spelet sparas', accountMode() === 'cloud' || accountMode() === 'server' ? 'På ditt konto' : 'I den här webbläsaren'));
     { const on = pref('ponyworld.horse2', '1') !== '0', hb = el('button', 'sm alt', on ? 'Byt till den äldre hästmodellen' : 'Byt till den detaljerade hästmodellen'), hf = el('div', 'field');
@@ -936,13 +937,21 @@ function showCard(id) {
     if (best) showCard(best); else pcard.classList.add('hide');
   }); }
 const ghosts = new Map();
-function nameTag(name) {
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
-  const c = cv.getContext('2d'); c.font = '800 34px Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.lineWidth = 7; c.strokeStyle = 'rgba(40,28,18,.8)'; c.strokeText(name, 128, 34); c.fillStyle = '#fff'; c.fillText(name, 128, 34);
+// Namnskylt över en ryttare: en bricka med ryttarnivån, användarnamnet stort, och under det i liten text vilken häst hen rider.
+function drawTag(s, name, sub, lv = 0) {
+  const cv = s.userData.cv, c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.textBaseline = 'middle'; c.strokeStyle = 'rgba(40,28,18,.8)';
+  c.font = '800 34px Nunito, sans-serif'; const y = sub ? 30 : 48, nw = c.measureText(name).width, bw = lv ? 46 : 0, x0 = 192 - (nw + bw) / 2;
+  if (lv) { const t = String(lv); c.fillStyle = '#e0a92b'; c.beginPath(); c.arc(x0 + 17, y, 19, 0, 6.3); c.fill(); c.lineWidth = 3; c.strokeStyle = '#3a2a1c'; c.stroke();
+    c.font = `800 ${t.length > 2 ? 17 : 22}px Nunito, sans-serif`; c.textAlign = 'center'; c.fillStyle = '#3a2a1c'; c.fillText(t, x0 + 17, y + 1); c.font = '800 34px Nunito, sans-serif'; c.strokeStyle = 'rgba(40,28,18,.8)'; }
+  c.textAlign = 'left'; c.lineWidth = 7; c.strokeText(name, x0 + bw, y); c.fillStyle = '#fff'; c.fillText(name, x0 + bw, y);
+  if (sub) { c.textAlign = 'center'; c.font = '700 21px Nunito, sans-serif'; c.lineWidth = 5; c.strokeText(sub, 192, 68); c.fillStyle = '#ffe9b8'; c.fillText(sub, 192, 68); }
+  s.material.map.needsUpdate = true; s.userData.key = name + '|' + sub + '|' + lv;
+}
+function nameTag(name, sub = '') {
+  const cv = document.createElement('canvas'); cv.width = 384; cv.height = 96;
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true })); s.scale.set(2.4, 0.6, 1);
-  return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true })); s.scale.set(3.6, 0.9, 1); s.userData.cv = cv;
+  drawTag(s, name, sub); return s;
 }
 function updateGhosts(dt) {
   if (!net) return;
@@ -978,6 +987,7 @@ function updateGhosts(dt) {
     else { if (g.holder.parent !== scene) scene.add(g.holder); g.holder.position.set(g.fx, heightAt(g.fx, g.fz) + HIP, g.fz); g.holder.rotation.y = g.fyaw; }
     g.r.update(dt, { mounted: !!d.m, speed: d.m ? d.sp : 0.8, gait: g.h.state.gTo, stride: g.h.state.ph, action: null, wave: g.wave, jump: -1, emote: g.emote });
     g.bub.sprite.position.set(d.m ? g.x : g.fx, (d.m ? y : heightAt(g.fx, g.fz)) + (d.m ? 3.9 : 3.0), d.m ? g.z : g.fz);
+    { const nm = d.n || 'Ryttare', sub = d.hn ? `${tr(d.m ? 'rider på' : 'med hästen')} ${d.hn}` : ''; if (g.tag.userData.key !== nm + '|' + sub + '|' + (d.lv || 0)) drawTag(g.tag, nm, sub, d.lv || 0); }
     g.tag.position.set(d.m ? g.x : g.fx, (d.m ? y : heightAt(g.fx, g.fz)) + (d.m ? 3.1 : 2.2), d.m ? g.z : g.fz);
   }
 }
@@ -986,7 +996,7 @@ function sendPresence() {
   if (!net) return;
   const S = game.S, r = v => Math.round(v * 100) / 100;
   if (S.wave >= 0 && S.wave < 0.1) waveStamp = Math.floor(S.time * 10);
-  net.send({ x: r(S.x), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, n: save.username, l: save.look, e: Math.max(0, EMOTES.findIndex(e => myEmote && e[0] === myEmote.kind)), et: emoteStamp, q: chatQ, c: chatText, ct: chatStamp, sh: pickId, sr: save.day, st: pickStamp, bx: boxStamp, ...boxSend, hm: myHm() });
+  net.send({ x: r(S.x), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, n: save.username, hn: save.horseName, lv: riderLevel(save.rxp || 0), l: save.look, e: Math.max(0, EMOTES.findIndex(e => myEmote && e[0] === myEmote.kind)), et: emoteStamp, q: chatQ, c: chatText, ct: chatStamp, sh: pickId, sr: save.day, st: pickStamp, bx: boxStamp, ...boxSend, hm: myHm() });
 }
 
 // ---------- Bildruta för bildruta ----------
@@ -1208,5 +1218,5 @@ async function boot(hotData) {
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot((hot && hot.data) || {});
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
-window.__pw = { scene, camera, THREE, heightAt, musicState, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
+window.__pw = { scene, camera, THREE, heightAt, musicState, get net() { return net; }, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
   stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = todTest = v; } };

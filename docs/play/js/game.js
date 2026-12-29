@@ -1,8 +1,8 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798560297';
-import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798560297';
-import { bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798560297';
+import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798560702';
+import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798560702';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798560702';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -36,6 +36,9 @@ export function createGame(save, cb) {
     cb.shoes(S.shoes);
   }
   function addXp(n) {
+    // Allt som stärker bandet till hästen ger också ryttaren erfarenhet. Ryttarnivån hör till kontot.
+    { const rb = riderLevel(save.rxp || 0); save.rxp = (save.rxp || 0) + n; const ra = riderLevel(save.rxp);
+      if (ra > rb) { save.shoes += 5; cb.sfx('boxpop'); say('rlvl' + ra, `Du nådde ryttarnivå ${ra}! +5 hästskor`, 0); cb.saveSoon(); } }
     const before = bondLevel(save.bondXp);
     save.bondXp += n * (st.mood > 70 ? 1.5 : 1);
     const after = bondLevel(save.bondXp);

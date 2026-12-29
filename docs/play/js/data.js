@@ -114,7 +114,7 @@ export function rosettes(save) {
 }
 export function defaultSave() {
   return {
-    v: 1, username: '', horseName: 'Stjärna', created: Date.now(), lastSeen: Date.now(),
+    v: 1, rxp: 0, username: '', horseName: 'Stjärna', created: Date.now(), lastSeen: Date.now(),
     look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
       rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga',
       helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a', body: 'tjej' },
@@ -133,6 +133,8 @@ export function normalizeSave(raw) {
   const d = defaultSave();
   if (!raw || typeof raw !== 'object') return d;
   const out = { ...d, ...raw };
+  // Äldre sparningar saknar ryttarnivå: den räknas då fram ur det man redan har gjort med sina hästar.
+  if (!Number.isFinite(raw.rxp)) out.rxp = Math.max(0, Math.round((+raw.bondXp || 0) + (Array.isArray(raw.herd) ? raw.herd.reduce((s, h) => s + (+(h && h.bondXp) || 0), 0) : 0)));
   out.look = { ...d.look, ...(raw.look || {}) };
   for (const k of Object.keys(d.look)) if (!OPTIONS[k].items.some(i => i.id === out.look[k])) out.look[k] = d.look[k];
   out.stats = { ...d.stats, ...(raw.stats || {}) };
@@ -156,6 +158,9 @@ export function normalizeSave(raw) {
   out.home = normalizeHome(raw.home); out.herd = normalizeHerd(raw.herd, out.home.slots - 1); out.hid = Number.isInteger(raw.hid) ? raw.hid : 0; out.hborn = typeof raw.hborn === 'number' ? raw.hborn : 0;
   return out;
 }
+// Ryttarens nivå hör till kontot och följer med oavsett vilken häst man rider.
+export const riderLevel = xp => Math.floor(Math.sqrt(Math.max(0, xp) / 30)) + 1;
+export const riderNext = lvl => lvl * lvl * 30;
 export const bondLevel = xp => Math.floor(Math.sqrt(Math.max(0, xp) / 20)) + 1;
 export const bondNext = lvl => lvl * lvl * 20;
 
