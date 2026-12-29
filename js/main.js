@@ -750,7 +750,7 @@ addEventListener('keydown', e => {
   else if (k === 'b') act('brush');
   else if (k === 'r') act('call');
   else if (k === 'v') doEmote('hej');
-  else if (k === 'enter' || k === 't') { e.preventDefault(); social.btn.click(); const i = $('#social input'); if (i) i.focus(); }
+  else if (k === 'enter' || k === 't') { e.preventDefault(); if ($('#social').classList.contains('hide')) social.btn.click(); const i = $('#social input'); if (i) { i.value = ''; i.focus(); } }
   else if (k === 'c') nextCam();
   else if (k === 'k') enterPhoto();
 });
@@ -805,8 +805,7 @@ function readInput() {
     } catch (e) { toast('Helskärm går inte att slå på här.'); }
   });
   // Till fots på dator: ett klick i bilden låter musen styra kameran direkt, utan att man håller in knappen. Esc släpper musen.
-  canvas.addEventListener('click', () => { if (!playing || touch || menuOpen || photo || !game || game.S.mode !== 'foot' || document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
-    try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* går inte här: då drar man som vanligt */ } });
+  // Musen låses inte längre till spelet: pekaren ska alltid synas, även i helskärm. Man drar med musen för att se sig omkring.
   document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === canvas && !cam.lockTip) { cam.lockTip = true; toast('Musen styr kameran. Tryck Esc för att släppa musen.'); } });
   document.addEventListener('mousemove', e => { if (document.pointerLockElement !== canvas) return; cam.yaw -= e.movementX * 0.0026; cam.pitch = clamp(cam.pitch + e.movementY * 0.0022, -0.25, 1.1); cam.idle = 0; });
   canvas.addEventListener('pointerdown', e => { if (!playing) return; cam.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); initAudio(); resumeAudio(); });
@@ -1349,7 +1348,8 @@ function updateGhosts(dt) {
     g.bub.update(dt);
     if (g.wave >= 0) { g.wave += dt / 1.6; if (g.wave > 1) g.wave = -1; }
     const k = Math.min(1, dt * 6);
-    g.x = lerp(g.x, d.x, k); g.z = lerp(g.z, d.z, k); g.yaw += angDiff(g.yaw, d.yaw) * k;
+    { const age = d.m ? Math.min(0.4, Math.max(0, (performance.now() - (d.rt || 0)) / 1000)) + 0.14 : 0, lead = (d.sp || 0) * age, kk = d.jt >= 0 ? Math.min(1, dt * 12) : k;
+      g.x = lerp(g.x, d.x + Math.sin(d.yaw) * lead, kk); g.z = lerp(g.z, d.z + Math.cos(d.yaw) * lead, kk); g.yaw += angDiff(g.yaw, d.yaw) * k; }
     g.fx = lerp(g.fx, d.fx, k); g.fz = lerp(g.fz, d.fz, k); g.fyaw += angDiff(g.fyaw, d.fyaw) * k;
     // Hopp: den andra spelaren skickar var i hoppet hen är. Här räknas hoppet vidare mellan meddelandena, så att bågen blir jämn.
     if (d.jt >= 0 && !g.jdone) { if (!(g.jt >= 0) || d.jt > g.jt + 0.3) g.jt = d.jt; g.jt += dt / (d.jd || 0.75); if (g.jt >= 1) { g.jt = -1; g.jdone = true; } } else { g.jt = -1; if (!(d.jt >= 0)) g.jdone = false; }
@@ -1357,7 +1357,10 @@ function updateGhosts(dt) {
     g.h.root.position.set(g.x, y, g.z); g.h.root.rotation.y = g.yaw + g.h.spin();
     g.h.update(dt, { speed: d.sp, steer: 0, jump: g.jt >= 0 ? g.jt : -1, mode: 'idle', react: null, slope: 0 });
     if (d.m) { if (g.holder.parent !== g.h.seat) { g.h.seat.add(g.holder); g.holder.position.set(0, 0, 0); g.holder.rotation.y = 0; } }
-    else { if (g.holder.parent !== scene) scene.add(g.holder); g.holder.position.set(g.fx, heightAt(g.fx, g.fz) + HIP, g.fz); g.holder.rotation.y = g.fyaw; }
+    else { if (g.holder.parent !== scene) scene.add(g.holder);
+      // Hopp till fots: samma båge som hos den som hoppar.
+      if (d.fj >= 0 && !g.fdone) { if (!(g.fj >= 0) || d.fj > g.fj + 0.3) g.fj = d.fj; g.fj += dt / 0.55; if (g.fj >= 1) { g.fj = -1; g.fdone = true; } } else { g.fj = -1; if (!(d.fj >= 0)) g.fdone = false; }
+      const hop = g.fj >= 0 ? Math.sin(Math.PI * g.fj) : 0; g.holder.position.set(g.fx, heightAt(g.fx, g.fz) + HIP + hop * 0.6, g.fz); g.holder.rotation.y = g.fyaw; g.holder.rotation.x = -hop * 0.25; }
     g.r.update(dt, { mounted: !!d.m, speed: d.m ? d.sp : 0.8, gait: g.h.state.gTo, stride: g.h.state.ph, action: null, wave: g.wave, jump: -1, emote: g.emote });
     g.bub.sprite.position.set(d.m ? g.x : g.fx, (d.m ? y : heightAt(g.fx, g.fz)) + (d.m ? 3.9 : 3.0), d.m ? g.z : g.fz);
     { const nm = d.n || 'Ryttare', sub = d.hn ? `${tr(d.m ? 'rider på' : 'med hästen')} ${d.hn}` : ''; if (g.tag.userData.key !== nm + '|' + sub + '|' + (d.lv || 0)) drawTag(g.tag, nm, sub, d.lv || 0); }
@@ -1369,7 +1372,7 @@ function sendPresence() {
   if (!net) return;
   const S = game.S, r = v => Math.round(v * 100) / 100;
   if (S.wave >= 0 && S.wave < 0.1) waveStamp = Math.floor(S.time * 10);
-  net.send({ x: r(S.x), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, jt: S.jump ? r(S.jump.t) : -1, jp: S.jump ? r(S.jump.peak) : 0, jd: S.jump ? r(S.jump.dur) : 0, cn: careOut.to, ck: careOut.k, cs: careOut.s, n: save.username, hn: save.horseName, lv: riderLevel(save.rxp || 0), l: save.look, e: Math.max(0, EMOTES.findIndex(e => myEmote && e[0] === myEmote.kind)), et: emoteStamp, q: chatQ, c: chatText, ct: chatStamp, sh: pickId, sr: save.day, st: pickStamp, bx: boxStamp, ...boxSend, hm: myHm() });
+  net.send({ x: r(S.x), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, jt: S.jump ? r(S.jump.t) : -1, fj: S.mode === 'foot' && S.fj >= 0 ? r(S.fj) : -1, jp: S.jump ? r(S.jump.peak) : 0, jd: S.jump ? r(S.jump.dur) : 0, cn: careOut.to, ck: careOut.k, cs: careOut.s, n: save.username, hn: save.horseName, lv: riderLevel(save.rxp || 0), l: save.look, e: Math.max(0, EMOTES.findIndex(e => myEmote && e[0] === myEmote.kind)), et: emoteStamp, q: chatQ, c: chatText, ct: chatStamp, sh: pickId, sr: save.day, st: pickStamp, bx: boxStamp, ...boxSend, hm: myHm() });
 }
 
 // ---------- Bildruta för bildruta ----------

@@ -79,7 +79,7 @@ export function createGame(save, cb) {
   }
   function blockedAt(x, z, noSwim) {
     const h = heightAt(x, z);
-    if (Math.hypot(x, z) > LIMIT + (noSwim ? 0 : 62)) return 'edge';   // till häst går det att klättra en bit upp i bergen
+    if (Math.hypot(x, z) > LIMIT + (noSwim ? 0 : 18)) return 'edge';   // till häst går det att klättra en bit upp i bergen
     if (h < -1.1 && noSwim) return 'deep';
     return null;
   }

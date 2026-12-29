@@ -1,8 +1,8 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798583584';
-import { buildGrass } from './grass.js?v=1798583584';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798583584';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798584760';
+import { buildGrass } from './grass.js?v=1798584760';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798584760';
 
 export const SIZE = 2000, LIMIT = 765, EDGE = 715, MAPW = 1640, WATER_Y = 0;
 export const Z = {
@@ -148,7 +148,7 @@ export function terrainAt(x, z) {
   const rv = riverAt(x, z);
   if (rv && rv.d < 11) h = lerp(h, rv.bed - 0.7, smooth(11, 3.5, rv.d));
   const r = Math.hypot(x, z);
-  if (r > EDGE) { const t = Math.min((r - EDGE) / 110, 1.3); h += t * t * 62; }
+  if (r > EDGE) { const t = Math.min((r - EDGE) / 110, 0.72); h += t * t * 62; }   // kanten reser sig lagom för att stoppa ryttaren; höjderna bakom är ritade för sig
   return h;
 }
 const onBridge = (x, z) => Math.abs(x - BRIDGE.x) < BRIDGE.hw && Math.abs(z - BRIDGE.z) < BRIDGE.hl;
@@ -1017,19 +1017,20 @@ function buildReeds(scene) {
 // De bleknar mot himlens färg, den bortre mer än den närmare.
 function buildMountains(scene) {
   const out = [];
-  for (const [rad, hmax, haze, seed] of [[1180, 300, 0.2, 3.1], [1560, 520, 0.46, 8.7]]) {
+  // Närmast står en ring av skogsklädda höjder precis bakom världens kant. Den ritas lika skarpt som fjällen bakom, så att det nära inte ser suddigare ut än det som är långt bort.
+  for (const [rad, hmax, haze, seed, kind] of [[856, 215, 0.1, 5.3, 1], [1180, 300, 0.26, 3.1, 0], [1560, 520, 0.5, 8.7, 0]]) {
     const SEG = 220, pos = [], kk = [], idx = [];
     for (let i = 0; i <= SEG; i++) { const a = (i / SEG) * 6.2832, ca = Math.cos(a), sa = Math.sin(a), per = i % SEG;
-      const ridge = hmax * (0.32 + 0.68 * Math.pow(fbm(Math.cos((per / SEG) * 6.2832) * 2.6 + seed, Math.sin((per / SEG) * 6.2832) * 2.6 + seed, 4), 1.3)) * (0.75 + 0.5 * noise(per * 0.9 + seed, seed));
+      const ridge = hmax * ((kind ? 0.5 : 0.32) + (kind ? 0.5 : 0.68) * Math.pow(fbm(Math.cos((per / SEG) * 6.2832) * 2.6 + seed, Math.sin((per / SEG) * 6.2832) * 2.6 + seed, 4), 1.3)) * (kind ? 0.88 + 0.24 * noise(per * 0.35 + seed, seed) : 0.75 + 0.5 * noise(per * 0.9 + seed, seed));
       // Krönet är byggt lite för högt. Shadern skär sedan ut den riktiga, taggiga kammen ur det, så att silhuetten inte ser ut som raka streck.
-      for (const [dr, k] of [[-260, -0.1], [-150, 0.3], [-60, 0.72], [0, 1.2], [120, 0.5]]) { pos.push(ca * (rad + dr), ridge * k, sa * (rad + dr)); kk.push(k, ridge / hmax); }
+      for (const [dr, k] of kind ? [[-64, -0.12], [-46, 0.3], [-24, 0.72], [0, 1.2], [90, 0.5]] : [[-260, -0.1], [-150, 0.3], [-60, 0.72], [0, 1.2], [120, 0.5]]) { pos.push(ca * (rad + dr), ridge * k, sa * (rad + dr)); kk.push(k, ridge / hmax); }
       if (i) { const k = i * 5; for (let j = 0; j < 4; j++) idx.push(k - 5 + j, k - 4 + j, k + j, k - 4 + j, k + 1 + j, k + j); } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aK', new THREE.Float32BufferAttribute(kk, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     // All detalj målas i shadern, utan en enda extra triangel: skog nertill, klippor med raviner, snö som ligger kvar i rännorna,
     // ljus och skugga efter solen, och blått dis som tätnar neråt och med avståndet.
-    const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uHor: WU.uHor, uSun: WU.uSun, uSunCol: WU.uSunCol, uFog: WU.uFog, uHaze: { value: haze }, uSeed: { value: seed }, uH: { value: hmax } },
+    const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uHor: WU.uHor, uSun: WU.uSun, uSunCol: WU.uSunCol, uFog: WU.uFog, uHaze: { value: haze }, uSeed: { value: seed }, uH: { value: hmax }, uKind: { value: kind } },
       vertexShader: 'attribute vec2 aK; varying vec3 vN; varying vec3 vP; varying vec2 vK; void main(){ vN = normal; vP = position; vK = aK; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform vec3 uHor, uSun, uSunCol, uFog; uniform float uHaze, uSeed, uH; varying vec3 vN; varying vec3 vP; varying vec2 vK;
+      fragmentShader: `uniform vec3 uHor, uSun, uSunCol, uFog; uniform float uHaze, uSeed, uH, uKind; varying vec3 vN; varying vec3 vP; varying vec2 vK;
 float hs(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float vn(vec2 p, float per){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float x1 = mod(i.x + 1.0, per), x0 = mod(i.x, per);
   return mix(mix(hs(vec2(x0, i.y)), hs(vec2(x1, i.y)), f.x), mix(hs(vec2(x0, i.y + 1.0)), hs(vec2(x1, i.y + 1.0)), f.x), f.y); }
@@ -1038,6 +1039,7 @@ void main(){
   float u = atan(vP.z, vP.x) / 6.2832 + 0.5, k = vK.x;
   vec2 p = vec2(u * 96.0, vP.y / 70.0 + uSeed);
   float cut = 1.0 + 0.13 * (fb(vec2(u * 170.0, uSeed), 170.0) - 0.5) + 0.03 * (vn(vec2(u * 900.0, uSeed + 4.0), 900.0) - 0.5);
+  if (uKind > 0.5) cut = 1.0 + 0.1 * (fb(vec2(u * 120.0, uSeed), 120.0) - 0.5) + 0.035 * (vn(vec2(u * 2600.0, uSeed + 4.0), 2600.0) - 0.5);   // trädtoppar längs kammen
   if (k > cut) discard;
   float n = fb(p, 96.0), streak = fb(vec2(u * 330.0, vP.y / 95.0 + uSeed), 330.0), hk = vP.y / uH;
   vec3 tang = vec3(-vP.z, 0.0, vP.x) / length(vP.xz);
@@ -1046,13 +1048,16 @@ void main(){
   float sunUp = smoothstep(-0.12, 0.18, uSun.y), diff = clamp(0.42 + 0.5 * face + relief * 2.6, 0.0, 1.0) * sunUp;
   vec3 forest = mix(vec3(0.07, 0.13, 0.09), vec3(0.13, 0.21, 0.12), n), rock = mix(vec3(0.2, 0.21, 0.25), vec3(0.4, 0.39, 0.39), streak) * (0.75 + 0.5 * n);
   float tree = smoothstep(0.42, 0.3, hk + (n - 0.5) * 0.22 + (streak - 0.5) * 0.1), snow = smoothstep(0.66, 0.8, hk + (streak - 0.5) * 0.4 + (n - 0.5) * 0.4) * smoothstep(1.02, 0.9, k / cut + (streak - 0.5) * 0.12 - 0.02 * step(0.5, n));
+  if (uKind > 0.5) { float crown = vn(vec2(u * 2600.0, vP.y / 4.5 + uSeed), 2600.0), glade = fb(vec2(u * 60.0, vP.y / 90.0 + uSeed + 3.0), 60.0);
+    forest = mix(vec3(0.025, 0.065, 0.04), vec3(0.11, 0.2, 0.08), clamp(n * 0.4 + crown * 0.75 - 0.05, 0.0, 1.0)); forest = mix(forest, vec3(0.15, 0.22, 0.08), smoothstep(0.55, 0.75, glade) * 0.5);   // ljusare lövskog och gläntor här och där
+    tree = 1.0 - smoothstep(0.78, 0.95, hk + (n - 0.5) * 0.5) * 0.7; snow = 0.0; relief = fb(p + vec2(dot(uSun, tang), uSun.y) * 0.22, 96.0) - n + (crown - 0.5) * 0.07; diff = clamp(0.4 + 0.45 * face + relief * 2.4, 0.0, 1.0) * sunUp; }
   vec3 alb = mix(mix(rock, forest, tree), vec3(0.93, 0.95, 0.98), snow);
   vec3 sky = uHor * vec3(0.5, 0.58, 0.72);                                   // skuggorna får himlens blå ljus
   vec3 c = alb * (sky * (0.75 + 0.25 * n) + uSunCol * diff * 0.95);
   c += uSunCol * snow * pow(diff, 3.0) * 0.12;                               // snön glittrar till i solen
-  float mist = smoothstep(0.42, -0.02, hk) * 0.55 * (0.7 + 0.6 * vn(vec2(u * 60.0, uSeed + 9.0), 60.0));   // dis i dalarna
+  float mist = (uKind > 0.5 ? smoothstep(0.13, 0.0, hk) * 0.32 : smoothstep(0.42, -0.02, hk) * 0.55) * (0.7 + 0.6 * vn(vec2(u * 60.0, uSeed + 9.0), 60.0));   // dis i dalarna
   c = mix(c, uFog, clamp(uHaze + mist, 0.0, 0.96));
-  c = mix(c, uHor, smoothstep(0.05, -0.08, hk));                             // foten smälter in i horisonten
+  if (uKind < 0.5) c = mix(c, uHor, smoothstep(0.05, -0.08, hk)); else c = mix(c, uFog, smoothstep(0.06, -0.04, hk) * 0.7);                             // foten smälter in i horisonten
   gl_FragColor = vec4(c, 1.0);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
