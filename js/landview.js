@@ -54,7 +54,9 @@ void main(){ vec2 p = vP * 0.22 + 50.0; float a = n(p + vec2(uT * 0.05, 0.0)) * 
   { const g = new THREE.CircleGeometry(22, 32); g.rotateX(-Math.PI / 2); add(g, lava).position.set(VOLC.x, terrainAt(VOLC.x, VOLC.z) + 1.6, VOLC.z); }
   // ---------- Broar ----------
   for (const d of DECKS) { const g = new THREE.Group(), K = kit(); g.position.set(d.x, d.y, d.z); g.rotation.y = d.ang; const L = d.hl, w = d.hw;
-    if (!d.hang) { K.box(w * 2 + 0.3, 0.3, L * 2 + 0.6, BM.wood, 0, -0.16, 0); for (let z = -L; z <= L; z += 0.62) K.box(w * 2 + 0.36, 0.06, 0.52, BM.woodL, 0, 0.0, z);
+    if (d.pier) { for (let z = -L; z <= L; z += 0.5) K.box(w * 2, 0.08, 0.42, (z * 6 | 0) % 3 ? BM.woodL : BM.wood, 0, -0.04, z, 0, (R() - 0.5) * 0.03); for (const s of [-1, 1]) { K.box(0.16, 0.2, L * 2, BM.wood, s * (w - 0.15), -0.18, 0); for (let k = 0; k <= 7; k++) { const z = -L + 0.3 + k * (L * 2 - 0.6) / 7; K.cyl(0.13, 0.15, 5, BM.wood, s * (w + 0.02), -1.75, z, 7); K.cyl(0.17, 0.17, 0.08, BM.trim, s * (w + 0.02), 0.78, z, 7); } }
+      K.box(0.5, 0.45, 0.7, BM.woodL, -1.1, 0.22, L - 3); K.box(0.5, 0.45, 0.7, BM.wood, -1.1, 0.22, L - 4); K.cyl(0.22, 0.26, 0.5, BM.wood, 1.15, 0.25, 6, 9); }
+    else if (!d.hang) { K.box(w * 2 + 0.3, 0.3, L * 2 + 0.6, BM.wood, 0, -0.16, 0); for (let z = -L; z <= L; z += 0.62) K.box(w * 2 + 0.36, 0.06, 0.52, BM.woodL, 0, 0.0, z);
       for (const s of [-1, 1]) { for (const y of [0.55, 1.05]) K.box(0.12, 0.12, L * 2, BM.wood, s * w, y, 0); for (let k = -5; k <= 5; k++) K.box(0.17, 1.25, 0.17, BM.wood, s * w, 0.5, k * L / 5.1); for (const e of [-1, 1]) K.box(0.4, 6, 0.4, BM.wood, s * (w - 0.1), -3.1, e * (L > 14 ? 8 : 7.6)); }
       for (const e of [-1, 1]) K.box(w * 2 + 0.8, 1.6, 1.4, BM.stone, 0, -1.0, e * (L + 0.1)); }
     else { const Y = u => deckY(d, u) - d.y, rope = new THREE.MeshLambertMaterial({ color: '#b99a66' }); for (let u = -L; u <= L; u += 0.56) K.box(w * 2 + 0.1, 0.09, 0.44, (u * 7 | 0) % 3 ? BM.woodL : BM.wood, 0, Y(u) - 0.05, u, 0, (R() - 0.5) * 0.05);

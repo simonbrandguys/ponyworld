@@ -1,16 +1,16 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798642656';
-import { buildGrass } from './grass.js?v=1798642656';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798642656';
-import { backlit, ditherLod } from './fx.js?v=1798642656';
-import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798642656';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798644335';
+import { buildGrass } from './grass.js?v=1798644335';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798644335';
+import { backlit, ditherLod } from './fx.js?v=1798644335';
+import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798644335';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
-import { buildLand } from './landview.js?v=1798642656';
-import { SPOTS } from './spots.js?v=1798642656';
-import { buildSites } from './sitesview.js?v=1798642656';
-import { rampAt } from './land.js?v=1798642656';
-import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798642656';
+import { buildLand } from './landview.js?v=1798644335';
+import { SPOTS } from './spots.js?v=1798644335';
+import { buildSites } from './sitesview.js?v=1798644335';
+import { rampAt } from './land.js?v=1798644335';
+import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798644335';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
@@ -712,8 +712,13 @@ function buildTerrain(q) {
   if (map && det) {
     mat.onBeforeCompile = s => {
       s.uniforms.uDet = { value: det }; s.uniforms.uCl = WIND;
+      // Snön: den ligger i fjällen ovanför byn när det har snöat. Samma formel finns i snowMask i life.js.
+      s.uniforms.uSnow = SNOW; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnw = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
       s.fragmentShader = s.fragmentShader
-        .replace('void main() {', 'uniform sampler2D uDet; uniform float uCl; vec3 gBump;\nvoid main() {')
+        .replace('#include <alphatest_fragment>', `if ( uSnow > 0.004 && vSnw.z < -800.0 ) { float sr = length( vSnw.xz ), sm = max( smoothstep( 1430.0, 1560.0, -vSnw.z ), smoothstep( 36.0, 58.0, vSnw.y ) ) * smoothstep( 0.55, 0.8, -vSnw.z / sr ) * smoothstep( 830.0, 980.0, sr );
+  float sn = texture2D( uDet, vMapUv * 61.0 ).b * 0.6 + texture2D( uDet, vMapUv * 9.0 ).b * 0.4, sk = smoothstep( 0.0, 0.35, sm * uSnow * 1.35 - sn * 0.6 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.47, 0.53, 0.63 ) * ( 0.84 + 0.3 * sn ), sk * 0.95 ); }
+#include <alphatest_fragment>`)
+        .replace('void main() {', 'uniform sampler2D uDet; uniform float uCl, uSnow; varying vec3 vSnw; vec3 gBump;\nvoid main() {')
         .replace('#include <map_fragment>', `#include <map_fragment>
  // Vad är det för mark här? Grönt är gräs, resten är jord, grus och sand. Varje sort får sitt eget mönster och sin egen relief.
  float grassy = smoothstep(0.015, 0.09, diffuseColor.g - max(diffuseColor.r, diffuseColor.b) * 0.96);
@@ -1231,12 +1236,13 @@ const WIND = { value: 0 };
 const IMP_WAIT = [];   // trädbilder som väntar på att trädens egna bilder ska läsas in   // tiden som driver vinden i löven
 // Vatten som speglar himlen: färgen blandas mellan djupet och himlen beroende på vinkeln man ser det ur,
 // små vågor rör ytan, solen glittrar och kanten mot stranden tonas ut.
-const WU = { uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 }, uFog: { value: new THREE.Color('#a9c6e6') }, uReflTex: { value: null }, uReflVP: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } };
+export const SNOW = { value: 0 }, SEAWIND = { value: 0 };   // snön på marken och blåsten till havs
+const WU = { uWind: SEAWIND, uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 }, uFog: { value: new THREE.Color('#a9c6e6') }, uReflTex: { value: null }, uReflVP: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } };
 const MIRRORS = [];   // allt vatten som kan spegla: sjön, dammarna och ån
 function waterMaterial(flat, mirror) {
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...WU, uFlat: { value: flat }, uDy: { value: 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uMirror: { value: mirror ? 1 : 0 } },
     vertexShader: 'attribute float aDepth; uniform float uFlat, uDy; varying vec3 vWp; varying float vDepth; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; vDepth = uFlat > 0.5 ? 1.2 : aDepth + uDy; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol; uniform vec4 uTint; uniform float uTime, uReflOn, uMirror; uniform sampler2D uReflTex; uniform mat4 uReflVP; varying vec3 vWp; varying float vDepth;
+    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol; uniform vec4 uTint; uniform float uTime, uReflOn, uMirror, uWind; uniform sampler2D uReflTex; uniform mat4 uReflVP; varying vec3 vWp; varying float vDepth;
 float wh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1.0, 0.0)), f.x), mix(wh(i + vec2(0.0, 1.0)), wh(i + vec2(1.0, 1.0)), f.x), f.y); }
 void main(){
@@ -1244,6 +1250,8 @@ void main(){
   vec3 V = normalize(cameraPosition - vWp); vec2 p = vWp.xz * 0.9; float t = uTime;
   vec2 g = vec2(wn(p + vec2(t * 0.5, 0.0)) - wn(p + vec2(-t * 0.4, 3.0)), wn(p.yx * 1.4 + vec2(0.0, t * 0.6)) - wn(p.yx * 1.4 + vec2(5.0, -t * 0.35)));
   g += 0.5 * vec2(wn(p * 3.1 + vec2(t, 2.0)) - 0.5, wn(p.yx * 3.3 - vec2(4.0, t)) - 0.5);
+  float ws = uWind * smoothstep(1200.0, 1400.0, vWp.z), swell = 0.0;
+  if (ws > 0.01) { float q1 = vWp.z * 0.24 + vWp.x * 0.05 + 2.6 * wn(vWp.xz * 0.035) - t * 1.5; swell = cos(q1) * ws; g.y += swell * 2.4; g += (vec2(wn(p * 0.45 + t * 0.9), wn(p.yx * 0.5 - t * 0.8)) - 0.5) * ws * 2.6; }
   vec3 N = normalize(vec3(g.x * 0.11, 1.0, g.y * 0.11));
   float fres = 0.05 + 0.95 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
   vec3 R = reflect(-V, N); float h = max(R.y, 0.0);
@@ -1253,6 +1261,7 @@ void main(){
   float sr = max(dot(R, uSun), 0.0);
   vec3 col = mix(deep, sky, fres) + uSunCol * (pow(sr, 180.0) * 1.4 + pow(sr, 28.0) * 0.22 * step(0.55, wn(p * 6.0 + t * 1.5)));   // solgata med glitter
   col = mix(col, vec3(0.92), smoothstep(0.22, 0.03, vDepth) * 0.3 * (0.6 + 0.4 * sin(vDepth * 46.0 - t * 2.0)));
+  if (ws > 0.01) col = mix(col, vec3(0.88, 0.92, 0.94) * (0.35 + 0.65 * uHor.b), smoothstep(0.62, 0.95, sin(vWp.z * 0.24 + vWp.x * 0.05 + 2.6 * wn(vWp.xz * 0.035) - t * 1.5) * 0.6 + wn(vWp.xz * vec2(0.5, 1.4) + t * 0.3) * 0.62) * ws * 0.75);   // vita kammar på vågorna
   col = mix(col, uHor, smoothstep(250.0, 1300.0, length(cameraPosition - vWp)) * 0.8);
   gl_FragColor = vec4(col, smoothstep(0.0, 0.3, vDepth) * mix(0.74, 0.98, fres));
 #include <tonemapping_fragment>
@@ -1439,6 +1448,7 @@ function buildTufts(scene, count, dense) {
 
 // Högt gräs på fälten. Det vajar i vinden och viker undan där hästen går.
 export function tallAt(x, z) {
+  if (Math.abs(x - 1338) < 17 && Math.abs(z - 14) < 17) return false;   // marknadsplatsen i Ljungtorp
   if (Math.hypot(x - Z.meadow.x, z - Z.meadow.z) < Z.meadow.r) return true;
   if (fbm(x * 0.011 + 7, z * 0.011 + 3, 2) < 0.56 || forestAt(x, z) > 0.5 || villageAt(x, z, 58)) return false;
   return Math.hypot(x, z) > 60 && rectDist(x, z, Z.arena) > 12 && trackDist(x, z) > RO + 10 && rectDist(x, z, Z.pasture) > 6 && pathDist(x, z) > 3.5;
@@ -1598,6 +1608,7 @@ export function buildWorld(scene, q) {
         // Diset: ljust och lite varmt i solen, tätare ju längre bort man tittar.
         u.uHor.value.lerp(_c.copy(u.uSunCol.value).lerp(_c2.set('#e8eef2'), 0.75).multiplyScalar(1 - 0.8 * night), hz * 0.55); u.uTop.value.lerp(u.uHor.value, hz * 0.3);
         scene.fog.color.lerp(u.uHor.value, Math.max(over * 0.8, hz)); scene.fog.near = lerp(scene.fog.near, 12, hz * 0.9); scene.fog.far = lerp(scene.fog.far, 520, hz * 0.85);
+        { const v = wx.veil || 0; if (v > 0.001) { scene.fog.near = lerp(scene.fog.near, 5, v); scene.fog.far = lerp(scene.fog.far, wx.veilFar, v); } }
         WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSunCol.value.copy(u.uSunCol.value); }
       // Inomhus: solen når inte in. Ljuset blir dämpat och varmt, och lamporna gör resten.
       { const ind = wx.indoor || 0; if (ind > 0.001) { if (wx.room) sun.intensity *= 1 - 0.95 * ind;   // stugorna är slutna rum
