@@ -93,21 +93,23 @@ def langs(L, short):
 GO = "try{sessionStorage.setItem('pw.go','1')}catch(e){}"
 # Varje sida på hemsidan märker att besökaren har varit här, och sparar en inbjudan som följde med länken.
 SEEN = "try{sessionStorage.setItem('pw.go','1');var i=new URLSearchParams(location.search).get('inv');if(i&&/^[^<>\\s]{3,16}$/.test(i))localStorage.setItem('ponyworld.inv',i)}catch(e){}"
-def playBtn(t): return f'<a class="play" href="{PLAY}" onclick="{GO}" aria-label="{e(t["playSub"])}">{ICON}{e(t["play"])}</a>'
+# Den som kommer från en sida på ett visst språk får spelet på det språket, om hen inte redan har valt ett annat i spelet.
+def playBtn(t): return f'<a class="play" href="{PLAY}" onclick="{GO};try{{localStorage.getItem(\'ponyworld.lang\')||localStorage.setItem(\'ponyworld.lang\',\'{t["L"]}\')}}catch(e){{}}" aria-label="{e(t["playSub"])}">{ICON}{e(t["play"])}</a>'
 def footer(L, t):
     d = '/' + D(L)
     g = ''.join(f'<a href="{d}{p[0]}">{e(p[1])}</a>' for p in t['pages'][:2]); gu = ''.join(f'<a href="{d}{p[0]}">{e(p[1])}</a>' for p in t['pages'][2:])
     return f'<footer><div class="wrap"><div class="cols"><div><h3>Ponyria</h3><a href="{d}">Ponyria</a><a href="{PLAY}">{e(t["play"])}</a></div><div><h3>{e(t["fGames"])}</h3>{g}</div>' + (f'<div><h3>{e(t["fGuides"])}</h3>{gu}</div>' if gu else '') + f'<div><h3>{e(t["fLang"])}</h3>{langs(L, False)}</div></div><small>{e(t["rights"])} {e(t["pilot"])}</small></div></footer></body></html>'
+for L, t in T.items(): t['L'] = L
 urls = []
 for L, t in T.items():
     d = D(L); os.makedirs(OUT + '/' + d, exist_ok=True); home = '/' + d
-    ld = {'@context': 'https://schema.org', '@type': 'VideoGame', 'name': 'Ponyria', 'url': f'{SITE}/{d}', 'description': t['desc'], 'genre': ['Horse game', 'Simulation'], 'gamePlatform': ['Web browser', 'Mobile', 'Desktop'], 'applicationCategory': 'Game', 'operatingSystem': 'Any', 'isAccessibleForFree': True, 'inLanguage': ['sv', 'en'], 'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'SEK'}, 'image': f'{SITE}/img/hero.jpg'}
+    ld = {'@context': 'https://schema.org', '@type': 'VideoGame', 'name': 'Ponyria', 'url': f'{SITE}/{d}', 'description': t['desc'], 'genre': ['Horse game', 'Simulation'], 'gamePlatform': ['Web browser', 'Mobile', 'Desktop'], 'applicationCategory': 'Game', 'operatingSystem': 'Any', 'isAccessibleForFree': True, 'inLanguage': list(T), 'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'SEK'}, 'image': f'{SITE}/img/hero.jpg'}
     fq = {'@context': 'https://schema.org', '@type': 'FAQPage', 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in t['faq']]}
     rows = ''.join(f'<div class="row"><div class="pic"><img src="/img/{im}.jpg" alt="{e(h)}" width="1400" height="788" loading="lazy"></div><div><h2>{e(h)}</h2><p>{e(p)}</p></div></div>' for im, h, p in t['rows'])
     shoes = ''.join(f'<div class="shoe" style="--c:{c}"><i></i><b>{v}</b><span>{e(n)}</span></div>' for v, n, c in t['shoes'])
     faq = ''.join(f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in t['faq'])
     page = head(L, t['title'], t['desc'], d, -1) + f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script><script type="application/ld+json">{json.dumps(fq, ensure_ascii=False)}</script></head><body>' \
-      + f'<header class="hero"><div class="top"><a class="logo" href="{home}">Ponyria</a><nav class="langs"><a class="hide-s" href="{home}{t["pages"][0][0]}">{e(t["pages"][0][1])}</a>{langs(L, True)}</nav></div><video autoplay muted loop playsinline preload="metadata" poster="/img/hero.jpg" width="1024" height="576" aria-hidden="true"><source src="/img/hero.mp4" type="video/mp4"></video><div class="in"><h1>{e(t["h1"])}</h1>{playBtn(t)}</div></header>' \
+      + f'<header class="hero"><div class="top"><a class="logo" href="{home}">Ponyria</a><nav class="langs"><a class="hide-s" href="{home}{t["pages"][0][0]}">{e(t["pages"][0][1])}</a>{langs(L, True)}</nav></div><video autoplay muted loop playsinline preload="metadata" poster="/img/hero.jpg" width="1280" height="720" aria-hidden="true"><source src="/img/hero.mp4" type="video/mp4"></video><div class="in"><h1>{e(t["h1"])}</h1>{playBtn(t)}</div></header>' \
       + f'<main><section><div class="wrap rows">{rows}</div></section><section style="padding-top:0"><div class="wrap"><h2 class="sec">{e(t["shoesH"])}</h2><p class="lead">{e(t["shoesP"])}</p><div class="shoes">{shoes}</div></div></section>' \
       + f'<section class="band"><div class="wrap"><h2>{e(t["bandH"])}</h2>{playBtn(t)}</div></section><section><div class="wrap"><h2 class="sec">{e(t["faqH"])}</h2><div class="faq">{faq}</div><span class="note">{e(t["pilot"])}</span></div></section></main>' + footer(L, t)
     open(f'{OUT}/{d}index.html', 'w').write(page); urls.append(d)

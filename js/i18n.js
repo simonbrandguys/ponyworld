@@ -191,8 +191,13 @@ const EN = [
   ['Vinka', 'Wave'], ['Jubla', 'Cheer'], ['Dansa', 'Dance'], ['Tummen upp', 'Thumbs up'], ['Hjärta', 'Heart'], ['Stegra', 'Rear'], ['Snurra', 'Spin'], ['Hej!', 'Hi!'], ['Ska vi rida ihop?', 'Shall we ride together?'], ['Ska vi hoppa?', 'Shall we jump?'],
   ['Följ mig!', 'Follow me!'], ['Snyggt hopp!', 'Nice jump!'], ['Fin häst!', 'Lovely horse!'], ['Tack!', 'Thanks!'], ['Hej då!', 'Bye!'], ['Skicka', 'Send'], ['Skriv något snällt', 'Write something kind'], ['Meddelande', 'Message'], ['Ryttare', 'Rider'], ['Du', 'You'],
 ];
-export const LANGS = [['sv', 'Svenska'], ['en', 'English']];
+export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };
+// De övriga språken ligger i egna filer och hämtas först när någon väljer dem. Saknas en text på ett språk visas den engelska.
+export async function loadLang(l) { if (l === 'sv' || TABLES[l]) return true; if (!LANGS.some(q => q[0] === l)) return false;
+  try { const a = (await import(`./lang_${l}.js${new URL(import.meta.url).search}`)).default; /* samma versionsmärke som den här filen, så att en gammal sparad språkfil aldrig blandas med en ny lista */ TABLES[l] = EN.map(([sv, en], i) => [sv, a[i] || en]); return true; } catch (e) { return false; } }
+// Språket som webbläsaren är inställd på, om spelet finns på det. Annars engelska.
+export function autoLang() { const n = (typeof navigator !== 'undefined' && navigator.language || 'en').toLowerCase().slice(0, 2), c = n === 'nb' || n === 'nn' ? 'no' : n; return LANGS.some(q => q[0] === c) ? c : 'en'; }
 let lang = 'sv', exact = null, pats = null;
 const esc = s => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
 export function setLang(l) {
