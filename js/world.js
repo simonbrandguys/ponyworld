@@ -59,9 +59,9 @@ export const HOUSES = [], VSTATIONS = [];
 const VPAT = [[-21, 7, 0.25], [-6, 22, -0.2], [14, 17, 0.3], [25, -4, -0.15], [-16, -17, 0.2]];
 VILLAGES.forEach((v, vi) => { const rot = vi * 1.3 + 0.2, c0 = Math.cos(rot), s0 = Math.sin(rot);
   VPAT.forEach(([px, pz, jit], i) => { const k = 1 + 0.14 * ((vi + i) % 3), dx = (px * c0 + pz * s0) * k, dz = (-px * s0 + pz * c0) * k, ry = Math.atan2(dx, dz) + jit, cs = Math.cos(ry), sn = Math.sin(ry);
-    const h = { id: v.id + i, i, vil: v, style: v.id, trade: TRADES[i][0], name: TRADES[i][1], x: v.x + dx, z: v.z + dz, ry, hw: [3.2, 2.6, 3.8, 3.0, 3.5][(i + vi) % 5], hd: [2.6, 3.1, 2.4, 2.8, 2.5][(i + 2 * vi) % 5], col: v.cols[i] };
+    const h = { id: v.id + i, i, vil: v, style: v.id, trade: TRADES[i][0], name: TRADES[i][1], x: v.x + dx, z: v.z + dz, ry, sc: 1.3, hw0: [3.2, 2.6, 3.8, 3.0, 3.5][(i + vi) % 5], hd0: [2.6, 3.1, 2.4, 2.8, 2.5][(i + 2 * vi) % 5], col: v.cols[i] }; h.hw = h.hw0 * h.sc; h.hd = h.hd0 * h.sc;   // husen byggs i sin grundstorlek och förstoras sedan
     h.loc = (lx, lz) => ({ x: h.x + lx * cs + lz * sn, z: h.z - lx * sn + lz * cs }); h.door = h.loc(0, -h.hd - 1.6);
-    HOUSES.push(h); VSTATIONS.push({ id: h.trade, name: h.name, vil: v.id, p: h.door, h: { ...h.loc(3.2, -h.hd - 4.4), yaw: ry + Math.PI / 2 } }); }); });
+    h.hitch = h.loc(4.2, -h.hd - 4.6); HOUSES.push(h); VSTATIONS.push({ id: h.trade, name: h.name, vil: v.id, house: h, p: h.door, h: { ...h.loc(4.2, -h.hd - 3.4), yaw: ry + Math.PI / 2 } }); }); });
 // Varje by har också ett stall som går att köpa. Grinden står en bit från torget och vänder sig mot det.
 export const SGATES = VILLAGES.map((v, vi) => { const rot = vi * 1.3 + 0.2, c0 = Math.cos(rot), s0 = Math.sin(rot), dx = 12 * c0 - 40 * s0, dz = -12 * s0 - 40 * c0, ry = Math.atan2(dx, dz), cs = Math.cos(ry), sn = Math.sin(ry);
   const g = { id: v.id, vil: v, name: v.name, x: v.x + dx, z: v.z + dz, ry }; g.loc = (lx, lz) => ({ x: g.x + lx * cs + lz * sn, z: g.z - lx * sn + lz * cs }); g.spot = { ...g.loc(0, -4.5), yaw: ry + Math.PI }; return g; });
@@ -1027,9 +1027,9 @@ function ribbons(scene, lines) { const pos = [], idx = [], LIFT = 0.13;
   const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: '#b7a584', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
 // Byarna: varje ort har sin egen sorts hus. Sjöbodar vid kusten, mörka stugor med snö på taket i fjällen, timmerhus med torvtak i skogen och korsvirke med marknadsstånd på heden.
 function buildVillages(scene, BM) { const lanes = ROADS.map(r => [r, 3.4, true]);
-  for (const c of HOUSES) { const cy = terrainAt(c.x, c.z), cab = new THREE.Group(), K = kit(), st = c.style, hw = c.hw, hd = c.hd, F = -hd - 0.01, wall = BM.wall(c.col, cy);
+  for (const c of HOUSES) { const cy = terrainAt(c.x, c.z), cab = new THREE.Group(), K = kit(), st = c.style, hw = c.hw0, hd = c.hd0, F = -hd - 0.01, wall = BM.wall(c.col, cy);
     const WH = { kust: 3.1, fjall: 2.6, skog: 2.5, hed: 2.9 }[st] + (c.i % 2) * 0.3, RISE = { kust: 1.5, fjall: 2.3, skog: 1.15, hed: 1.9 }[st] * (hd / 2.6), tiles = st === 'hed' || (st === 'kust' && c.i % 2 === 0);
-    cab.position.set(c.x, cy, c.z); cab.rotation.y = c.ry;
+    cab.position.set(c.x, cy, c.z); cab.rotation.y = c.ry; cab.scale.setScalar(c.sc);
     K.box(hw * 2 + 0.3, 2.2, hd * 2 + 0.3, BM.stone, 0, -0.7, 0); K.box(hw * 2, WH - 0.4, hd * 2, wall, 0, (WH + 0.4) / 2, 0);
     const sh = new THREE.Shape(); sh.moveTo(-hd, 0); sh.lineTo(hd, 0); sh.lineTo(0, RISE - 0.08); sh.lineTo(-hd, 0);
     for (const s of [-1, 1]) { K.add(new THREE.ShapeGeometry(sh), BM.wall(c.col, cy, true), s * (hw - 0.005), WH, 0, 0, s * Math.PI / 2); windowAt(K, s * (hw + 0.01), 1.8, 0.2 * s, s * Math.PI / 2, 0.9, 1.05, { shutters: BM.door });
@@ -1051,6 +1051,14 @@ function buildVillages(scene, BM) { const lanes = ROADS.map(r => [r, 3.4, true])
     flowerTub(K, 1.2, 0.4, -hd - 0.7, c.i);
     K.build(cab); scene.add(cab);
     const t = signTexture(c.name); if (t) { const s = MOB(new THREE.PlaneGeometry(2.1, 0.525), new THREE.MeshBasicMaterial({ map: t }), cab); s.position.set(0, 2.68, F - 0.08); s.rotation.y = Math.PI; }
+    // Bindbommen framför huset: här ställer sig hästen när man använder huset, så att man ser var det händer.
+    if (c.trade !== 'tack') { const hg = new THREE.Group(), HK = kit(); hg.position.set(c.hitch.x, terrainAt(c.hitch.x, c.hitch.z), c.hitch.z); hg.rotation.y = c.ry;
+      for (const s of [-1, 1]) HK.box(0.16, 1.3, 0.16, BM.wood, s * 1.5, 0.55, 0); HK.box(3.3, 0.14, 0.14, BM.wood, 0, 1.15, 0);
+      if (c.trade === 'farrier') { HK.box(0.5, 0.55, 0.5, BM.wood, 2.4, 0.27, 0.3); HK.box(0.75, 0.22, 0.3, BM.iron, 2.4, 0.66, 0.3); }   // städ på en stubbe
+      if (c.trade === 'hay') { HK.box(1.3, 0.8, 0.9, BM.f2, -2.5, 0.4, 0.4); HK.box(1.2, 0.7, 0.85, BM.f2, -2.5, 1.15, 0.45, 0, 0.3); }   // höbalar
+      if (c.trade === 'wash') { HK.cyl(0.32, 0.27, 0.5, BM.iron, 2.3, 0.25, 0.4, 10); HK.box(0.1, 1.9, 0.1, BM.iron, 2.9, 0.95, 0.4); HK.box(0.5, 0.08, 0.08, BM.iron, 2.7, 1.85, 0.4); }   // hink och vattenpost
+      if (c.trade === 'vet') { HK.box(0.7, 0.5, 0.45, BM.f3, 2.4, 0.25, 0.3); HK.box(0.3, 0.08, 0.1, BM.f4, 2.4, 0.52, 0.07); HK.box(0.1, 0.08, 0.3, BM.f4, 2.4, 0.52, 0.07); }   // väska med rött kors
+      HK.build(hg); scene.add(hg); }
     lanes.push([[[c.door.x, c.door.z], [c.vil.x + (c.door.x - c.vil.x) * 0.3, c.vil.z + (c.door.z - c.vil.z) * 0.3], [c.vil.x, c.vil.z]], 2.2, false]); }
   for (const v of VILLAGES) { const hs = HOUSES.filter(h => h.vil === v); lanes.push([hs.concat(hs[0]).map(h => { const p = h.loc(0, -h.hd - 3); return [p.x, p.z]; }), 2, false]);   // en stig runt hela byn, förbi alla dörrar
     for (let a = 0; a < 3; a++) lanes.push([[...Array(13)].map((_, i) => [v.x + Math.cos(i / 12 * 6.2832) * (1.8 + a * 2.2), v.z + Math.sin(i / 12 * 6.2832) * (1.8 + a * 2.2)]), 2.4, false]);   // torget

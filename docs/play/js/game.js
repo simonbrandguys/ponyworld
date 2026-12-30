@@ -1,8 +1,8 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798635722';
-import { Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798635722';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798635722';
+import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798636145';
+import { Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798636145';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798636145';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -58,6 +58,7 @@ export function createGame(save, cb) {
   const nearStation = () => (S.mode !== 'foot' || S.inside ? null : inStable(S.fx, S.fz) ? STATIONS.find(s => Math.hypot(S.fx - s.p.x, S.fz - s.p.z) < 2.4) || null : VSTATIONS.find(s => Math.hypot(S.fx - s.p.x, S.fz - s.p.z) < 2.8) || null);
   // Hästen går själv till en station i stallet, och sedan händer det som hör till stationen.
   function sendHorse(st, then) { if (Math.hypot(S.x - S.fx, S.z - S.fz) > 45) { say('nohorse', 'Din häst är för långt bort. Ropa på den eller rid in i stallet.', 3); return false; } S.hmove = { ...st.h, then }; S.react = null; return true; }
+  const VCOST = { wash: 1, hay: 1, farrier: 2, vet: 2 }; let sendHorseV = null;
   const nearShop = () => S.mode === 'foot' && !S.inside && Math.hypot(S.fx - ROOMS[0].shop.x, S.fz - ROOMS[0].shop.z) < 2.4;
   const nearNpc = () => (S.mode === 'foot' && !S.inside ? NPCS.find(n => Math.hypot(S.fx - n.x, S.fz - n.z) < 2.8) || null : null);
   // Dagens uppdrag: ett från varje person. Räknarna börjar om varje dag.
@@ -246,7 +247,7 @@ export function createGame(save, cb) {
       if (d < 0.2) {
         const t = angDiff(S.yaw, m.yaw); S.yaw += clamp(t, -3 * dt, 3 * dt); S.speed = Math.abs(t) > 0.1 ? 0.6 : 0;
         if (Math.abs(t) <= 0.1) { S.x = m.x; S.z = m.z; S.hmove = null; if (m.then) m.then(); }
-      } else { S.yaw += clamp(angDiff(S.yaw, Math.atan2(dx, dz)), -3.5 * dt, 3.5 * dt); S.speed = 1.7; const k = Math.min(1, (1.7 * dt) / d); S.x += dx * k; S.z += dz * k; }
+      } else { S.yaw += clamp(angDiff(S.yaw, Math.atan2(dx, dz)), -3.5 * dt, 3.5 * dt); const sp = d > 6 ? 4.4 : 1.7; S.speed = sp; const k = Math.min(1, (sp * dt) / d); S.x += dx * k; S.z += dz * k; }   // långt bort travar hästen dit, nära går den
     }
     if (!S.called && !S.hmove) S.speed = Math.max(0, S.speed - 6 * dt);
     S.y = heightAt(S.x, S.z); S.slope = 0;
@@ -349,7 +350,7 @@ export function createGame(save, cb) {
     },
     // En sko som någon annan plockat och som nu har hunnit försvinna.
     expireShoe(id) { const i = S.shoes.findIndex(s => s.id === id); if (i >= 0) { S.shoes.splice(i, 1); save.collected.push(id); cb.shoes(S.shoes); } },
-    nearDoor, nearShop, nearStation,
+    nearDoor, nearShop, nearStation, vcost: VCOST,
     nearNpc,
     chargeStart() { if (S.mode === 'foot') { if (S.fj < 0 && !S.react) S.fj = 0; return; } if (S.mode === 'ride' && !S.jump && S.charge < 0) S.charge = 0; },
     chargeRelease() { if (S.charge < 0) return false; const c = S.charge; S.charge = -1; return doJump(chargePower(c)); },
@@ -397,11 +398,16 @@ export function createGame(save, cb) {
       if (kind === 'station' && stn) {
         if (stn.id === 'tack' || stn.id === 'style') { cb.menu(stn.id === 'tack' ? 'tack' : 'horse'); return true; }
         if (S.react || S.hmove) return false;
+        // I byarna kostar tjänsterna några hästskor. Man får direkt besked om att hästen är på väg, och betalar först när den är framme.
+        if (stn.vil) { const cost = VCOST[stn.id] || 0; if (save.shoes < cost) { say('vpoor' + S.time, `${stn.name}: priset är ${cost} hästskor. Du har ${save.shoes}.`, 0); cb.sfx('no'); return false; }
+          const real = sendHorse, d0 = Math.hypot(S.x - stn.h.x, S.z - stn.h.z); if (d0 > 45) return real(stn, null);
+          say('vgo' + S.time, `${save.horseName} går fram till bommen vid huset. ${stn.name} börjar när hästen står där.`, 0); sendHorseV = then => real(stn, () => { save.shoes -= cost; then(); }); }
+        else sendHorseV = null;
         if (stn.id === 'groom') return sendHorse(stn, null);
-        if (stn.id === 'wash') return sendHorse(stn, () => { S.react = { kind: 'wash', t: 0, dur: 4.5 }; st.clean = 100; st.mood = clamp(st.mood + 6, 0, 100); save.cares++; addXp(3, 8); cb.sfx('wash'); cb.care('wash'); cb.saveSoon(); say('washed', `${save.horseName} är nyduschad och skinande ren.`, 0); });
-        if (stn.id === 'farrier') return sendHorse(stn, () => { S.react = { kind: 'hoof', t: 0, dur: 4 }; st.clean = clamp(st.clean + 10, 0, 100); st.mood = clamp(st.mood + 5, 0, 100); save.cares++; addXp(4); cb.sfx('anvil'); cb.care('brush'); cb.saveSoon(); say('farr', `Hovslagaren har verkat och sett över ${save.horseName}s hovar.`, 0); });
-        if (stn.id === 'vet') return sendHorse(stn, () => { S.react = { kind: 'pat', t: 0, dur: 3.5 }; st.energy = 100; st.mood = clamp(st.mood + 8, 0, 100); save.cares++; addXp(3, 8); cb.sfx('good'); cb.care('pat'); cb.saveSoon(); say('vet', `Veterinären: ${save.horseName} är frisk och pigg.`, 0); });
-        if (stn.id === 'hay') return sendHorse(stn, () => { S.react = { kind: 'hay', t: 0, dur: 4 }; st.energy = 100; st.mood = clamp(st.mood + 4, 0, 100); cb.sfx('crunch'); cb.care('feed'); cb.saveSoon(); say('hay', `${save.horseName} äter hö och får tillbaka all energi.`, 0); });
+        if (stn.id === 'wash') return (sendHorseV || (t => sendHorse(stn, t)))(() => { S.react = { kind: 'wash', t: 0, dur: 4.5 }; st.clean = 100; st.mood = clamp(st.mood + 6, 0, 100); save.cares++; addXp(3, 8); cb.sfx('wash'); cb.care('wash'); cb.saveSoon(); say('washed', `${save.horseName} är nyduschad och skinande ren.`, 0); });
+        if (stn.id === 'farrier') return (sendHorseV || (t => sendHorse(stn, t)))(() => { S.react = { kind: 'hoof', t: 0, dur: 4 }; st.clean = clamp(st.clean + 10, 0, 100); st.mood = clamp(st.mood + 5, 0, 100); save.cares++; addXp(4); cb.sfx('anvil'); cb.care('brush'); cb.saveSoon(); say('farr', `Hovslagaren har verkat och sett över ${save.horseName}s hovar.`, 0); });
+        if (stn.id === 'vet') return (sendHorseV || (t => sendHorse(stn, t)))(() => { S.react = { kind: 'pat', t: 0, dur: 3.5 }; st.energy = 100; st.mood = clamp(st.mood + 8, 0, 100); save.cares++; addXp(3, 8); cb.sfx('good'); cb.care('pat'); cb.saveSoon(); say('vet', `Veterinären: ${save.horseName} är frisk och pigg.`, 0); });
+        if (stn.id === 'hay') return (sendHorseV || (t => sendHorse(stn, t)))(() => { S.react = { kind: 'hay', t: 0, dur: 4 }; st.energy = 100; st.mood = clamp(st.mood + 4, 0, 100); cb.sfx('crunch'); cb.care('feed'); cb.saveSoon(); say('hay', `${save.horseName} äter hö och får tillbaka all energi.`, 0); });
       }
       if (kind === 'hoof') {
         if (!inStable(S.x, S.z) || !nearHorse() || S.react || S.hmove) return false;

@@ -192,6 +192,8 @@ const EN = [
   ['Följ mig!', 'Follow me!'], ['Snyggt hopp!', 'Nice jump!'], ['Fin häst!', 'Lovely horse!'], ['Tack!', 'Thanks!'], ['Hej då!', 'Bye!'], ['Skicka', 'Send'], ['Skriv något snällt', 'Write something kind'], ['Meddelande', 'Message'], ['Ryttare', 'Rider'], ['Du', 'You'],
   // Nya texter läggs alltid SIST i den här listan. Språkfilerna (lang_xx.js) följer listans ordning, så en rad som sätts in mitt i förskjuter alla översättningar.
   ['Visa bildfrekvens', 'Show frame rate'], ['Dölj bildfrekvens', 'Hide frame rate'], ['Bilder per sekund', 'Frames per second'], ['upplösning', 'resolution'], ['På automatisk grafik håller spelet bildfrekvensen jämn av sig självt: det sänker upplösning och effekter när det går trögt och höjer dem igen när det flyter.', 'On automatic graphics the game keeps the frame rate steady by itself: it lowers resolution and effects when things run slowly and raises them again when it runs smoothly.'],
+  ['är på väg', 'is on the way'], ['välj sadel och utrustning', 'choose saddle and tack'], ['verka och se över hovarna', 'trim and check the hooves'], ['hälsokontroll', 'health check'], ['ge hästen hö', 'give the horse hay'], ['duscha hästen', 'wash the horse'],
+  ['{} går fram till bommen vid huset. {} börjar när hästen står där.', '{1} walks up to the rail by the house. {2} starts when the horse is standing there.'], ['{}: priset är {} hästskor. Du har {}.', '{1}: it costs {2} horseshoes. You have {3}.'],
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };

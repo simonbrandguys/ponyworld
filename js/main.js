@@ -534,19 +534,31 @@ for (const n of NPCS) {
   scene.add(h, tag);
 }
 
-// Byborna: två i varje by. De går mellan sitt hus, torget och baksidan av huset, och stannar till en stund på varje ställe.
-const villagers = [];
-for (const h of HOUSES) { if (h.i !== 1 && h.i !== 3) continue; const r = buildRider(), g = new THREE.Group(), n = villagers.length;
-  const LOOKS = [{ top: 'bla', pants: 'gra', hair: 'brun', hairStyle: 'kort', skin: 'b', body: 'kille' }, { top: 'rod', pants: 'marin', hair: 'blond', hairStyle: 'flata', skin: 'a' }, { top: 'gron', pants: 'svart', hair: 'svart', hairStyle: 'svans', skin: 'd' }, { top: 'vit', pants: 'gra', hair: 'rod', hairStyle: 'kort', skin: 'c', body: 'kille' }];
-  r.setLook({ ...defaultSave().look, ...LOOKS[n % 4] }); g.add(r.root); const tag = nameTag(tr(h.name)); tag.scale.set(3, 0.75, 1); g.visible = tag.visible = false; scene.add(g, tag);
-  const a = h.loc(0, -h.hd - 1.8), b = h.loc(h.hw + 1.6, -h.hd - 0.5), c = h.loc(-h.hw - 1.5, h.hd * 0.3), d = { x: h.vil.x + (a.x - h.vil.x) * 0.25, z: h.vil.z + (a.z - h.vil.z) * 0.25 };
-  villagers.push({ r, g, tag, v: h.vil, pts: [a, d, a, b, a, c], k: 0, x: a.x, z: a.z, yaw: h.ry + Math.PI, wait: 1 + n }); }
+// Byborna: en vid varje hus. De skapas först när man kommer nära byn, går mellan sitt hus och torget, och den som hör till huset
+// går fram till bommen och arbetar med hästen när man använder huset.
+const villagers = [], villMade = new Set();
+function makeVillagers(v) { villMade.add(v.id);
+  const LOOKS = [{ top: 'bla', pants: 'gra', hair: 'brun', hairStyle: 'kort', skin: 'b', body: 'kille' }, { top: 'svart', pants: 'marin', hair: 'svart', hairStyle: 'kort', skin: 'c', body: 'kille' }, { top: 'vit', pants: 'marin', hair: 'blond', hairStyle: 'svans', skin: 'b' }, { top: 'gron', pants: 'svart', hair: 'rod', hairStyle: 'flata', skin: 'a' }, { top: 'rod', pants: 'gra', hair: 'brun', hairStyle: 'svans', skin: 'd' }];
+  for (const h of HOUSES) { if (h.vil !== v) continue; const r = buildRider(), g = new THREE.Group(), n = villagers.length;
+    r.setLook({ ...defaultSave().look, ...LOOKS[h.i % 5] }); g.add(r.root); const tag = nameTag(tr(h.name)); tag.scale.set(3, 0.75, 1); scene.add(g, tag);
+    const a = h.loc(0, -h.hd - 1.8), b = h.loc(h.hw + 1.6, -h.hd - 0.5), c = h.loc(-h.hw - 1.5, h.hd * 0.3), d = { x: v.x + (a.x - v.x) * 0.3, z: v.z + (a.z - v.z) * 0.3 };
+    villagers.push({ r, g, tag, v, h, pts: h.i % 2 ? [a, d, a, b] : [a, b, a, c], k: 0, x: a.x, z: a.z, yaw: h.ry + Math.PI, wait: 1 + n % 5, act: null }); } }
 function updateVillagers(dt) { if (!game) return; const S = game.S, px = S.mode === 'foot' ? S.fx : S.x, pz = S.mode === 'foot' ? S.fz : S.z;
+  for (const v of VILLAGES) if (!villMade.has(v.id) && Math.hypot(px - v.x, pz - v.z) < 260) makeVillagers(v);
+  // Vilket hus hästen är på väg till eller står vid just nu.
+  const busy = S.hmove || (S.react && S.mode === 'foot'), bx = S.hmove ? S.hmove.x : S.x, bz = S.hmove ? S.hmove.z : S.z;
   for (const V of villagers) { const on = Math.hypot(px - V.v.x, pz - V.v.z) < 230; if (V.g.visible !== on) V.g.visible = V.tag.visible = on; if (!on) continue; let sp = 0;
-    if (V.wait > 0) { V.wait -= dt; if (V.wait <= 0) V.k = (V.k + 1) % V.pts.length; }
-    else { const t = V.pts[V.k], dx = t.x - V.x, dz = t.z - V.z, d = Math.hypot(dx, dz); if (d < 0.25) V.wait = 4 + ((V.k * 7 + V.x) % 5 + 5) % 5; else { sp = 1.3; V.yaw += angDiff(V.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 6); V.x += (dx / d) * sp * dt; V.z += (dz / d) * sp * dt; } }
+    const st = busy && V.h.trade !== 'tack' && Math.hypot(bx - V.h.hitch.x, bz - V.h.hitch.z) < 3.5;
+    if (st) { // gå fram till hästens sida och arbeta medan hästen blir omskött
+      const t = V.h.loc(4.2 - 1.3, -V.h.hd - 2.2), dx = t.x - V.x, dz = t.z - V.z, d = Math.hypot(dx, dz);
+      if (d > 0.3) { sp = 1.9; V.yaw += angDiff(V.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 7); V.x += (dx / d) * sp * dt; V.z += (dz / d) * sp * dt; V.act = null; }
+      else { V.yaw += angDiff(V.yaw, Math.atan2(S.x - V.x, S.z - V.z)) * Math.min(1, dt * 6); if (S.react) { V.act = V.act || { kind: V.h.trade === 'hay' ? 'feed' : 'brush', t: 0 }; V.act.t += dt / 1.5; if (V.act.t >= 1) V.act.t = 0; } else V.act = null; }
+      V.wait = 1.5; }
+    else { V.act = null;
+      if (V.wait > 0) { V.wait -= dt; if (V.wait <= 0) V.k = (V.k + 1) % V.pts.length; }
+      else { const t = V.pts[V.k], dx = t.x - V.x, dz = t.z - V.z, d = Math.hypot(dx, dz); if (d < 0.25) V.wait = 4 + ((V.k * 7 + V.x) % 5 + 5) % 5; else { sp = 1.3; V.yaw += angDiff(V.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 6); V.x += (dx / d) * sp * dt; V.z += (dz / d) * sp * dt; } } }
     const y = heightAt(V.x, V.z); V.g.position.set(V.x, y + HIP, V.z); V.g.rotation.y = V.yaw; V.tag.position.set(V.x, y + 2.25, V.z);
-    V.r.update(dt, { mounted: false, speed: sp, gait: 0, stride: 0, action: null, wave: -1, jump: -1 }); } }
+    V.r.update(dt, { mounted: false, speed: sp, gait: 0, stride: 0, action: V.act, wave: -1, jump: -1 }); } }
 
 // ---------- Ljud och återkoppling ----------
 const alive = buildAlive(scene);
@@ -854,7 +866,7 @@ addEventListener('keydown', e => {
   else if (k === 'g' && wildNear() && wildOf(wildNear()).trust >= 100) act('wfeed');
   else if (k === 'e') act(game.nearDoor() && !(game.nearHorse() && !game.S.inside) ? 'door' : !game.nearHorse() && game.nearNpc() ? 'talk' : 'toggle');
   else if (k === 'q') wheel.tap();                                    // samma som att trycka på den runda knappen
-  else if (k === 'o') act(!game.S.inside && (home.nearGate(...footPos()) || vgateNear()) ? 'home' : 'door');
+  else if (k === 'o') act(gateBtn.mode === 'station' && gateBtn.cur ? 'station' : !game.S.inside && (home.nearGate(...footPos()) || vgateNear()) ? 'home' : 'door');
   else if ((k === 'f' || k === 'b' || k === 'g') && ghostNear() && !game.nearHorse() && !herdNear() && !game.nearShop()) act(k === 'f' ? 'gpat' : k === 'b' ? 'gbrush' : 'gfeed');
   else if (k === 'f') act(homeS.in && game.S.mode === 'foot' && !game.nearHorse() && home.dogNear(game.S.fx, game.S.fz) ? 'dogpat' : herdNear() ? 'hpat' : 'pat');
   else if (k === 'g') act(game.nearShop() ? 'shop' : feedOrCarrots());
@@ -997,10 +1009,14 @@ const wheel = buildWheel($('#actions'), id => act(id), tr);
 const mountBtn = (() => { const b = el('button'); b.id = 'btnMount'; const i = el('span', 'mi'), l = el('span', 'ml'), k = el('kbd'); b.append(i, l, k); $('#actions').parentElement.append(b); b.addEventListener('click', () => { if (b.dataset.act) act(b.dataset.act); }); return { b, i, l, k, cur: '' }; })();
 // Vid grinden till den egna stallgården kommer en stor knapp fram: Gå in, eller Lämna gården när man är på väg ut.
 // Stall man inte äger än ska i stället visa Köp med priset, så att det syns att man inte kommer in förrän man har köpt det.
-const gateBtn = (() => { const b = el('button'); b.id = 'btnGate'; b.className = 'hide'; const i = el('span', 'gi'), l = el('span'), k = el('kbd', '', 'O'); i.append(icon('home')); b.append(i, l, k); $('#actions').parentElement.append(b); b.addEventListener('click', () => act('home')); return { b, l, cur: '' }; })();
+const gateBtn = (() => { const b = el('button'); b.id = 'btnGate'; b.className = 'hide'; const i = el('span', 'gi'), l = el('span'), k = el('kbd', '', 'O'); i.append(icon('home')); b.append(i, l, k); $('#actions').parentElement.append(b); b.addEventListener('click', () => act(gateBtn.mode === 'station' ? 'station' : 'home')); return { b, l, cur: '', mode: 'home' }; })();
 function updateGate() { const S = game.S, ok = playing && !menuOpen && !layoutS.on && !wildS.ride && !S.inside, near = ok && home.nearGate(...footPos()), g = ok && !homeS.in && !near ? vgateNear() : null, st = g && stableOf(g.id);
-  const t = near ? tr(homeS.in ? 'Lämna gården' : 'Gå in i ditt stall') : g ? (ownsStable(g.id) ? `${tr('Gå in i ditt stall i')} ${g.name}` : buyAsk.id === g.id && Date.now() - buyAsk.t < 6000 ? `${tr('Tryck igen för att köpa')} · ${st.cost}` : `${tr('Köp stallet')} · ${st.cost} ${tr('hästskor')}`) : '';
-  if (t === gateBtn.cur) return; gateBtn.cur = t; gateBtn.b.classList.toggle('hide', !t); gateBtn.b.classList.toggle('buy', !!g && !ownsStable(g.id)); gateBtn.b.classList.toggle('dim', !!g && !ownsStable(g.id) && save.shoes < st.cost); if (t) gateBtn.l.textContent = t; }
+  // Vid ett hus i byn står det på en stor knapp vad huset gör och vad det kostar. Medan hästen går dit visar samma knapp hur långt den har kvar.
+  const stn = ok && !near && !g ? game.nearStation() : null, vs = stn && stn.vil ? stn : null, going = ok && S.mode === 'foot' && S.hmove && !homeS.in, cost = vs ? game.vcost[vs.id] || 0 : 0;
+  const what = { tack: 'välj sadel och utrustning', farrier: 'verka och se över hovarna', vet: 'hälsokontroll', hay: 'ge hästen hö', wash: 'duscha hästen' };
+  const t = near ? tr(homeS.in ? 'Lämna gården' : 'Gå in i ditt stall') : g ? (ownsStable(g.id) ? `${tr('Gå in i ditt stall i')} ${g.name}` : buyAsk.id === g.id && Date.now() - buyAsk.t < 6000 ? `${tr('Tryck igen för att köpa')} · ${st.cost}` : `${tr('Köp stallet')} · ${st.cost} ${tr('hästskor')}`)
+    : going ? `${save.horseName} ${tr('är på väg')} · ${Math.max(1, Math.round(Math.hypot(S.hmove.x - S.x, S.hmove.z - S.z)))} m` : vs && !S.react ? `${tr(vs.name)}: ${tr(what[vs.id])}${cost ? ` · ${cost} ${tr('hästskor')}` : ''}` : '';
+  if (t === gateBtn.cur) return; gateBtn.cur = t; gateBtn.mode = vs || going ? 'station' : 'home'; gateBtn.b.classList.toggle('hide', !t); gateBtn.b.classList.toggle('buy', (!!g && !ownsStable(g.id)) || (!!vs && !going)); gateBtn.b.classList.toggle('dim', (!!g && !ownsStable(g.id) && save.shoes < st.cost) || !!going || (!!vs && save.shoes < cost)); if (t) gateBtn.l.textContent = t; }
 function updateMount() { const S = game.S, mb = mountBtn; let a = null;
   if (!wildS.ride) { if (S.mode === 'ride') a = ['toggle', 'Sitt av', 'saddle', 'E', S.speed > 0.4]; else if (!S.inside) a = game.nearHorse() && !S.hmove ? ['toggle', 'Sitt upp', 'saddle', 'E', false] : ['call', 'Ropa', 'call', 'R', false]; }
   const key = a ? a.join() : ''; if (key === mb.cur) return; mb.cur = key; mb.b.style.display = a ? '' : 'none'; if (!a) return;
@@ -1020,7 +1036,10 @@ function actionList() {
   const npc = game.nearNpc(), stn = game.nearStation(), near = game.nearHorse();
   if (npc) out.push({ id: 'talk', label: `Prata med ${npc.name.toLowerCase()}`, key: 'P' });
   if (game.nearShop()) out.push({ id: 'shop', label: 'Köp 5 morötter · 1 hästsko', key: 'G', dim: save.shoes < 1 });
-  if (stn) out.push({ id: 'station', key: 'Y', label: { groom: 'Ställ hästen på putsplatsen', wash: 'Duscha hästen', hay: 'Ge hästen hö', tack: 'Byt utrustning', style: 'Ändra hästens utseende', farrier: 'Låt hovslagaren se över hovarna', vet: 'Hälsokontroll hos veterinären' }[stn.id] });
+  // I byarna står det på knappen vad huset gör och vad det kostar. Är hästen på väg dit syns det i stället, med hur långt den har kvar.
+  if (S.hmove && S.mode === 'foot') out.push({ id: 'wait', key: '', dim: true, label: `${save.horseName} ${tr('är på väg')} · ${Math.max(1, Math.round(Math.hypot(S.hmove.x - S.x, S.hmove.z - S.z)))} m` });
+  else if (stn && stn.vil) out.push({ id: 'station', key: 'Y', dim: save.shoes < (game.vcost[stn.id] || 0), label: `${tr(stn.name)}: ${tr({ tack: 'välj sadel och utrustning', farrier: 'verka och se över hovarna', vet: 'hälsokontroll', hay: 'ge hästen hö', wash: 'duscha hästen' }[stn.id])}${game.vcost[stn.id] ? ` · ${game.vcost[stn.id]} ${tr('hästskor')}` : ''}` });
+  else if (stn) out.push({ id: 'station', key: 'Y', label: { groom: 'Ställ hästen på putsplatsen', wash: 'Duscha hästen', hay: 'Ge hästen hö', tack: 'Byt utrustning', style: 'Ändra hästens utseende', farrier: 'Låt hovslagaren se över hovarna', vet: 'Hälsokontroll hos veterinären' }[stn.id] });
   if (near && !S.hmove) { out.push({ id: 'talk2', label: talkS.open ? 'Sluta prata' : `Prata med ${save.horseName}`, key: 'N' }); if (canDrink()) out.push({ id: 'drink', label: 'Låt hästen dricka', key: 'J' }); }
   if (near && !S.hmove) {
     out.push({ id: 'pat', label: 'Klappa', key: 'F' }, { id: 'feed', label: `Mata (${save.carrots})`, key: 'G', dim: save.carrots < 1 }, { id: 'brush', label: 'Borsta', key: 'B' });
@@ -1836,5 +1855,5 @@ async function boot(hotData) {
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot((hot && hot.data) || {});
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
-window.__pw = { scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
+window.__pw = { villagers, scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
   RB, rainbowAt, lightFx, rare: () => npcs.filter(n => n.rare), stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = todTest = v; } };
