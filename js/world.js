@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js';
 import { buildGrass } from './grass.js';
 import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js';
+import { backlit } from './fx.js';
 
 export const SIZE = 2000, LIMIT = 765, EDGE = 715, MAPW = 1640, WATER_Y = 0;
 export const Z = {
@@ -649,6 +650,7 @@ async function loadModels(scene, base, chunks, q) {
       // Vind: löv och buskar vajar, mer ju högre upp de sitter.
       if (!bark) mat.onBeforeCompile = s => { s.uniforms.uWind = WIND; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float wph = instanceMatrix[3][0] * 0.31 + instanceMatrix[3][2] * 0.17;\n#else\n float wph = 0.0;\n#endif\n float wk = max(0.0, position.y) * 0.035; transformed.x += sin(uWind * 1.5 + wph + position.y * 0.7) * wk; transformed.z += cos(uWind * 1.1 + wph * 1.3 + position.x) * wk * 0.7;'); };
+      if (!bark) backlit(mat, 1);
       return { geo, mat, tint: !bark && !!TEXMAP[uri], depth: bark ? null : new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5 }) };
     });
   }
@@ -962,11 +964,11 @@ const WIND = { value: 0 };
 const IMP_WAIT = [];   // trädbilder som väntar på att trädens egna bilder ska läsas in   // tiden som driver vinden i löven
 // Vatten som speglar himlen: färgen blandas mellan djupet och himlen beroende på vinkeln man ser det ur,
 // små vågor rör ytan, solen glittrar och kanten mot stranden tonas ut.
-const WU = { uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 }, uFog: { value: new THREE.Color('#a9c6e6') } };
-function waterMaterial(flat) {
-  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...WU, uFlat: { value: flat } },
+const WU = { uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 }, uFog: { value: new THREE.Color('#a9c6e6') }, uReflTex: { value: null }, uReflVP: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } };
+function waterMaterial(flat, mirror) {
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...WU, uFlat: { value: flat }, uMirror: { value: mirror ? 1 : 0 } },
     vertexShader: 'attribute float aDepth; uniform float uFlat; varying vec3 vWp; varying float vDepth; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; vDepth = uFlat > 0.5 ? 1.2 : aDepth; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol; uniform float uTime; varying vec3 vWp; varying float vDepth;
+    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol; uniform float uTime, uReflOn, uMirror; uniform sampler2D uReflTex; uniform mat4 uReflVP; varying vec3 vWp; varying float vDepth;
 float wh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1.0, 0.0)), f.x), mix(wh(i + vec2(0.0, 1.0)), wh(i + vec2(1.0, 1.0)), f.x), f.y); }
 void main(){
@@ -978,6 +980,7 @@ void main(){
   float fres = 0.05 + 0.95 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
   vec3 R = reflect(-V, N); float h = max(R.y, 0.0);
   vec3 sky = mix(uHor, uTop, 1.0 - exp(-h * 3.4));
+  if (uReflOn * uMirror > 0.5) { vec4 rc = uReflVP * vec4(vWp + vec3(N.x, 0.0, N.z) * 2.2, 1.0); vec2 ru = rc.xy / rc.w * 0.5 + 0.5; if (rc.w > 0.0 && ru.x > 0.0 && ru.x < 1.0 && ru.y > 0.0 && ru.y < 1.0) sky = mix(sky, texture2D(uReflTex, ru).rgb, 0.9); }   // spegelbilden av världen
   vec3 deep = mix(vec3(0.16, 0.36, 0.34), vec3(0.03, 0.14, 0.2), smoothstep(0.0, 2.6, vDepth));
   float sr = max(dot(R, uSun), 0.0);
   vec3 col = mix(deep, sky, fres) + uSunCol * (pow(sr, 180.0) * 1.4 + pow(sr, 28.0) * 0.22 * step(0.55, wn(p * 6.0 + t * 1.5)));   // solgata med glitter
@@ -1212,7 +1215,7 @@ export function buildWorld(scene, q) {
   // Sjön: ett rutnät som vet hur djupt det är i varje punkt, så att kanten mot stranden blir mjuk.
   const wg = new THREE.PlaneGeometry((Z.lake.r + 30) * 2, (Z.lake.r + 30) * 2, 72, 72); wg.rotateX(-Math.PI / 2);
   { const wp = wg.attributes.position, dep = new Float32Array(wp.count); for (let i = 0; i < wp.count; i++) dep[i] = WATER_Y - terrainAt(wp.getX(i) + Z.lake.x, wp.getZ(i) + Z.lake.z); wg.setAttribute('aDepth', new THREE.BufferAttribute(dep, 1)); }
-  const water = MOB(wg, waterMaterial(0), scene); water.position.set(Z.lake.x, WATER_Y, Z.lake.z);
+  const water = MOB(wg, waterMaterial(0, true), scene); water.position.set(Z.lake.x, WATER_Y, Z.lake.z);
   const treeBase = buildTrees(scene, q.trees), treeChunks = [];
   loadModels(scene, treeBase, treeChunks, q);
   buildFences(scene); buildStable(scene); buildReeds(scene); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
@@ -1227,7 +1230,27 @@ export function buildWorld(scene, q) {
   }
   scene.fog = new THREE.Fog('#cfe3f5', 260, q.fog); WU.uFog.value = scene.fog.color;
   const C = (a, b, t, out) => out.set(a).lerp(_c.set(b), t), _c = new THREE.Color(), _c2 = new THREE.Color(), dir = new THREE.Vector3(), _sf = new THREE.Vector3(), _lx = new THREE.Vector3(), _ly = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
-  return { terrain, water, markers, sun,
+  // Himlen som ljuskälla: himlen ritas av till en liten omgivningsbild, som sedan lyser upp och speglas i häst, ryttare och utrustning.
+  let pm = null, envRT = null, envScene = null;
+  function makeEnv(renderer) { try {
+    if (!pm) { pm = new THREE.PMREMGenerator(renderer); envScene = new THREE.Scene(); const sm = skyO.mat, em = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, defines: sm.defines, uniforms: sm.uniforms, vertexShader: sm.vertexShader, fragmentShader: sm.fragmentShader.replace(/\}\s*$/, '  gl_FragColor.rgb *= 0.5;\n}') });
+      envScene.add(new THREE.Mesh(skyO.sky.geometry, em)); const gr = new THREE.Mesh(new THREE.CircleGeometry(900, 24), new THREE.MeshBasicMaterial({ color: '#1f3312' })); gr.rotation.x = -Math.PI / 2; gr.position.y = -6; envScene.add(gr); }
+    const rt = pm.fromScene(envScene, 0, 1, 20000); scene.environment = rt.texture; if (envRT) envRT.dispose(); envRT = rt; } catch (e) { /* utan omgivningsljus ser det ut som förut */ } }
+  // Spegling i sjön: världen ritas en gång till, upp och ner, och läggs i vattnet. Bara nära sjön, och bara där datorn orkar.
+  const RF = { rt: null, cam: new THREE.PerspectiveCamera(), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -WATER_Y - 0.02), n: new THREE.Vector3(0, 1, 0), p: new THREE.Vector3(), v: new THREE.Vector3(), t: new THREE.Vector3(), l: new THREE.Vector3(), m: new THREE.Matrix4() };
+  function reflect(renderer, camera) {
+    const near = Math.hypot(camera.position.x - Z.lake.x, camera.position.z - Z.lake.z) < 330 && camera.position.y > WATER_Y + 0.3;
+    if (!near) { WU.uReflOn.value = 0; return; }
+    const sz = renderer.getDrawingBufferSize(new THREE.Vector2()); if (!RF.rt) RF.rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType }); const rw = Math.max(64, Math.floor(sz.x / 2)), rh = Math.max(64, Math.floor(sz.y / 2)); if (RF.rt.width !== rw || RF.rt.height !== rh) RF.rt.setSize(rw, rh);
+    const c = RF.cam; RF.p.set(camera.position.x, WATER_Y, camera.position.z);
+    RF.v.subVectors(RF.p, camera.position).reflect(RF.n).negate().add(RF.p);                       // kamerans läge speglat i vattenytan
+    RF.l.set(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position); RF.t.subVectors(RF.p, RF.l).reflect(RF.n).negate().add(RF.p);
+    c.position.copy(RF.v); c.up.set(0, 1, 0).applyQuaternion(camera.quaternion).reflect(RF.n); c.lookAt(RF.t); c.near = camera.near; c.far = camera.far; c.updateMatrixWorld(); c.projectionMatrix.copy(camera.projectionMatrix); c.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    WU.uReflVP.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+    const sa = renderer.shadowMap.autoUpdate, cp = renderer.clippingPlanes, tg = renderer.getRenderTarget(); water.visible = false; WU.uReflOn.value = 0; renderer.shadowMap.autoUpdate = false; renderer.clippingPlanes = [RF.plane];
+    renderer.setRenderTarget(RF.rt); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(tg);
+    renderer.clippingPlanes = cp; renderer.shadowMap.autoUpdate = sa; water.visible = true; WU.uReflTex.value = RF.rt.texture; WU.uReflOn.value = 1; }
+  return { terrain, water, markers, sun, makeEnv, reflect,
     knock(id) { if (fx[id]) fx[id].t = 0; },
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
     update(dt, tod, focus, camPos, wx = { cover: 0.3, haze: 0 }) {

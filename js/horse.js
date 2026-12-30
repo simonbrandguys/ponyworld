@@ -1,6 +1,7 @@
 // Hästen: byggd av enkla former i kod, med kodade gångarter.
 // Hela modellen ligger bakom buildHorse() så att den kan bytas mot en köpt modell senare.
 import * as THREE from 'three';
+import { backlit } from './fx.js';
 import { clamp, lerp, smooth, rng } from './util.js';
 import { colorOf } from './data.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -205,7 +206,8 @@ export function buildHorse() {
   const add = (geo, mat, par, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => {
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; par.add(m);
     if (mat === M.coat || mat === M.mane || mat === M.lower || mat === M.white || mat === M.hoof || mat === M.eye || mat === M.wrap) proc.push(m);
-    return m;
+    backlit(m, 0.28);   // motljus ger en ljus kant kring man, svans och päls
+   return m;
   };
   const proc = [];
   const grp = (par, x = 0, y = 0, z = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); par.add(o); return o; };

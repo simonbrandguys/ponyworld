@@ -56,6 +56,7 @@ import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVo
 import { createNet } from './net.js';
 import { buildAlive } from './alive.js';
 import { buildPost } from './post.js';
+import { SUNV } from './fx.js';
 import { BUILD } from './config.js';
 import { buildWeather } from './weather.js';
 import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js';
@@ -168,6 +169,17 @@ resize();
 
 // Efterbehandlingen kostar en del, så den körs på datorer och på mobiler som klarar högsta grafiknivån.
 if (!touch || qName === 'high') { post = buildPost(renderer, scene, camera); if (post) post.setSize(vw, vh, pixelRatio); }
+// Ljuset uppdateras en gång per bild: solens riktning sedd från kameran (för motljus i löv, gräs och hår), himlen som ljuskälla,
+// speglingen i sjön och solstrålarna.
+const _sd = new THREE.Vector3(), _sp = new THREE.Vector3(); let envT = 0, fxSpeed = 0;
+function lightFx(dt) {
+  const sun = world.sun; _sd.subVectors(sun.position, sun.target.position).normalize(); const up = clamp((_sd.y + 0.05) / 0.3, 0, 1), inside = !!(game && game.S.inside);
+  SUNV.uSunV.value.copy(_sd).transformDirection(camera.matrixWorldInverse); SUNV.uSunC.value.copy(sun.color).multiplyScalar(inside ? 0 : up * Math.min(1, sun.intensity / 3.4) * 0.9);
+  envT -= dt; if (envT <= 0) { envT = q.lite ? 120 : 9; world.makeEnv(renderer); }
+  if (post && !q.lite && !inside) world.reflect(renderer, camera);
+  if (post && post.light) { const u = post.light.uniforms; _sp.copy(camera.position).addScaledVector(_sd, 800).project(camera); const front = _sp.z < 1 ? 1 : 0, off = Math.max(Math.abs(_sp.x), Math.abs(_sp.y));
+    u.uSun.value.set(_sp.x * 0.5 + 0.5, _sp.y * 0.5 + 0.5); u.uRays.value = inside ? 0 : front * up * clamp(1.9 - off, 0, 1) * 0.55; u.uRayCol.value.copy(sun.color);
+    const S = game ? game.S : null, sp = S && S.mode === 'ride' && playing && !menuOpen ? clamp((S.speed - 9.5) / 5, 0, 1) + (S.jump ? 0.35 : 0) : 0; fxSpeed += (sp - fxSpeed) * Math.min(1, dt * 3); u.uBlur.value = fxSpeed; } }
 const draw = () => (post ? post.render() : renderer.render(scene, camera));
 // Färgton efter tid på dygnet: ett tunt färgat lager över bilden (gyllene på kvällen, rosa i gryningen, blått i skymning och natt)
 // och en mjuk mörkning mot kanterna. Det ritas av webbläsaren ovanpå spelet och kostar nästan ingenting.
@@ -1331,7 +1343,7 @@ function enterPhoto() {
 function exitPhoto() { photo = null; $('#hud').classList.remove('hide'); $('#photoBar').classList.add('hide'); cam.pos.set(0, 0, 0); }
 $('#photoDone').addEventListener('click', exitPhoto);
 $('#photoSave').addEventListener('click', () => {
-  draw();
+  lightFx(dt); draw();
   canvas.toBlob(async b => {
     try {
       const d = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
@@ -1708,4 +1720,4 @@ async function boot(hotData) {
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
 window.__pw = { scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
-  RB, rainbowAt, rare: () => npcs.filter(n => n.rare), stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = todTest = v; } };
+  RB, rainbowAt, lightFx, rare: () => npcs.filter(n => n.rare), stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = todTest = v; } };

@@ -2,6 +2,7 @@
 // Varje strå hämtar sin färg från marken precis under sig och krymper mjukt mot noll i ytterkanten,
 // så att gräset smälter ihop med marken och aldrig syns "laddas in". Allt räknas på grafikkortet.
 import * as THREE from 'three';
+import { backlit } from './fx.js?v=1798618072';
 
 function layer(scene, o, count, S, blades, bw, bh, spread) {
   const R = o.rng, v = [], tip = [];
@@ -54,6 +55,7 @@ void main() { grassCalc();`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');   // samma ljus på stråets båda sidor
   };
   const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.receiveShadow = true; scene.add(m);
+  backlit(mat, 0.7);
   return m;
 }
 // o: { map, det, heights (Float32Array n*n), n, size, waterY, rng, wind (delad tidsvärde), near, far }
