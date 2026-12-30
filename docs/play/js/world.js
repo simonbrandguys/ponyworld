@@ -1,11 +1,13 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798621533';
-import { buildGrass } from './grass.js?v=1798621533';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798621533';
-import { backlit, ditherLod } from './fx.js?v=1798621533';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798623001';
+import { buildGrass } from './grass.js?v=1798623001';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798623001';
+import { backlit, ditherLod } from './fx.js?v=1798623001';
 
-export const SIZE = 2000, LIMIT = 765, EDGE = 715, MAPW = 1640, WATER_Y = 0;
+// SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
+// LIMIT och EDGE är hela världens gräns, och OUT är sidan på den grövre marken som ligger runt mitten.
+export const SIZE = 2000, CORE = 765, LIMIT = 2250, EDGE = 2200, OUT = 5200, OCELL = 25, MAPW = 4640, WATER_Y = 0;
 export const Z = {
   stable: { x: 0, z: 0, r: 48, h: 6 },
   arena: { x: 128, z: -34, hw: 36, hd: 24, h: 6 },
@@ -44,6 +46,18 @@ export const CABINS = [
   { id: 'sjo', name: 'Sjöstugan', x: -172, z: 30, hw: 3, hd: 2.2, col: '#2f5f8a' },
   { id: 'ang', name: 'Ängsstugan', x: -318, z: -292, hw: 3, hd: 2.2, col: '#c9962a' },
 ];
+// Byarna ute i områdena. Varje by har fem hus med samma uppgifter, men husen har ortens egna färger.
+export const VILLAGES = [
+  { id: 'kust', name: 'Måsvik', area: 'Kusten', x: 60, z: 1330, cols: ['#f4efe2', '#9fc3d8', '#e9d9a6', '#d98a6a', '#f4efe2'] },
+  { id: 'fjall', name: 'Snödalen', area: 'Fjällen', x: 102, z: -1400, cols: ['#6b3f2a', '#7a2a22', '#5a4636', '#6b3f2a', '#7a2a22'] },
+  { id: 'skog', name: 'Timmerbyn', area: 'Storskogen', x: -1400, z: 40, cols: ['#4f5f3a', '#6b4a2e', '#3f5a48', '#6b4a2e', '#4f5f3a'] },
+  { id: 'hed', name: 'Ljungtorp', area: 'Heden', x: 1400, z: -40, cols: ['#c9962a', '#8f2a22', '#f4efe2', '#8a5a8f', '#c9962a'] },
+];
+export const TRADES = [['tack', 'Sadelmakare'], ['farrier', 'Hovslagare'], ['vet', 'Veterinär'], ['hay', 'Foderbod'], ['wash', 'Tvättstall']];
+export const HOUSES = [], VSTATIONS = [];
+for (const v of VILLAGES) [[-26, 9], [-13, 15], [0, 17], [13, 15], [26, 9]].forEach(([dx, dz], i) => { const h = { id: v.id + i, vil: v, trade: TRADES[i][0], name: TRADES[i][1], x: v.x + dx, z: v.z + dz, hw: 3.4, hd: 2.6, col: v.cols[i] };
+  HOUSES.push(h); VSTATIONS.push({ id: h.trade, name: h.name, vil: v.id, p: { x: h.x - 1, z: h.z - h.hd - 1.5 }, h: { x: h.x + 2.2, z: h.z - h.hd - 4.2, yaw: Math.PI / 2 } }); });
+export const villageAt = (x, z, r = 70) => VILLAGES.find(v => Math.hypot(x - v.x, z - v.z) < r) || null;
 // Rummen ligger långt utanför kartan. Man flyttas dit när dörren öppnas.
 export const ROOMS = [
   { id: 'stable', name: 'Stallet', open: true, out: { x: 1e6, z: 1e6, yaw: 0 }, ox: -12, oz: -25, hw: 17, hd: 8, shop: { x: -23, z: -28.3 } },
@@ -144,24 +158,52 @@ export function riverAt(x, z) {
   return null;
 }
 // Markens höjd, utan bron.
-export function terrainAt(x, z) {
-  let h = rawAt(x, z);
-  const rv = riverAt(x, z);
-  if (rv && rv.d < 11) h = lerp(h, rv.bed - 0.7, smooth(11, 3.5, rv.d));
-  const r = Math.hypot(x, z);
-  if (r > EDGE) { const t = Math.min((r - EDGE) / 110, 1.25); h += t * t * 62; }   // kanten reser sig lagom för att stoppa ryttaren; höjderna bakom är ritade för sig
-  return h;
-}
+// ---------- De fyra områdena runt mitten ----------
+// Kusten ligger i söder, fjällen i norr, djupskogen i väster och heden med åkrarna i öster. k är hur långt ut ur mitten man är (0 i mitten, 1 ute i området).
+export function biomeAt(x, z) { const r = Math.hypot(x, z) || 1, k = smooth(820, 1250, r), dx = x / r, dz = z / r;
+  const c = smooth(0.3, 0.8, dz), f = smooth(0.3, 0.8, -dz), s = smooth(0.3, 0.8, -dx), h = smooth(0.3, 0.8, dx), t = c + f + s + h || 1;
+  return { k, kust: c / t, fjall: f / t, skog: s / t, hed: h / t, r }; }
+function coreAt(x, z) { let h = rawAt(x, z); const rv = riverAt(x, z); if (rv && rv.d < 11) h = lerp(h, rv.bed - 0.7, smooth(11, 3.5, rv.d)); return h; }
+function fineAt(x, z, raw) { const core = coreAt(x, z), B = biomeAt(x, z); if (B.k <= 0) return core;
+  const base = 5 + 22 * Math.pow(fbm(x * 0.0017 + 40, z * 0.0017 + 9, 3), 1.3);
+  const sl = 13 - (z - 1150) * 0.034, kust = Math.max(-16, sl) + (noise(x * 0.02, z * 0.02) - 0.5) * 2.2 * smooth(-2, 4, sl);   // sluttar mot havet: strand vid noll, hav därefter
+  const vx = x - 260 * Math.sin(z * 0.0042), valley = smooth(40, 260, Math.abs(vx)), up = smooth(1000, 1750, -z);
+  const fjall = lerp(16 + up * 30, base + 40 + 250 * up * Math.pow(fbm(x * 0.0026 + 7, z * 0.0026 + 70, 4), 1.5), valley);   // en dal som slingrar sig in mellan bergen
+  const skog = base + 26 * fbm(x * 0.0045 + 90, z * 0.0045 + 3, 3);
+  const hed = 7 + base * 0.45 + 3 * noise(x * 0.008 + 5, z * 0.008);
+  let h = lerp(core, kust * B.kust + fjall * B.fjall + skog * B.skog + hed * B.hed, B.k);
+  if (B.r > EDGE) { const t = Math.min((B.r - EDGE) / 110, 1.25); h += t * t * 62 * (1 - B.kust); }   // världens kant reser sig, utom mot havet
+  if (!raw) for (const v of VILLAGES) { const d = Math.hypot(x - v.x, z - v.z); if (d < 110) { if (v.y === undefined) v.y = fineAt(v.x, v.z, true); h = lerp(h, v.y, smooth(110, 55, d)); } }   // byarna står på plan mark
+  return h; }
+// Marken utanför mitten ritas grövre, i rutor om OCELL meter. Höjden man rider på läses ur samma rutnät, så att häst och mark alltid stämmer.
+const ON = OUT / OCELL + 1, OH = new Float32Array(ON * ON);
+function coarseAt(x, z) { const gx = clamp((x + OUT / 2) / OCELL, 0, ON - 1.001), gz = clamp((z + OUT / 2) / OCELL, 0, ON - 1.001), i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j, k = j * ON + i, a = OH[k], b = OH[k + 1], c = OH[k + ON], d = OH[k + ON + 1];
+  return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz); }
+export function terrainAt(x, z) { const m = Math.max(Math.abs(x), Math.abs(z)), H = SIZE / 2; if (m >= H) return coarseAt(x, z); const f = fineAt(x, z); return m > H - 60 ? lerp(f, coarseAt(x, z), smooth(H - 60, H - 2, m)) : f; }
+for (let j = 0; j < ON; j++) for (let i = 0; i < ON; i++) OH[j * ON + i] = fineAt(i * OCELL - OUT / 2, j * OCELL - OUT / 2);
+// Markens färg ute i områdena: sand och strandgräs vid kusten, gräs, klippa och snö i fjällen, mörk mossa i skogen, ljung och åkrar på heden.
+function biomeColor(x, z, h, steep) { const B = biomeAt(x, z), n = fbm(x * 0.012 + 3, z * 0.012 + 8, 2), mx = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+  let kc = mx([228 - n * 16, 210 - n * 16, 162 - n * 12], [146 + n * 30, 166 + n * 24, 92 + n * 10], smooth(2.2, 6.5, h)); if (h < 0.2) kc = mx(kc, [120, 150, 140], smooth(0.2, -3, h));
+  let fc = [84 + n * 26, 130 + n * 24, 66 + n * 10]; fc = mx(fc, [126 + n * 26, 124 + n * 24, 122 + n * 22], clamp(smooth(55, 105, h + (n - 0.5) * 30) + steep * 0.7, 0, 1)); fc = mx(fc, [238, 242, 248], smooth(165, 210, h + (n - 0.5) * 40) * (1 - steep * 0.6));
+  const sc = [40 + n * 22, 82 + n * 26, 46 + n * 12];
+  const cx = Math.floor(x / 96), cz = Math.floor(z / 74), hv = noise(cx * 7.3 + 1, cz * 5.1 + 2), edge = Math.min(Math.abs(x / 96 - cx - 0.5), Math.abs(z / 74 - cz - 0.5));
+  let hc = hv > 0.66 ? [208 + n * 14, 184 + n * 12, 98] : hv > 0.45 ? [118 + n * 24, 158 + n * 20, 70] : mx([132 + n * 20, 118 + n * 14, 112 + n * 16], [130 + n * 22, 150 + n * 18, 78], smooth(0.35, 0.7, fbm(x * 0.02, z * 0.02 + 30, 2)));   // sädesfält, vall och ljunghed
+  if (edge > 0.46 && hv > 0.45) hc = [112, 110, 104];   // stenmurar mellan fälten
+  const out = [0, 1, 2].map(i => kc[i] * B.kust + fc[i] * B.fjall + sc[i] * B.skog + hc[i] * B.hed), v = villageAt(x, z, 60);
+  if (v) { const t = smooth(46, 30, Math.hypot(x - v.x, z - v.z)) * 0.85; out[0] = lerp(out[0], 176 + n * 16, t); out[1] = lerp(out[1], 160 + n * 14, t); out[2] = lerp(out[2], 128 + n * 12, t); }
+  return out; }
+// Kartans färg i en punkt utanför mitten.
+export function mapColor(x, z) { const h = terrainAt(x, z); if (h < 0) return '#4f93ad'; const c = biomeColor(x, z, h, 0); return `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; }
 const onBridge = (x, z) => Math.abs(x - BRIDGE.x) < BRIDGE.hw && Math.abs(z - BRIDGE.z) < BRIDGE.hl;
 BRIDGE.y = Math.max(terrainAt(BRIDGE.x, BRIDGE.z - BRIDGE.hl), terrainAt(BRIDGE.x, BRIDGE.z + BRIDGE.hl)) + 0.1;
 // Höjden man står på: marken, eller bron där den finns.
 export function heightAt(x, z) {
-  if (x > 2000) return 0;
+  if (x > 2900) return 0;
   const h = terrainAt(x, z);
   return onBridge(x, z) ? Math.max(h, BRIDGE.y) : h;
 }
 export function surfaceAt(x, z, h) {
-  if (x > 2000 || inStable(x, z)) return 'dirt';
+  if (x > 2900 || inStable(x, z)) return 'dirt';
   if (h === undefined) h = heightAt(x, z);
   if (onBridge(x, z)) return 'dirt';
   if (h < WATER_Y - 0.1) return 'water';
@@ -245,7 +287,7 @@ for (const r of ROOMS) {
     W(-29.2, -33.2, 17.2, -33.2); W(-29.2, -16.8, 17.2, -16.8); W(-29.2, -33.2, -29.2, -16.8); W(17.2, -33.2, 17.2, -28.5); W(17.2, -21.5, 17.2, -16.8); rectSegs(r.ox, r.oz + 5.95, 17, 2.05); rectSegs(r.ox - 11, r.oz - 4.6, 1.7, 0.45); rectSegs(r.ox + 11.6, r.oz - 5.9, 0.1, 2.1); rectSegs(r.ox + 6.5, r.oz - 7.5, 1.3, 0.4); }
   else { rectSegs(r.ox + 2.4, r.oz + 1.8, 1.1, 1.05); rectSegs(r.ox - 2.1, r.oz + 0.4, 0.75, 0.75); rectSegs(r.ox - 0.3, r.oz + 2.7, 1.1, 0.3); }
 }
-for (const b of CABINS) {
+for (const b of CABINS.concat(HOUSES)) {
   const c = [[b.x - b.hw, b.z - b.hd], [b.x + b.hw, b.z - b.hd], [b.x + b.hw, b.z + b.hd], [b.x - b.hw, b.z + b.hd]];
   for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r: 0.3 });
 }
@@ -290,7 +332,7 @@ export function treeList(max) {
   const R = rng(1234), out = [];
   for (let i = 0; i < 40000 && out.length < max - 521; i++) {
     const x = (R() - 0.5) * 1640, z = (R() - 0.5) * 1640, r = Math.hypot(x, z), f = forestAt(x, z), k = R(), s = R(), ty = R();
-    if (r > LIMIT + 30) continue;
+    if (r > CORE + 30) continue;
     const p = f > 0.53 ? 0.06 + 0.94 * smooth(0.53, 0.6, f) : 0.018;
     if (k > p) continue;
     const h = heightAt(x, z);
@@ -329,8 +371,15 @@ export const ORCHARD = [];
 // Skogen på höjderna runt världens kant. Det är samma träd som i resten av världen, så att de är lika fina på nära håll;
 // på avstånd ritas de som bilder, precis som de andra, men de slutar aldrig ritas, så att kanten alltid är skogsklädd.
 export const EDGE_TREES = (() => { const R = rng(4471), out = [];
-  for (let i = 0; i < 60000 && out.length < 7000; i++) { const a = R() * 6.2832, r = EDGE + 14 + Math.pow(R(), 0.9) * 150, x = Math.cos(a) * r, z = Math.sin(a) * r; if (fbm(x * 0.012 + 3, z * 0.012 - 7, 2) < 0.3 && R() < 0.7) continue;
+  for (let i = 0; i < 160000 && out.length < 15000; i++) { const a = R() * 6.2832, r = EDGE + 14 + Math.pow(R(), 0.9) * 150, x = Math.cos(a) * r, z = Math.sin(a) * r; if (fbm(x * 0.012 + 3, z * 0.012 - 7, 2) < 0.3 && R() < 0.7) continue; if (biomeAt(x, z).kust > 0.5) continue;   // ingen skog ute i havet
     out.push({ x, z, h: heightAt(x, z), s: 1.3 + R() * 0.9, rot: R() * 6.28, pine: false }); R(); }
+  return out; })();
+// Träden ute i områdena: tät skog i väster, dungar i fjälldalen, enstaka träd på heden och nästan inga vid kusten.
+export const BIOME_TREES = (() => { const R = rng(7719), out = [];
+  for (let i = 0; i < 260000 && out.length < 11000; i++) { const x = (R() - 0.5) * 4500, z = (R() - 0.5) * 4500, k = R(), s = R(), rot = R(), r = Math.hypot(x, z); if (r < 860 || r > EDGE + 10) continue;
+    const B = biomeAt(x, z), f = fbm(x * 0.006 + 11, z * 0.006 + 23, 2), p = B.k * (B.skog * (0.25 + 0.75 * smooth(0.3, 0.5, f)) + B.fjall * 0.5 * smooth(0.45, 0.62, f) + B.hed * 0.035 + B.kust * 0.05 * smooth(0.5, 0.7, f));
+    if (k > p || villageAt(x, z, 62)) continue; const h = heightAt(x, z); if (h < 3.5 || h > 95) continue;
+    out.push({ x, z, h, s: (1.15 + s * 0.9) * (1 + 0.35 * B.skog), rot: rot * 6.28, pine: false }); }
   return out; })();
 export const BUSHES = [], FLOWERS = [], ROCKS = [], FERNS = [], WILDFL = [];
 {
@@ -338,7 +387,7 @@ export const BUSHES = [], FLOWERS = [], ROCKS = [], FERNS = [], WILDFL = [];
   // Stenar: mest i backar och på fjället, några i skogen. De större går inte att rida igenom.
   for (let i = 0; i < 30000 && ROCKS.length < 460; i++) {
     const x = (RR() - 0.5) * 1500, z = (RR() - 0.5) * 1500, pick = RR(), s = 0.6 + RR() * RR() * 2.6, rot = RR() * 6;
-    if (Math.hypot(x, z) > LIMIT - 15 || !clearOfZones(x, z, 10) || pathDist(x, z) < 6) continue;
+    if (Math.hypot(x, z) > CORE - 15 || !clearOfZones(x, z, 10) || pathDist(x, z) < 6) continue;
     const h = heightAt(x, z), f = forestAt(x, z); if (h < 1.4) continue;
     const steep = Math.abs(heightAt(x + 2, z) - h) + Math.abs(heightAt(x, z + 2) - h);
     if (!((h > 24 && pick < 0.5) || (steep > 1.1 && pick < 0.6) || (f > 0.5 && pick < 0.012))) continue;
@@ -347,7 +396,7 @@ export const BUSHES = [], FLOWERS = [], ROCKS = [], FERNS = [], WILDFL = [];
   }
   for (let i = 0; i < 9000 && BUSHES.length < 520; i++) {
     const x = (R() - 0.5) * 1500, z = (R() - 0.5) * 1500, f = forestAt(x, z);
-    if (f < 0.47 || f > 0.56 || Math.hypot(x, z) > LIMIT - 20 || !clearOfZones(x, z, 8) || pathDist(x, z) < 3.5) continue;
+    if (f < 0.47 || f > 0.56 || Math.hypot(x, z) > CORE - 20 || !clearOfZones(x, z, 8) || pathDist(x, z) < 3.5) continue;
     const h = heightAt(x, z); if (h < 1.3 || h > 70) continue;
     BUSHES.push({ x, z, h, s: 1.5 + R() * 1.3, rot: R() * 6 });
   }
@@ -361,8 +410,8 @@ export const BUSHES = [], FLOWERS = [], ROCKS = [], FERNS = [], WILDFL = [];
         if (Math.hypot(x - a[0], z - a[1]) < 13 || Math.hypot(x - e[0], z - e[1]) < 13 || pathDist(x, z) < 4) continue;
         BUSHES.push({ x, z, h: heightAt(x, z), s: 0.9 + R() * 0.8, rot: R() * 6 }); } } });
   // Undervegetation i skogen och blomtuvor ute på fälten.
-  for (let i = 0; i < 20000 && FERNS.length < 700; i++) { const x = (R() - 0.5) * 1500, z = (R() - 0.5) * 1500; if (forestAt(x, z) < 0.6 || Math.hypot(x, z) > LIMIT - 20 || !clearOfZones(x, z, 6) || pathDist(x, z) < 2.5) continue; const h = heightAt(x, z); if (h < 1.3 || h > 70) continue; FERNS.push({ x, z, h, s: 0.45 + R() * 0.5, rot: R() * 6 }); }
-  for (let i = 0; i < 20000 && FLOWERS.length < 330; i++) { const x = (R() - 0.5) * 1500, z = (R() - 0.5) * 1500, f = forestAt(x, z); if (f > 0.46 || noise(x * 0.012 + 5, z * 0.012 + 3) < 0.55 || Math.hypot(x, z) > LIMIT - 20 || !clearOfZones(x, z, 8) || pathDist(x, z) < 5) continue; const h = heightAt(x, z); if (h < 1.3 || h > 45) continue; FLOWERS.push({ x, z, h, s: 0.9 + R() * 0.8, rot: R() * 6 }); }
+  for (let i = 0; i < 20000 && FERNS.length < 700; i++) { const x = (R() - 0.5) * 1500, z = (R() - 0.5) * 1500; if (forestAt(x, z) < 0.6 || Math.hypot(x, z) > CORE - 20 || !clearOfZones(x, z, 6) || pathDist(x, z) < 2.5) continue; const h = heightAt(x, z); if (h < 1.3 || h > 70) continue; FERNS.push({ x, z, h, s: 0.45 + R() * 0.5, rot: R() * 6 }); }
+  for (let i = 0; i < 20000 && FLOWERS.length < 330; i++) { const x = (R() - 0.5) * 1500, z = (R() - 0.5) * 1500, f = forestAt(x, z); if (f > 0.46 || noise(x * 0.012 + 5, z * 0.012 + 3) < 0.55 || Math.hypot(x, z) > CORE - 20 || !clearOfZones(x, z, 8) || pathDist(x, z) < 5) continue; const h = heightAt(x, z); if (h < 1.3 || h > 45) continue; FLOWERS.push({ x, z, h, s: 0.9 + R() * 0.8, rot: R() * 6 }); }
   for (let i = 0; i < 2000 && FLOWERS.length < 590; i++) {
     const a = R() * 6.28, r = Math.sqrt(R()) * Z.meadow.r, x = Z.meadow.x + Math.cos(a) * r, z = Z.meadow.z + Math.sin(a) * r;
     if (!clearOfZones(x, z, 4)) continue;
@@ -381,7 +430,7 @@ export function collectList() {
   const R = rng(4242), out = [];
   ['fjader', 'svamp', 'blomma'].forEach((kind, ki) => {
     for (let i = 0; i < 6; i++) for (let t = 0; t < 400; t++) {
-      const a = R() * 6.28, r = 60 + Math.sqrt(R()) * (LIMIT - 130), x = Math.cos(a) * r, z = Math.sin(a) * r, h = heightAt(x, z), f = forestAt(x, z);
+      const a = R() * 6.28, r = 60 + Math.sqrt(R()) * (CORE - 130), x = Math.cos(a) * r, z = Math.sin(a) * r, h = heightAt(x, z), f = forestAt(x, z);
       if (h < 1.5 || h > 100 || surfaceAt(x, z, h) !== 'grass' || (kind === 'svamp' && f < 0.56) || (kind === 'blomma' && f > 0.48)) continue;
       if (collide({ x, z }, 1) || out.some(o => Math.hypot(o.x - x, o.z - z) < 70)) continue;
       out.push({ id: ki * 6 + i, kind, name: FIND_NAMES[kind][i], x, z, y: h }); break;
@@ -428,7 +477,7 @@ export function dailyShoes(day) {
   const R = rng(day * 7919 + 17), out = [];
   const ok = (x, z, h) => !(h < 1.2 || h > 125 || surfaceAt(x, z, h) === 'water' || rectDist(x, z, { ...Z.barn, hw: Z.barn.hw + 2, hd: Z.barn.hd + 2 }) < 0 || rectDist(x, z, Z.home) < 4 || collide({ x, z }, 1.2));
   const place = (v, want, gap, test) => { let n = 0; for (let i = 0; i < 9000 && n < want; i++) {
-    const a = R() * Math.PI * 2, r = 30 + Math.sqrt(R()) * (LIMIT - 75), x = Math.cos(a) * r, z = Math.sin(a) * r, h = heightAt(x, z);
+    const a = R() * Math.PI * 2, r = 30 + Math.sqrt(R()) * (CORE - 75), x = Math.cos(a) * r, z = Math.sin(a) * r, h = heightAt(x, z);
     if (!ok(x, z, h) || (test && !test(x, z, h)) || out.some(o => Math.hypot(o.x - x, o.z - z) < gap)) continue;
     out.push({ id: out.length, x, z, y: h, v }); n++; } };
   place(1, 24, 55);
@@ -480,6 +529,7 @@ function paintGround(W) {
     const sh = smooth(1.3, 0.5, h), deep = smooth(0, -3, h);
     r = lerp(r, 214, sh); g = lerp(g, 194, sh); b = lerp(b, 142, sh);
     r = lerp(r, 70, deep); g = lerp(g, 96, deep); b = lerp(b, 92, deep);
+    { const bk = biomeAt(x, z).k; if (bk > 0) { const bc = biomeColor(x, z, h, steep); r = lerp(r, bc[0], bk); g = lerp(g, bc[1], bk); b = lerp(b, bc[2], bk); } }
     const i = (py * N + px) * 4;
     d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255;
   }
@@ -604,6 +654,23 @@ ${LITE ? ' gBump = vec3(0.0);   // på svagare enheter hoppas reliefen över, de
   m.receiveShadow = true;
   return m;
 }
+// Marken utanför mitten: ett grövre rutnät med hål där den fina marken ligger, och en egen färgbild över hela världen.
+// Den använder samma shader som den fina marken, så att gräsmönster, molnskuggor och dis ser likadana ut över skarven.
+function buildOuter(inner, q) {
+  const N = OUT / OCELL, n = N + 1, H = SIZE / 2, pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i * OCELL - OUT / 2, z = j * OCELL - OUT / 2, k = j * n + i; pos[k * 3] = x; pos[k * 3 + 1] = OH[k]; pos[k * 3 + 2] = z; uv[k * 2] = x / SIZE + 0.5; uv[k * 2 + 1] = 0.5 - z / SIZE; }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x0 = i * OCELL - OUT / 2, z0 = j * OCELL - OUT / 2; if (x0 >= -H && x0 + OCELL <= H && z0 >= -H && z0 + OCELL <= H) continue; const a = j * n + i, b = a + 1, c = a + n, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+  let map = null;
+  if (typeof document !== 'undefined') { const M = q.lite ? 448 : 768, cv = document.createElement('canvas'); cv.width = cv.height = M; const c = cv.getContext('2d'), img = c.createImageData(M, M), d = img.data;
+    for (let py = 0; py < M; py++) for (let px = 0; px < M; px++) { const x = ((px + 0.5) / M - 0.5) * OUT, z = ((py + 0.5) / M - 0.5) * OUT, o = (py * M + px) * 4; if (Math.abs(x) < H - 30 && Math.abs(z) < H - 30) { d[o + 3] = 255; continue; }
+      const h = coarseAt(x, z), st = smooth(0.22, 0.6, (Math.abs(coarseAt(x + 14, z) - h) + Math.abs(coarseAt(x, z + 14) - h)) / 14), col = biomeColor(x, z, h, st); d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255; }
+    c.putImageData(img, 0, 0); map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
+  const im = inner.material, mat = im.clone(); mat.map = map; if (!map) mat.color.set('#6f9a46');
+  mat.onBeforeCompile = (s, r) => { if (im.onBeforeCompile) im.onBeforeCompile(s, r); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP\n diffuseColor *= texture2D( map, ( vMapUv - 0.5 ) * ${(SIZE / OUT).toFixed(6)} + 0.5 );\n#endif`); };
+  mat.customProgramCacheKey = () => 'outer-ground';
+  const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.frustumCulled = false; return mesh;
+}
 function buildTrees(scene, max) {
   const list = TREES.slice(0, max), pines = list.filter(t => t.pine), leafy = list.filter(t => !t.pine);
   const prof = [[0, 7.6], [0.95, 5.7], [0.45, 5.7], [1.4, 3.9], [0.62, 3.9], [1.85, 1.9], [0, 1.9]].map(p => new THREE.Vector2(p[0], p[1]));
@@ -719,6 +786,9 @@ async function loadModels(scene, base, chunks, q) {
     { const el = EDGE_TREES.filter((t, i) => !t.pine && (!LITE || i % 2 === 0)), lod = q.lod || [150, 340];
       scatter(birch, el.filter((t, i) => i % 3 === 0).map(t => ({ ...t, s: t.s * 2.1, h: t.h - 0.15 })), 6000, 0, true, true, lod, 120);
       scatter(maple, el.filter((t, i) => i % 3 !== 0).map(t => ({ ...t, s: t.s * 2.5, h: t.h - 0.15 })), 6000, 0, true, false, lod, 120); }
+    { const bt = BIOME_TREES.filter((t, i) => !LITE || i % 2 === 0), lod = q.lod || [150, 340], far = LITE ? 800 : 1700;
+      scatter(birch, bt.filter((t, i) => i % 4 === 0).map(t => ({ ...t, s: t.s * 2.1, h: t.h - 0.15 })), far, 0, true, true, lod, 120);
+      scatter(maple, bt.filter((t, i) => i % 4 !== 0).map(t => ({ ...t, s: t.s * 2.5, h: t.h - 0.15 })), far, 0, true, false, lod, 120); }
     base.leafMesh.visible = false; base.trunkMesh.visible = false;
     const [bush, bushFl, flower] = await Promise.all([model('Bush'), model('Bush_Flowers'), model('Flower_1_Clump')]);
     scatter(bush, BUSHES.filter((b, i) => i % 3 !== 0), 300, 0.5, true, false);
@@ -859,7 +929,7 @@ function buildExtras(scene, waterMat) {
     BK.box(1.34, 3.7, 0.012, BM.cloth, 0.78, 5.3, -0.035); }
   BK.M = null; BK.build(blades);
   scene.add(mill);
-  for (const c of CABINS) {
+  for (const c of CABINS.concat(HOUSES)) {
     const cy = terrainAt(c.x, c.z), cab = new THREE.Group(), K = kit(), wall = BM.wall(c.col, cy), hw = c.hw, hd = c.hd, WH = 2.75, RISE = 1.75, F = -hd - 0.01;
     cab.position.set(c.x, cy, c.z);
     K.box(hw * 2 + 0.24, 1.1, hd * 2 + 0.24, BM.stone, 0, -0.2, 0); K.box(hw * 2, WH - 0.35, hd * 2, wall, 0, (WH + 0.35) / 2, 0);
@@ -881,7 +951,16 @@ function buildExtras(scene, waterMat) {
     for (const x of [-1.5, 1.5]) windowAt(K, x, 1.7, hd + 0.01, 0, 0.9, 1.05, { shutters: BM.door });
     woodStack(K, 0, 0.1, hd + 0.02, 0, 1.5, 0.95); flowerTub(K, 0.25, 0.3, -hd - 0.5, c.z & 3);
     K.build(cab); scene.add(cab);
+    if (c.trade) { const t = signTexture(c.name); if (t) { const s = MOB(new THREE.PlaneGeometry(2.3, 0.575), new THREE.MeshBasicMaterial({ map: t }), cab); s.position.set(1.35, 2.62, F - 0.06); s.rotation.y = Math.PI; } }
   }
+  // Byns torg: en skylt med ortens namn, en brunn och en bänk där man kan samlas.
+  for (const v of VILLAGES) { const y = terrainAt(v.x, v.z), gr = new THREE.Group(), K = kit(); gr.position.set(v.x, y, v.z - 6);
+    K.box(0.16, 3.2, 0.16, BM.trim, -1.5, 1.6, 0); K.box(0.16, 3.2, 0.16, BM.trim, 1.5, 1.6, 0);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; K.box(0.62, 0.8, 0.34, BM.stone, Math.cos(a) * 0.95 + 7, 0.4, Math.sin(a) * 0.95 - 4, a + Math.PI / 2); }
+    K.box(0.12, 2.1, 0.12, BM.trim, 6, 1.05, -4); K.box(0.12, 2.1, 0.12, BM.trim, 8, 1.05, -4); K.box(2.6, 0.12, 1.5, BM.door, 7, 2.2, -4);
+    K.box(2.2, 0.1, 0.5, BM.door, -7, 0.5, -3); K.box(0.12, 0.5, 0.45, BM.trim, -7.9, 0.25, -3); K.box(0.12, 0.5, 0.45, BM.trim, -6.1, 0.25, -3);
+    K.build(gr); scene.add(gr);
+    const t = signTexture(v.name); if (t) for (const s of [0, 1]) { const p = MOB(new THREE.PlaneGeometry(3, 0.75), new THREE.MeshBasicMaterial({ map: t }), gr); p.position.set(0, 2.75, s ? 0.02 : -0.02); p.rotation.y = s ? 0 : Math.PI; } }
   const pole = MOB(new THREE.CylinderGeometry(0.06, 0.08, 7, 6), white, scene); pole.position.set(Z.mount.x + 6, terrainAt(Z.mount.x + 6, Z.mount.z - 4) + 3.5, Z.mount.z - 4);
   const flag = MOB(new THREE.BoxGeometry(1.8, 1.1, 0.04), new THREE.MeshLambertMaterial({ color: '#e0a92b' }), scene); flag.position.set(Z.mount.x + 6.95, pole.position.y + 2.9, Z.mount.z - 4);
   // Vattenfallet vid bäckens källa, med en grotta bakom
@@ -1039,7 +1118,7 @@ function buildReeds(scene) {
 function buildMountains(scene) {
   const out = [];
   // Närmast står en ring av skogsklädda höjder precis bakom världens kant. Den ritas lika skarpt som fjällen bakom, så att det nära inte ser suddigare ut än det som är långt bort.
-  for (const [rad, hmax, haze, seed, kind] of [[1250, 210, 0.3, 3.1, 2], [1650, 330, 0.62, 8.7, 2]]) {
+  for (const [rad, hmax, haze, seed, kind] of [[2950, 330, 0.3, 3.1, 2], [3700, 520, 0.62, 8.7, 2]]) {
     const SEG = 220, pos = [], kk = [], idx = [];
     for (let i = 0; i <= SEG; i++) { const a = (i / SEG) * 6.2832, ca = Math.cos(a), sa = Math.sin(a), per = i % SEG;
       const ridge = hmax * ((kind ? 0.5 : 0.32) + (kind ? 0.5 : 0.68) * Math.pow(fbm(Math.cos((per / SEG) * 6.2832) * 2.6 + seed, Math.sin((per / SEG) * 6.2832) * 2.6 + seed, 4), 1.3)) * (kind ? 0.88 + 0.24 * noise(per * 0.35 + seed, seed) : 0.75 + 0.5 * noise(per * 0.9 + seed, seed));
@@ -1207,7 +1286,7 @@ function buildTall(scene, count) {
     lx = px; lz = pz;
     for (let i = 0; i < count; i++) {
       const b = base[i], x = px + ((((b[0] - px) % 100) + 150) % 100) - 50, z = pz + ((((b[1] - pz) % 100) + 150) % 100) - 50;
-      const ok = x < 2000 && tallAt(x, z) && surfaceAt(x, z) === 'grass', fade = smooth(50, 38, Math.hypot(x - px, z - pz));
+      const ok = x < 2900 && tallAt(x, z) && surfaceAt(x, z) === 'grass', fade = smooth(50, 38, Math.hypot(x - px, z - pz));
       o.position.set(x, ok ? heightAt(x, z) : -50, z); o.scale.setScalar(ok ? Math.max(0.001, b[2] * fade) : 0.001); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
     }
     im.instanceMatrix.needsUpdate = true;
@@ -1219,7 +1298,10 @@ let LITE = false;
 export function buildWorld(scene, q) {
   LITE = !!q.lite;
   const terrain = buildTerrain(q);
-  scene.add(terrain);
+  scene.add(terrain); scene.add(buildOuter(terrain, q));
+  // Havet söder om kusten: samma vatten som i sjön, i ett glest rutnät som vet djupet i varje punkt.
+  { const sg = new THREE.PlaneGeometry(OUT, 1500, 104, 30); sg.rotateX(-Math.PI / 2); const sp = sg.attributes.position, dep = new Float32Array(sp.count); for (let i = 0; i < sp.count; i++) dep[i] = WATER_Y - terrainAt(sp.getX(i), sp.getZ(i) + 1850); sg.setAttribute('aDepth', new THREE.BufferAttribute(dep, 1));
+    const sea = MOB(sg, waterMaterial(0), scene); sea.position.set(0, WATER_Y, 1850); sea.frustumCulled = false; MIRRORS.push({ x: 0, z: 2250, r: 760, y: WATER_Y, mat: sea.material, mesh: sea }); }
   // Sjön: ett rutnät som vet hur djupt det är i varje punkt, så att kanten mot stranden blir mjuk.
   const wg = new THREE.PlaneGeometry((Z.lake.r + 30) * 2, (Z.lake.r + 30) * 2, 72, 72); wg.rotateX(-Math.PI / 2);
   { const wp = wg.attributes.position, dep = new Float32Array(wp.count); for (let i = 0; i < wp.count; i++) dep[i] = WATER_Y - terrainAt(wp.getX(i) + Z.lake.x, wp.getZ(i) + Z.lake.z); wg.setAttribute('aDepth', new THREE.BufferAttribute(dep, 1)); }

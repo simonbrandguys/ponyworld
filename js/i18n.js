@@ -41,6 +41,7 @@ const EN = [
   ['Fryser bilden och gömmer knapparna. Dra för att välja vinkel och spara sedan bilden.', 'Freezes the picture and hides the buttons. Drag to choose the angle, then save the picture.'],
   ['Inställningar', 'Settings'], ['Grafik: automatisk', 'Graphics: automatic'], ['Grafik: låg', 'Graphics: low'], ['Grafik: medel', 'Graphics: medium'], ['Grafik: hög', 'Graphics: high'], ['Grafiknivån ändras nästa gång spelet öppnas.', 'The graphics level changes next time the game opens.'],
   ['Ljud: på', 'Sound: on'], ['Ljud: av', 'Sound: off'], ['Språk', 'Language'], ['Dra på skärmen för att se dig omkring.', 'Drag on the screen to look around.'],
+  ['Kusten', 'The coast'], ['Fjällen', 'The mountains'], ['Storskogen', 'The great forest'], ['Heden', 'The heath'], ['Havet', 'The sea'],
   ['Stallet', 'The stable'], ['Travbanan', 'The track'], ['Hagen', 'The pasture'], ['Sjön', 'The lake'], ['Utsikten', 'The lookout'], ['Fjället', 'The mountain'], ['Kvarnen', 'The mill'], ['Blomsterängen', 'The flower meadow'], ['Terrängbanan', 'Cross-country'], ['Bron', 'The bridge'],
   // Meddelanden
   [' Perfekt!', ' Perfect!'], [' Felfritt', ' Clear'], ['{} i rad', '{1} in a row'], ['Du följer ingen längre.', 'You are no longer following anyone.'], ['Ni rider ihop! +1 hästsko', 'Riding together! +1 horseshoe'],

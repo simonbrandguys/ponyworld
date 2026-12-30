@@ -1,7 +1,7 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
 import { clamp, lerp, angDiff, dayNumber } from './util.js';
-import { Z, LIMIT, JUMPS, ROOMS, STATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js';
+import { Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js';
 import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
@@ -55,7 +55,7 @@ export function createGame(save, cb) {
     if (S.inside) return Math.hypot(S.fx - S.inside.ox, S.fz - (S.inside.oz - S.inside.hd + 0.6)) < 2 ? S.inside : null;
     return ROOMS.find(r => !r.open && Math.hypot(S.fx - r.out.x, S.fz - r.out.z) < 2.4) || null;
   };
-  const nearStation = () => (S.mode === 'foot' && !S.inside && inStable(S.fx, S.fz) ? STATIONS.find(s => Math.hypot(S.fx - s.p.x, S.fz - s.p.z) < 2.4) || null : null);
+  const nearStation = () => (S.mode !== 'foot' || S.inside ? null : inStable(S.fx, S.fz) ? STATIONS.find(s => Math.hypot(S.fx - s.p.x, S.fz - s.p.z) < 2.4) || null : VSTATIONS.find(s => Math.hypot(S.fx - s.p.x, S.fz - s.p.z) < 2.8) || null);
   // Hästen går själv till en station i stallet, och sedan händer det som hör till stationen.
   function sendHorse(st, then) { if (Math.hypot(S.x - S.fx, S.z - S.fz) > 45) { say('nohorse', 'Din häst är för långt bort. Ropa på den eller rid in i stallet.', 3); return false; } S.hmove = { ...st.h, then }; S.react = null; return true; }
   const nearShop = () => S.mode === 'foot' && !S.inside && Math.hypot(S.fx - ROOMS[0].shop.x, S.fz - ROOMS[0].shop.z) < 2.4;
