@@ -1,8 +1,8 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798616260';
-import { buildGrass } from './grass.js?v=1798616260';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798616260';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798617499';
+import { buildGrass } from './grass.js?v=1798617499';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798617499';
 
 export const SIZE = 2000, LIMIT = 765, EDGE = 715, MAPW = 1640, WATER_Y = 0;
 export const Z = {
@@ -325,6 +325,12 @@ export const ORCHARD = [];
 { const OR = rng(77), o = PLACES[5];
   for (let ix = -2; ix <= 2; ix++) for (let iz = -2; iz <= 2; iz++) { if (!ix && !iz) continue; const x = o.x + ix * 8.5 + (OR() - 0.5) * 1.5, z = o.z + iz * 8.5 + (OR() - 0.5) * 1.5; ORCHARD.push({ x, z, h: heightAt(x, z), s: 0.9 + OR() * 0.3, rot: OR() * 6 }); addCollider(x, z, 0.45); } }
 // Buskar i skogsbrynen och blomtuvor på ängen.
+// Skogen på höjderna runt världens kant. Det är samma träd som i resten av världen, så att de är lika fina på nära håll;
+// på avstånd ritas de som bilder, precis som de andra, men de slutar aldrig ritas, så att kanten alltid är skogsklädd.
+export const EDGE_TREES = (() => { const R = rng(4471), out = [];
+  for (let i = 0; i < 60000 && out.length < 7000; i++) { const a = R() * 6.2832, r = EDGE + 14 + Math.pow(R(), 0.9) * 150, x = Math.cos(a) * r, z = Math.sin(a) * r; if (fbm(x * 0.012 + 3, z * 0.012 - 7, 2) < 0.3 && R() < 0.7) continue;
+    out.push({ x, z, h: heightAt(x, z), s: 1.3 + R() * 0.9, rot: R() * 6.28, pine: R() < 0.08 }); }
+  return out; })();
 export const BUSHES = [], FLOWERS = [], ROCKS = [], FERNS = [], WILDFL = [];
 {
   const R = rng(909), RR = rng(414);
@@ -621,6 +627,7 @@ function buildTrees(scene, max) {
   const lm = new THREE.MeshLambertMaterial({ flatShading: true }); lm.userData.kind = 'leaf';
   const tm = new THREE.MeshLambertMaterial(); tm.userData.kind = 'trunk';
   mk(pineGeo, pines, pm);
+  { const ep = EDGE_TREES.filter(t => t.pine).map(t => ({ ...t, s: t.s * 1.5 })); const a = mk(pineGeo, ep, pm), b = mk(trunkGeo, ep, tm); a.frustumCulled = false; b.frustumCulled = false; }
   const leafMesh = mk(leafGeo, leafy, lm), trunkMesh = mk(trunkGeo, list, tm);
   return { leafMesh, trunkMesh, list, leafy };
 }
@@ -680,8 +687,8 @@ async function loadModels(scene, base, chunks, q) {
       return [{ geo, mat: new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.38, color: new THREE.Color(q.impTone || 0.72, q.impTone || 0.72, q.impTone || 0.72) }), tint: true, imp: true }];
     } catch (e) { return null; }
   }
-  function scatter(prims, items, far, lift, shadow, yellow, lod) {
-    const cells = new Map(), CS = lod ? 64 : 200, levels = lod ? [prims, prims.map(p => simpler(p, 3, 1.7)), impostor(prims) || prims.map(p => simpler(p, 8, 2.7))] : [prims];
+  function scatter(prims, items, far, lift, shadow, yellow, lod, cell) {
+    const cells = new Map(), CS = cell || (lod ? 64 : 200), levels = lod ? [prims, prims.map(p => simpler(p, 3, 1.7)), impostor(prims) || prims.map(p => simpler(p, 8, 2.7))] : [prims];
     for (const t of items) { const key = Math.floor(t.x / CS) + ',' + Math.floor(t.z / CS); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); }
     for (const arr of cells.values()) {
       const sets = levels.map((lv, li) => lv.map((p, pi) => { const m = new THREE.InstancedMesh(p.geo, p.mat, arr.length); m.castShadow = shadow && !LITE && li === 0; if (p.depth) m.customDepthMaterial = p.depth; m.userData.tint = p.imp ? true : !!prims[pi % prims.length].tint; return m; })), ms = sets.flat();
@@ -700,6 +707,9 @@ async function loadModels(scene, base, chunks, q) {
     const [birch, maple] = await Promise.all([model('birch'), model('maple')]);
     scatter(birch, base.list.filter((t, i) => i % 3 === 0).map(t => ({ ...t, s: t.s * 2.0, h: t.h - 0.15 })), q.treeDist, 0, true, true, q.lod || [150, 340]);
     scatter(maple, base.list.filter((t, i) => i % 3 !== 0).map(t => ({ ...t, s: t.s * 2.4, h: t.h - 0.15 })), q.treeDist, 0, true, false, q.lod || [150, 340]);
+    { const el = EDGE_TREES.filter((t, i) => !t.pine && (!LITE || i % 2 === 0)), lod = q.lod || [150, 340];
+      scatter(birch, el.filter((t, i) => i % 3 === 0).map(t => ({ ...t, s: t.s * 2.1, h: t.h - 0.15 })), 6000, 0, false, true, lod, 176);
+      scatter(maple, el.filter((t, i) => i % 3 !== 0).map(t => ({ ...t, s: t.s * 2.5, h: t.h - 0.15 })), 6000, 0, false, false, lod, 176); }
     base.leafMesh.visible = false; base.trunkMesh.visible = false;
     const [bush, bushFl, flower] = await Promise.all([model('Bush'), model('Bush_Flowers'), model('Flower_1_Clump')]);
     scatter(bush, BUSHES.filter((b, i) => i % 3 !== 0), 300, 0.5, true, false);
@@ -1069,22 +1079,6 @@ void main(){
   return out;
 }
 
-// Skogen på höjderna runt världens kant: riktiga träd i samma stil som resten av världen, så att kanten ser ut som skogsklädda berg
-// och inte som en målad kuliss. De är enkla (några trianglar var), står stilla och ritas alla i två anrop.
-function buildEdgeForest(scene) {
-  const R = rng(4471), merge = gs => { const pos = [], col = []; for (const [g, c] of gs) { const p = g.toNonIndexed().attributes.position.array; for (let i = 0; i < p.length; i += 3) { pos.push(p[i], p[i + 1], p[i + 2]); col.push(...c); } } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); o.computeVertexNormals(); return o; };
-  const trunk = h => new THREE.CylinderGeometry(0.11, 0.17, h, 5, 1, true).translate(0, h / 2, 0), BR = [0.32, 0.22, 0.14], W = [1, 1, 1];
-  const pine = merge([[trunk(1.2), BR], [new THREE.ConeGeometry(1.0, 2.1, 6, 1, true).translate(0, 1.9, 0), W], [new THREE.ConeGeometry(0.74, 1.8, 6, 1, true).translate(0, 3.0, 0), [0.9, 0.95, 0.9]], [new THREE.ConeGeometry(0.46, 1.4, 6, 1, true).translate(0, 4.0, 0), [0.82, 0.9, 0.82]]]);
-  const leaf = merge([[trunk(1.7), BR], [new THREE.IcosahedronGeometry(1.25, 0).scale(1, 0.92, 1).translate(0, 2.5, 0), W], [new THREE.IcosahedronGeometry(0.8, 0).translate(0.7, 3.1, 0.2), [0.92, 0.97, 0.9]]]);
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), spots = [[], []];
-  for (let i = 0; i < 26000 && spots[0].length + spots[1].length < 2300; i++) { const a = R() * 6.2832, r = EDGE + 22 + Math.pow(R(), 0.8) * 200, x = Math.cos(a) * r, z = Math.sin(a) * r; if (fbm(x * 0.012 + 3, z * 0.012 - 7, 2) < 0.32 && R() < 0.8) continue;   // gläntor, så att skogen inte blir en jämn matta
-    spots[R() < 0.7 ? 0 : 1].push([x, z, 3.3 + R() * 2.6 + (r - EDGE) * 0.004, R() * 6.28, R()]); }
-  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
-  [pine, leaf].forEach((geo, k) => { const im = new THREE.InstancedMesh(geo, mat, spots[k].length); spots[k].forEach(([x, z, s, yaw, t], i) => { P.set(x, heightAt(x, z) - 0.3, z); Q.setFromAxisAngle(Y, yaw); S.set(s, s * (0.9 + t * 0.35), s); im.setMatrixAt(i, M4.compose(P, Q, S));
-      if (k) C.setRGB(0.16 + t * 0.12, 0.3 + t * 0.14, 0.1 + t * 0.05); else C.setRGB(0.05 + t * 0.06, 0.16 + t * 0.1, 0.09 + t * 0.05); im.setColorAt(i, C); });
-    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.matrixAutoUpdate = false; scene.add(im); });
-}
-
 // Himlen ritas helt i en shader: en mjuk övergång från horisont till zenit, sol med dis runt, och moln
 // som byggs av brus, driver långsamt och får ljus från solens håll.
 function buildSky(scene, detail) {
@@ -1221,7 +1215,7 @@ export function buildWorld(scene, q) {
   const water = MOB(wg, waterMaterial(0), scene); water.position.set(Z.lake.x, WATER_Y, Z.lake.z);
   const treeBase = buildTrees(scene, q.trees), treeChunks = [];
   loadModels(scene, treeBase, treeChunks, q);
-  buildFences(scene); buildStable(scene); buildReeds(scene); buildMountains(scene); buildEdgeForest(scene); buildLandmarks(scene); buildPonds(scene);
+  buildFences(scene); buildStable(scene); buildReeds(scene); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
   const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 2048), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { map: GROUND.map, det: GROUND.det, heights: GROUND.h, n: GROUND.n, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
   const hemi = new THREE.HemisphereLight('#a9c8ff', '#8f8a5a', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
   scene.add(hemi, sun, sun.target);

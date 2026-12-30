@@ -31,8 +31,13 @@ export function buildHome(scene) {
   { const pts = [], hw = HOME.hw, hd = HOME.hd, gap = 4.2;
     for (let x = -hw; x <= hw; x += 2.1) { pts.push([x, -hd, 0]); if (Math.abs(x) > gap) pts.push([x, hd, 0]); }
     for (let z = -hd + 2.1; z < hd; z += 2.1) pts.push([-hw, z, 1], [hw, z, 1]);
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, 1, 1.5), M({ color: '#ffffff', map: tile('lov', [1.6, 1.4]) }), pts.length), o = new THREE.Object3D(), c = new THREE.Color();
-    pts.forEach(([x, z, side], i) => { const h = 2.5 + R() * 0.35; o.position.set(x + (R() - 0.5) * 0.15, h / 2, z + (R() - 0.5) * 0.15); o.rotation.set(0, side ? Math.PI / 2 : 0, 0); o.scale.set(1, h, 0.9 + R() * 0.25); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+    // Häcken är mjuka, knöliga buskar som växer i varandra, mörkare nertill och inåt, i stället för raka lådor.
+    const hg = new THREE.IcosahedronGeometry(1, 3); { const p = hg.attributes.position, n = new Float32Array(p.count * 3), cl = new Float32Array(p.count * 3), v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const b = Math.sin(v.x * 5.1 + v.y * 3.3) * Math.sin(v.z * 4.7 - v.y * 2.1) * 0.5 + Math.sin(v.x * 11 + v.z * 9 + v.y * 13) * 0.25, k = 1 + b * 0.16; n.set([v.x, v.y, v.z], i * 3); v.multiplyScalar(k); v.y = Math.max(v.y, -0.92); p.setXYZ(i, v.x * 1.3, v.y * 0.5, v.z * 0.85);
+        const sh = (0.5 + 0.5 * Math.min(1, Math.max(0, (v.y + 0.9) / 1.5))) * (0.82 + 0.36 * (b + 0.5)); cl.set([sh, sh, sh], i * 3); }
+      hg.setAttribute('normal', new THREE.BufferAttribute(n, 3)); hg.setAttribute('color', new THREE.BufferAttribute(cl, 3)); }
+    const im = new THREE.InstancedMesh(hg, M({ color: '#ffffff', map: tile('lov', [2.2, 1.6]), vertexColors: true }), pts.length), o = new THREE.Object3D(), c = new THREE.Color();
+    pts.forEach(([x, z, side], i) => { const h = 2.5 + R() * 0.35; o.position.set(x + (R() - 0.5) * 0.15, h / 2, z + (R() - 0.5) * 0.15); o.rotation.set(0, side ? Math.PI / 2 : 0, 0); o.scale.set(1 + R() * 0.15, h, 0.95 + R() * 0.3); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
       im.setColorAt(i, c.setHSL(0.31 + R() * 0.03, 0.5 + R() * 0.1, 0.3 + R() * 0.08)); });
     im.castShadow = true; im.receiveShadow = true; root.add(im);
     for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.5, 4.4, 0.5), wood, s * (gap + 0.2), 2.2, hd).castShadow = true; }
