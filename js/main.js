@@ -67,7 +67,7 @@ function inviteCard() {
   c.append(a, t, b); return c;
 }
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, bell, setVolume, getVolume, musicState } from './audio.js';
 import { createNet } from './net.js';
 import { buildAlive } from './alive.js';
 import { buildPost } from './post.js';
@@ -75,6 +75,8 @@ import { SUNV } from './fx.js';
 import { BUILD } from './config.js';
 import { buildWeather } from './weather.js';
 import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js';
+import { LINKS } from './spots.js';
+import { TOWERS, RESTS, BORG, RING, KYRKA, inChurch, caveAt, towerAt, nearTower, caveDark } from './sites.js';
 import { FLOWS, DECKS, SPANG, TARN, POOL, FALL, MYR, VOLC, CRATER, LIGHT, ISLES, SPRINGS, GORGE, flowAt, tideInfo } from './land.js';
 import { askHorse } from './talk.js';
 import { buildWheel } from './wheel.js';
@@ -218,6 +220,7 @@ HORSE_OPT.blob = !q.shadow;
 q.renderer = renderer;
 const world = buildWorld(scene, q), interiors = buildInteriors(scene), birds = buildBirds(scene, touch ? 6 : 10), animals = buildAnimals(scene);
 const horse = buildHorse(), rider = buildRider(), riderHolder = new THREE.Group();
+world.lantern.position.set(0.42, 1.32, 0.42); horse.root.add(world.lantern);   // lyktan på sadeln, tänds i grottorna
 riderHolder.add(rider.root); scene.add(horse.root); horse.seat.add(riderHolder);
 let save = defaultSave(), game = null, playing = false, menuOpen = false, net = null;
 const applyLook = (lk = save.look) => { horse.setLook(lk, true, game ? game.S.mode === 'ride' : true); rider.setLook(lk); };
@@ -571,7 +574,8 @@ horse.onHoof = (i, g) => { if (!playing) return; const S = game.S, sf = S.surfac
 // Namngivna platser som ovaler: [namn, x, z, halv bredd, halvt djup]. Den plats man är djupast inne i vinner.
 const AREAS = [['Stallet', 0, -8, 52, 46], ['Hinderbanan', Z.arena.x, Z.arena.z, Z.arena.hw + 14, Z.arena.hd + 14], ['Travbanan', Z.track.x, Z.track.z, Z.track.half + Z.track.r + 22, Z.track.r + 24], ['Hagen', Z.pasture.x, Z.pasture.z, Z.pasture.hw + 14, Z.pasture.hd + 14], ['Sjön', Z.lake.x, Z.lake.z, Z.lake.r + 30, Z.lake.r + 30],
   ['Utsikten', Z.hill.x, Z.hill.z, 60, 60], ['Fjället', Z.mount.x, Z.mount.z, 150, 150], ['Kvarnen', Z.mill.x, Z.mill.z, 50, 50], ['Blomsterängen', Z.meadow.x, Z.meadow.z, Z.meadow.r, Z.meadow.r], ['Hästskoporten', 60, -430, 40, 40], ['Fölhagen', -560, -60, 45, 45], ['Äppellunden', -120, 470, 40, 40], ['Djupskogen', -250, -520, 125, 125], ['Spegeltjärnen', 440, -335, 40, 40], ['Stallgården', YARDPOS.x, YARDPOS.z, YARDPOS.hw + 12, YARDPOS.hd + 14],
-  ['Fjällsjön', TARN.x, TARN.z, 105, 90], ['Vattenfallet', POOL.x, POOL.z + 20, 50, 45], ['Klyftan', GORGE.x, GORGE.z, 85, 85], ['Dimmyren', MYR.x, MYR.z, 185, 185], ['Vulkanen', VOLC.x, VOLC.z, 300, 300], ['Varma källorna', SPRINGS[0].x, SPRINGS[0].z, 62, 62], ['Meteoritkratern', CRATER.x, CRATER.z, 140, 140], ['Fyren', LIGHT.x, LIGHT.z - 50, 80, 95], ...ISLES.map(i => [i.name, i.x, i.z, i.r + 6, i.r + 6])];
+  ['Fjällsjön', TARN.x, TARN.z, 105, 90], ['Vattenfallet', POOL.x, POOL.z + 20, 50, 45], ['Klyftan', GORGE.x, GORGE.z, 85, 85], ['Dimmyren', MYR.x, MYR.z, 185, 185], ['Vulkanen', VOLC.x, VOLC.z, 300, 300], ['Varma källorna', SPRINGS[0].x, SPRINGS[0].z, 62, 62], ['Meteoritkratern', CRATER.x, CRATER.z, 140, 140], ['Fyren', LIGHT.x, LIGHT.z - 50, 80, 95], ...ISLES.map(i => [i.name, i.x, i.z, i.r + 6, i.r + 6]),
+  ['Borgruinen', BORG.x, BORG.z, 38, 34], ['Stencirkeln', RING.x, RING.z, 28, 28], ['Gamla kyrkan', KYRKA.x, KYRKA.z, 34, 30], ...RESTS.map(r => [r.name, r.x, r.z, 14, 14]), ...TOWERS.map(t => [t.name, t.x, t.z, 18, 18])];
 let areaNow = '', areaT = 0, areaCand = '', areaHold = 0;
 // Upptäcktskartan: världen är delad i rutor som tänds när man har varit i närheten.
 const FG = 28, fogCell = v => clamp(Math.floor((v / MAPW + 0.5) * FG), 0, FG - 1);
@@ -581,6 +585,10 @@ function reveal(px, pz) {
   for (let j = cz - 2; j <= cz + 2; j++) for (let i = cx - 2; i <= cx + 2; i++) { if (i < 0 || j < 0 || i >= FG || j >= FG || (i - cx) ** 2 + (j - cz) ** 2 > 5) continue; const b = 1 << i; if (!((save.fog[j] || 0) & b)) { save.fog[j] = ((save.fog[j] || 0) | b) >>> 0; ch = true; } }
   if (ch) cb.saveSoon();
 }
+// Utsikten från ett torn tänder kartan inom 500 meter.
+function revealFar(t) { for (let j = 0; j < FG; j++) for (let i = 0; i < FG; i++) { const x = ((i + 0.5) / FG - 0.5) * MAPW, z = ((j + 0.5) / FG - 0.5) * MAPW; if (Math.hypot(x - t.x, z - t.z) < 500 + MAPW / FG * 0.45) save.fog[j] = ((save.fog[j] || 0) | (1 << i)) >>> 0; } cb.saveSoon(); }
+// Platser man har sett från ett torn men inte besökt.
+function spotted() { const out = []; for (const t of TOWERS) { if (!save.towers.includes(t.id)) continue; for (const a of AREAS) if (!save.seen.includes(a[0]) && Math.hypot(a[1] - t.x, a[2] - t.z) < 500) out.push([a[1], a[2]]); for (const p of PLACES) if (!save.places.includes(p.id) && Math.hypot(p.x - t.x, p.z - t.z) < 500 && !out.some(o => Math.hypot(o[0] - p.x, o[1] - p.z) < 40)) out.push([p.x, p.z]); } return out; }
 function explored() { let n = 0, t = 0; for (let j = 0; j < FG; j++) for (let i = 0; i < FG; i++) { const x = ((i + 0.5) / FG - 0.5) * MAPW, z = ((j + 0.5) / FG - 0.5) * MAPW; if (Math.hypot(x, z) > 2240) continue; t++; if ((save.fog[j] || 0) & (1 << i)) n++; } return Math.round((n / t) * 100); }
 // Hovspår i sand och grus: de senaste stegen ligger kvar på marken.
 const prints = [], printGeo = new THREE.CircleGeometry(0.075, 8), printMat = new THREE.MeshBasicMaterial({ color: '#4a3a26', transparent: true, opacity: 0.38, depthWrite: false }); let printI = 0;
@@ -741,11 +749,12 @@ function updateHome(dt, px, pz, T) {
 }
 // Rida till en plats via kartan: hästen följer vägarna dit av sig själv. Egen styrning avbryter.
 const TRAVEL = [['Stallet', 10, 14], ['Hinderbanan', Z.arena.x - Z.arena.hw - 7, Z.arena.z], ['Travbanan', -10, 190], ['Hagen', -94, -72], ['Sjön', -198, 122], ['Utsikten', 292, -252], ['Fjället', 430, 424], ['Kvarnen', Z.mill.x + 16, Z.mill.z - 12],
-  ['Blomsterängen', -372, -322], ['Hästskoporten', 60, -416], ['Fölhagen', -528, -60], ['Äppellunden', -120, 440], ['Djupskogen', -240, -545], ['Spegeltjärnen', 440, -305], ['Stallgården', YARDPOS.gate.x, YARDPOS.gate.z + 9]];
+  ['Blomsterängen', -372, -322], ['Hästskoporten', 60, -416], ['Fölhagen', -528, -60], ['Äppellunden', -120, 440], ['Djupskogen', -240, -545], ['Spegeltjärnen', 440, -305], ['Stallgården', YARDPOS.gate.x, YARDPOS.gate.z + 9],
+  ...LINKS.map(([n, p]) => [n, p[p.length - 1][0], p[p.length - 1][1]])];   // platserna ute i områdena
 const NODES = [], ADJ = [];
 { const link = (a, b) => { const d = Math.hypot(NODES[a].x - NODES[b].x, NODES[a].z - NODES[b].z); ADJ[a].push([b, d]); ADJ[b].push([a, d]); };
-  for (const path of PATHS) { let prev = -1; for (let i = 0; i < path.length; i++) { const steps = i ? Math.max(1, Math.round(Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]) / 22)) : 1;
-    for (let k = 1; k <= steps; k++) { const t = k / steps, x = i ? lerp(path[i - 1][0], path[i][0], t) : path[0][0], z = i ? lerp(path[i - 1][1], path[i][1], t) : path[0][1]; NODES.push({ x, z }); ADJ.push([]); const id = NODES.length - 1; if (prev >= 0) link(prev, id); prev = id; } } }
+  for (const path of [...PATHS, ...LINKS.map(l => l[1])]) { let prev = -1; const wild = !PATHS.includes(path); for (let i = 0; i < path.length; i++) { const steps = i ? Math.max(1, Math.round(Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]) / 22)) : 1;
+    for (let k = 1; k <= steps; k++) { const t = k / steps, x = i ? lerp(path[i - 1][0], path[i][0], t) : path[0][0], z = i ? lerp(path[i - 1][1], path[i][1], t) : path[0][1]; NODES.push({ x, z }); ADJ.push([]); const id = NODES.length - 1; NODES[id].wild = wild; if (prev >= 0) link(prev, id); else if (wild) { let b = 0, bd = 1e9; NODES.forEach((n, q) => { const d = Math.hypot(n.x - x, n.z - z); if (!n.wild && d < bd) { bd = d; b = q; } }); link(b, id); } prev = id; } } }
   for (let a = 0; a < NODES.length; a++) for (let b = a + 1; b < NODES.length; b++) if (!ADJ[a].some(e => e[0] === b) && Math.hypot(NODES[a].x - NODES[b].x, NODES[a].z - NODES[b].z) < 3) link(a, b); }
 function routeTo(fx, fz, tx, tz) {
   const near = (x, z) => { let b = 0, bd = 1e9; NODES.forEach((n, i) => { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; b = i; } }); return b; };
@@ -772,6 +781,20 @@ function updateCull(dt) {
     if (far !== (o.layers.mask === 2)) o.layers.set(far ? 1 : 0); }
 }
 const _ap = { x: 0, z: 0 };
+// I grottorna och vid tornen dras kameran in, så att den aldrig hamnar i berget eller i muren.
+// Hur långt det är upp till det buktiga taket i grottan, rakt ovanför en punkt.
+function roomAt(q, y) { const f = (q.w - q.m) / (0.88 * (q.w + 0.45)); if (f >= 1) return -1; const c = Math.pow(f, 1.61); return q.y + Math.pow(1 - c * c, 0.36) * q.c.ch * 0.92 - y; }
+function camFree(x, y, z, py, inC) { if (inC) { const q = caveAt(x, z, py); return !!q && (q.s < q.c.mouth - 1 || roomAt(q, y) > 0.3) && y > q.y + 0.35; } if (nearTower(x, z)) { const t = towerAt(x, z); if (t && y < t.y + 0.3) return false; } return y > heightAt(x, z, py) + 0.3 || !nearTower(x, z); }
+let siteTurn = 0;
+function siteCam(w, t, px, pz, py, turn) {
+  const q = caveAt(px, pz, py), inC = !!q && q.s > q.c.mouth - 0.5; if (!inC && !nearTower(px, pz)) { siteTurn = 0; if (q || caveK > 0.01) { const o = caveAt(w.x, w.z, py); if (o && o.s > o.c.mouth - 1) w.y = Math.min(w.y, o.y + o.c.ch - 0.4); } return; }
+  const reach = (x, y, z) => { let k = 0; for (let i = 1; i <= 26; i++) { const f = i / 26; if (!camFree(lerp(t.x, x, f), lerp(t.y, y, f), lerp(t.z, z, f), py, inC)) break; k = f; } return k; };
+  let k = reach(w.x, w.y, w.z); const dx = w.x - t.x, dz = w.z - t.z, D = Math.hypot(dx, dz);
+  // Finns det inte plats bakom ryggen vrids kameran åt sidan tills den får plats.
+  if (turn) { const need = Math.min(D, 3.2); let best = 0, bk = k; if (k * D < need) for (const a of [0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2]) { const c = Math.cos(a), s = Math.sin(a), q = reach(t.x + dx * c + dz * s, w.y, t.z + dz * c - dx * s); if (q > bk + 0.04) { bk = q; best = a; } if (q * D >= need) break; }
+    siteTurn += (best - siteTurn) * 0.08; if (Math.abs(siteTurn) > 0.02) { const c = Math.cos(siteTurn), s = Math.sin(siteTurn); w.x = t.x + dx * c + dz * s; w.z = t.z + dz * c - dx * s; k = reach(w.x, w.y, w.z); } }
+  w.set(lerp(t.x, w.x, k), lerp(t.y, w.y, k), lerp(t.z, w.z, k)); if (k * D < 1) w.y = Math.max(w.y, py + 2.4);
+}
 function driveAuto() {
   const S = game.S; if (!auto) return;
   if (S.mode !== 'ride' || Math.abs(input.steer) > 0.3) { auto = null; toast('Du styr själv igen.'); return; }
@@ -790,7 +813,7 @@ function driveAuto() {
   if (auto.back > 0) { auto.back -= 1 / 60; go = auto.backDir * 1.6; }
   input.steer = clamp(-go * 1.7, -1, 1);
   // Jämn galopp hela vägen. Hästen saktar bara in för tvära svängar, trånga passager och de sista metrarna.
-  if (!S.jump) { const want = auto.back > 0 ? 1 : tight || Math.abs(go) > 1.25 ? 2 : last() && d < 9 ? 1 : last() && d < 22 ? 2 : 3;
+  if (!S.jump) { const want = auto.back > 0 ? 1 : t.wild || tight || Math.abs(go) > 1.25 ? 2 : last() && d < 9 ? 1 : last() && d < 22 ? 2 : 3;
     if (want < 3) auto.slowT = 0.5; else if (auto.slowT > 0) auto.slowT -= 1 / 60;
     S.gait = want < 3 ? want : auto.slowT > 0 && S.gait < 3 ? S.gait : 3; }
   // Hinder på vägen hoppar hästen själv.
@@ -818,10 +841,11 @@ function updateArea(dt, px, pz) {
   if (name) areaNow = name; else if (!areaCand && areaHold > 6) areaNow = '';
   if (areaT > 0) { areaT -= dt; if (areaT <= 0) $('#area').classList.remove('on'); }
 }
-// Vattnets ljud i områdena runt mitten: floden, havet och fallet. Fallet låter mest.
+// Flodens ljud i områdena runt mitten. Fallet, havet och vulkanen har egna ljud.
+function placeEnv(x, z, S) { if (x > 2900 || S.inside || x * x + z * z < 640000) return {}; const k = 1 - 0.75 * S.cave;
+  return { fall: smooth(230, 12, Math.hypot(x - POOL.x, z - POOL.z)) * k, sea: smooth(1330, 1530, z) * k, lava: Math.max(smooth(330, 60, Math.hypot(x - VOLC.x, z - VOLC.z)) * k, S.cave > 0.3 && x > 1100 && z < -900 ? S.cave * 0.8 : 0), cave: S.cave }; }
 function landWater(x, z) {
-  if (x > 2900 || x * x + z * z < 640000) return 0; const f = flowAt(x, z);
-  return Math.max(f ? 1 - smooth(5, 42, f.d) : 0, 0.8 * smooth(1400, 1530, z), 2.4 * smooth(170, 14, Math.hypot(x - POOL.x, z - POOL.z)));
+  if (x > 2900 || x * x + z * z < 640000) return 0; const f = flowAt(x, z); return f ? 1 - smooth(5, 42, f.d) : 0;
 }
 // Tidvattnet står i en rad överst på skärmen när man är nära havet.
 let tideTxt = '';
@@ -844,6 +868,9 @@ const cb = { toast, spook() { horse.emote('alert', 3); camShake = 0.9; auto = nu
   care(kind) { spawnFx(kind); horse.emote('happy', 2.2); if (save.tut === 3) { save.tut = 4; tutT = 0; } },
   jumped() { sfx('hop'); },
   find(id) { world.hideFind(id); },
+  bell(k) { bell(k); world.ringBell(); },
+  tower(t) { revealFar(t); showArea(t.name, 'Kartan tänds runt tornet'); toast('Du ser långt härifrån. Platser du inte har varit på är märkta med frågetecken på kartan.', 7000); },
+  chest() { save.keys++; sfx('boxbig'); toast('En skattkista! Du fick en Pony Box.'); setTimeout(openBoxFlow, 900); },
   menu(tab) { openMenu(tab); },
   enter() { sfx('door'); cam.pos.set(0, 0, 0); cam.tgt.set(0, 0, 0); cam.pitch = Math.max(cam.pitch, 0.34); const f = $('#fade'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); hudT = 0; } };
 
@@ -1166,12 +1193,15 @@ function drawMap(cv) {
   c.fillStyle = '#c93a2e'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(X(LIGHT.x), X(LIGHT.z), 5, 0, 7); c.fill(); c.stroke();
   c.strokeStyle = 'rgba(255,250,240,.85)'; c.fillStyle = '#3a2a1c'; c.font = '800 15px Nunito, sans-serif'; c.lineWidth = 4;
   for (const [t, x, z] of [['Fjällsjön', TARN.x - 20, TARN.z - 82], ['Klyftan', GORGE.x - 95, GORGE.z - 10], ['Dimmyren', MYR.x, MYR.z - 60], ['Vulkanen', VOLC.x, VOLC.z - 70], ['Varma källorna', SPRINGS[0].x - 60, SPRINGS[0].z + 85], ['Meteoritkratern', CRATER.x, CRATER.z + 110], ['Fyren', LIGHT.x - 95, LIGHT.z + 20], ['Ebbön', 325, 1655], ['Sälön', 425, 1765], ['Fågelön', -250, 1865]]) { c.strokeText(tr(t), X(x), X(z)); c.fillText(tr(t), X(x), X(z)); }
+  for (const [t, x, z] of [['Borgruinen', BORG.x, BORG.z - 34], ['Stencirkeln', RING.x, RING.z - 30], ['Gamla kyrkan', KYRKA.x, KYRKA.z - 34]]) if (save.seen.includes(t)) { c.strokeText(tr(t), X(x), X(z)); c.fillText(tr(t), X(x), X(z)); }
   for (const [t, x, z] of [['Stallet', 0, -44], ['Travbanan', -10, 280], ['Sjön', -300, 118], ['Utsikten', 320, -300], ['Fjället', 470, 440], ['Kvarnen', -420, -400], ...(save.places.includes('arch') ? [['Hästskoporten', 60, -412]] : []), ...(save.places.includes('foals') ? [['Fölhagen', -560, -40]] : []), ...(save.places.includes('orchard') ? [['Äppellunden', -120, 490]] : [])]) { c.strokeText(tr(t), X(x), X(z)); c.fillText(tr(t), X(x), X(z)); }
   for (const t of TRAILS) { c.fillStyle = t.col; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(X(t.pts[0][0]), X(t.pts[0][1]), 6, 0, 7); c.fill(); c.stroke(); }
   { const fc = document.createElement('canvas'); fc.width = fc.height = FG; const f = fc.getContext('2d'); f.fillStyle = '#3c4a44';
     for (let j = 0; j < FG; j++) for (let i = 0; i < FG; i++) if (!((save.fog[j] || 0) & (1 << i))) f.fillRect(i, j, 1, 1);
     c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.globalAlpha = 0.93; c.drawImage(fc, 0, 0, N, N); c.restore(); }
   for (const t of TRAVEL) if (t[0] === 'Stallet' || save.seen.includes(t[0])) { c.fillStyle = '#fff'; c.strokeStyle = '#3a2a1c'; c.lineWidth = 2.5; c.beginPath(); c.arc(X(t[1]), X(t[2]), 8, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#5b8a3a'; c.beginPath(); c.arc(X(t[1]), X(t[2]), 3.5, 0, 7); c.fill(); }
+  for (const t of TOWERS) if ((save.fog[fogCell(t.z)] || 0) & (1 << fogCell(t.x))) { const x = X(t.x), y = X(t.z); c.fillStyle = save.towers.includes(t.id) ? '#8f2a22' : '#7d776c'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 6, y + 9); c.lineTo(x - 4, y - 5); c.lineTo(x - 7, y - 5); c.lineTo(x, y - 14); c.lineTo(x + 7, y - 5); c.lineTo(x + 4, y - 5); c.lineTo(x + 6, y + 9); c.closePath(); c.stroke(); c.fill(); }
+  c.font = '900 22px Nunito, sans-serif'; c.textAlign = 'center'; for (const [x, z] of spotted()) { c.fillStyle = '#f2c230'; c.strokeStyle = '#3a2a1c'; c.lineWidth = 2.5; c.beginPath(); c.arc(X(x), X(z), 13, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#3a2a1c'; c.fillText('?', X(x), X(z) + 8); }
   const G = game.S, px = X(G.mode === 'ride' ? G.x : G.fx), pz = X(G.mode === 'ride' ? G.z : G.fz), yaw = G.mode === 'ride' ? G.yaw : G.fyaw;
   c.save(); c.translate(px, pz); c.rotate(-yaw + Math.PI); c.fillStyle = '#c93a2e'; c.strokeStyle = '#fff'; c.lineWidth = 2.5;
   c.beginPath(); c.moveTo(0, -17); c.lineTo(12, 13); c.lineTo(0, 6); c.lineTo(-12, 13); c.closePath(); c.fill(); c.stroke(); c.restore();
@@ -1414,10 +1444,10 @@ function renderPanel() {
     kids.push(el('p', 'note', 'Rid förbi skyltarna i nummerordning. Första skylten för varje led syns på kartan som en färgad prick.'));
     kids.push(el('h3', '', `Hemliga platser · ${save.places.length} av ${PLACES.length}`));
     for (const p of PLACES) kids.push(row(save.places.includes(p.id) ? p.name : '???', save.places.includes(p.id) ? 'Hittad' : 'Inte hittad'));
-    kids.push(el('h3', '', `Samlarbok · ${save.found.length} av 18`));
+    kids.push(el('h3', '', `Samlarbok · ${save.found.length} av ${collectList().length}`));
     const g = el('div', 'grid');
     for (const f of collectList()) { const has = save.found.includes(f.id), b = el('div', 'opt' + (has ? ' on' : '')); b.append(el('span', '', has ? f.name : '?')); g.append(b); }
-    kids.push(g, el('p', 'note', 'Fjädrar, svampar och blommor ligger gömda i världen. Svampar växer i skogen och blommor på öppna fält. Leta efter en liten ljus prick som svävar.'));
+    kids.push(g, el('p', 'note', 'Fjädrar, svampar, blommor och snäckor ligger gömda i världen. Svampar växer i skogen, blommor på öppna fält och snäckor längs stranden vid Kusten. Leta efter en liten ljus prick som svävar.'));
   } else {
     if (/\/play\/(index\.html)?$/.test(location.pathname)) { const lv = el('button', 'sm alt leave', tr('Lämna spelet')); lv.addEventListener('click', () => { saveNow(); setTimeout(() => { location.href = location.pathname.replace(/play\/(index\.html)?$/, ''); }, 350); }); kids.push(lv); }
     // Knapparna står här i menyn, så att de inte behöver ligga på spelskärmen.
@@ -1621,7 +1651,7 @@ function sendPresence() {
 const demo = { mode: 'ride', x: 2, z: 9, y: heightAt(2, 9), yaw: 0.4, speed: 0, steer: 0, jump: null, slope: 0, react: null, wave: -1, fx: 0, fz: 0, fy: 0, fyaw: 0, fspeed: 0 };
 let chargeOn = false, careK = 0;
 const chargeArc = $('#chargeArc');
-let indoorK = 0;
+let indoorK = 0, caveK = 0;
 let todTest = null;   // bara för testbilder: en påtvingad tid
 let T = 0, tod = (Date.now() / 1500e3) % 1, lastMode = 'ride', fpsAcc = 0, fpsN = 0, fpsDone = false, saveT = 0;
 const focus = new THREE.Vector3(), want = new THREE.Vector3();
@@ -1693,10 +1723,12 @@ function tick(dt) {
   cam.tgt.lerp(want.set(bx, by + tgtY, bz), cam.tgt.lengthSq() ? 1 - Math.exp(-dt * (bird || birdS.t > 0 ? 5 : onFoot ? 22 : 14)) : 1);
   birdS.t = bird ? 1 : Math.max(0, (birdS.t || 0) - dt);
   want.set(cam.tgt.x - Math.sin(cam.yaw) * dist * Math.cos(pitch), cam.tgt.y + dist * Math.sin(pitch) + 0.4, cam.tgt.z - Math.cos(cam.yaw) * dist * Math.cos(pitch));
-  want.y = Math.max(want.y, heightAt(want.x, want.z, py) + 0.7);
+  want.y = Math.max(want.y, nearTower(px, pz) || (caveK > 0 && caveAt(px, pz, py)) ? -99 : heightAt(want.x, want.z, py) + 0.7);
+  siteCam(want, cam.tgt, px, pz, py, true);
   // Inne i stallet hålls kameran innanför väggarna och under taket.
   if (playing && inStable(px, pz)) { want.x = clamp(want.x, -28.3, 16.6); want.z = clamp(want.z, -32.3, -17.7); want.y = Math.min(want.y, 10.6); }
   cam.pos.lerp(want, cam.pos.lengthSq() ? 1 - Math.exp(-dt * (bird || birdS.t > 0 ? 4 : onFoot ? 18 : 10)) : 1);
+  siteCam(cam.pos, cam.tgt, px, pz, py);
   if (document.pointerLockElement === canvas && !onFoot) document.exitPointerLock();
   camera.position.copy(cam.pos); camera.lookAt(cam.tgt);
   // Kameran lutar sig lite in i svängen och gungar med i hästens steg.
@@ -1739,8 +1771,9 @@ function tick(dt) {
   }
   // Kameran nickar lite i hoppet: uppåt i avstampet och nedåt i landningen.
   if (playing && S.jump && !care) { camera.rotateX(0.06 * Math.cos(Math.PI * S.jump.t) * Math.sin(Math.PI * Math.min(1, S.jump.t * 1.2))); camera.position.y += Math.sin(Math.PI * S.jump.t) * 0.12; }
-  const indoorNow = !!(game && (game.S.inside || inStable(px, pz))); indoorK += ((indoorNow ? 1 : 0) - indoorK) * Math.min(1, dt * 2.2);
-  const wx = { ...weather.state(), px: renderer.domElement.height, indoor: indoorK, room: !!(game && game.S.inside) }, indoors = indoorK > 0.5;
+  const indoorNow = !!(game && (game.S.inside || inStable(px, pz))); indoorK += ((indoorNow ? 1 : 0) - indoorK) * Math.min(1, dt * 2.2); caveK += ((playing ? game.S.cave : 0) - caveK) * Math.min(1, dt * 4);
+  world.lantern.visible = caveK > 0.04;
+  const wx = { ...weather.state(), px: renderer.domElement.height, indoor: Math.max(indoorK, caveK), room: caveK > indoorK || !!(game && game.S.inside), cave: caveK, stones: playing ? game.S.ring : null }, indoors = Math.max(indoorK, caveK) > 0.5;
   world.update(dt, tod, focus, camera.position, wx); updateGrade(tod, !!S.inside); weather.update(dt, camera.position, Math.min(1, world.sun.intensity / 3), wx.haze, indoors, renderer.getPixelRatio() * vh / 620, world.sun.color);
   interiors.update(dt, playing ? S.inside || (Math.hypot(px + 6, pz + 25) < 60 ? ROOMS[0] : null) : null, px, pz, indoorK);
   {
@@ -1759,7 +1792,7 @@ function tick(dt) {
   if (playing) {
     if (!photo) updateHud(dt); { const px = ride ? S.x : S.fx, pz = ride ? S.z : S.fz, rv = S.inside ? null : riverAt(px, pz), dusk = smooth(0.8, 0.93, tod), fo = forestAt(px, pz);
       const wat = S.inside ? 0 : Math.max(1 - smooth(Z.lake.r - 5, Z.lake.r + 45, Math.hypot(px - Z.lake.x, pz - Z.lake.z)), rv ? 1 - smooth(4, 40, rv.d) : 0, landWater(px, pz));
-      tideHud(px, pz); ambience(dt, ride ? S.speed : 0, { water: wat, dusk, forest: fo > 0.58 });
+      tideHud(px, pz); ambience(dt, ride ? S.speed : 0, { water: wat * (1 - S.cave), dusk, forest: fo > 0.58, ...placeEnv(px, pz, S) });
       updateHome(dt, px, pz, T);
       updateCull(dt);
       alive.uK.value = renderer.domElement.height * 0.42;

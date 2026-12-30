@@ -137,7 +137,7 @@ export function defaultSave() {
       helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a', body: 'tjej' },
     owned: [], friends: [], muted: [], seen: [], fog: [], moons: 0, shoes: 0, carrots: 3,
     stats: { energy: 100, mood: 80, clean: 90 },
-    bondXp: 0, dist: 0, jumps: 0, points: 0, boxes: 0, pity: 0, shoesFound: 0, bestStreak: 0, cleanJumps: 0, cares: 0, q: { day: 0 }, found: [], places: [], stamps: {}, stampDay: {},
+    bondXp: 0, dist: 0, jumps: 0, points: 0, boxes: 0, pity: 0, shoesFound: 0, bestStreak: 0, cleanJumps: 0, cares: 0, q: { day: 0 }, found: [], places: [], towers: [], chests: [], stamps: {}, stampDay: {},
     best: { course: 0, lap: 0 },
     pos: { x: 2, z: 9, yaw: 0.4 },
     day: 0, collected: [], tut: 0,
@@ -162,13 +162,14 @@ export function normalizeSave(raw) {
   for (const k of ['friends', 'muted']) out[k] = Array.isArray(raw[k]) ? raw[k].filter(s => typeof s === 'string' && /^[A-Za-z0-9_åäöÅÄÖ]{1,16}$/.test(s)).slice(0, 60) : [];
   out.fog = Array.isArray(raw.fog) ? raw.fog.slice(0, 29).map(n => (Number.isInteger(n) ? n >>> 0 : 0)) : [];
   if (out.fog[28] !== 2) { out.fog = []; out.fog[28] = 2; for (let i = 0; i < 28; i++) out.fog[i] = 0; }   // kartan täcker en större värld från och med nu, så det utforskade börjar om
-  out.seen = Array.isArray(raw.seen) ? raw.seen.filter(s => typeof s === 'string').slice(0, 60) : [];
-  out.collected = Array.isArray(raw.collected) ? raw.collected.filter(n => Number.isInteger(n)).slice(0, 40) : [];
+  out.seen = Array.isArray(raw.seen) ? raw.seen.filter(s => typeof s === 'string').slice(0, 120) : [];
+  out.collected = Array.isArray(raw.collected) ? raw.collected.filter(n => Number.isInteger(n)).slice(0, 120) : [];
   out.found = Array.isArray(raw.found) ? raw.found.filter(n => Number.isInteger(n)).slice(0, 40) : [];
-  out.places = Array.isArray(raw.places) ? raw.places.filter(s => typeof s === 'string').slice(0, 10) : [];
+  out.places = Array.isArray(raw.places) ? raw.places.filter(s => typeof s === 'string').slice(0, 40) : [];
+  for (const k of ['towers', 'chests']) out[k] = Array.isArray(raw[k]) ? raw[k].filter(s => typeof s === 'string').slice(0, 20) : [];   // torn man har klättrat upp i och kistor man har öppnat
   out.stamps = raw.stamps && typeof raw.stamps === 'object' ? { sjo: +raw.stamps.sjo || 0, terrang: +raw.stamps.terrang || 0, fjall: +raw.stamps.fjall || 0 } : {};
   out.stampDay = raw.stampDay && typeof raw.stampDay === 'object' ? { sjo: +raw.stampDay.sjo || 0, terrang: +raw.stampDay.terrang || 0, fjall: +raw.stampDay.fjall || 0 } : {};
-  out.q = raw.q && typeof raw.q === 'object' ? { day: +raw.q.day || 0, cj: +raw.q.cj || 0, dist: +raw.q.dist || 0, cares: +raw.q.cares || 0, sf: +raw.q.sf || 0, apples: +raw.q.apples || 0, moon: +raw.q.moon || 0, fav: +raw.q.fav || 0, done: Array.isArray(raw.q.done) ? raw.q.done.filter(s => typeof s === 'string').slice(0, 8) : [] } : { day: 0 };
+  out.q = raw.q && typeof raw.q === 'object' ? { day: +raw.q.day || 0, cj: +raw.q.cj || 0, dist: +raw.q.dist || 0, cares: +raw.q.cares || 0, sf: +raw.q.sf || 0, apples: +raw.q.apples || 0, moon: +raw.q.moon || 0, ring: +raw.q.ring || 0, fav: +raw.q.fav || 0, done: Array.isArray(raw.q.done) ? raw.q.done.filter(s => typeof s === 'string').slice(0, 8) : [] } : { day: 0 };
   for (const k of ['moons', 'boxes', 'pity', 'shoesFound', 'shoes', 'carrots', 'bondXp', 'dist', 'jumps', 'points', 'bestStreak', 'cleanJumps', 'cares', 'day', 'tut']) out[k] = Number.isFinite(+out[k]) ? +out[k] : d[k];
   out.username = String(out.username || '').slice(0, 16);
   out.horseName = String(out.horseName || d.horseName).slice(0, 16);
