@@ -41,6 +41,7 @@ npx serve .
 | `js/landview.js` | Det som syns av landskapet: vattenytor, vattenfall, broar, spänger, fyr, rök och stenar |
 | `js/sites.js` | Ruinerna, grottorna, tornen, rastplatserna och de hemliga platserna: form, regler och väggar |
 | `js/sitesview.js` | Det som syns av platserna: murar, grottgångar, torn, vrak och lyktan på sadeln |
+| `js/farms.js` | Gårdarna i de fyra byarna: husens lägen, mått, väggar, staket och utseende |
 | `js/spots.js` | Uträknade vägar till platserna och lägen för hästskorna ute i områdena |
 | `js/interiors.js` | Inredningen i stallet och stugorna |
 | `js/birds.js` | Fåglar som lyfter när man kommer nära |
