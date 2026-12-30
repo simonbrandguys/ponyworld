@@ -5,6 +5,7 @@ import { buildGrass } from './grass.js';
 import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js';
 import { backlit, ditherLod } from './fx.js';
 import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js';
+import { SKOG, WILDJUMPS } from './tracks.js';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
 import { buildLand } from './landview.js';
 import { SPOTS } from './spots.js';
@@ -51,6 +52,7 @@ export const TRAILS = [
   { id: 'sjo', name: 'Sjöslingan', col: '#2f62b8', pay: 3, pts: [[-8, 100], [-190, 126], [-90, -72]] },
   { id: 'terrang', name: 'Terrängslingan', col: '#2f8a4a', pay: 5, pts: [[180, -110], [330, 30], [370, 130], [335, 300]] },
   { id: 'fjall', name: 'Fjälleden', col: '#c93a2e', pay: 8, pts: [[340, 306], [430, 424], [292, -252], [-372, -322]] },
+  { id: 'fjallstig', name: 'Fjällstigen', col: '#7a4fb0', pay: 8, pts: [[94, -1410], [-58, -1578], [-146, -1794], [-258, -1834]] },
 ];
 // Stugor man kan gå in i. Dörren sitter på sidan mot minus z.
 export const CABINS = [
@@ -372,6 +374,9 @@ for (const b of CABINS) {
 export const HOME = { x: Z.home.x, z: Z.home.z, hw: Z.home.hw, hd: Z.home.hd, gate: { x: Z.home.x, z: Z.home.z + Z.home.hd }, on: { bana: false } };
 rectSegs(HOME.x, HOME.z, HOME.hw, HOME.hd, 0.7);
 JUMPS.push({ ...mkJump(JUMPS.length, HOME.x + 27, HOME.z - 5, 0, 'home', 0, 0.8), home: true }, { ...mkJump(JUMPS.length + 1, HOME.x + 27, HOME.z + 12, 0, 'home', 0, 0.95), home: true });
+// Hindren ute i områdena: Skogsslingans åtta stockar och tjugo fria hinder. De ritas i tracksview.js.
+SKOG.jumps.forEach(([x, z, a], i) => JUMPS.push({ ...mkJump(JUMPS.length, x, z, a, 'log', i + 1, 0.7 + (i % 3) * 0.1), wild: true, track: 'skog' }));
+for (const [x, z, a, k, h] of WILDJUMPS) JUMPS.push({ ...mkJump(JUMPS.length, x, z, a, k, 0, h), wild: true });
 export function setHomeSegs(list) { for (let i = SEGS.length - 1; i >= 0; i--) if (SEGS[i].dyn) SEGS.splice(i, 1); for (const q of list) SEGS.push({ r: 0.2, ...q, dyn: true }); }
 for (const j of JUMPS) SEGS.push({ home: j.home, x1: j.x - j.nz * j.hw, z1: j.z + j.nx * j.hw, x2: j.x + j.nz * j.hw, z2: j.z - j.nx * j.hw, r: 0.25, jump: j.id });
 
@@ -968,7 +973,7 @@ function buildJumps(scene) {
   const hedgeM = new THREE.MeshLambertMaterial({ color: '#2f6a34', flatShading: true }), stoneM = new THREE.MeshLambertMaterial({ color: '#8f8f8a', flatShading: true });
   const markers = [], fx = [], R = rng(21);
   for (const j of JUMPS) {
-    if (j.home) continue;
+    if (j.home || j.wild) continue;
     const g = new THREE.Group(), y = heightAt(j.x, j.z);
     g.position.set(j.x, y, j.z); g.rotation.y = Math.atan2(j.nx, j.nz);
     if (j.kind === 'log') {
@@ -1198,7 +1203,8 @@ export function signTexture(text) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
   const c = cv.getContext('2d');
   c.fillStyle = '#f3efe6'; c.fillRect(0, 0, 512, 128); c.strokeStyle = '#3a2a1c'; c.lineWidth = 10; c.strokeRect(5, 5, 502, 118);
-  c.fillStyle = '#3a2a1c'; c.font = '900 76px Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, 68);
+  c.fillStyle = '#3a2a1c'; c.font = '900 76px Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  { const w = c.measureText(text).width; if (w > 480) c.font = `900 ${Math.floor((76 * 480) / w)}px Nunito, sans-serif`; } c.fillText(text, 256, 68);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

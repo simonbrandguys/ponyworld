@@ -1,12 +1,13 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798644335';
-import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798644335';
-import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798644335';
-import { NIGHT } from './build.js?v=1798644335';
-import { dynHit } from './life.js?v=1798644335';
-import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798644335';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798644335';
+import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798645054';
+import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798645054';
+import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798645054';
+import { NIGHT } from './build.js?v=1798645054';
+import { dynHit } from './life.js?v=1798645054';
+import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798645054';
+import { STRAND, SKOG, trackAway } from './tracks.js?v=1798645054';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798645054';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -23,7 +24,7 @@ export const fmtTime = t => { const m = Math.floor(t / 60), s = t - m * 60; retu
 export function createGame(save, cb) {
   const S = { mode: 'ride', x: save.pos.x, z: save.pos.z, y: 0, yaw: save.pos.yaw, speed: 0, gait: 0, steer: 0, jump: null, slope: 0, surface: 'grass',
     fx: 0, fz: 0, fy: 0, fyaw: 0, fspeed: 0, called: false, callT: 0, react: null, wave: -1, time: 0,
-    streak: 0, streakT: 0, charge: -1, inside: null, ret: null, ft: null, hmove: null, fj: -1, swim: false, tr: { sjo: 0, terrang: 0, fjall: 0 }, finds: collectList().filter(f => !save.found.includes(f.id)), course: { active: false, next: 1, t: 0, faults: 0 }, lap: { active: false, cp: false, t: 0 }, shoes: [], cave: 0, ring: { lit: 0, t: 0 }, prevX: save.pos.x, distAcc: 0, dayT: 0 };
+    streak: 0, streakT: 0, charge: -1, inside: null, ret: null, ft: null, hmove: null, fj: -1, swim: false, tr: { sjo: 0, terrang: 0, fjall: 0, fjallstig: 0 }, tk: { id: null, next: 1, t: 0, faults: 0, from: 0 }, finds: collectList().filter(f => !save.found.includes(f.id)), course: { active: false, next: 1, t: 0, faults: 0 }, lap: { active: false, cp: false, t: 0 }, shoes: [], cave: 0, ring: { lit: 0, t: 0 }, prevX: save.pos.x, distAcc: 0, dayT: 0 };
   const msgT = {}, careT = {}, st = save.stats;
   const say = (key, msg, cool = 4) => { if (S.time - (msgT[key] ?? -99) < cool) return; msgT[key] = S.time; cb.toast(msg); };
   { // Startplatsen måste vara giltig, annars börjar vi vid stallet.
@@ -118,6 +119,11 @@ export function createGame(save, cb) {
       say('knock', j.kind === 'arena' ? 'Rivning! Ladda hoppet närmare mitten av ringen för att komma högre.' : 'Hästen slog i hindret. Ladda hoppet närmare mitten av ringen.', 2);
     }
     const c = S.course;
+    if (j.track && S.tk.id === j.track) {
+      const k = S.tk;
+      if (j.order === k.next) { k.next++; if (!clean) k.faults++; if (k.next > SKOG.jumps.length) say('tklast', 'Sista stocken! Rid i mål genom porten.', 0); }
+      else if (j.order > k.next) say('cwrong', `Fel hinder. Nästa är nummer ${k.next}.`, 2);
+    }
     if (j.kind !== 'arena') return;
     if (j.order === 1) { c.active = true; c.next = 2; c.t = 0; c.faults = clean ? 0 : 1; say('cstart', 'Banan är startad. Hoppa hindren i nummerordning.', 0); }
     else if (c.active && j.order === c.next) {
@@ -297,7 +303,39 @@ export function createGame(save, cb) {
     S.y = heightAt(S.x, S.z, S.y); S.slope = 0;
     S.surface = surfaceAt(S.fx, S.fz, S.fy);
   }
+  // Banorna ute i områdena. Strandgaloppen går mellan två flaggor åt valfritt håll, Skogsslingan börjar och slutar i samma port.
+  function trackDone(t) {
+    const k = S.tk, tid = Math.round((k.t + k.faults * 4) * 10) / 10, best = save.best[t.id], f = k.faults ? ` med ${k.faults} rivning${k.faults > 1 ? 'ar' : ''}` : '';
+    k.id = null;
+    if (!best || tid < best) { save.best[t.id] = tid; save.shoes += t.pay; cb.sfx('good'); say('tkdone', `Nytt rekord på ${t.name}: ${fmtTime(tid)}${f}! Du får ${t.pay} hästskor.`, 0); }
+    else say('tkdone', `${t.name} klar på ${fmtTime(tid)}${f}. Rekordet är ${fmtTime(best)}.`, 0);
+    addXp(5); cb.saveSoon();
+  }
+  function trackStop() { if (S.tk.id) { S.tk.id = null; say('ccancel', 'Banan avbröts.', 0); } }
+  function tracks(dt) {
+    const k = S.tk, x0 = S.tkx, z0 = S.tkz, x = S.x, z = S.z; S.tkx = x; S.tkz = z;
+    if (S.mode !== 'ride' || S.auto || S.inside) { trackStop(); return; }
+    if (k.id) { const t = k.id === 'skog' ? SKOG : STRAND; k.t += dt; if (k.t > 480 || trackAway(t, x, z) > (t === SKOG ? 60 : 110)) trackStop(); }
+    if (x0 === undefined || Math.hypot(x - x0, z - z0) > 6) return;
+    const start = (t, from) => { Object.assign(k, { id: t.id, next: 1, t: 0, faults: 0, from }); cb.sfx('soft'); };
+    if (z > 1400 && x > 0 && x < 900) {
+      const P = STRAND.pts;
+      [P[0], P[P.length - 1]].forEach((p, i) => {
+        if (x0 > p[0] === x > p[0] || z < p[1] - 26 || z > p[1] + 95) return;
+        const ut = i ? x > p[0] : x < p[0];
+        if (!ut) { start(STRAND, i); say('tkstart', 'Strandgaloppen är startad. Galoppera längs stranden till flaggorna.', 0); }
+        else if (k.id === 'strand') { if (k.from !== i) trackDone(STRAND); else trackStop(); }
+      });
+    } else {
+      const g = SKOG.gate, nx = Math.sin(g[2]), nz = Math.cos(g[2]), a0 = (x0 - g[0]) * nx + (z0 - g[1]) * nz, a1 = (x - g[0]) * nx + (z - g[1]) * nz;
+      if (Math.abs(a1) > 6 || a0 > 0 || a1 <= 0 || Math.abs((x - g[0]) * nz - (z - g[1]) * nx) > 3.6) return;
+      if (k.id === 'skog' && k.next > SKOG.jumps.length) trackDone(SKOG);
+      else if (k.id === 'skog' && k.next > 1) say('tkmiss', `Stock nummer ${k.next} är kvar.`, 2);
+      else { start(SKOG, 0); say('tkstart', 'Skogsslingan är startad. Hoppa de åtta stockarna i nummerordning.', 0); }
+    }
+  }
   function activities(dt) {
+    tracks(dt);
     const c = S.course, l = S.lap, T = Z.track, ri = T.r - T.w / 2, ro = T.r + T.w / 2;
     if (c.active) {
       c.t += dt;
@@ -403,7 +441,7 @@ export function createGame(save, cb) {
     action(kind) {
       if (kind === 'wave') { S.wave = 0; return true; }
       // Avbryt en pågående bana eller ett varv.
-      if (kind === 'abort') { if (S.course.active) { S.course.active = false; say('ccancel', 'Banan avbröts.', 0); } if (S.lap.active) { S.lap.active = false; say('lcancel', 'Varvet avbröts.', 0); } return true; }
+      if (kind === 'abort') { trackStop(); if (S.course.active) { S.course.active = false; say('ccancel', 'Banan avbröts.', 0); } if (S.lap.active) { S.lap.active = false; say('lcancel', 'Varvet avbröts.', 0); } return true; }
       if (kind === 'toggle') {
         if (S.mode === 'ride') {
           if (S.swim) { say('swimoff', 'Rid upp på land innan du sitter av.', 3); return false; }

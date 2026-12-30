@@ -144,7 +144,7 @@ export function defaultSave() {
     owned: [], friends: [], muted: [], seen: [], fog: [...Array(28).fill(0), 2], moons: 0, shoes: 0, carrots: 3,
     stats: { energy: 100, mood: 80, clean: 90 },
     bondXp: 0, dist: 0, jumps: 0, points: 0, boxes: 0, pity: 0, shoesFound: 0, bestStreak: 0, cleanJumps: 0, cares: 0, q: { day: 0 }, found: [], places: [], towers: [], chests: [], stamps: {}, stampDay: {},
-    best: { course: 0, lap: 0 },
+    best: { course: 0, lap: 0, strand: 0, skog: 0 },
     pos: { x: 2, z: 9, yaw: 0.4 },
     day: 0, collected: [], tut: 0,
     home: { slots: 1, open: 0, own: [], wall: 'rod', roof: 'svart', on: [] }, herd: [], hid: 0, hborn: 0, skills: { hopp: 0, fart: 0, kond: 0, smid: 0 },
@@ -173,8 +173,8 @@ export function normalizeSave(raw) {
   out.found = Array.isArray(raw.found) ? raw.found.filter(n => Number.isInteger(n)).slice(0, 40) : [];
   out.places = Array.isArray(raw.places) ? raw.places.filter(s => typeof s === 'string').slice(0, 40) : [];
   for (const k of ['towers', 'chests']) out[k] = Array.isArray(raw[k]) ? raw[k].filter(s => typeof s === 'string').slice(0, 20) : [];   // torn man har klättrat upp i och kistor man har öppnat
-  out.stamps = raw.stamps && typeof raw.stamps === 'object' ? { sjo: +raw.stamps.sjo || 0, terrang: +raw.stamps.terrang || 0, fjall: +raw.stamps.fjall || 0 } : {};
-  out.stampDay = raw.stampDay && typeof raw.stampDay === 'object' ? { sjo: +raw.stampDay.sjo || 0, terrang: +raw.stampDay.terrang || 0, fjall: +raw.stampDay.fjall || 0 } : {};
+  out.stamps = raw.stamps && typeof raw.stamps === 'object' ? { sjo: +raw.stamps.sjo || 0, terrang: +raw.stamps.terrang || 0, fjall: +raw.stamps.fjall || 0, fjallstig: +raw.stamps.fjallstig || 0 } : {};
+  out.stampDay = raw.stampDay && typeof raw.stampDay === 'object' ? { sjo: +raw.stampDay.sjo || 0, terrang: +raw.stampDay.terrang || 0, fjall: +raw.stampDay.fjall || 0, fjallstig: +raw.stampDay.fjallstig || 0 } : {};
   out.q = raw.q && typeof raw.q === 'object' ? { day: +raw.q.day || 0, cj: +raw.q.cj || 0, dist: +raw.q.dist || 0, cares: +raw.q.cares || 0, sf: +raw.q.sf || 0, apples: +raw.q.apples || 0, moon: +raw.q.moon || 0, ring: +raw.q.ring || 0, sheep: +raw.q.sheep || 0, fav: +raw.q.fav || 0, done: Array.isArray(raw.q.done) ? raw.q.done.filter(s => typeof s === 'string').slice(0, 8) : [] } : { day: 0 };
   for (const k of ['moons', 'boxes', 'pity', 'shoesFound', 'shoes', 'carrots', 'bondXp', 'dist', 'jumps', 'points', 'bestStreak', 'cleanJumps', 'cares', 'day', 'tut']) out[k] = Number.isFinite(+out[k]) ? +out[k] : d[k];
   out.username = String(out.username || '').slice(0, 16);

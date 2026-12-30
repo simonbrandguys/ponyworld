@@ -291,7 +291,26 @@ const EN = [
   ["Kastanj", "Chestnut"],
   ["Havsblå", "Sea blue"],
   ["Lingonröd", "Lingonberry red"],
-  ["Ullvit", "Wool white"]
+  ["Ullvit", "Wool white"],
+  ["Strandgaloppen", "The beach gallop"],
+  ["Skogsslingan", "The forest loop"],
+  ["Fjällstigen", "The high mountain path"],
+  ["Genväg", "Shortcut"],
+  ["Banor på tid", "Timed courses"],
+  ["Rid i mål", "Ride to the finish"],
+  ["Stock {} av 8", "Log {1} of 8"],
+  ["Stock nummer {} är kvar.", "Log number {1} is still left."],
+  ["Sista stocken! Rid i mål genom porten.", "The last log! Ride through the gate to finish."],
+  ["Strandgaloppen är startad. Galoppera längs stranden till flaggorna.", "The beach gallop has started. Gallop along the beach to the flags."],
+  ["Skogsslingan är startad. Hoppa de åtta stockarna i nummerordning.", "The forest loop has started. Jump the eight logs in number order."],
+  ["Nytt rekord på {}: {}! Du får {} hästskor.", "New record on {1}: {2}! You get {3} horseshoes."],
+  ["{} klar på {}. Rekordet är {}.", "{1} finished in {2}. The record is {3}."],
+  ["Strandgaloppen går längs stranden öster om Måsvik, och Skogsslingan ligger öster om Timmerbyn. En rivning ger fyra sekunders tillägg. Du får hästskor för varje nytt rekord.", "The beach gallop runs along the beach east of Måsvik, and the forest loop is east of Timmerbyn. A knockdown adds four seconds. You get horseshoes for every new record."],
+  ["{}, felfritt", "{1}, clear round"],
+  ["{} med {} rivning", "{1} with {2} knockdown"],
+  ["{} med {} rivningar", "{1} with {2} knockdowns"],
+  ["{} är riden! Du fick en stämpel i ridboken och {} hästskor.", "{1} is complete! You got a stamp in your riding book and {2} horseshoes."],
+  ["{} är riden! Du fick en stämpel i ridboken.", "{1} is complete! You got a stamp in your riding book."]
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };
