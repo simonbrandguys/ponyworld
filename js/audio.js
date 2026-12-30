@@ -115,27 +115,35 @@ export function sfx(name) {
 let PL = null, waveT = 0, bubT = 0, dripT = 2;
 function initPlaces() {
   const loop = (parts, rate) => { const g = ctx.createGain(); g.gain.value = 0; g.connect(BUS.amb); const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = rate; for (const [type, fr, q, v] of parts) { const f = ctx.createBiquadFilter(), k = ctx.createGain(); f.type = type; f.frequency.value = fr; f.Q.value = q; k.gain.value = v; s.connect(f).connect(k).connect(g); } s.start(0, Math.random()); return g.gain; };
-  PL = { fall: loop([['lowpass', 260, 0.5, 1.5], ['bandpass', 900, 0.4, 0.8], ['highpass', 3200, 0.4, 0.16]], 0.9), sea: loop([['lowpass', 420, 0.4, 1.0], ['bandpass', 1500, 0.35, 0.35]], 0.55), lava: loop([['lowpass', 75, 1.2, 3.2], ['bandpass', 170, 1.4, 0.8]], 0.4) };
+  PL = { fall: loop([['lowpass', 260, 0.5, 1.5], ['bandpass', 900, 0.4, 0.8], ['highpass', 3200, 0.4, 0.16]], 0.9), sea: loop([['lowpass', 420, 0.4, 1.0], ['bandpass', 1500, 0.35, 0.35]], 0.55), rain: loop([['highpass', 2400, 0.4, 0.5], ['bandpass', 1100, 0.5, 0.25]], 1), lava: loop([['lowpass', 75, 1.2, 3.2], ['bandpass', 170, 1.4, 0.8]], 0.4) };
 }
 function placeSounds(dt, env) {
   if (!PL) return; const to = (p, v, k = 2) => { p.value += (v - p.value) * Math.min(1, dt * k); };
   waveT += dt / 7.5; const w = waveT % 1, swell = w < 0.35 ? Math.pow(w / 0.35, 1.6) : Math.pow(1 - (w - 0.35) / 0.65, 1.3);   // en våg var sjunde och en halv sekund
-  to(PL.fall, (env.fall || 0) * 0.2); to(PL.sea, (env.sea || 0) * (0.025 + 0.13 * swell), 6); to(PL.lava, (env.lava || 0) * 0.3);
+  to(PL.fall, (env.fall || 0) * 0.2); to(PL.sea, (env.sea || 0) * (0.025 + 0.13 * swell), 6); to(PL.lava, (env.lava || 0) * 0.3); to(PL.rain, (env.rain || 0) * 0.13);
   if (env.lava > 0.35) { bubT -= dt; if (bubT < 0) { bubT = 0.25 + Math.random() * 1.1; tone(62 + Math.random() * 50, 0, 0.2, 0.13 * env.lava, 'sine', 1.7); burst(240, 1.4, 0.1, 0.14 * env.lava, 'lowpass'); } }
   if (env.cave > 0.3) { dripT -= dt; if (dripT < 0) { dripT = 0.8 + Math.random() * 2.6; const f = 1100 + Math.random() * 900; for (let i = 0; i < 4; i++) tone(f, i * 0.17, 0.07, 0.05 * Math.pow(0.45, i) * env.cave, 'sine', 1.5); } }
 }
+// Lurarna på fyren vid dis, marknadens musik och djurens läten. k är hur nära man är.
+export function horn(k) { if (k < 0.02) return; use('amb'); for (const [f, v] of [[92, 0.2], [138, 0.08], [184, 0.05]]) { tone(f, 0, 2.6, v * k, 'triangle', 0.985); tone(f * 0.84, 2.7, 1.5, v * k * 0.8, 'triangle', 0.99); } use('fx'); }
+const TUNE = [7, 0, 11, 7, 12, 0, 11, 9, 7, 0, 4, 7, 9, 7, 4, 2, 7, 0, 11, 7, 12, 0, 14, 16, 14, 12, 11, 9, 7, 0, 7, 0, 16, 0, 14, 12, 14, 0, 12, 11, 12, 0, 11, 9, 11, 9, 7, 4, 7, 0, 11, 7, 12, 0, 11, 9, 7, 4, 2, 4, 0, 0, 0, 0];
+export function tuneBeat(b, k) { if (k < 0.02) return; use('amb'); const n = TUNE[b % 64]; if (n || b % 16 === 0) { const f = 392 * Math.pow(2, (n - 7) / 12); tone(f, 0, 0.3, 0.07 * k, 'triangle', 0.998); tone(f * 2, 0.01, 0.16, 0.018 * k, 'sine'); } if (b % 4 === 0) tone([98, 98, 130.8, 146.8][(b >> 3) % 4] * (b % 8 ? 1.5 : 1), 0, 0.34, 0.09 * k, 'triangle', 0.99); if (b % 4 === 2) burst(2600, 1.4, 0.05, 0.05 * k, 'highpass'); use('fx'); }
+export function critter(kind, k) { if (k < 0.03) return; use('amb'); const r = 0.92 + Math.random() * 0.16;
+  if (kind === 'mas') for (let i = 0; i < 3; i++) tone(1250 * r, i * 0.24, 0.2, 0.045 * k, 'sawtooth', 0.62);
+  else if (kind === 'far') { for (let i = 0; i < 7; i++) tone((i % 2 ? 410 : 385) * r, i * 0.07, 0.1, 0.05 * k * (1 - i * 0.08), 'sawtooth', 0.97); }
+  else if (kind === 'sal') { tone(190 * r, 0, 0.3, 0.09 * k, 'sawtooth', 0.7); tone(170 * r, 0.42, 0.4, 0.08 * k, 'sawtooth', 0.6); } use('fx'); }
 // Kyrkklockan: flera toner som klingar ut olika fort. k är hur nära man är.
 export function bell(k = 1) { if (k < 0.02) return; use('fx'); for (let n = 0; n < 3; n++) for (const [m, v, d] of [[0.5, 0.11, 4.2], [1, 0.15, 3.2], [1.19, 0.08, 2.4], [1.5, 0.06, 2], [2, 0.08, 1.6], [2.74, 0.04, 1]]) tone(262 * m, n * 1.7, d, v * k * (1 - n * 0.2), 'sine', 0.998); }
-let birdT = 4, cricketT = 2;
+let birdT = 4, cricketT = 2, gustT = 0;
 // env: { water: 0..1 nära vatten, dusk: 0..1 skymning, forest: sant i skog }
 export function ambience(dt, speed, env = {}) {
   if (!ctx || !on) return;
   musicTick(dt); use('amb'); placeSounds(dt, env);
-  if (wind) { wind.g.gain.value = (0.03 + Math.min(0.09, speed * 0.008)) * (1 - 0.8 * (env.cave || 0)); wind.f.frequency.value = 380 + speed * 60; }
+  if (wind) { gustT += dt; const gu = (env.wind || 0) * (0.65 + 0.35 * Math.sin(gustT * 0.9) * Math.sin(gustT * 0.37)); wind.g.gain.value = (0.03 * (1 - 0.6 * (env.hush || 0)) + Math.min(0.09, speed * 0.008) + 0.12 * gu) * (1 - 0.8 * (env.cave || 0)); wind.f.frequency.value = 380 + speed * 60 + gu * 260; }
   if (water) water.gain.value += ((env.water || 0) * 0.075 - water.gain.value) * Math.min(1, dt * 2);
   const dusk = env.dusk || 0;
   birdT -= dt;
-  if (birdT < 0 && env.cave > 0.3) birdT = 1;
+  if (birdT < 0 && (env.cave > 0.3 || env.hush > 0.4 || env.rain > 0.4)) birdT = 1;   // tyst i grottor, snöfall och regn
   if (birdT < 0) {
     birdT = (env.forest ? 1.5 : 3) + Math.random() * (env.forest ? 4 : 7) + dusk * 14;
     const base = 2200 + Math.random() * 1800, n = 2 + ((Math.random() * 4) | 0);

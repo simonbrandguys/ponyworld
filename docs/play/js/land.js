@@ -1,7 +1,7 @@
 // Landskapet i områdena runt mitten: floden, fjällsjön, klyftan, myren, klippkusten, öarna, tidvattnet, vulkanen och meteoritkratern.
 // Här finns bara form och regler: hur marken skärs ut, var det är vatten och vad man kan rida på. world.js bygger marken av det, och landview.js ritar resten.
-import { clamp, lerp, smooth, noise, fbm, rng, segDist } from './util.js?v=1798642656';
-import { carve, sitesFine, clearSites, sitesPaint, caveAt, caveHold, towerAt, CAVES } from './sites.js?v=1798642656';
+import { clamp, lerp, smooth, noise, fbm, rng, segDist } from './util.js?v=1798644335';
+import { carve, sitesFine, clearSites, sitesPaint, caveAt, caveHold, towerAt, CAVES } from './sites.js?v=1798644335';
 
 // ---------- Tidvattnet ----------
 // Havet stiger och sjunker en meter åt varje håll. Ett varv tar 20 minuter och räknas ur klockan, så att alla spelare har samma hav.
@@ -55,12 +55,13 @@ export function flowAt(x, z) {
 
 // ---------- Broar och spänger ----------
 // En brygga är ett rakt däck: mitt, riktning, halv längd och halv bredd. hang = hängbron, som man också kan rida under.
-const deck = (x, z, ang, hl, hw, o = {}) => ({ x, z, ux: Math.sin(ang), uz: Math.cos(ang), ang, hl, hw, y: 0, sag: 0, top: flowAt(x, z).y + 3, ...o });
+const deck = (x, z, ang, hl, hw, o = {}) => ({ x, z, ux: Math.sin(ang), uz: Math.cos(ang), ang, hl, hw, y: 0, sag: 0, top: (flowAt(x, z) || { y: 0 }).y + 3, ...o });
 const across = (x, z, dirx, dirz) => { const f = flowAt(x, z), p = f.p; let ang = Math.atan2(p.dz, -p.dx); if (dirx !== undefined) ang = Math.atan2(dirx, dirz); return [p.x, p.z, ang]; };
 export const DECKS = [
   deck(...across(192, -958, 57, -80), 15, 2.6, { road: 1 }), deck(...across(-850, -174, -160, 76), 15, 2.6, { road: 1 }), deck(...across(954, -93, 180, 36), 15, 2.6, { road: 1 }),
   deck(...across(-1050, 1200), 15, 2.4), deck(...across(1475, 1250), 15, 2.4),
   deck(...across(GORGE.x, GORGE.z), 24, 1.5, { hang: true, sag: 1.3 }),
+  deck(40, 1526, 0, 28, 1.7, { pier: true, top: 1.4 }),   // bryggan i Måsvik
 ];
 export const HANG = DECKS[5];
 const onDeck = (d, x, z, pad = 0) => { const ax = x - d.x, az = z - d.z, u = ax * d.ux + az * d.uz, v = ax * d.uz - az * d.ux; return Math.abs(u) <= d.hl && Math.abs(v) <= d.hw + pad ? { u, v } : null; };
@@ -128,7 +129,7 @@ export function shape(x, z, h) {
       h = clamp(h, p.y + lim - e * 0.5, p.y + 1 + e * sl);
       const hw = lerp(p.hw, 5, g), dep = lerp(lerp(1.9, 0.6, g), 0.4, p.ford); if (f.d < hw + 1.6) h = Math.min(h, lerp(p.y - dep, p.y + 0.35, smooth(hw * 0.45, hw + 1.6, f.d))); } }
   // Brofästena: banken höjs så att det går att simma och rida under alla broar.
-  for (const d of DECKS) { if (d.hang) continue; const ax = x - d.x, az = z - d.z; if (Math.abs(ax) > 48 || Math.abs(az) > 48) continue; const u = Math.abs(ax * d.ux + az * d.uz), v = Math.abs(ax * d.uz - az * d.ux); if (u < 10) continue;
+  for (const d of DECKS) { if (d.hang || d.pier) continue; const ax = x - d.x, az = z - d.z; if (Math.abs(ax) > 48 || Math.abs(az) > 48) continue; const u = Math.abs(ax * d.ux + az * d.uz), v = Math.abs(ax * d.uz - az * d.ux); if (u < 10) continue;
     h = Math.max(h, d.top - Math.max(0, 14.5 - u) * 1.3 * (d.hl / 15) - Math.max(0, u - d.hl - 2) * 0.2 - Math.max(0, v - 4) * 0.6); }
   return carve(x, z, h);
 }

@@ -271,6 +271,27 @@ const EN = [
   ["Vallmo", "Poppy"],
   ["Förgätmigej", "Forget-me-not"],
   ["Midsommarblomster", "Wood cranesbill"],
+  ["Fåren är i fållan! +3 hästskor", "The sheep are in the pen! +3 horseshoes"],
+  ["{} av 10 får i fållan", "{1} of 10 sheep in the pen"],
+  ["{} blev på gott humör av att springa med flocken!", "{1} loves running with the herd. Mood is rising."],
+  ["Rid lugnt bakom fåren och driv in dem i fållan med de röda stolparna.", "Ride calmly behind the sheep and drive them into the pen with the red posts."],
+  ["Kusken räcker dig fem morötter.", "The driver hands you five carrots."],
+  ["Köp 5 morötter av kusken · 1 hästsko", "Buy 5 carrots from the driver · 1 horseshoe"],
+  ["Se vad marknaden säljer", "See what the market sells"],
+  ["Marknaden", "The Market"],
+  ["Marknad", "Market"],
+  ["Det här säljs bara här på marknaden. På måndag kommer nya saker.", "These are sold only here at the market. New things arrive on Monday."],
+  ["Marknaden i Ljungtorp är öppen i {} minuter till.", "The market in Ljungtorp is open for {1} more minutes."],
+  ["Marknaden i Ljungtorp öppnar om {} minuter.", "The market in Ljungtorp opens in {1} minutes."],
+  ["Ljunglila", "Heather purple"],
+  ["Mossgrön", "Moss green"],
+  ["Honungsgul", "Honey yellow"],
+  ["Skymningsblått", "Twilight blue"],
+  ["Tegelrött", "Brick red"],
+  ["Kastanj", "Chestnut"],
+  ["Havsblå", "Sea blue"],
+  ["Lingonröd", "Lingonberry red"],
+  ["Ullvit", "Wool white"]
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };
