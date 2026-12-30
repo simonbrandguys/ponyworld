@@ -41,6 +41,7 @@ npx serve .
 | `js/landview.js` | Det som syns av landskapet: vattenytor, vattenfall, broar, spänger, fyr, rök och stenar |
 | `js/wild.js` | Kullarna, åkrarna, blomsterfälten, dammarna och höladornas platser: regler som resten av världen frågar |
 | `js/wildview.js` | Det som syns av dem: granar, gärdsgårdar, stenmurar, hölador och hässjor |
+| `js/fartrees.js` | Träden på håll, sedda från alla håll och ovanifrån, och kartan över trädens skuggor |
 | `js/sites.js` | Ruinerna, grottorna, tornen, rastplatserna och de hemliga platserna: form, regler och väggar |
 | `js/sitesview.js` | Det som syns av platserna: murar, grottgångar, torn, vrak och lyktan på sadeln |
 | `js/farms.js` | Gårdarna i de fyra byarna: husens lägen, mått, väggar, staket och utseende |

@@ -1,8 +1,8 @@
 // Hämtar hästens repliker. Först prövas Claude (när spelet körs i Claude), sedan spelets egen server,
 // och om ingen av dem svarar används förrådet av färdiga repliker.
-import { SERVER } from './config.js?v=1798647176';
-import { getAuth } from './save.js?v=1798647176';
-import { buildTalkPrompt, parseTalk, offlineTalk } from './talkprompt.js?v=1798647176';
+import { SERVER } from './config.js?v=1798649294';
+import { getAuth } from './save.js?v=1798649294';
+import { buildTalkPrompt, parseTalk, offlineTalk } from './talkprompt.js?v=1798649294';
 
 const T = { sample: undefined, serverOff: 0, calls: [], off: { topic: null, used: [] }, last: 'offline' };
 const timeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);

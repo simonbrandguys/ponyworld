@@ -4,7 +4,7 @@
 // Markens höjd, gräsets längd och blommorna ligger i ett rutnät om 64 x 64 punkter (200 meter) som följer kameran genom hela världen.
 // Bara de rutor som är nya räknas ut när man rider, så det kostar nästan ingenting.
 import * as THREE from 'three';
-import { backlit } from './fx.js?v=1798647176';
+import { SHADE, SHADE_GLSL, backlit } from './fx.js?v=1798649294';
 
 const WN = 64, WC = 3.125;   // rutans storlek är densamma som i den finaste marken, så att stråna står exakt på den
 function groundWindow(cover) {
@@ -32,10 +32,11 @@ function layer(scene, o, count, S, blades, bw, bh, spread) {
   const cut = o.fancy || (o.petals && bw < 0.05);   // utskurna kronblad: överallt på hög nivå, bara nära på mellannivå, eftersom det kostar på mobil
   const U = { uS: { value: S }, uCam: o.uCam, uP: o.uP, uT: o.uT, uH: { value: o.win.tA }, uGo: { value: o.win.tC }, uG: { value: o.map }, uFw: { value: (bw < 0.05 ? 0.075 : 0.1) * (cut ? 1.5 : 1) }, uDetG: { value: o.det }, uNo: o.uNo, uPonds: { value: o.ponds }, uGW: { value: new THREE.Vector3(o.size, WC, o.waterY) } };
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U);
+    Object.assign(s.uniforms, U, SHADE);
     s.vertexShader = s.vertexShader.replace('void main() {', `attribute vec4 aOff, aCen; attribute float aTip, aSide;
 uniform float uS, uT, uFw; uniform vec3 uCam, uP, uGW; uniform vec4 uNo[2]; uniform vec3 uPonds[2]; uniform highp sampler2D uH; uniform sampler2D uG, uGo;
-varying vec3 vGc, vFl; varying float vTip, vGust; varying vec2 vGuv, vFq; vec3 gPos, gNrm;
+varying vec3 vGc, vFl, vSh; varying float vTip, vGust; varying vec2 vGuv, vFq; vec3 gPos, gNrm;
+${SHADE_GLSL(5200, false)}
 void grassCalc(){
   // Stråna ligger i ett rutnät som följer världen och viks runt kameran.
   vec2 w = uCam.xz + mod(aOff.xy - uCam.xz, uS) - 0.5 * uS;
@@ -73,17 +74,17 @@ void grassCalc(){
   float wv = sin(uT * 1.6 + w.x * 0.33 + w.y * 0.27) * 0.22 + sin(uT * 3.3 + w.x * 1.1 + aOff.w * 6.0) * 0.08 + vGust * 0.42;
   vec2 away = w + p.xz - uP.xz; float dd = max(length(away), 0.05), push = (1.0 - smoothstep(0.4, 1.7, dd)) * 0.9 / max(1.0, tall * 0.7);
   p.x += p.y * (wv + push * away.x / dd); p.z += p.y * (wv * 0.6 + push * away.y / dd); p.y *= (1.0 - 0.55 * push) * (1.0 - 0.12 * vGust);
-  gPos = vec3(w.x + p.x, h + p.y, w.y + p.z); vTip = aTip;
+  gPos = vec3(w.x + p.x, h + p.y, w.y + p.z); vTip = aTip; vSh = treeShade(w, dist);
 }
 void main() { grassCalc();`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = gNrm;')
       .replace('#include <begin_vertex>', 'vec3 transformed = gPos;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec3 vGc, vFl; varying float vTip, vGust; varying vec2 vGuv, vFq; uniform sampler2D uDetG; uniform float uT;\nvoid main() {')
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec3 vGc, vFl, vSh; varying float vTip, vGust; varying vec2 vGuv, vFq; uniform sampler2D uDetG; uniform float uT;\nvoid main() {')
       .replace('#include <map_fragment>', `float big = texture2D(uDetG, vGuv * 37.0).b;
  diffuseColor.rgb = vGc * (0.86 + 0.28 * big) * mix(0.62, 1.34, vTip) * (1.0 + 0.22 * vGust * vTip);
  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.04, 0.72), smoothstep(0.55, 0.8, texture2D(uDetG, vGuv * 91.0).b) * 0.5);
  if (vFl.r > -0.5) { diffuseColor.rgb = vFl; ${cut ? 'float fr = length(vFq); if (fr > 0.4 + 0.1 * cos(5.0 * atan(vFq.y, vFq.x))) discard; diffuseColor.rgb = mix(vec3(0.8, 0.5, 0.05), vFl * (0.75 + 0.6 * fr), smoothstep(0.1, 0.16, fr));' : ''} }
- float cs = smoothstep(0.44, 0.6, texture2D(uDetG, vGuv * 0.31 + uT * vec2(0.0016, 0.0006)).b * 0.6 + texture2D(uDetG, vGuv * 0.12 - uT * vec2(0.0004, 0.0009)).b * 0.4); diffuseColor.rgb *= mix(vec3(1.05, 1.04, 1.0), vec3(0.6, 0.65, 0.76), cs);`)
+ float cs = smoothstep(0.44, 0.6, texture2D(uDetG, vGuv * 0.31 + uT * vec2(0.0016, 0.0006)).b * 0.6 + texture2D(uDetG, vGuv * 0.12 - uT * vec2(0.0004, 0.0009)).b * 0.4); diffuseColor.rgb *= mix(vec3(1.05, 1.04, 1.0), vec3(0.6, 0.65, 0.76), cs) * vSh;`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');   // samma ljus på stråets båda sidor
   };
   const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.receiveShadow = true; scene.add(m);
