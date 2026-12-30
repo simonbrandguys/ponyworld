@@ -1,16 +1,16 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
-import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798623001';
-import { HOME, HOME as YARDPOS } from './world.js?v=1798623001';
-import { buildHome, YARD, MOVE } from './home.js?v=1798623001';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, HOUSES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798623001';
-import { buildHorse, HORSE_OPT } from './horse.js?v=1798623001';
-import { buildRider, HIP } from './rider.js?v=1798623001';
-import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798623001';
-import { buildInteriors } from './interiors.js?v=1798623001';
-import { buildBirds, buildAnimals } from './birds.js?v=1798623001';
-import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798623001';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798623001';
+import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798623080';
+import { HOME, HOME as YARDPOS } from './world.js?v=1798623080';
+import { buildHome, YARD, MOVE } from './home.js?v=1798623080';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, HOUSES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798623080';
+import { buildHorse, HORSE_OPT } from './horse.js?v=1798623080';
+import { buildRider, HIP } from './rider.js?v=1798623080';
+import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798623080';
+import { buildInteriors } from './interiors.js?v=1798623080';
+import { buildBirds, buildAnimals } from './birds.js?v=1798623080';
+import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798623080';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798623080';
 { const q = new URLSearchParams(location.search).get('inv'); if (q && /^[\p{L}\p{N}_]{3,16}$/u.test(q)) { try { localStorage.setItem('ponyworld.inv', q); } catch (e) { /* ingen lagring */ } } }
 onInvite((names, by) => { const fresh = names.filter(n => !(save.inv || []).includes(n)), mine = by && save.invBy !== by ? by : '', k = fresh.length + (mine ? 1 : 0); if (!k) return;
   save.inv = [...(save.inv || []), ...fresh]; if (mine) save.invBy = mine; save.shoes += INVITE.shoes * k; game.riderXp(INVITE.xp * k);
@@ -67,20 +67,20 @@ function inviteCard() {
   c.append(a, t, b); return c;
 }
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798623001';
-import { createNet } from './net.js?v=1798623001';
-import { buildAlive } from './alive.js?v=1798623001';
-import { buildPost } from './post.js?v=1798623001';
-import { SUNV } from './fx.js?v=1798623001';
-import { BUILD } from './config.js?v=1798623001';
-import { buildWeather } from './weather.js?v=1798623001';
-import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798623001';
-import { askHorse } from './talk.js?v=1798623001';
-import { buildWheel } from './wheel.js?v=1798623001';
-import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js?v=1798623001';
-import { icon } from './icons.js?v=1798623001';
-import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798623001';
-import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798623001';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798623080';
+import { createNet } from './net.js?v=1798623080';
+import { buildAlive } from './alive.js?v=1798623080';
+import { buildPost } from './post.js?v=1798623080';
+import { SUNV } from './fx.js?v=1798623080';
+import { BUILD } from './config.js?v=1798623080';
+import { buildWeather } from './weather.js?v=1798623080';
+import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798623080';
+import { askHorse } from './talk.js?v=1798623080';
+import { buildWheel } from './wheel.js?v=1798623080';
+import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js?v=1798623080';
+import { icon } from './icons.js?v=1798623080';
+import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798623080';
+import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798623080';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = tr(text); return e; };

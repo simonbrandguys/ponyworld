@@ -2,7 +2,7 @@
 // Varje strå hämtar sin färg från marken precis under sig och krymper mjukt mot noll i ytterkanten,
 // så att gräset smälter ihop med marken och aldrig syns "laddas in". Allt räknas på grafikkortet.
 import * as THREE from 'three';
-import { backlit } from './fx.js?v=1798623001';
+import { backlit } from './fx.js?v=1798623080';
 
 function layer(scene, o, count, S, blades, bw, bh, spread) {
   const R = o.rng, v = [], tip = [];

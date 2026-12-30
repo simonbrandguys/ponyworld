@@ -1,7 +1,7 @@
 // Det som gör världen levande runt ryttaren: pollen som svävar i solen, löv som faller i skogen, fjärilar på ängen,
 // eldflugor i skymningen, och damm eller vattenstänk från hovarna. Allt ritas som små punkter nära kameran.
 import * as THREE from 'three';
-import { heightAt } from './world.js?v=1798623001';
+import { heightAt } from './world.js?v=1798623080';
 
 export function buildAlive(scene) {
   const N = 220, D = 48, T = N + D, pos = new Float32Array(T * 3), col = new Float32Array(T * 4), size = new Float32Array(T), P = [];

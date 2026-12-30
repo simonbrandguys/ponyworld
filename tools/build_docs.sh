@@ -3,7 +3,9 @@
 # Kör från repots rot: tools/build_docs.sh <lösenord>
 set -e
 rm -rf docs && mkdir -p docs/play/assets
-python3 tools/site.py docs "/ponyworld/play/" "https://simonbrandguys.github.io/ponyworld"
+# Sidan ligger på en egen domän. CNAME-filen talar om för GitHub Pages vilken.
+python3 tools/site.py docs "/play/" "https://ponyria.com"
+echo "ponyria.com" > docs/CNAME
 cp -r site/css site/img docs/
 cp index.html manifest.json docs/play/ && cp -r js docs/play/ && cp assets/* docs/play/assets/
 touch docs/.nojekyll
