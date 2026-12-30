@@ -151,7 +151,9 @@ const QUAL = {
   high: { pr: 2, shadow: 4096, lod: [170, 400], grass: [42000, 52000], treeDist: 950, tall: 8000, tufts: 4200, fog: 1600, tex: 4096, aa: true },
 };
 let qPref = pref('ponyworld.quality', 'auto');
-const qName = QUAL[qPref] ? qPref : !touch ? 'high' : (navigator.deviceMemory || 4) <= 4 || (navigator.hardwareConcurrency || 4) <= 4 ? 'low' : 'med';
+// På automatiskt läge minns spelet vad enheten klarade förra gången, och börjar där nästa gång.
+const qHint = pref('ponyworld.qhint', '');
+const qName = QUAL[qPref] ? qPref : QUAL[qHint] ? qHint : !touch ? 'high' : (navigator.deviceMemory || 4) <= 4 || (navigator.hardwareConcurrency || 4) <= 4 ? 'low' : 'med';
 const q = QUAL[qName];
 let soundOn = pref('ponyworld.sound', '1') === '1';
 setSound(soundOn);
@@ -167,7 +169,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 renderer.shadowMap.enabled = !!q.shadow; renderer.shadowMap.type = q.lite ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 let pixelRatio = Math.min(devicePixelRatio || 1, q.pr);
 // Upplösningen anpassar sig: går det trögt i en tung scen sänks den några procent en stund, och höjs igen när det flyter.
-const dyn = { k: 1, acc: 0, n: 0, upT: 0, fps0: 0, capped: false, last: 0 }, effPR = () => Math.round(pixelRatio * dyn.k * 100) / 100;
+const dyn = { k: 1, acc: 0, n: 0, upT: 0, fps0: 0, capped: false, last: 0, fx: 0, fps: 0, good: 0, bad: 0, show: pref('ponyworld.fps', '') === '1' }, effPR = () => Math.round(pixelRatio * dyn.k * 100) / 100;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.3, 6400);
 // Ritytan följer alltid den yta sidan faktiskt har, även när mobilen vrids.
 let vw = 0, vh = 0, post = null;
@@ -192,11 +194,11 @@ function lightFx(dt) {
   const sun = world.sun; _sd.subVectors(sun.position, sun.target.position).normalize(); const up = clamp((_sd.y + 0.05) / 0.3, 0, 1), inside = !!(game && game.S.inside);
   SUNV.uSunV.value.copy(_sd).transformDirection(camera.matrixWorldInverse); SUNV.uSunC.value.copy(sun.color).multiplyScalar(inside ? 0 : up * Math.min(1, sun.intensity / 3.4) * 0.9);
   envT -= dt; if (envT <= 0) { envT = q.lite ? 120 : 9; world.makeEnv(renderer); }
-  if (post && !q.lite && !inside) world.reflect(renderer, camera);
+  if (post && !q.lite && !inside && dyn.fx < 1) world.reflect(renderer, camera);
   if (post && post.light) { const u = post.light.uniforms; _sp.copy(camera.position).addScaledVector(_sd, 800).project(camera); const front = _sp.z < 1 ? 1 : 0, off = Math.max(Math.abs(_sp.x), Math.abs(_sp.y));
     u.uSun.value.set(_sp.x * 0.5 + 0.5, _sp.y * 0.5 + 0.5); u.uRays.value = inside ? 0 : front * up * clamp(1.9 - off, 0, 1) * 0.55; u.uRayCol.value.copy(sun.color);
     const S = game ? game.S : null, sp = S && S.mode === 'ride' && playing && !menuOpen ? clamp((S.speed - 9.5) / 5, 0, 1) + (S.jump ? 0.35 : 0) : 0; fxSpeed += (sp - fxSpeed) * Math.min(1, dt * 3); u.uBlur.value = fxSpeed; } }
-const draw = () => (post ? post.render() : renderer.render(scene, camera));
+const draw = () => (post && dyn.fx < 2 ? post.render() : renderer.render(scene, camera));
 // Färgton efter tid på dygnet: ett tunt färgat lager över bilden (gyllene på kvällen, rosa i gryningen, blått i skymning och natt)
 // och en mjuk mörkning mot kanterna. Det ritas av webbläsaren ovanpå spelet och kostar nästan ingenting.
 const grade = (() => { const g = document.createElement('div'), v = document.createElement('div'); g.style.cssText = v.style.cssText = 'position:fixed;inset:0;pointer-events:none';
@@ -1405,6 +1407,9 @@ function renderPanel() {
     for (const [v, t] of [['auto', 'Grafik: automatisk'], ['low', 'Grafik: låg'], ['med', 'Grafik: medel'], ['high', 'Grafik: hög']]) { const o = el('option', '', t); o.value = v; sel.append(o); }
     sel.value = qPref; sel.setAttribute('aria-label', 'Grafik');
     sel.addEventListener('change', () => { qPref = sel.value; setPref('ponyworld.quality', qPref); toast('Grafiknivån ändras nästa gång spelet öppnas.'); });
+    // Bildfrekvensen: visas här, och kan ligga kvar i hörnet medan man spelar.
+    { const fb = el('button', 'sm alt', tr(dyn.show ? 'Dölj bildfrekvens' : 'Visa bildfrekvens')); fb.addEventListener('click', () => { dyn.show = !dyn.show; setPref('ponyworld.fps', dyn.show ? '1' : '0'); fpsBox.style.display = dyn.show ? '' : 'none'; fb.textContent = tr(dyn.show ? 'Dölj bildfrekvens' : 'Visa bildfrekvens'); });
+      kids.push(row('Bilder per sekund', dyn.fps ? `${Math.round(dyn.fps)} · ${tr('upplösning')} ${Math.round(dyn.k * 100)} %` : '–'), fb, el('p', 'note', 'På automatisk grafik håller spelet bildfrekvensen jämn av sig självt: det sänker upplösning och effekter när det går trögt och höjer dem igen när det flyter.')); }
     const snd = el('button', 'sm alt', soundOn ? 'Ljud: på' : 'Ljud: av');
     snd.addEventListener('click', () => { soundOn = !soundOn; setPref('ponyworld.sound', soundOn ? '1' : '0'); setSound(soundOn); snd.textContent = soundOn ? 'Ljud: på' : 'Ljud: av'; });
     f2.append(sel, snd); kids.push(f2);
@@ -1729,14 +1734,25 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveN
 addEventListener('pagehide', saveNow);
 let last = performance.now(), loop = true;
 function adaptRes(now) {
-  // Mäts i verklig tid mellan bilderna. Hjälper det inte att sänka (till exempel när skärmen själv är låst till 30 bilder
-  // per sekund) går upplösningen tillbaka och anpassningen stängs av.
-  const d = now - dyn.last; dyn.last = now; if (!playing || document.hidden || d <= 0 || d > 250 || dyn.capped || navigator.webdriver) { dyn.acc = dyn.n = 0; return; }
-  dyn.acc += d; dyn.n++; if (dyn.acc < 1500) return; const fps = (dyn.n * 1000) / dyn.acc; dyn.acc = dyn.n = 0;
-  if (fps < 43 && dyn.k > 0.72) { if (dyn.k === 1) dyn.fps0 = fps; dyn.k = Math.max(0.72, dyn.k - 0.07); dyn.upT = 0; resize(); }
-  else if (fps < 43 && dyn.k <= 0.72 && fps - dyn.fps0 < 3) { dyn.capped = true; dyn.k = 1; resize(); }
-  else if (fps > 57 && dyn.k < 1 && ++dyn.upT >= 3) { dyn.k = Math.min(1, dyn.k + 0.07); dyn.upT = 0; resize(); }
+  // Spelet mäter sin egen bildfrekvens i verklig tid och håller den jämn i tre steg: först sänks upplösningen, sedan stängs vattnets spegling av,
+  // sist efterbehandlingen (solstrålar och färgton). Går det bra länge nog kommer allt tillbaka i omvänd ordning. Hjälper inget (till exempel när
+  // skärmen själv är låst till 30 bilder per sekund) går allt tillbaka och anpassningen stängs av.
+  const d = now - dyn.last; dyn.last = now; if (!playing || document.hidden || d <= 0 || d > 250) { dyn.acc = dyn.n = 0; return; }
+  dyn.acc += d; dyn.n++; if (dyn.acc < 1500) return; const fps = (dyn.n * 1000) / dyn.acc; dyn.acc = dyn.n = 0; dyn.fps = fps;
+  if (dyn.show) fpsBox.textContent = `${Math.round(fps)} fps · ${Math.round(dyn.k * 100)} % · ${qName}${dyn.fx ? ' −' + dyn.fx : ''}`;
+  if (dyn.capped || navigator.webdriver) return;
+  if (fps < 43) { dyn.upT = 0; dyn.good = 0; dyn.bad++;
+    if (dyn.k > 0.72) { if (dyn.k === 1 && !dyn.fx) dyn.fps0 = fps; dyn.k = Math.max(0.72, dyn.k - 0.07); resize(); }
+    else if (dyn.fx < 2) dyn.fx++;
+    else if (fps - dyn.fps0 < 3) { dyn.capped = true; dyn.k = 1; dyn.fx = 0; resize(); }
+    // Går det trögt länge på automatiskt läge börjar spelet ett steg lägre nästa gång.
+    if (dyn.bad === 14 && !QUAL[qPref] && qName !== 'low') setPref('ponyworld.qhint', qName === 'high' ? 'med' : 'low'); }
+  else if (fps > 57) { dyn.bad = 0; if (++dyn.upT >= 3) { dyn.upT = 0; if (dyn.fx > 0) dyn.fx--; else if (dyn.k < 1) { dyn.k = Math.min(1, dyn.k + 0.07); resize(); } }
+    // Flyter det på i full upplösning i två minuter på automatiskt läge provar spelet ett steg högre nästa gång.
+    if (dyn.k === 1 && !dyn.fx && ++dyn.good === 80 && !QUAL[qPref] && qName !== 'high') setPref('ponyworld.qhint', qName === 'low' ? 'med' : 'high'); }
+  else dyn.upT = 0;
 }
+const fpsBox = (() => { const b = el('div'); b.id = 'fpsBox'; b.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:60;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font:700 12px/1.2 monospace;pointer-events:none'; b.style.display = dyn.show ? '' : 'none'; document.body.append(b); return b; })();
 function frame(now) {
   adaptRes(now);
   if (!loop) return;

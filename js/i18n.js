@@ -190,6 +190,8 @@ const EN = [
   // Tillsammans
   ['Vinka', 'Wave'], ['Jubla', 'Cheer'], ['Dansa', 'Dance'], ['Tummen upp', 'Thumbs up'], ['Hjärta', 'Heart'], ['Stegra', 'Rear'], ['Snurra', 'Spin'], ['Hej!', 'Hi!'], ['Ska vi rida ihop?', 'Shall we ride together?'], ['Ska vi hoppa?', 'Shall we jump?'],
   ['Följ mig!', 'Follow me!'], ['Snyggt hopp!', 'Nice jump!'], ['Fin häst!', 'Lovely horse!'], ['Tack!', 'Thanks!'], ['Hej då!', 'Bye!'], ['Skicka', 'Send'], ['Skriv något snällt', 'Write something kind'], ['Meddelande', 'Message'], ['Ryttare', 'Rider'], ['Du', 'You'],
+  // Nya texter läggs alltid SIST i den här listan. Språkfilerna (lang_xx.js) följer listans ordning, så en rad som sätts in mitt i förskjuter alla översättningar.
+  ['Visa bildfrekvens', 'Show frame rate'], ['Dölj bildfrekvens', 'Hide frame rate'], ['Bilder per sekund', 'Frames per second'], ['upplösning', 'resolution'], ['På automatisk grafik håller spelet bildfrekvensen jämn av sig självt: det sänker upplösning och effekter när det går trögt och höjer dem igen när det flyter.', 'On automatic graphics the game keeps the frame rate steady by itself: it lowers resolution and effects when things run slowly and raises them again when it runs smoothly.'],
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };

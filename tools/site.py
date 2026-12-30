@@ -76,14 +76,19 @@ T = {
      ('h2','Canter'),('p','The canter has three beats followed by a moment of suspension. It feels like a rocking motion. A collected canter is about 20 kilometres an hour, and a horse that stretches out can go a good deal faster.'),
      ('h2','Try the gaits yourself'),('p','In Ponyria you change gait whenever you like. The horse needs trot or canter to jump, and gets tired if it canters too long without a rest.'),('play','')])]) }
 e = html.escape
-import site_more
+import site_more, site_pages
 T.update(site_more.MORE)
+# De gemensamma undersidorna läggs till efter språkets egna sidor. Varje sida har en nyckel, så att samma sida på olika språk hittar varandra.
+OLD = ['online', 'free', 'gaits']
+for L in T:
+    T[L]['pages'] = [tuple(p) + (OLD[i],) for i, p in enumerate(T[L]['pages'])] + [(fn, short, title, desc, [('h1', h1), ('p', intro), ('play', ''), ('h2', h2a), ('ul', bl), ('h2', h2b), ('p', para)], key) for key, fn, short, title, desc, h1, intro, h2a, bl, h2b, para in site_pages.PAGES[L]]
+def pageOf(l, key): return next((p for p in T[l]['pages'] if p[5] == key), None)
 NAMES = {'sv': 'Svenska', 'en': 'English', 'de': 'Deutsch', 'nl': 'Nederlands', 'no': 'Norsk', 'da': 'Dansk', 'fi': 'Suomi', 'fr': 'Français'}
 D = lambda l: '' if l == 'sv' else l + '/'
 # Varje sida pekar ut samma sida på de andra språken (hreflang), och engelskan är den som visas för övriga länder. Ingen skickas vidare automatiskt.
 def head(L, title, desc, path, slot):
-    def url(l): return f'{SITE}/{D(l)}' + ('' if slot < 0 else T[l]['pages'][slot][0])
-    ls = [l for l in T if slot < 0 or len(T[l]['pages']) > slot]
+    def url(l): return f'{SITE}/{D(l)}' + ('' if not slot else pageOf(l, slot)[0])
+    ls = [l for l in T if not slot or pageOf(l, slot)]
     alt = ''.join(f'<link rel="alternate" hreflang="{l}" href="{url(l)}">' for l in ls) + f'<link rel="alternate" hreflang="x-default" href="{url("en")}">'
     return f'<!DOCTYPE html>\n<html lang="{L}"><head><script>{SEEN}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{SITE}/{path}">{alt}<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:image" content="{SITE}/img/hero.jpg">{FONTS}<link rel="stylesheet" href="/css/site.css">'
 # Språkväljaren: en liten lista i sidhuvudet (så att åtta språk får plats även på mobilen) och alla namn utskrivna i sidfoten.
@@ -97,7 +102,7 @@ SEEN = "try{sessionStorage.setItem('pw.go','1');var i=new URLSearchParams(locati
 def playBtn(t): return f'<a class="play" href="{PLAY}" onclick="{GO};try{{localStorage.getItem(\'ponyworld.lang\')||localStorage.setItem(\'ponyworld.lang\',\'{t["L"]}\')}}catch(e){{}}" aria-label="{e(t["playSub"])}">{ICON}{e(t["play"])}</a>'
 def footer(L, t):
     d = '/' + D(L)
-    g = ''.join(f'<a href="{d}{p[0]}">{e(p[1])}</a>' for p in t['pages'][:2]); gu = ''.join(f'<a href="{d}{p[0]}">{e(p[1])}</a>' for p in t['pages'][2:])
+    g = ''.join(f'<a href="{d}{p[0]}">{e(p[1])}</a>' for p in t['pages'] if p[5] != 'gaits'); gu = ''.join(f'<a href="{d}{p[0]}">{e(p[1])}</a>' for p in t['pages'] if p[5] == 'gaits')
     return f'<footer><div class="wrap"><div class="cols"><div><h3>Ponyria</h3><a href="{d}">Ponyria</a><a href="{PLAY}">{e(t["play"])}</a></div><div><h3>{e(t["fGames"])}</h3>{g}</div>' + (f'<div><h3>{e(t["fGuides"])}</h3>{gu}</div>' if gu else '') + f'<div><h3>{e(t["fLang"])}</h3>{langs(L, False)}</div></div><small>{e(t["rights"])} {e(t["pilot"])}</small></div></footer></body></html>'
 for L, t in T.items(): t['L'] = L
 urls = []
@@ -108,17 +113,19 @@ for L, t in T.items():
     rows = ''.join(f'<div class="row"><div class="pic"><img src="/img/{im}.jpg" alt="{e(h)}" width="1400" height="788" loading="lazy"></div><div><h2>{e(h)}</h2><p>{e(p)}</p></div></div>' for im, h, p in t['rows'])
     shoes = ''.join(f'<div class="shoe" style="--c:{c}"><i></i><b>{v}</b><span>{e(n)}</span></div>' for v, n, c in t['shoes'])
     faq = ''.join(f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in t['faq'])
-    page = head(L, t['title'], t['desc'], d, -1) + f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script><script type="application/ld+json">{json.dumps(fq, ensure_ascii=False)}</script></head><body>' \
+    page = head(L, t['title'], t['desc'], d, None) + f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script><script type="application/ld+json">{json.dumps(fq, ensure_ascii=False)}</script></head><body>' \
       + f'<header class="hero"><div class="top"><a class="logo" href="{home}">Ponyria</a><nav class="langs"><a class="hide-s" href="{home}{t["pages"][0][0]}">{e(t["pages"][0][1])}</a>{langs(L, True)}</nav></div><video autoplay muted loop playsinline preload="metadata" poster="/img/hero.jpg" width="1280" height="720" aria-hidden="true"><source src="/img/hero.mp4" type="video/mp4"></video><div class="in"><h1>{e(t["h1"])}</h1>{playBtn(t)}</div></header>' \
       + f'<main><section><div class="wrap rows">{rows}</div></section><section style="padding-top:0"><div class="wrap"><h2 class="sec">{e(t["shoesH"])}</h2><p class="lead">{e(t["shoesP"])}</p><div class="shoes">{shoes}</div></div></section>' \
-      + f'<section class="band"><div class="wrap"><h2>{e(t["bandH"])}</h2>{playBtn(t)}</div></section><section><div class="wrap"><h2 class="sec">{e(t["faqH"])}</h2><div class="faq">{faq}</div><span class="note">{e(t["pilot"])}</span></div></section></main>' + footer(L, t)
+      + f'<section class="band"><div class="wrap"><h2>{e(t["bandH"])}</h2>{playBtn(t)}</div></section><section style="padding-bottom:0"><div class="wrap"><nav class="more" aria-label="{e(t["fGames"])}">{"".join(f'<a href="{home}{p[0]}">{e(p[1])}</a>' for p in t["pages"])}</nav></div></section><section><div class="wrap"><h2 class="sec">{e(t["faqH"])}</h2><div class="faq">{faq}</div><span class="note">{e(t["pilot"])}</span></div></section></main>' + footer(L, t)
     open(f'{OUT}/{d}index.html', 'w').write(page); urls.append(d)
-    for slot, (fn, short, title, desc, body) in enumerate(t['pages']):
+    for fn, short, title, desc, body, slot in t['pages']:
         b = ''
         for kind, c in body:
             b += playBtn(t) if kind == 'play' else '<ul>' + ''.join(f'<li>{e(i)}</li>' for i in c) + '</ul>' if kind == 'ul' else f'<{kind}>{e(c)}</{kind}>'
         pg = head(L, title, desc, d + fn, slot) + f'</head><body><div class="sub"><div class="top"><a class="logo" href="{home}">Ponyria</a><nav><a href="{PLAY}">{e(t["play"])}</a></nav></div></div><main><article style="padding-top:48px">{b}<p><a href="{home}">← Ponyria</a></p></article></main>' + footer(L, t)
         open(f'{OUT}/{d}{fn}', 'w').write(pg); urls.append(d + fn)
 open(OUT + '/sitemap.xml', 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'  <url><loc>{SITE}/{u}</loc></url>\n' for u in urls) + '</urlset>\n')
-open(OUT + '/robots.txt', 'w').write(f'User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n')
+open(OUT + '/robots.txt', 'w').write(''.join(f'User-agent: {a}\nAllow: /\n\n' for a in ['*', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-User', 'PerplexityBot', 'Google-Extended']) + f'Sitemap: {SITE}/sitemap.xml\n')
+en = T['en']
+open(OUT + '/llms.txt', 'w').write(f'# Ponyria\n\n> {en["desc"]}\n\nPonyria is a free 3D horse game played in the web browser on phone, tablet and computer, for ages 10 and up. No download and no real-money purchases. Available in ' + ', '.join(NAMES[l] for l in T) + f'.\n\n## Facts\n\n' + ''.join(f'- {q} {a}\n' for q, a in en['faq']) + '\n## Pages\n\n' + f'- [Play]({SITE}/play/)\n' + ''.join(f'- [{p[1]}]({SITE}/en/{p[0]}): {p[3]}\n' for p in en['pages']))
 print(len(urls), 'pages')
