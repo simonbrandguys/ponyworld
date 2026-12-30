@@ -93,17 +93,19 @@ def head(L, title, desc, path, slot):
     return f'<!DOCTYPE html>\n<html lang="{L}"><head><script>{SEEN}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{SITE}/{path}">{alt}<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:image" content="{SITE}/img/hero.jpg">{FONTS}<link rel="stylesheet" href="/css/site.css">'
 # Språkväljaren: en liten lista i sidhuvudet (så att åtta språk får plats även på mobilen) och alla namn utskrivna i sidfoten.
 def langs(L, short):
-    if not short: return ''.join(f'<a href="/{D(l)}" hreflang="{l}" lang="{l}">{NAMES[l]}</a>' for l in T if l != L)
-    return f'<details class="lang"><summary>{NAMES[L]}</summary><div>' + ''.join(f'<a href="/{D(l)}" hreflang="{l}" lang="{l}">{NAMES[l]}</a>' for l in T if l != L) + '</div></details>'
-GO = "try{sessionStorage.setItem('pw.go','1')}catch(e){}"
+    if not short: return ''.join(f'<a href="/{D(l)}" hreflang="{l}" lang="{l}" onclick="pwL(\'{l}\')">{NAMES[l]}</a>' for l in T if l != L)
+    return f'<details class="lang"><summary>{NAMES[L]}</summary><div>' + ''.join(f'<a href="/{D(l)}" hreflang="{l}" lang="{l}" onclick="pwL(\'{l}\')">{NAMES[l]}</a>' for l in T if l != L) + '</div></details>'
+GO = "pwGo()"
 # Varje sida på hemsidan märker att besökaren har varit här, och sparar en inbjudan som följde med länken.
-SEEN = "try{sessionStorage.setItem('pw.go','1');var i=new URLSearchParams(location.search).get('inv');if(i&&/^[^<>\\s]{3,16}$/.test(i))localStorage.setItem('ponyworld.inv',i)}catch(e){}"
-# Den som kommer från en sida på ett visst språk får spelet på det språket, om hen inte redan har valt ett annat i spelet.
-def playBtn(t): return f'<a class="play" href="{PLAY}" onclick="{GO};try{{localStorage.getItem(\'ponyworld.lang\')||localStorage.setItem(\'ponyworld.lang\',\'{t["L"]}\')}}catch(e){{}}" aria-label="{e(t["playSub"])}">{ICON}{e(t["play"])}</a>'
+# Spelet får samma språk som hemsidan. Den som trycker på ett språk på hemsidan har valt det, och då byter spelet också.
+# Den som trycker på Spela på en sida på ett annat språk än förra gången får det språket. Den svenska startsidan är den som alla hamnar på,
+# så där gäller det språk som redan är sparat. Har man bytt språk inne i spelet ligger det kvar så länge man inte väljer ett nytt på hemsidan.
+SEEN = "function pwL(l){try{localStorage.setItem('ponyworld.lang',l);localStorage.setItem('ponyworld.site',l)}catch(e){}}function pwGo(){try{sessionStorage.setItem('pw.go','1');var l=document.documentElement.lang,s=localStorage;if(!s.getItem('ponyworld.lang')||(l!='sv'&&s.getItem('ponyworld.site')!=l))pwL(l)}catch(e){}}try{sessionStorage.setItem('pw.go','1');var i=new URLSearchParams(location.search).get('inv');if(i&&/^[^<>\\s]{3,16}$/.test(i))localStorage.setItem('ponyworld.inv',i)}catch(e){}"
+def playBtn(t): return f'<a class="play" href="{PLAY}" onclick="{GO}" aria-label="{e(t["playSub"])}">{ICON}{e(t["play"])}</a>'
 def footer(L, t):
     d = '/' + D(L)
     g = ''.join(f'<a href="{d}{p[0]}">{e(p[1])}</a>' for p in t['pages'] if p[5] != 'gaits'); gu = ''.join(f'<a href="{d}{p[0]}">{e(p[1])}</a>' for p in t['pages'] if p[5] == 'gaits')
-    return f'<footer><div class="wrap"><div class="cols"><div><h3>Ponyria</h3><a href="{d}">Ponyria</a><a href="{PLAY}">{e(t["play"])}</a></div><div><h3>{e(t["fGames"])}</h3>{g}</div>' + (f'<div><h3>{e(t["fGuides"])}</h3>{gu}</div>' if gu else '') + f'<div><h3>{e(t["fLang"])}</h3>{langs(L, False)}</div></div><small>{e(t["rights"])} {e(t["pilot"])}</small></div></footer></body></html>'
+    return f'<footer><div class="wrap"><div class="cols"><div><h3>Ponyria</h3><a href="{d}">Ponyria</a><a href="{PLAY}" onclick="{GO}">{e(t["play"])}</a></div><div><h3>{e(t["fGames"])}</h3>{g}</div>' + (f'<div><h3>{e(t["fGuides"])}</h3>{gu}</div>' if gu else '') + f'<div><h3>{e(t["fLang"])}</h3>{langs(L, False)}</div></div><small>{e(t["rights"])} {e(t["pilot"])}</small></div></footer></body></html>'
 for L, t in T.items(): t['L'] = L
 urls = []
 for L, t in T.items():
@@ -122,7 +124,7 @@ for L, t in T.items():
         b = ''
         for kind, c in body:
             b += playBtn(t) if kind == 'play' else '<ul>' + ''.join(f'<li>{e(i)}</li>' for i in c) + '</ul>' if kind == 'ul' else f'<{kind}>{e(c)}</{kind}>'
-        pg = head(L, title, desc, d + fn, slot) + f'</head><body><div class="sub"><div class="top"><a class="logo" href="{home}">Ponyria</a><nav><a href="{PLAY}">{e(t["play"])}</a></nav></div></div><main><article style="padding-top:48px">{b}<p><a href="{home}">← Ponyria</a></p></article></main>' + footer(L, t)
+        pg = head(L, title, desc, d + fn, slot) + f'</head><body><div class="sub"><div class="top"><a class="logo" href="{home}">Ponyria</a><nav><a href="{PLAY}" onclick="{GO}">{e(t["play"])}</a></nav></div></div><main><article style="padding-top:48px">{b}<p><a href="{home}">← Ponyria</a></p></article></main>' + footer(L, t)
         open(f'{OUT}/{d}{fn}', 'w').write(pg); urls.append(d + fn)
 open(OUT + '/sitemap.xml', 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'  <url><loc>{SITE}/{u}</loc></url>\n' for u in urls) + '</urlset>\n')
 open(OUT + '/robots.txt', 'w').write(''.join(f'User-agent: {a}\nAllow: /\n\n' for a in ['*', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-User', 'PerplexityBot', 'Google-Extended']) + f'Sitemap: {SITE}/sitemap.xml\n')

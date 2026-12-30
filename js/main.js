@@ -1451,6 +1451,11 @@ function renderPanel() {
     for (const f of collectList()) { const has = save.found.includes(f.id), b = el('div', 'opt' + (has ? ' on' : '')); b.append(el('span', '', has ? f.name : '?')); g.append(b); }
     kids.push(g, el('p', 'note', 'Fjädrar, svampar, blommor och snäckor ligger gömda i världen. Svampar växer i skogen, blommor på öppna fält och snäckor längs stranden vid Kusten. Leta efter en liten ljus prick som svävar.'));
   } else {
+    // Språket ligger allra först, så att den som inte förstår menyn ändå hittar det.
+    { const lf = el('div', 'field'), ls = el('select'); for (const [v, t] of LANGS) { const o = document.createElement('option'); o.textContent = t; o.value = v; ls.append(o); }
+      ls.value = getLang(); ls.setAttribute('aria-label', tr('Språk'));
+      ls.addEventListener('change', async () => { setPref('ponyworld.lang', ls.value); await loadLang(ls.value); setLang(ls.value); trDom(document.body); buildKeys(); social.build(chatOn); hudT = 0; openMenu('more'); toast('Språket är bytt.'); });
+      lf.append(ls); kids.push(el('h3', '', 'Språk'), lf); }
     if (/\/play\/(index\.html)?$/.test(location.pathname)) { const lv = el('button', 'sm alt leave', tr('Lämna spelet')); lv.addEventListener('click', () => { saveNow(); setTimeout(() => { location.href = location.pathname.replace(/play\/(index\.html)?$/, ''); }, 350); }); kids.push(lv); }
     // Knapparna står här i menyn, så att de inte behöver ligga på spelskärmen.
     if (!touch) { kids.push(el('h3', '', 'Knappar'));
@@ -1473,10 +1478,6 @@ function renderPanel() {
     const ph = el('button', 'sm', 'Fotoläge'); ph.addEventListener('click', enterPhoto);
     const pf = el('div', 'field'); pf.append(ph); kids.push(el('h3', '', 'Foto'), pf, el('p', 'note', 'Fryser bilden och gömmer knapparna. Dra för att välja vinkel och spara sedan bilden.'));
     kids.push(el('h3', '', 'Inställningar'));
-    { const lf = el('div', 'field'), ls = el('select'); for (const [v, t] of LANGS) { const o = document.createElement('option'); o.textContent = t; o.value = v; ls.append(o); }
-      ls.value = getLang(); ls.setAttribute('aria-label', tr('Språk'));
-      ls.addEventListener('change', async () => { setPref('ponyworld.lang', ls.value); await loadLang(ls.value); setLang(ls.value); trDom(document.body); buildKeys(); social.build(chatOn); hudT = 0; openMenu('more'); toast('Språket är bytt.'); });
-      lf.append(ls); kids.push(el('p', 'note', 'Språk'), lf); }
     const f2 = el('div', 'field'), sel = el('select');
     for (const [v, t] of [['auto', 'Grafik: automatisk'], ['low', 'Grafik: låg'], ['med', 'Grafik: medel'], ['high', 'Grafik: hög']]) { const o = el('option', '', t); o.value = v; sel.append(o); }
     sel.value = qPref; sel.setAttribute('aria-label', 'Grafik');
