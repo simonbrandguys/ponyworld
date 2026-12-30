@@ -1,6 +1,6 @@
 // Platserna som man bygger äventyr av: ruinerna, grottorna, utsiktstornen, rastplatserna, gläntan, issjön och vraket.
 // Här finns bara form och regler, precis som i land.js. Det som syns ritas i sitesview.js.
-import { clamp, lerp, smooth, noise, segDist } from './util.js?v=1798647000';
+import { clamp, lerp, smooth, noise, segDist } from './util.js?v=1798647159';
 
 // ---------- Ruinerna ----------
 export const BORG = { x: -1569, z: -617, y: 22.9, hx: 22.5, hz: 17.5 };
@@ -90,7 +90,7 @@ export function towerAt(x, z) {
 export const nearTower = (x, z) => TOWERS.some(t => Math.abs(x - t.x) < 8 && Math.abs(z - t.z) < 8);
 
 // ---------- Marken ----------
-const PADS = [{ ...BORG, r: 31 }, { ...RING, r: 21 }, { ...KYRKA, r: 25 }, ...TOWERS.map(t => ({ ...t, r: 9 })), ...RESTS.map(t => ({ ...t, r: 7, e: t.id === 'fjall' ? 7 : 16 })), { ...GLANTA }, { ...ISSJO, r: 21 }];
+export const PADS = [{ ...BORG, r: 31 }, { ...RING, r: 21 }, { ...KYRKA, r: 25 }, ...TOWERS.map(t => ({ ...t, r: 9 })), ...RESTS.map(t => ({ ...t, r: 7, e: t.id === 'fjall' ? 7 : 16 })), { ...GLANTA }, { ...ISSJO, r: 21 }];
 export function carve(x, z, h) {
   for (const p of PADS) { const e = p.e || 18; if (Math.abs(x - p.x) > p.r + e || Math.abs(z - p.z) > p.r + e) continue; h = lerp(h, p.y, smooth(p.r + e, p.r, Math.hypot(x - p.x, z - p.z))); }
   { const p = ISSJO, d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 5) h = lerp(h, p.y - 0.35, smooth(p.r + 5, p.r, d)); }

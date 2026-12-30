@@ -2,7 +2,7 @@
 // foderlada, smedja, veterinär, bodar och en hage. Överst ligger lägen och mått (utan något som ritas), därunder det som syns.
 // Lägena är framtagna med en sökning som håller husen borta från vägar, vagnens spår, uträknade stigar, hinder och hästskornas platser.
 import * as THREE from 'three';
-import { kit, gableRoof, leanRoof, windowAt, roundWindow, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, benchAt, vaneAt } from './build.js?v=1798647000';
+import { kit, gableRoof, leanRoof, windowAt, roundWindow, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, benchAt, vaneAt } from './build.js?v=1798647159';
 
 export const VILLAGES = [
   { id: 'kust', name: 'Måsvik', area: 'Kusten', x: 60, z: 1330, cols: ['#f4efe2', '#8f2a22', '#e9d9a6', '#9c3b2a', '#9fc3d8'], barn: '#8f2a22' },
@@ -178,7 +178,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, roads = [], vis 
     for (const h of YARDS) { if (h.vil !== v) continue; const p = h.loc(6, 5), a = terrainAt(p.x, p.z); D.local(p.x - v.x, a, p.z - v.z, h.ry, q => { q.box(2.4, 0.5, 0.8, BM.wood, 0, 0.25, 0); q.box(2.2, 0.35, 0.6, BM.f2, 0, 0.5, 0); }); }
     { let e = null; for (const r of roads) for (const q of [r[0], r[r.length - 1]]) if (!e || Math.hypot(q[0] - v.x, q[1] - v.z) < Math.hypot(e[0] - v.x, e[1] - v.z)) e = q; lanes.push([[e, [v.x, v.z]], 3.4, false]); }   // vägen går ända fram till planen
     // Gårdsplanen: grus i ringar, brunnen i mitten, bänk, kärra och flaggstång.
-    for (let a = 0; a < 11; a++) lanes.push([[...Array(49)].map((_, i) => [v.x + Math.cos(i / 48 * 6.2832) * (1.4 + a * 1.2), v.z + Math.sin(i / 48 * 6.2832) * (1.4 + a * 1.2)]), 1.5, false]);
+    for (let a = 10; a >= 0; a--) lanes.push([[...Array(49)].map((_, i) => [v.x + Math.cos(i / 48 * 6.2832) * (1.4 + a * 1.2), v.z + Math.sin(i / 48 * 6.2832) * (1.4 + a * 1.2)]), 1.5, false, a < 10]);   // bara den yttersta ringen har mjuk kant
     D.local(0, y0, 0, 0, q => { for (const s of [-1, 1]) q.box(0.16, 3.2, 0.16, BM.trim, s * 1.5 - 5, 1.4, -5);
       for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; q.box(0.62, 1.3, 0.34, BM.stone, Math.cos(a) * 0.95, 0.25, Math.sin(a) * 0.95, 0, -a + Math.PI / 2); }
       for (const s of [-1, 1]) q.box(0.12, 2.6, 0.12, BM.wood, s * 1.05, 1.0, 0); q.box(2.7, 0.12, 1.6, BM.dark, 0, 2.3, 0, 0.12); q.cyl(0.2, 0.17, 0.3, BM.wood, 0.3, 1.05, 0.9, 8);
