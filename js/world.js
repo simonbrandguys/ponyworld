@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js';
 import { buildGrass } from './grass.js';
 import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js';
-import { backlit, ditherLod, CLOUD } from './fx.js';
+import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js';
+import { farTree, shadeCrown, treeShadeMap } from './fartrees.js';
 import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js';
 import { SKOG, WILDJUMPS } from './tracks.js';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
@@ -235,6 +236,7 @@ function biomeColor(x, z, h, steep) { const B = biomeAt(x, z), n = fbm(x * 0.012
   hc = mx(hc, [110 + n * 24, 140 + n * 20, 62], Math.max(smooth(6.5, 3, fl.edge), vk));   // gröna renar mellan fälten, och gräs runt byn
   let out = [0, 1, 2].map(i => kc[i] * B.kust + fc[i] * B.fjall + sc[i] * B.skog + hc[i] * B.hed), v = villageAt(x, z, 60);
   { const bl = B.skog < 0.5 && h > 3.5 && h < 60 && !(B.hed > 0.5 && fl.kind === 'korn') ? bloomAt(x, z) : null; if (bl) { const c = HUES[bl.hue]; const lj = B.hed > 0.5 && fl.kind === 'ljung' ? 0.3 : 0.16; out = out.map((q, i) => lerp(q, c[i], bl.k * lj * (1 - vk) * (1 - steep))); if (lj < 0.2) out[0] = Math.min(out[0], out[1] * 0.88); } }
+  { const e = smooth(EDGE - 25, EDGE + 25, Math.hypot(x, z)) * (1 - B.kust) * (1 - smooth(120, 170, h)); if (e > 0) out = mx(out, [44 + n * 26, 76 + n * 28, 44 + n * 12], e * 0.92); }   // marken under skogsåsarna
   if (v) { const t = smooth(50, 28, Math.hypot(x - v.x, z - v.z)) * 0.08; out[0] = lerp(out[0], 176 + n * 16, t); out[1] = lerp(out[1], 160 + n * 14, t); out[2] = lerp(out[2], 128 + n * 12, t); }
   { const lp = landPaint(x, z, h, steep); if (lp) out = out.map((v, i) => lerp(v, lp[i], lp[3])); }
   return out; }
@@ -751,14 +753,14 @@ function buildTerrain(q) {
   const mat = new THREE.MeshLambertMaterial(map ? { map } : { color: '#6f9a46' });
   if (map && det) {
     mat.onBeforeCompile = s => {
-      s.uniforms.uDet = { value: det }; s.uniforms.uCl = WIND;
+      s.uniforms.uDet = { value: det }; s.uniforms.uCl = WIND; Object.assign(s.uniforms, SHADE);
       // Snön: den ligger i fjällen ovanför byn när det har snöat. Samma formel finns i snowMask i life.js.
       s.uniforms.uSnow = SNOW; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnw = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
       s.fragmentShader = s.fragmentShader
         .replace('#include <alphatest_fragment>', `if ( uSnow > 0.004 && vSnw.z < -800.0 ) { float sr = length( vSnw.xz ), sm = max( smoothstep( 1430.0, 1560.0, -vSnw.z ), smoothstep( 36.0, 58.0, vSnw.y ) ) * smoothstep( 0.55, 0.8, -vSnw.z / sr ) * smoothstep( 830.0, 980.0, sr );
   float sn = texture2D( uDet, vMapUv * 61.0 ).b * 0.6 + texture2D( uDet, vMapUv * 9.0 ).b * 0.4, sk = smoothstep( 0.0, 0.35, sm * uSnow * 1.35 - sn * 0.6 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.47, 0.53, 0.63 ) * ( 0.84 + 0.3 * sn ), sk * 0.95 ); }
 #include <alphatest_fragment>`)
-        .replace('void main() {', 'uniform sampler2D uDet; uniform float uCl, uSnow; varying vec3 vSnw; vec3 gBump;\nvoid main() {')
+        .replace('void main() {', 'uniform sampler2D uDet; uniform float uCl, uSnow; varying vec3 vSnw; vec3 gBump;\n' + SHADE_GLSL(OUT, LITE) + '\nvoid main() {')
         .replace('#include <map_fragment>', `#include <map_fragment>
  // Vad är det för mark här? Grönt är gräs, resten är jord, grus och sand. Varje sort får sitt eget mönster och sin egen relief.
  float grassy = smoothstep(0.015, 0.09, diffuseColor.g - max(diffuseColor.r, diffuseColor.b) * 0.96);
@@ -777,7 +779,10 @@ ${LITE ? ' gBump = vec3(0.0);   // på svagare enheter hoppas reliefen över, de
  diffuseColor.rgb *= mix(nearTone, farTone, carpet) * (0.86 + 0.28 * big);
  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 1.03, 0.84), carpet * 0.5);
  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.04, 0.72), grassy * smoothstep(0.55, 0.8, texture2D( uDet, vMapUv * 91.0 ).b) * 0.5);   // gulnade fläckar i gräset
- float cs = smoothstep(0.44, 0.6, texture2D( uDet, vMapUv * 0.31 + uCl * vec2(0.0016, 0.0006) ).b * 0.6 + texture2D( uDet, vMapUv * 0.12 - uCl * vec2(0.0004, 0.0009) ).b * 0.4); diffuseColor.rgb *= mix(vec3(1.05, 1.04, 1.0), vec3(0.6, 0.65, 0.76), cs);   // molnskuggor som driver över marken`)
+ float cs = smoothstep(0.44, 0.6, texture2D( uDet, vMapUv * 0.31 + uCl * vec2(0.0016, 0.0006) ).b * 0.6 + texture2D( uDet, vMapUv * 0.12 - uCl * vec2(0.0004, 0.0009) ).b * 0.4); diffuseColor.rgb *= mix(vec3(1.05, 1.04, 1.0), vec3(0.6, 0.65, 0.76), cs);   // molnskuggor som driver över marken
+ ${LITE ? '' : `float korn = step(diffuseColor.g, diffuseColor.r) * smoothstep(0.34, 0.26, diffuseColor.b / max(diffuseColor.r, 0.01)) * smoothstep(0.28, 0.4, diffuseColor.r), kx = abs(fract(vSnw.x / 11.0) - 0.5) * 11.0, kw = fwidth(vSnw.x);   // körspåren i sädesfälten
+ diffuseColor.rgb *= 1.0 - korn * 0.26 * (smoothstep(0.35 + kw, 0.1, abs(kx - 0.9))) * smoothstep(900.0, 250.0, gDist) / (1.0 + kw * 1.5);`}
+ diffuseColor.rgb *= treeShade(vSnw.xz, gDist);`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(gBump, 0.0)).xyz);');
     };
   }
@@ -905,56 +910,43 @@ async function loadModels(scene, base, chunks, q) {
     return { ...p, geo: ng };
   }
   // Ställer ut en modell på många platser. far = hur långt bort den ritas. lod = avstånd där enklare varianter tar över (bara träd).
-  // Långt bort ritas ett träd som en bild av sig självt på två korsade skivor: åtta trianglar i stället för flera hundra.
-  // Bilden tas en gång när spelet startar, av just den trädmodellen, så att formen stämmer.
-  function impostor(prims) {
-    const rn = q.renderer; if (!rn) return null;
-    try {
-      const box = new THREE.Box3(); for (const p of prims) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); }
-      const r = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z) * 1.02, y0 = box.min.y, y1 = box.max.y * 1.01, rt = new THREE.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-      const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#7d8f6a', Math.PI)); for (const p of prims) { const m = new THREE.InstancedMesh(p.geo, p.mat, 1); m.setMatrixAt(0, new THREE.Matrix4()); if (p.tint) m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = false; sc.add(m); }   // ritas på samma sätt som i världen, så att lövens material beter sig likadant
-      const cam = new THREE.OrthographicCamera(-r, r, y1, y0, 0.1, r * 4 + 20); cam.position.set(0, 0, r * 2 + 8); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
-      // Bilden kan tas först när trädets egna bilder (bark och löv) har lästs in. Till dess prövas det igen varje bildruta.
-      const shoot = () => { for (const p of prims) { const im = p.mat.map && p.mat.map.image; if (!im || (im.complete === false) || !(im.width > 0)) return false; }
-        const pt = rn.getRenderTarget(), pc = rn.getClearColor(new THREE.Color()), pa = rn.getClearAlpha(), sh = rn.shadowMap.enabled; rn.shadowMap.enabled = false;
-        rn.setRenderTarget(rt); rn.setClearColor(0x2c4a20, 0); rn.clear(); rn.render(sc, cam); rn.setRenderTarget(pt); rn.setClearColor(pc, pa); rn.shadowMap.enabled = sh; return true; };
-      if (!shoot()) IMP_WAIT.push(shoot);
-      const P = [], N = [], U = [], I = [];
-      for (const a of [0, Math.PI / 2]) for (const flip of [1, -1]) { const cx = Math.cos(a) * r * flip, cz = Math.sin(a) * r * flip, b = P.length / 3;
-        P.push(-cx, y0, -cz, cx, y0, cz, cx, y1, cz, -cx, y1, -cz); U.push(flip > 0 ? 0 : 1, 0, flip > 0 ? 1 : 0, 0, flip > 0 ? 1 : 0, 1, flip > 0 ? 0 : 1, 1); for (let k = 0; k < 4; k++) N.push(0, 1, 0); I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I);
-      return [{ geo, mat: new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.38, color: new THREE.Color(q.impTone || 0.72, q.impTone || 0.72, q.impTone || 0.72) }), tint: true, imp: true }];
-    } catch (e) { return null; }
-  }
   function scatter(prims, items, far, lift, shadow, yellow, lod, cell) {
     if (!items.length) return;
-    const cells = new Map(), CS = cell || (lod ? 64 : 200), levels = lod ? [prims, prims.simple || prims.map(p => simpler(p, 3, 1.7)), impostor(prims) || prims.map(p => simpler(p, 8, 2.7))] : [prims];
-    const BAND = 14, hh = CS * 0.71, L = lod ? [Math.max(20, lod[0] - 16), lod[1] - 10] : null, cut = lod ? far + 150 - hh - 40 : far + 10;
-    const fds = lod ? [new THREE.Vector4(0, L[0], BAND, BAND), new THREE.Vector4(L[0], L[1], BAND, BAND), new THREE.Vector4(L[1], cut, BAND, 40)] : [new THREE.Vector4(0, cut, 1, 34)];
+    const cells = new Map(), CS = cell || (lod ? 64 : 200), L = lod ? [Math.max(20, lod[0] - 16), lod[1] - 10] : null, ft = lod && q.renderer ? farTree(q.renderer, prims, L[1]) : null, levels = lod ? [prims, prims.simple || prims.map(p => simpler(p, 3, 1.7))] : [prims];
+    if (ft && !ft.shoot()) IMP_WAIT.push(ft.shoot);
+    const BAND = 14, hh = CS * 0.71, cut = far + 10;
+    const fds = lod ? [new THREE.Vector4(0, L[0], BAND, BAND), new THREE.Vector4(L[0], L[1], BAND, BAND)] : [new THREE.Vector4(0, cut, 1, 34)];
     const lmats = levels.map((lv, li) => lv.map(p => ditherLod(p.mat, fds[li])));
     for (const t of items) { const key = Math.floor(t.x / CS) + ',' + Math.floor(t.z / CS); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); }
     for (const arr of cells.values()) {
-      const light = arr.some(t => t.lt), sets = levels.map((lv, li) => lv.map((p, pi) => { const m = new THREE.InstancedMesh(p.geo, lmats[li][pi], arr.length); m.castShadow = shadow && !LITE && li === 0; if (p.depth) m.customDepthMaterial = p.depth; m.userData.tint = p.imp ? true : !!prims[pi % prims.length].tint; return m; })), ms = sets.flat();
+      const light = arr.some(t => t.lt), sets = levels.map((lv, li) => lv.map((p, pi) => { const m = new THREE.InstancedMesh(p.geo, lmats[li][pi], arr.length); m.castShadow = shadow && !LITE && li === 0; if (p.depth) m.customDepthMaterial = p.depth; m.userData.tint = !!prims[pi % prims.length].tint; return m; })), ms = sets.flat();
       let cx = 0, cz = 0;
       arr.forEach((t, i) => {
         o.position.set(t.x, t.h + lift * t.s, t.z); o.rotation.y = t.rot; o.scale.setScalar(t.s); o.updateMatrix();
         const v = R(); if (prims.simple) col.setRGB(0.72 + v * 0.28, 0.78 + v * 0.22, 0.7 + v * 0.2); else if (yellow && v > 0.88) col.setRGB(0.86, 0.78, 0.3, THREE.SRGBColorSpace); else col.setRGB(0.3 + v * 0.2, 0.6 + v * 0.16, 0.22 + v * 0.1, THREE.SRGBColorSpace);
-        ms.forEach(m => { m.setMatrixAt(i, o.matrix); if (m.userData.tint) m.setColorAt(i, col); else if (light) m.setColorAt(i, col.setScalar(t.lt || 1)); });
+        if (ft) t.col = col.clone(); ms.forEach(m => { m.setMatrixAt(i, o.matrix); if (m.userData.tint) m.setColorAt(i, col); else if (light) m.setColorAt(i, col.setScalar(t.lt || 1)); });
         cx += t.x / arr.length; cz += t.z / arr.length;
       });
       ms.forEach(m => { m.computeBoundingSphere(); scene.add(m); });
       chunks.push({ x: cx, z: cz, ms, far, sets: lod ? sets : null, lod: L, cs: CS, cur: -2, hh, band: BAND });
     }
+    // Träden på håll ligger i stora rutor för sig: två trianglar per träd och få ritanrop.
+    if (ft) { const FS2 = 440, big = new Map(), mat = ditherLod(ft.mat, new THREE.Vector4(L[1], far, BAND, 120)); for (const t of items) { const key = Math.floor(t.x / FS2) + ',' + Math.floor(t.z / FS2); if (!big.has(key)) big.set(key, []); big.get(key).push(t); }
+      for (const arr of big.values()) { const m = new THREE.InstancedMesh(ft.geo, mat, arr.length); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+        arr.forEach((t, i) => { o.position.set(t.x, t.h + lift * t.s, t.z); o.rotation.y = t.rot; o.scale.setScalar(t.s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, t.col); x0 = Math.min(x0, t.x); x1 = Math.max(x1, t.x); z0 = Math.min(z0, t.z); z1 = Math.max(z1, t.z); });
+        m.computeBoundingSphere(); scene.add(m); chunks.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, ms: [m], far, imp: L[1], hh: Math.hypot(x1 - x0, z1 - z0) / 2, cur: -2 }); } }
   }
   try {
     const [birch, maple] = await Promise.all([model('birch'), model('maple')]), spruce = spruceModel(WIND);
-    scatter(birch, base.list.filter((t, i) => i % 3 === 0).map(t => ({ ...t, s: t.s * 2.0, h: t.h - 0.15 })), q.treeDist, 0, true, true, q.lod || [150, 340]);
-    scatter(maple, base.list.filter((t, i) => i % 3 !== 0).map(t => ({ ...t, s: t.s * 2.4, h: t.h - 0.15 })), q.treeDist, 0, true, false, q.lod || [150, 340]);
+    for (const m of [birch, maple]) for (const p of m) if (p.tint) shadeCrown(p.mat, p.geo);
+    const fd = LITE ? 900 : 2600;   // så långt syns träden
+    scatter(birch, base.list.filter((t, i) => i % 3 === 0).map(t => ({ ...t, s: t.s * 2.0, h: t.h - 0.15 })), fd, 0, true, true, q.lod || [150, 340]);
+    scatter(maple, base.list.filter((t, i) => i % 3 !== 0).map(t => ({ ...t, s: t.s * 2.4, h: t.h - 0.15 })), fd, 0, true, false, q.lod || [150, 340]);
     { const el = EDGE_TREES.filter((t, i) => !t.pine && (!LITE || i % 2 === 0)), lod = q.lod || [150, 340];
       scatter(spruce, el.filter(t => t.sp).map(t => ({ ...t, s: t.s * 1.75, h: t.h - 0.3 })), 6000, 0, true, false, lod, 120);
       scatter(birch, el.filter((t, i) => !t.sp && i % 3 === 0).map(t => ({ ...t, s: t.s * 2.1, h: t.h - 0.15 })), 6000, 0, true, true, lod, 120);
       scatter(maple, el.filter((t, i) => !t.sp && i % 3 !== 0).map(t => ({ ...t, s: t.s * 2.5, h: t.h - 0.15 })), 6000, 0, true, false, lod, 120); }
-    { const bt = BIOME_TREES.filter((t, i) => !LITE || i % 2 === 0), lod = q.lod || [150, 340], far = LITE ? 800 : 1700;
+    { const bt = BIOME_TREES.filter((t, i) => !LITE || i % 2 === 0), lod = q.lod || [150, 340], far = fd;
       scatter(spruce, bt.filter(t => t.sp).map(t => ({ ...t, s: t.s * 1.75, h: t.h - 0.3 })), far, 0, true, false, lod, 120);
       scatter(birch, bt.filter((t, i) => !t.sp && i % 4 === 0).map(t => ({ ...t, s: t.s * 2.1, h: t.h - 0.15 })), far, 0, true, true, lod, 120);
       scatter(maple, bt.filter((t, i) => !t.sp && i % 4 !== 0).map(t => ({ ...t, s: t.s * 2.5, h: t.h - 0.15 })), far, 0, true, false, lod, 120); }
@@ -1526,6 +1518,7 @@ export function buildWorld(scene, q) {
   const water = MOB(wg, waterMaterial(0), scene); water.position.set(Z.lake.x, WATER_Y, Z.lake.z); MIRRORS.push({ x: Z.lake.x, z: Z.lake.z, r: Z.lake.r, y: WATER_Y, mat: water.material, mesh: water });
   const land = buildLand(scene, { waterMaterial, MIRRORS, terrainAt, lite: LITE, addCollider, WU, free: clearRamp }), sites = buildSites(scene, { terrainAt, lite: LITE });
   const treeBase = buildTrees(scene, q.trees), treeChunks = [];
+  treeShadeMap([[TREES, t => 2.8 * t.s], [EDGE_TREES, (t, i) => (t.sp ? 2.4 : 2.9) * t.s], [BIOME_TREES, t => (t.sp ? 2.4 : 2.9) * t.s]].map(([l, f], i) => [LITE && i ? l.filter((t, k) => k % 2 === 0) : l, f]), OUT, LITE ? 1024 : q.shadow >= 4096 ? 4096 : 2048);
   loadModels(scene, treeBase, treeChunks, q);
   const wild = buildWild(scene, { terrainAt, lite: LITE, FENCEP, WALLP, HAYS, dist: q.treeDist }); buildFences(scene); buildStable(scene); buildReeds(scene); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
   const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 2048), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { fancy: q.shadow >= 4096, petals: q.shadow >= 2048, map: GROUND.map, det: GROUND.det, cover: coverAt, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
@@ -1572,9 +1565,10 @@ export function buildWorld(scene, q) {
       // Träd nära kameran ritas i full detalj, träd längre bort i enklare varianter. Bytet sker ruta för ruta,
       // med lite marginal så att en ruta inte växlar fram och tillbaka.
       for (const c of treeChunks) { const d = Math.hypot(c.x - camPos.x, c.z - camPos.z);
+        if (c.imp) { const v = d + c.hh > c.imp && d - c.hh < c.far + 120; if (v !== c.cur) { c.cur = v; c.ms[0].visible = v; } continue; }
         if (!c.sets) { const v = Math.hypot(c.x - focus.x, c.z - focus.z) < c.far + 150; if (v !== c.cur) { c.cur = v; for (const m of c.ms) m.visible = v; } continue; }
         // En nivå ritas så länge något träd i rutan kan ligga inom dess avstånd. Själva övergången sköter varje träd för sig, i sin shader.
-        const a = d - c.hh, b = d + c.hh, v = (a < c.lod[0] + c.band ? 1 : 0) | (b > c.lod[0] && a < c.lod[1] + c.band ? 2 : 0) | (b > c.lod[1] && a < c.far + 150 ? 4 : 0);
+        const a = d - c.hh, b = d + c.hh, v = (a < c.lod[0] + c.band ? 1 : 0) | (b > c.lod[0] && a < c.lod[1] + c.band ? 2 : 0);
         if (v !== c.cur) { c.cur = v; c.sets.forEach((set, k) => { const on = !!(v & (1 << k)); for (const m of set) m.visible = on; }); } }
       if (extras.fall) extras.fall.material.map.offset.y += dt * 0.9;
       for (const k in extras.finds) extras.finds[k].children[extras.finds[k].children.length - 1].position.y = 1.15 + Math.sin(tod * 4000 + k) * 0.08;
@@ -1615,7 +1609,8 @@ export function buildWorld(scene, q) {
       scene.fog.color.copy(u.uHor.value).lerp(_c.set('#7fa3d4'), (0.62 - 0.3 * warm) * (1 - night)).multiplyScalar(1 - 0.1 * (1 - night));   // blått dis på avstånd
       WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSun.value.copy(dir); WU.uSunCol.value.copy(u.uSunCol.value); WU.uTime.value += dt;
       // Morgondimma som lättar under förmiddagen.
-      { const mist = smooth(0.15, 0.03, tod); scene.fog.near = lerp(170, 25, mist); scene.fog.far = lerp(q.fog, 230, mist); const my = land.myr(focus.x, focus.z); if (my > 0) { scene.fog.near = lerp(scene.fog.near, 18, my); scene.fog.far = Math.min(scene.fog.far, lerp(scene.fog.far, lerp(260, 150, mist), my)); } }
+      { const mist = smooth(0.15, 0.03, tod); scene.fog.near = lerp(170, 25, mist); scene.fog.far = lerp(q.fog, 230, mist); { const cy = camPos.y, up = Math.max(smooth(32, 130, cy), 0.55 * smooth(7, 13, cy - terrainAt(camPos.x, camPos.z))) * (1 - mist); scene.fog.near *= 1 + 1.9 * up; scene.fog.far *= 1 + (LITE ? 0.5 : 1.0) * up; }   // uppe på höjden är luften klarare och sikten längre
+        const my = land.myr(focus.x, focus.z); if (my > 0) { scene.fog.near = lerp(scene.fog.near, 18, my); scene.fog.far = Math.min(scene.fog.far, lerp(scene.fog.far, lerp(260, 150, mist), my)); } }
       C('#ffffff', '#ffd9b0', warm, u.uLit.value); C('#9fb2cc', '#b98f8c', warm, u.uDark.value);
       u.uTime.value += dt;
       // Vädret: moln som kommer och går, och ibland ett mjukt dis som lägger sig över landskapet och ger djup.
@@ -1629,6 +1624,7 @@ export function buildWorld(scene, q) {
         scene.fog.color.lerp(u.uHor.value, Math.max(over * 0.8, hz)); scene.fog.near = lerp(scene.fog.near, 12, hz * 0.9); scene.fog.far = lerp(scene.fog.far, 520, hz * 0.85);
         { const v = wx.veil || 0; if (v > 0.001) { scene.fog.near = lerp(scene.fog.near, 5, v); scene.fog.far = lerp(scene.fog.far, wx.veilFar, v); } }
         WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSunCol.value.copy(u.uSunCol.value); }
+      { const f = Math.min(2.1, 1 / Math.max(0.12, dir.y)) * 8; SHADE.uShO.value.set(dir.x * f, dir.z * f); SHADE.uShK.value = clamp(sun.intensity / 3.6, 0, 1) * (1 - 0.7 * smooth(0.5, 0.95, wx.cover)); }
       // Inomhus: solen når inte in. Ljuset blir dämpat och varmt, och lamporna gör resten.
       { const ind = wx.indoor || 0; if (ind > 0.001) { if (wx.room) sun.intensity *= 1 - 0.95 * ind;   // stugorna är slutna rum
           hemi.intensity *= 1 - 0.5 * ind; hemi.color.lerp(_c.set('#ffd2a0'), 0.5 * ind); } }

@@ -11,6 +11,12 @@ export function backlit(mat, k = 1) {
 }
 // Molnskuggorna: samma mönster och tid som i markens och gräsets material, så att ett träd mörknar samtidigt som marken under det.
 export const CLOUD = { t: { value: 0 }, det: { value: null } };
+// Trädens skuggor på marken, lästa ur en karta över alla kronor (se fartrees.js). uShO är hur långt skuggan faller åt solens håll till, uShK hur stark den är.
+// Nära ryttaren finns riktiga skuggor, så där tonas de här bort.
+export const SHADE = { uShM: { value: null }, uShO: { value: new THREE.Vector2() }, uShK: { value: 0 } };
+export const SHADE_GLSL = (size, lite) => `uniform sampler2D uShM; uniform vec2 uShO; uniform float uShK;
+vec3 treeShade(vec2 w, float d){ vec2 u = w / ${size.toFixed(1)} + 0.5, o = uShO / ${size.toFixed(1)}; ${lite ? 'float s = texture2D(uShM, u + o * 0.7).r;' : 'float s = max(max(texture2D(uShM, u + o * 0.5).r, texture2D(uShM, u + o * 0.75).r), texture2D(uShM, u + o).r);'}
+  float c = texture2D(uShM, u).r, far = smoothstep(${lite ? '8.0, 20.0' : '22.0, 46.0'}, d); return mix(vec3(1.0), vec3(0.36, 0.45, 0.6), s * uShK * far) * (1.0 - 0.3 * c * step(1000.0, max(abs(w.x), abs(w.y)))); }`;
 // Mjuka övergångar i stället för att saker "poppar": varje träd, buske och sten tonas in och ut med ett fint prickmönster
 // efter sitt eget avstånd till kameran. Två detaljnivåer som byter av varandra använder samma mönster, så att den ena fyller precis där den andra släpper.
 // fd = (tonas in från, tonas ut från, längd in, längd ut), i meter.
