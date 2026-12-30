@@ -37,6 +37,8 @@ npx serve .
 | `js/main.js` | Startar spelet och kopplar ihop allt: grafik, styrning, meny, kamera |
 | `js/game.js` | Spelreglerna: ridning, hopp, skötsel, banor, hästskor |
 | `js/world.js` | Terräng, platser, träd, staket, hinder, himmel och ljus |
+| `js/land.js` | Landskapet runt mitten: form och regler för floden, klyftan, myren, kusten, tidvattnet, vulkanen och kratern |
+| `js/landview.js` | Det som syns av landskapet: vattenytor, vattenfall, broar, spänger, fyr, rök och stenar |
 | `js/interiors.js` | Inredningen i stallet och stugorna |
 | `js/birds.js` | Fåglar som lyfter när man kommer nära |
 | `js/horse.js` | Hästens modell och gångarter |

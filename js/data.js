@@ -162,7 +162,7 @@ export function normalizeSave(raw) {
   for (const k of ['friends', 'muted']) out[k] = Array.isArray(raw[k]) ? raw[k].filter(s => typeof s === 'string' && /^[A-Za-z0-9_åäöÅÄÖ]{1,16}$/.test(s)).slice(0, 60) : [];
   out.fog = Array.isArray(raw.fog) ? raw.fog.slice(0, 29).map(n => (Number.isInteger(n) ? n >>> 0 : 0)) : [];
   if (out.fog[28] !== 2) { out.fog = []; out.fog[28] = 2; for (let i = 0; i < 28; i++) out.fog[i] = 0; }   // kartan täcker en större värld från och med nu, så det utforskade börjar om
-  out.seen = Array.isArray(raw.seen) ? raw.seen.filter(s => typeof s === 'string').slice(0, 30) : [];
+  out.seen = Array.isArray(raw.seen) ? raw.seen.filter(s => typeof s === 'string').slice(0, 60) : [];
   out.collected = Array.isArray(raw.collected) ? raw.collected.filter(n => Number.isInteger(n)).slice(0, 40) : [];
   out.found = Array.isArray(raw.found) ? raw.found.filter(n => Number.isInteger(n)).slice(0, 40) : [];
   out.places = Array.isArray(raw.places) ? raw.places.filter(s => typeof s === 'string').slice(0, 10) : [];

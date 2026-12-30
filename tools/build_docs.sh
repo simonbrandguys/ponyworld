@@ -2,7 +2,10 @@
 # Bygger om sidan i docs/: hemsidan och spelet under play/.
 # Kör från repots rot: tools/build_docs.sh
 set -e
+# Hästmodellerna finns bara i docs/play/assets. De sparas undan, så att bygget inte tar bort dem.
+KEEP=$(mktemp -d); cp docs/play/assets/*.glb "$KEEP"/ 2>/dev/null || true
 rm -rf docs && mkdir -p docs/play/assets
+cp "$KEEP"/*.glb docs/play/assets/ 2>/dev/null || true; rm -rf "$KEEP"
 # Sidan ligger på en egen domän. CNAME-filen talar om för GitHub Pages vilken.
 python3 tools/site.py docs "/play/" "https://ponyria.com"
 echo "ponyria.com" > docs/CNAME
