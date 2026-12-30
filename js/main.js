@@ -1784,9 +1784,10 @@ async function boot(hotData) {
   // Med egen server: konto med användarnamn och lösenord, så att hästen följer med mellan enheter.
   let loginMode = false; const srv = acct.mode === 'server', inPass = $('#inPass'), swap = $('#btnHave');
   if (srv) { note.textContent = tr('Din häst sparas på ditt konto och följer med mellan mobil och dator.'); $('#passRow').classList.remove('hide'); swap.classList.remove('hide');
-    swap.addEventListener('click', () => { loginMode = !loginMode; $('#horseRow').classList.toggle('hide', loginMode); $('#btnCreate').textContent = tr(loginMode ? 'Logga in' : 'Skapa konto och börja'); swap.textContent = tr(loginMode ? 'Jag är ny här' : 'Jag har redan ett konto'); msg.textContent = ''; }); }
+    swap.addEventListener('click', () => { loginMode = !loginMode; $('#horseRow').classList.toggle('hide', loginMode); $('#okRow').classList.toggle('hide', loginMode); $('#btnCreate').textContent = tr(loginMode ? 'Logga in' : 'Skapa konto och börja'); swap.textContent = tr(loginMode ? 'Jag är ny här' : 'Jag har redan ett konto'); msg.textContent = ''; }); }
   $('#acctNew').addEventListener('submit', async e => {
     e.preventDefault();
+    if (!loginMode && !$('#inOk').checked) { msg.textContent = tr('Kryssa i rutan först: du behöver vara 13 år eller ha en förälders godkännande.'); return; }
     if (srv) { const name = inName.value.trim(), pass = inPass.value, btn = $('#btnCreate');
       if (!validName(name)) { msg.textContent = tr('Användarnamnet ska vara 3–16 tecken: bokstäver, siffror eller _.'); return; }
       if (pass.length < 6) { msg.textContent = tr('Lösenordet ska vara minst 6 tecken.'); return; }

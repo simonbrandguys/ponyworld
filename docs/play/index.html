@@ -63,6 +63,7 @@ input,select{font:inherit;color:inherit}
       <input id="inPass" type="password" maxlength="64" autocomplete="current-password"></div>
       <div id="horseRow"><label for="inHorse">Vad heter din häst?</label>
       <input id="inHorse" maxlength="16" placeholder="Stjärna" spellcheck="false"></div>
+      <label id="okRow" class="okRow" for="inOk"><input id="inOk" type="checkbox"><span>Jag är 13 år eller äldre, eller har en förälders godkännande att spela.</span></label>
       <button class="big" id="btnCreate" type="submit">Skapa konto och börja</button>
       <button class="hide" id="btnHave" type="button">Jag har redan ett konto</button>
     </form>
@@ -386,6 +387,7 @@ body.wheel-open #btnMount,body.boxing #btnMount{opacity:0;pointer-events:none}
 body.wheel-open #btnGate,body.boxing #btnGate{display:none}
     .mapBox { position: relative; overflow: hidden; border-radius: 14px; } .mapBox { margin-top: 12px; } .mapBox #mapC { margin-top: 0; border-radius: 0; } .mapZoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; } .mapZoom button { width: 44px; height: 44px; font-size: 24px; font-weight: 900; padding: 0; }
       #btnGate.buy { background: #f2c230; color: #3a2a1c; } #btnGate.buy.dim { opacity: .75; }
+      .okRow { display: flex; gap: 10px; align-items: flex-start; text-align: left; font-size: 14px; font-weight: 700; line-height: 1.35; margin: 12px 0 4px; cursor: pointer; } .okRow input { width: 24px; height: 24px; flex: none; margin: 0; accent-color: #8f2a22; }
   </style>
 <div id="photoBar" class="hide"><span id="photoMsg">Dra för att välja vinkel.</span><button id="photoSave" class="sm">Spara bild</button><button id="photoDone" class="sm alt">Klar</button></div>
 <div id="fade"></div>
@@ -396,6 +398,6 @@ body.wheel-open #btnGate,body.boxing #btnGate{display:none}
   <div id="panel"></div>
 </div>
 
-<script type="module" src="js/main.js?v=1798624772"></script>
+<script type="module" src="js/main.js?v=1798625030"></script>
 </body>
 </html>
