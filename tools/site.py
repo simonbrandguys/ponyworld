@@ -1,4 +1,4 @@
-# Bygger Ponyrias hemsida: startsida och undersidor på svenska och engelska, med hreflang, sitemap och strukturerad data.
+# Bygger Ponyrias hemsida: startsida och undersidor på åtta språk, med hreflang, sitemap och strukturerad data.
 # Kör: python3 site.py <mapp> <adress till spelet> <sajtens adress>
 import sys, json, html, os
 OUT, PLAY, SITE = sys.argv[1], sys.argv[2], sys.argv[3].rstrip('/')
@@ -78,7 +78,7 @@ T = {
 e = html.escape
 import site_more
 T.update(site_more.MORE)
-NAMES = {'sv': 'Svenska', 'en': 'English', 'de': 'Deutsch', 'nl': 'Nederlands'}
+NAMES = {'sv': 'Svenska', 'en': 'English', 'de': 'Deutsch', 'nl': 'Nederlands', 'no': 'Norsk', 'da': 'Dansk', 'fi': 'Suomi', 'fr': 'Français'}
 D = lambda l: '' if l == 'sv' else l + '/'
 # Varje sida pekar ut samma sida på de andra språken (hreflang), och engelskan är den som visas för övriga länder. Ingen skickas vidare automatiskt.
 def head(L, title, desc, path, slot):
@@ -86,7 +86,10 @@ def head(L, title, desc, path, slot):
     ls = [l for l in T if slot < 0 or len(T[l]['pages']) > slot]
     alt = ''.join(f'<link rel="alternate" hreflang="{l}" href="{url(l)}">' for l in ls) + f'<link rel="alternate" hreflang="x-default" href="{url("en")}">'
     return f'<!DOCTYPE html>\n<html lang="{L}"><head><script>{SEEN}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{SITE}/{path}">{alt}<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:image" content="{SITE}/img/hero.jpg">{FONTS}<link rel="stylesheet" href="/css/site.css">'
-def langs(L, short): return ''.join(f'<a href="/{D(l)}" hreflang="{l}" lang="{l}">{l.upper() if short else NAMES[l]}</a>' for l in T if l != L)
+# Språkväljaren: en liten lista i sidhuvudet (så att åtta språk får plats även på mobilen) och alla namn utskrivna i sidfoten.
+def langs(L, short):
+    if not short: return ''.join(f'<a href="/{D(l)}" hreflang="{l}" lang="{l}">{NAMES[l]}</a>' for l in T if l != L)
+    return f'<details class="lang"><summary>{NAMES[L]}</summary><div>' + ''.join(f'<a href="/{D(l)}" hreflang="{l}" lang="{l}">{NAMES[l]}</a>' for l in T if l != L) + '</div></details>'
 GO = "try{sessionStorage.setItem('pw.go','1')}catch(e){}"
 # Varje sida på hemsidan märker att besökaren har varit här, och sparar en inbjudan som följde med länken.
 SEEN = "try{sessionStorage.setItem('pw.go','1');var i=new URLSearchParams(location.search).get('inv');if(i&&/^[^<>\\s]{3,16}$/.test(i))localStorage.setItem('ponyworld.inv',i)}catch(e){}"
