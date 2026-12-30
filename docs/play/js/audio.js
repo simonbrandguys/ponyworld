@@ -127,17 +127,20 @@ export function ambience(dt, speed, env = {}) {
 }
 export function resumeAudio() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); }
 
-// Musiken: börjar 10–20 sekunder efter att man kommit in i spelet, och efter varje spelning är det tyst i 10–30 sekunder.
-const MUS = { el: null, wait: 10 + Math.random() * 10, at: 0, state: 'wait', step: 0, src: null, buf: null };
+// Musiken: börjar 10–20 sekunder efter att man kommit in i spelet. De två låtarna spelas varannan gång, och efter varje spelning är det tyst i 10–30 sekunder.
+const TRACKS = ['assets/music1.mp3', 'assets/music2.mp3'];
+const MUS = { el: null, wait: 10 + Math.random() * 10, at: 0, state: 'wait', step: 0, src: null, buf: null, i: Math.random() < 0.5 ? 0 : 1 };
+const fetchTrack = () => { MUS.buf = null; fetch(TRACKS[MUS.i]).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(b => ctx.decodeAudioData(b)).then(buf => { MUS.buf = buf; }).catch(() => { MUS.state = 'off'; }); };
+const nextTrack = () => { MUS.i = (MUS.i + 1) % TRACKS.length; MUS.state = 'wait'; MUS.wait = 10 + Math.random() * 20; if (MUS.step > 0) fetchTrack(); else if (MUS.el) { MUS.el.src = TRACKS[MUS.i]; MUS.el.load(); } };
 function musicUnlock() {
   // Skapas vid spelarens första tryck, så att webbläsaren låter musiken starta av sig själv senare.
   if (MUS.el || typeof Audio === 'undefined') return;
-  const el = MUS.el = new Audio(); el.preload = 'auto'; el.src = 'assets/music.mp3';
-  el.addEventListener('ended', () => { MUS.state = 'wait'; MUS.wait = 10 + Math.random() * 20; });
+  const el = MUS.el = new Audio(); el.preload = 'auto'; el.src = TRACKS[MUS.i];
+  el.addEventListener('ended', nextTrack);
   el.addEventListener('error', () => {
     // Går filen inte att spela direkt hämtas den i stället och spelas ur minnet.
     if (MUS.step++ > 0) return;
-    fetch('assets/music.mp3').then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(b => ctx.decodeAudioData(b)).then(buf => { MUS.buf = buf; }).catch(() => { MUS.state = 'off'; });
+    fetchTrack();
   });
   try { ctx.createMediaElementSource(el).connect(BUS.music); } catch (e) { /* då styrs volymen bara av huvudreglaget */ }
   el.muted = true; const p = el.play(); if (p && p.then) p.then(() => { if (MUS.state !== 'play') { el.pause(); el.currentTime = 0; } el.muted = false; }).catch(() => { el.muted = false; });
@@ -146,10 +149,10 @@ function musicTick(dt) {
   // Räknas i verklig tid, så att pausen blir lika lång även när spelet går trögt.
   if (MUS.state !== 'wait') return; const now = Date.now(); if (MUS.wait > 0) { MUS.at = now + MUS.wait * 1000; MUS.wait = 0; } if (now < MUS.at) return;
   const t = ctx.currentTime; BUS.music.gain.cancelScheduledValues(t); BUS.music.gain.setValueAtTime(0.0001, t); BUS.music.gain.linearRampToValueAtTime(VOL.music * VOL.music, t + 3);   // mjuk start
-  if (MUS.buf) { const s = ctx.createBufferSource(); s.buffer = MUS.buf; s.connect(BUS.music); s.onended = () => { MUS.state = 'wait'; MUS.wait = 10 + Math.random() * 20; }; s.start(); MUS.state = 'play'; return; }
-  if (!MUS.el || MUS.step > 0) { MUS.wait = 3; return; }   // filen hämtas fortfarande
+  if (MUS.buf) { const s = ctx.createBufferSource(); s.buffer = MUS.buf; s.connect(BUS.music); s.onended = nextTrack; s.start(); MUS.state = 'play'; return; }
+  if (!MUS.el || MUS.step > 0) { if (MUS.state !== 'off') MUS.wait = 3; return; }   // filen hämtas fortfarande
   MUS.state = 'play'; MUS.el.muted = false; MUS.el.currentTime = 0;
   const p = MUS.el.play(); if (p && p.catch) p.catch(() => { MUS.state = 'wait'; MUS.wait = 5; });
 }
-export const musicState = () => ({ state: MUS.state, wait: MUS.wait || Math.round((MUS.at - Date.now()) / 1000), step: MUS.step, t: MUS.el ? MUS.el.currentTime : 0, paused: MUS.el ? MUS.el.paused : true });
+export const musicState = () => ({ state: MUS.state, wait: MUS.wait || Math.round((MUS.at - Date.now()) / 1000), step: MUS.step, track: MUS.i, t: MUS.el ? MUS.el.currentTime : 0, paused: MUS.el ? MUS.el.paused : true });
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!MUS.el || MUS.state !== 'play' || MUS.buf) return; if (document.hidden) MUS.el.pause(); else if (on) MUS.el.play().catch(() => {}); });
