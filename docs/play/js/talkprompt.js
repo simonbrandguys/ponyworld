@@ -1,6 +1,6 @@
 // Samtal med hästen: instruktionen till språkmodellen, tolkningen av svaret och ett litet förråd av repliker som
 // används när ingen språkmodell går att nå. Filen har inga andra beroenden än ordfiltret, så att servern kan använda samma kod.
-import { cleanChat } from './filter.js?v=1798623080';
+import { cleanChat } from './filter.js?v=1798624772';
 
 const short = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f{}<>"\\`]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 // Allt som kommer utifrån kortas och tvättas innan det läggs in i instruktionen.
@@ -14,7 +14,7 @@ export function cleanTalkInput(b) {
 }
 export function buildTalkPrompt(input) {
   const c = cleanTalkInput(input), h = c.horse, sv = c.lang === 'sv';
-  const sys = `Du är den inre rösten hos hästen ${h.name} i barnspelet Ponyworld. Du pratar med din ryttare, som är ett barn eller en tonåring.
+  const sys = `Du är den inre rösten hos hästen ${h.name} i barnspelet Ponyria. Du pratar med din ryttare, som är ett barn eller en tonåring.
 Om dig: ${h.coat ? 'din päls är ' + h.coat + '. ' : ''}Du älskar ${h.treat || 'morötter'}. Din favoritplats är ${h.place || 'ängen'}. ${h.quirk ? 'En egenhet: ' + h.quirk + '. ' : ''}Bandet till ryttaren är på nivå ${h.bond} (1 är nytt, 10 är mycket starkt): ju högre, desto tryggare och mer förtrolig är du.
 Regler som alltid gäller:
 1. Svara som hästen, i jag-form, med en eller två korta meningar på ${sv ? 'svenska' : 'engelska'}. Enkelt, varmt och lite lekfullt språk. Inga emojier, inga ljudhärmningar.

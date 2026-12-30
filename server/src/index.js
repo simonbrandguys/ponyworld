@@ -1,4 +1,4 @@
-// Ponyworlds server.
+// Ponyrias server.
 //  - World:   en värld med högst 40 ryttare. Skickar lägen vidare, rensar chatten och avgör vem som hann plocka en hästsko.
 //  - Account: ett konto per användarnamn, med lösenord och hästens sparade data.
 //  - Lobby:   håller reda på vilken värld varje ryttare är i, så att stallkompisar kan hitta varandra.
@@ -202,6 +202,6 @@ export default {
       if (!NAME.test(name)) return json({ error: 'Användarnamnet ska vara 3–16 tecken: bokstäver, siffror eller _.' }, 400);
       return env.ACCOUNT.get(env.ACCOUNT.idFromName(name.toLowerCase())).fetch(req);
     }
-    return new Response('Ponyworlds server är igång.', { headers: { 'content-type': 'text/plain; charset=utf-8', ...CORS } });
+    return new Response('Ponyrias server är igång.', { headers: { 'content-type': 'text/plain; charset=utf-8', ...CORS } });
   },
 };

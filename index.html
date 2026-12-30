@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Ponyworld</title>
+<title>Ponyria</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#35682a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Ponyworld">
+<meta name="apple-mobile-web-app-title" content="Ponyria">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
-<meta name="claude:search" content="Ponyworld är ett hästspel i 3D som spelas i webbläsaren på mobil och dator. Man rider sin häst i skritt, trav och galopp genom en öppen värld med hagar, skog, sjö, hinderbana och travbana, sitter av för att klappa, mata och borsta hästen, och väljer utseende på häst, utrustning och ryttare. Spelet sparas på ett konto med eget användarnamn. Ridspel, horse game, open world.">
+<meta name="claude:search" content="Ponyria är ett hästspel i 3D som spelas i webbläsaren på mobil och dator. Man rider sin häst i skritt, trav och galopp genom en öppen värld med hagar, skog, sjö, hinderbana och travbana, sitter av för att klappa, mata och borsta hästen, och väljer utseende på häst, utrustning och ryttare. Spelet sparas på ett konto med eget användarnamn. Ridspel, horse game, open world.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -49,7 +49,7 @@ input,select{font:inherit;color:inherit}
 </style>
 <div id="start">
   <div id="card">
-    <h1>Ponyworld</h1>
+    <h1>Ponyria</h1>
     <p class="tag">Din häst. Din värld.</p> <p class="tag2">Rid vart du vill, träna din häst, bygg ditt stall och rid med dina vänner.</p> <ul class="sfacts"><li>Gratis att spela</li><li>Från 10 år</li></ul>
     <div id="acctLoading">Hämtar ditt konto …</div>
     <div id="acctBack" class="hide">
@@ -384,7 +384,9 @@ body.wheel-open #btnMount,body.boxing #btnMount{opacity:0;pointer-events:none}
 .sm.leave{display:block;margin:0 0 14px auto;height:46px;padding:0 16px}
 #btnGate{position:absolute;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 86px));transform:translateX(-50%);height:64px;padding:0 26px 0 20px;border:0;border-radius:999px;background:var(--green,#4d8a34);color:#fff;font:inherit;font-size:20px;font-weight:900;display:flex;align-items:center;gap:10px;box-shadow:0 6px 0 rgba(0,0,0,.2),0 10px 24px rgba(0,0,0,.3);cursor:pointer;touch-action:manipulation;animation:gatein .3s cubic-bezier(.2,1.5,.4,1)} #btnGate.hide{display:none} #btnGate .gi{font-size:28px;display:grid} #btnGate kbd{font:inherit;font-size:15px;min-width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:rgba(255,255,255,.25)} body.touch #btnGate kbd{display:none} @keyframes gatein{from{transform:translateX(-50%) scale(.6);opacity:0}}
 body.wheel-open #btnGate,body.boxing #btnGate{display:none}
-</style>
+    .mapBox { position: relative; overflow: hidden; border-radius: 14px; } .mapBox { margin-top: 12px; } .mapBox #mapC { margin-top: 0; border-radius: 0; } .mapZoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; } .mapZoom button { width: 44px; height: 44px; font-size: 24px; font-weight: 900; padding: 0; }
+      #btnGate.buy { background: #f2c230; color: #3a2a1c; } #btnGate.buy.dim { opacity: .75; }
+  </style>
 <div id="photoBar" class="hide"><span id="photoMsg">Dra för att välja vinkel.</span><button id="photoSave" class="sm">Spara bild</button><button id="photoDone" class="sm alt">Klar</button></div>
 <div id="fade"></div>
 <div id="spinHint" class="hide">Dra för att snurra</div>

@@ -94,6 +94,8 @@ export const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
 export const normalizeSkills = raw => { const o = {}; for (const [id] of SKILLS) { const v = raw && raw[id]; o[id] = typeof v === 'number' && isFinite(v) ? Math.min(2000, Math.max(0, v)) : 0; } return o; };
 // Det egna stallet. Hästens egna delar av utseendet följer med hästen när man byter häst.
 export const HORSE_KEYS = ['coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs', 'rug', 'saddle', 'pad', 'bridle', 'wraps'];
+// Stallen i byarna. De kostar mer ju längre bort de ligger, och har fler boxar från början.
+export const STABLES = [{ id: 'kust', cost: 800, slots: 3 }, { id: 'skog', cost: 1200, slots: 4 }, { id: 'hed', cost: 1600, slots: 5 }, { id: 'fjall', cost: 2500, slots: 6 }];
 export const STALL = {
   maxSlots: 6, slotCost: [0, 40, 90, 160, 250, 360], horseCost: 500,
   open: ['Bara jag', 'Stallkompisar', 'Alla'],
@@ -172,7 +174,11 @@ export function normalizeSave(raw) {
   out.horseName = String(out.horseName || d.horseName).slice(0, 16);
   out.keys = Number.isFinite(raw.keys) ? Math.max(0, Math.min(999, Math.floor(raw.keys))) : 3;   // tre nycklar att börja med
   out.skills = normalizeSkills(raw.skills); out.tal = normalizeTal(raw.tal, seedOf((out.horseName || '') + ':' + (raw.hid || 0)));
-  out.home = normalizeHome(raw.home); out.herd = normalizeHerd(raw.herd, out.home.slots - 1); out.hid = Number.isInteger(raw.hid) ? raw.hid : 0; out.hborn = typeof raw.hborn === 'number' ? raw.hborn : 0;
+  out.home = normalizeHome(raw.home);
+  // Flera stall: det man senast gick in i ligger i home, de andra i homes. Flocken får plats efter det största stallet, så att ingen häst försvinner när man byter.
+  { const ids = STABLES.map(s => s.id); out.stables = Array.isArray(raw.stables) ? ids.filter(i => raw.stables.includes(i)) : []; out.homeId = out.stables.includes(raw.homeId) ? raw.homeId : 'main'; out.homes = {};
+    if (raw.homes && typeof raw.homes === 'object') for (const i of ['main', ...out.stables]) if (i !== out.homeId && raw.homes[i]) out.homes[i] = normalizeHome(raw.homes[i]); }
+  out.herd = normalizeHerd(raw.herd, Math.max(out.home.slots, ...Object.values(out.homes).map(h => h.slots)) - 1); out.hid = Number.isInteger(raw.hid) ? raw.hid : 0; out.hborn = typeof raw.hborn === 'number' ? raw.hborn : 0;
   return out;
 }
 // Ryttarens nivå hör till kontot och följer med oavsett vilken häst man rider.

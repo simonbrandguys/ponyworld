@@ -1,6 +1,6 @@
 #!/bin/bash
-# Bygger om testsidan i docs/: hemsidan, spelet under play/ och lösenordsspärren.
-# Kör från repots rot: tools/build_docs.sh <lösenord>
+# Bygger om sidan i docs/: hemsidan och spelet under play/.
+# Kör från repots rot: tools/build_docs.sh
 set -e
 rm -rf docs && mkdir -p docs/play/assets
 # Sidan ligger på en egen domän. CNAME-filen talar om för GitHub Pages vilken.
@@ -9,7 +9,7 @@ echo "ponyria.com" > docs/CNAME
 cp -r site/css site/img docs/
 cp index.html manifest.json docs/play/ && cp -r js docs/play/ && cp assets/* docs/play/assets/
 touch docs/.nojekyll
-python3 tools/gate.py docs "$1"
+# Lösenordsspärren är borttagen: sidan är öppen för alla och får synas i sökmotorer.
 # Versionsstämpel: syns under Vänner i spelet, så att man kan se att man har den senaste versionen.
 STAMP=$(TZ=Europe/Stockholm date +%d/%m-%H:%M)
 sed -i "s#BUILD = '[^']*'#BUILD = '$STAMP'#" docs/play/js/config.js

@@ -12,7 +12,7 @@ js = """// Enkel lösenordsspärr för testsidan. Inte ett riktigt skydd.
   document.documentElement.appendChild(st);
   function hex(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2)}).join('')}
   function show(){
-    var d=document.createElement('div'); d.id='pwgate'; d.innerHTML='<form><h1>Ponyworld test</h1><input type="password" id="pwgate-in" placeholder="L\\u00f6senord / Password" autocomplete="off" autofocus><button>OK</button><p></p></form>';
+    var d=document.createElement('div'); d.id='pwgate'; d.innerHTML='<form><h1>Ponyria test</h1><input type="password" id="pwgate-in" placeholder="L\\u00f6senord / Password" autocomplete="off" autofocus><button>OK</button><p></p></form>';
     document.body.appendChild(d);
     d.querySelector('form').addEventListener('submit',function(e){ e.preventDefault();
       crypto.subtle.digest('SHA-256',new TextEncoder().encode('ponyworld:'+d.querySelector('input').value)).then(function(b){

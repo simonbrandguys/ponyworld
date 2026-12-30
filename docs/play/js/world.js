@@ -1,9 +1,9 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798623080';
-import { buildGrass } from './grass.js?v=1798623080';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798623080';
-import { backlit, ditherLod } from './fx.js?v=1798623080';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798624772';
+import { buildGrass } from './grass.js?v=1798624772';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798624772';
+import { backlit, ditherLod } from './fx.js?v=1798624772';
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
 // LIMIT och EDGE är hela världens gräns, och OUT är sidan på den grövre marken som ligger runt mitten.
@@ -55,8 +55,16 @@ export const VILLAGES = [
 ];
 export const TRADES = [['tack', 'Sadelmakare'], ['farrier', 'Hovslagare'], ['vet', 'Veterinär'], ['hay', 'Foderbod'], ['wash', 'Tvättstall']];
 export const HOUSES = [], VSTATIONS = [];
-for (const v of VILLAGES) [[-26, 9], [-13, 15], [0, 17], [13, 15], [26, 9]].forEach(([dx, dz], i) => { const h = { id: v.id + i, vil: v, trade: TRADES[i][0], name: TRADES[i][1], x: v.x + dx, z: v.z + dz, hw: 3.4, hd: 2.6, col: v.cols[i] };
-  HOUSES.push(h); VSTATIONS.push({ id: h.trade, name: h.name, vil: v.id, p: { x: h.x - 1, z: h.z - h.hd - 1.5 }, h: { x: h.x + 2.2, z: h.z - h.hd - 4.2, yaw: Math.PI / 2 } }); });
+// Husen står i en oregelbunden ring runt torget och vänder dörren mot det. Varje by vrider mönstret åt sitt håll, och husen är olika stora.
+const VPAT = [[-21, 7, 0.25], [-6, 22, -0.2], [14, 17, 0.3], [25, -4, -0.15], [-16, -17, 0.2]];
+VILLAGES.forEach((v, vi) => { const rot = vi * 1.3 + 0.2, c0 = Math.cos(rot), s0 = Math.sin(rot);
+  VPAT.forEach(([px, pz, jit], i) => { const k = 1 + 0.14 * ((vi + i) % 3), dx = (px * c0 + pz * s0) * k, dz = (-px * s0 + pz * c0) * k, ry = Math.atan2(dx, dz) + jit, cs = Math.cos(ry), sn = Math.sin(ry);
+    const h = { id: v.id + i, i, vil: v, style: v.id, trade: TRADES[i][0], name: TRADES[i][1], x: v.x + dx, z: v.z + dz, ry, hw: [3.2, 2.6, 3.8, 3.0, 3.5][(i + vi) % 5], hd: [2.6, 3.1, 2.4, 2.8, 2.5][(i + 2 * vi) % 5], col: v.cols[i] };
+    h.loc = (lx, lz) => ({ x: h.x + lx * cs + lz * sn, z: h.z - lx * sn + lz * cs }); h.door = h.loc(0, -h.hd - 1.6);
+    HOUSES.push(h); VSTATIONS.push({ id: h.trade, name: h.name, vil: v.id, p: h.door, h: { ...h.loc(3.2, -h.hd - 4.4), yaw: ry + Math.PI / 2 } }); }); });
+// Varje by har också ett stall som går att köpa. Grinden står en bit från torget och vänder sig mot det.
+export const SGATES = VILLAGES.map((v, vi) => { const rot = vi * 1.3 + 0.2, c0 = Math.cos(rot), s0 = Math.sin(rot), dx = 12 * c0 - 40 * s0, dz = -12 * s0 - 40 * c0, ry = Math.atan2(dx, dz), cs = Math.cos(ry), sn = Math.sin(ry);
+  const g = { id: v.id, vil: v, name: v.name, x: v.x + dx, z: v.z + dz, ry }; g.loc = (lx, lz) => ({ x: g.x + lx * cs + lz * sn, z: g.z - lx * sn + lz * cs }); g.spot = { ...g.loc(0, -4.5), yaw: ry + Math.PI }; return g; });
 export const villageAt = (x, z, r = 70) => VILLAGES.find(v => Math.hypot(x - v.x, z - v.z) < r) || null;
 // Rummen ligger långt utanför kartan. Man flyttas dit när dörren öppnas.
 export const ROOMS = [
@@ -87,6 +95,13 @@ export const BRIDGE = { x: -8, z: 119.3, hw: 2.4, hl: 12, y: 0 };
 const pathSegs = [];
 for (const p of PATHS) for (let i = 0; i < p.length - 1; i++) pathSegs.push({ x1: p[i][0], z1: p[i][1], x2: p[i + 1][0], z2: p[i + 1][1] });
 
+export const ROADS = [
+  [[-10, 190], [-4, 300], [6, 430], [24, 620], [40, 820], [56, 1020], [62, 1180], [60, 1318]],
+  [[236, -181], [360, -200], [500, -196], [660, -160], [820, -120], [1000, -84], [1180, -58], [1384, -42]],
+  [[-372, -322], [-520, -300], [-700, -246], [-880, -160], [-1040, -84], [-1220, -20], [-1384, 34]],
+  [[-350, -640], [-250, -710], [-150, -770], [-30, -820], [80, -860], [165, -920], [222, -1000], [255, -1100], [244, -1200], [192, -1300], [112, -1388]],
+];
+PATHS.push(...ROADS);
 export function rectDist(x, z, r) {
   const dx = Math.abs(x - r.x) - r.hw, dz = Math.abs(z - r.z) - r.hd;
   return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0);
@@ -173,7 +188,7 @@ function fineAt(x, z, raw) { const core = coreAt(x, z), B = biomeAt(x, z); if (B
   const hed = 7 + base * 0.45 + 3 * noise(x * 0.008 + 5, z * 0.008);
   let h = lerp(core, kust * B.kust + fjall * B.fjall + skog * B.skog + hed * B.hed, B.k);
   if (B.r > EDGE) { const t = Math.min((B.r - EDGE) / 110, 1.25); h += t * t * 62 * (1 - B.kust); }   // världens kant reser sig, utom mot havet
-  if (!raw) for (const v of VILLAGES) { const d = Math.hypot(x - v.x, z - v.z); if (d < 110) { if (v.y === undefined) v.y = fineAt(v.x, v.z, true); h = lerp(h, v.y, smooth(110, 55, d)); } }   // byarna står på plan mark
+  if (!raw) for (const v of VILLAGES) { const d = Math.hypot(x - v.x, z - v.z); if (d < 110) { if (v.y === undefined) v.y = fineAt(v.x, v.z, true); h = lerp(h, v.y + 7 * (noise(x * 0.021 + v.x, z * 0.021) - 0.5), smooth(110, 60, d)); } }   // byarna ligger på jämnare mark, men husen hamnar ändå lite olika högt
   return h; }
 // Marken utanför mitten ritas grövre, i rutor om OCELL meter. Höjden man rider på läses ur samma rutnät, så att häst och mark alltid stämmer.
 const ON = OUT / OCELL + 1, OH = new Float32Array(ON * ON);
@@ -190,7 +205,7 @@ function biomeColor(x, z, h, steep) { const B = biomeAt(x, z), n = fbm(x * 0.012
   let hc = hv > 0.66 ? [208 + n * 14, 184 + n * 12, 98] : hv > 0.45 ? [118 + n * 24, 158 + n * 20, 70] : mx([132 + n * 20, 118 + n * 14, 112 + n * 16], [130 + n * 22, 150 + n * 18, 78], smooth(0.35, 0.7, fbm(x * 0.02, z * 0.02 + 30, 2)));   // sädesfält, vall och ljunghed
   if (edge > 0.46 && hv > 0.45) hc = [112, 110, 104];   // stenmurar mellan fälten
   const out = [0, 1, 2].map(i => kc[i] * B.kust + fc[i] * B.fjall + sc[i] * B.skog + hc[i] * B.hed), v = villageAt(x, z, 60);
-  if (v) { const t = smooth(46, 30, Math.hypot(x - v.x, z - v.z)) * 0.85; out[0] = lerp(out[0], 176 + n * 16, t); out[1] = lerp(out[1], 160 + n * 14, t); out[2] = lerp(out[2], 128 + n * 12, t); }
+  if (v) { const t = smooth(50, 28, Math.hypot(x - v.x, z - v.z)) * 0.22; out[0] = lerp(out[0], 176 + n * 16, t); out[1] = lerp(out[1], 160 + n * 14, t); out[2] = lerp(out[2], 128 + n * 12, t); }
   return out; }
 // Kartans färg i en punkt utanför mitten.
 export function mapColor(x, z) { const h = terrainAt(x, z); if (h < 0) return '#4f93ad'; const c = biomeColor(x, z, h, 0); return `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; }
@@ -287,7 +302,10 @@ for (const r of ROOMS) {
     W(-29.2, -33.2, 17.2, -33.2); W(-29.2, -16.8, 17.2, -16.8); W(-29.2, -33.2, -29.2, -16.8); W(17.2, -33.2, 17.2, -28.5); W(17.2, -21.5, 17.2, -16.8); rectSegs(r.ox, r.oz + 5.95, 17, 2.05); rectSegs(r.ox - 11, r.oz - 4.6, 1.7, 0.45); rectSegs(r.ox + 11.6, r.oz - 5.9, 0.1, 2.1); rectSegs(r.ox + 6.5, r.oz - 7.5, 1.3, 0.4); }
   else { rectSegs(r.ox + 2.4, r.oz + 1.8, 1.1, 1.05); rectSegs(r.ox - 2.1, r.oz + 0.4, 0.75, 0.75); rectSegs(r.ox - 0.3, r.oz + 2.7, 1.1, 0.3); }
 }
-for (const b of CABINS.concat(HOUSES)) {
+for (const g of SGATES) { const c = [[-6, 6.4], [6, 6.4], [6, 11.6], [-6, 11.6]].map(([a, d]) => g.loc(a, d)); for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i].x, z1: c[i].z, x2: c[(i + 1) % 4].x, z2: c[(i + 1) % 4].z, r: 0.3 });
+  for (const s of [-1, 1]) { const a = g.loc(s * 2.3, 0), b = g.loc(s * 10, 0); SEGS.push({ x1: a.x, z1: a.z, x2: b.x, z2: b.z, r: 0.25, fh: 1.1 }); } }
+for (const b of HOUSES) { const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, d]) => b.loc(a * b.hw, d * b.hd)); for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i].x, z1: c[i].z, x2: c[(i + 1) % 4].x, z2: c[(i + 1) % 4].z, r: 0.3 }); }
+for (const b of CABINS) {
   const c = [[b.x - b.hw, b.z - b.hd], [b.x + b.hw, b.z - b.hd], [b.x + b.hw, b.z + b.hd], [b.x - b.hw, b.z + b.hd]];
   for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r: 0.3 });
 }
@@ -929,7 +947,7 @@ function buildExtras(scene, waterMat) {
     BK.box(1.34, 3.7, 0.012, BM.cloth, 0.78, 5.3, -0.035); }
   BK.M = null; BK.build(blades);
   scene.add(mill);
-  for (const c of CABINS.concat(HOUSES)) {
+  for (const c of CABINS) {
     const cy = terrainAt(c.x, c.z), cab = new THREE.Group(), K = kit(), wall = BM.wall(c.col, cy), hw = c.hw, hd = c.hd, WH = 2.75, RISE = 1.75, F = -hd - 0.01;
     cab.position.set(c.x, cy, c.z);
     K.box(hw * 2 + 0.24, 1.1, hd * 2 + 0.24, BM.stone, 0, -0.2, 0); K.box(hw * 2, WH - 0.35, hd * 2, wall, 0, (WH + 0.35) / 2, 0);
@@ -951,16 +969,8 @@ function buildExtras(scene, waterMat) {
     for (const x of [-1.5, 1.5]) windowAt(K, x, 1.7, hd + 0.01, 0, 0.9, 1.05, { shutters: BM.door });
     woodStack(K, 0, 0.1, hd + 0.02, 0, 1.5, 0.95); flowerTub(K, 0.25, 0.3, -hd - 0.5, c.z & 3);
     K.build(cab); scene.add(cab);
-    if (c.trade) { const t = signTexture(c.name); if (t) { const s = MOB(new THREE.PlaneGeometry(2.3, 0.575), new THREE.MeshBasicMaterial({ map: t }), cab); s.position.set(1.35, 2.62, F - 0.06); s.rotation.y = Math.PI; } }
   }
-  // Byns torg: en skylt med ortens namn, en brunn och en bänk där man kan samlas.
-  for (const v of VILLAGES) { const y = terrainAt(v.x, v.z), gr = new THREE.Group(), K = kit(); gr.position.set(v.x, y, v.z - 6);
-    K.box(0.16, 3.2, 0.16, BM.trim, -1.5, 1.6, 0); K.box(0.16, 3.2, 0.16, BM.trim, 1.5, 1.6, 0);
-    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; K.box(0.62, 0.8, 0.34, BM.stone, Math.cos(a) * 0.95 + 7, 0.4, Math.sin(a) * 0.95 - 4, a + Math.PI / 2); }
-    K.box(0.12, 2.1, 0.12, BM.trim, 6, 1.05, -4); K.box(0.12, 2.1, 0.12, BM.trim, 8, 1.05, -4); K.box(2.6, 0.12, 1.5, BM.door, 7, 2.2, -4);
-    K.box(2.2, 0.1, 0.5, BM.door, -7, 0.5, -3); K.box(0.12, 0.5, 0.45, BM.trim, -7.9, 0.25, -3); K.box(0.12, 0.5, 0.45, BM.trim, -6.1, 0.25, -3);
-    K.build(gr); scene.add(gr);
-    const t = signTexture(v.name); if (t) for (const s of [0, 1]) { const p = MOB(new THREE.PlaneGeometry(3, 0.75), new THREE.MeshBasicMaterial({ map: t }), gr); p.position.set(0, 2.75, s ? 0.02 : -0.02); p.rotation.y = s ? 0 : Math.PI; } }
+  buildVillages(scene, BM);
   const pole = MOB(new THREE.CylinderGeometry(0.06, 0.08, 7, 6), white, scene); pole.position.set(Z.mount.x + 6, terrainAt(Z.mount.x + 6, Z.mount.z - 4) + 3.5, Z.mount.z - 4);
   const flag = MOB(new THREE.BoxGeometry(1.8, 1.1, 0.04), new THREE.MeshLambertMaterial({ color: '#e0a92b' }), scene); flag.position.set(Z.mount.x + 6.95, pole.position.y + 2.9, Z.mount.z - 4);
   // Vattenfallet vid bäckens källa, med en grotta bakom
@@ -1006,6 +1016,63 @@ function buildExtras(scene, waterMat) {
     g.scale.setScalar(1.5); scene.add(g); finds[f.id] = g;
   }
   return { blades, fall, finds };
+}
+// Ett band av grus som följer marken: stigarna mellan husen i byarna och vägarna ut till dem.
+function ribbons(scene, lines) { const pos = [], idx = [], LIFT = 0.13;
+  for (const [pts, wd, clip] of lines) { const P = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3)); for (let k = i ? 1 : 0; k <= n; k++) P.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
+    let prev = -1; for (let i = 0; i < P.length; i++) { const [x, z] = P[i], a = P[Math.max(i - 1, 0)], b = P[Math.min(i + 1, P.length - 1)], dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz) || 1, nx = -dz / d * wd / 2, nz = dx / d * wd / 2;
+      if (clip && Math.max(Math.abs(x), Math.abs(z)) < 975) { prev = -1; continue; }
+      const k = pos.length / 3; pos.push(x + nx, terrainAt(x + nx, z + nz) + LIFT, z + nz, x - nx, terrainAt(x - nx, z - nz) + LIFT, z - nz); if (prev >= 0) idx.push(prev, k, prev + 1, prev + 1, k, k + 1); prev = k; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: '#b7a584', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
+// Byarna: varje ort har sin egen sorts hus. Sjöbodar vid kusten, mörka stugor med snö på taket i fjällen, timmerhus med torvtak i skogen och korsvirke med marknadsstånd på heden.
+function buildVillages(scene, BM) { const lanes = ROADS.map(r => [r, 3.4, true]);
+  for (const c of HOUSES) { const cy = terrainAt(c.x, c.z), cab = new THREE.Group(), K = kit(), st = c.style, hw = c.hw, hd = c.hd, F = -hd - 0.01, wall = BM.wall(c.col, cy);
+    const WH = { kust: 3.1, fjall: 2.6, skog: 2.5, hed: 2.9 }[st] + (c.i % 2) * 0.3, RISE = { kust: 1.5, fjall: 2.3, skog: 1.15, hed: 1.9 }[st] * (hd / 2.6), tiles = st === 'hed' || (st === 'kust' && c.i % 2 === 0);
+    cab.position.set(c.x, cy, c.z); cab.rotation.y = c.ry;
+    K.box(hw * 2 + 0.3, 2.2, hd * 2 + 0.3, BM.stone, 0, -0.7, 0); K.box(hw * 2, WH - 0.4, hd * 2, wall, 0, (WH + 0.4) / 2, 0);
+    const sh = new THREE.Shape(); sh.moveTo(-hd, 0); sh.lineTo(hd, 0); sh.lineTo(0, RISE - 0.08); sh.lineTo(-hd, 0);
+    for (const s of [-1, 1]) { K.add(new THREE.ShapeGeometry(sh), BM.wall(c.col, cy, true), s * (hw - 0.005), WH, 0, 0, s * Math.PI / 2); windowAt(K, s * (hw + 0.01), 1.8, 0.2 * s, s * Math.PI / 2, 0.9, 1.05, { shutters: BM.door });
+      if (st !== 'skog') for (const t of [-1, 1]) K.box(0.2, WH - 0.4, 0.2, st === 'fjall' ? BM.dark : BM.trim, s * hw, (WH + 0.4) / 2, t * hd); }
+    const slab = (mat, th, lift, over) => { const sl = Math.atan2(RISE, hd), L = Math.hypot(RISE, hd) + over; for (const sg of [-1, 1]) K.box(hw * 2 + 0.9, th, L, mat, 0, WH + RISE - (L / 2) * Math.sin(sl) + lift, sg * (L / 2) * Math.cos(sl), sg * sl); };
+    if (tiles) gableRoof(K, 0, WH, hd, RISE, hw * 2 + 0.9, { over: 0.5, rd: 0.36, wallZ: hd, gable: 0.45, ground: -0.3 });
+    else if (st === 'fjall') { slab(BM.dark, 0.14, 0, 0.55); slab(BM.f3, 0.12, 0.13, 0.42); }
+    else if (st === 'skog') { slab(BM.dark, 0.14, 0, 0.65); slab(BM.leaf, 0.18, 0.15, 0.5); }
+    else slab(BM.shingle, 0.14, 0, 0.45);
+    doorAt(K, 0, 0.4, F, Math.PI, 0.95, 1.95, BM.door); K.box(1.7, 0.5, 1.0, BM.stone, 0, 0.15, -hd - 0.5); lanternAt(K, -0.95, 1.8, F, Math.PI);
+    if (hw >= 3) for (const s of [-1, 1]) windowAt(K, s * hw * 0.62, 1.8, F, Math.PI, 0.9, 1.05, { shutters: BM.door, flowers: st !== 'fjall', seed: c.i + s + 1 }); else windowAt(K, hw * 0.6, 1.8, F, Math.PI, 0.8, 1.0, { shutters: BM.door });
+    windowAt(K, 0, 1.8, hd + 0.01, 0, 0.9, 1.05, { shutters: BM.door });
+    if (st === 'kust') { K.box(hw * 2 + 1.2, 0.14, 2.4, BM.woodL, 0, 0.36, -hd - 1.5); for (const s of [-1, 1]) for (const t of [0.5, 2.5]) K.cyl(0.11, 0.11, 1.6, BM.wood, s * (hw + 0.4), -0.35, -hd - t, 6);
+      K.cyl(0.36, 0.3, 0.8, BM.wood, hw - 0.3, 0.83, -hd - 2.0, 10); for (const s of [-1, 1]) K.box(0.09, 1.9, 0.09, BM.wood, -hw + 0.2 + s * 0.9, 1.38, -hd - 2.3); K.box(1.9, 0.07, 0.07, BM.wood, -hw + 0.2, 2.25, -hd - 2.3); K.box(1.7, 1.2, 0.02, BM.cloth, -hw + 0.2, 1.6, -hd - 2.3); }
+    if (st === 'fjall') { chimneyAt(K, hw * 0.45, WH + RISE * 0.4, 0.5, 2.0); woodStack(K, -hw * 0.3, 0.4, hd + 0.02, 0, 1.6, 1.0); }
+    if (st === 'skog') { chimneyAt(K, -hw * 0.4, WH + RISE * 0.3, 0.4, 1.7); for (const s of [-1, 1]) for (const t of [-1, 1]) for (let y = 0.55; y < WH; y += 0.42) { K.box(0.55, 0.2, 0.2, BM.wood, s * (hw + 0.1), y, t * (hd - 0.02)); K.box(0.2, 0.2, 0.55, BM.wood, s * (hw - 0.02), y + 0.21, t * (hd + 0.1)); } woodStack(K, hw * 0.3, 0.4, hd + 0.02, 0, 1.8, 0.9); }
+    if (st === 'hed') { chimneyAt(K, hw * 0.4, WH + RISE * 0.45, -0.4, 1.9); for (const x of [-hw + 0.1, -hw * 0.33, hw * 0.33, hw - 0.1]) K.box(0.16, WH - 0.4, 0.06, BM.dark, x, (WH + 0.4) / 2, F - 0.03); K.box(hw * 2, 0.16, 0.06, BM.dark, 0, WH - 0.1, F - 0.03); K.box(hw * 2, 0.16, 0.06, BM.dark, 0, 2.55, F - 0.03);
+      const sx = hw + 1.6, sz = -hd - 1.8; for (const s of [-1, 1]) for (const t of [-1, 1]) K.box(0.09, 2.1, 0.09, BM.wood, sx + s * 1.1, 1.05, sz + t * 0.7); K.box(2.5, 0.06, 1.8, [BM.f4, BM.f2, BM.f1][c.i % 3], sx, 2.2, sz, 0.16); K.box(2.2, 0.1, 1.1, BM.woodL, sx, 0.95, sz); for (let g = 0; g < 4; g++) K.box(0.4, 0.26, 0.4, [BM.f2, BM.f4, BM.leaf, BM.woodL][g], sx - 0.75 + g * 0.5, 1.13, sz); }
+    flowerTub(K, 1.2, 0.4, -hd - 0.7, c.i);
+    K.build(cab); scene.add(cab);
+    const t = signTexture(c.name); if (t) { const s = MOB(new THREE.PlaneGeometry(2.1, 0.525), new THREE.MeshBasicMaterial({ map: t }), cab); s.position.set(0, 2.68, F - 0.08); s.rotation.y = Math.PI; }
+    lanes.push([[[c.door.x, c.door.z], [c.vil.x + (c.door.x - c.vil.x) * 0.3, c.vil.z + (c.door.z - c.vil.z) * 0.3], [c.vil.x, c.vil.z]], 2.2, false]); }
+  for (const v of VILLAGES) { const hs = HOUSES.filter(h => h.vil === v); lanes.push([hs.concat(hs[0]).map(h => { const p = h.loc(0, -h.hd - 3); return [p.x, p.z]; }), 2, false]);   // en stig runt hela byn, förbi alla dörrar
+    for (let a = 0; a < 3; a++) lanes.push([[...Array(13)].map((_, i) => [v.x + Math.cos(i / 12 * 6.2832) * (1.8 + a * 2.2), v.z + Math.sin(i / 12 * 6.2832) * (1.8 + a * 2.2)]), 2.4, false]);   // torget
+    const y = terrainAt(v.x, v.z), gr = new THREE.Group(), K = kit(); gr.position.set(v.x, y, v.z);
+    for (const s of [-1, 1]) K.box(0.16, 3.2, 0.16, BM.trim, s * 1.5 - 5, 1.4, -5);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; K.box(0.62, 1.3, 0.34, BM.stone, Math.cos(a) * 0.95, 0.25, Math.sin(a) * 0.95, 0, -a + Math.PI / 2); }
+    for (const s of [-1, 1]) K.box(0.12, 2.6, 0.12, BM.wood, s * 1.05, 1.0, 0); K.box(2.7, 0.12, 1.6, BM.dark, 0, 2.3, 0, 0.12); K.cyl(0.2, 0.17, 0.3, BM.wood, 0.3, 1.05, 0.9, 8);
+    K.box(2.2, 0.1, 0.5, BM.woodL, 5, 0.5, 4); for (const s of [-1, 1]) K.box(0.12, 0.9, 0.45, BM.wood, 5 + s * 0.9, 0.05, 4);
+    K.build(gr); scene.add(gr);
+    const t = signTexture(v.name); if (t) for (const s of [0, 1]) { const p = MOB(new THREE.PlaneGeometry(3, 0.75), new THREE.MeshBasicMaterial({ map: t }), gr); p.position.set(-5, 2.6, -5 + (s ? 0.02 : -0.02)); p.rotation.y = s ? 0 : Math.PI; } }
+  // Stallet som går att köpa: en grind med ortens namn, staket åt båda håll och en stallänga med tre boxdörrar bakom.
+  for (const g of SGATES) { const y = terrainAt(g.x, g.z), gr = new THREE.Group(), K = kit(), col = g.vil.cols[1], wall = BM.wall(col, y); gr.position.set(g.x, y, g.z); gr.rotation.y = g.ry;
+    for (const s of [-1, 1]) { K.box(0.3, 3.9, 0.3, BM.trim, s * 2.3, 1.4, 0); for (let x = 3.4; x <= 10; x += 2.2) K.box(0.14, 1.9, 0.14, BM.trim, s * x, 0.3, 0); for (const yy of [0.55, 1.0]) K.box(7.7, 0.1, 0.07, BM.trim, s * 6.15, yy, 0); }
+    K.box(5.4, 0.3, 0.34, BM.trim, 0, 3.3, 0);
+    K.box(12.3, 2.2, 5.3, BM.stone, 0, -0.7, 9); K.box(12, 2.4, 5, wall, 0, 1.6, 9);
+    { const RISE = 1.5, hd = 2.5, sl = Math.atan2(RISE, hd), L = Math.hypot(RISE, hd) + 0.55; for (const sg of [-1, 1]) K.box(12.9, 0.15, L, g.id === 'skog' ? BM.leaf : g.id === 'fjall' ? BM.f3 : BM.shingle, 0, 2.8 + RISE - (L / 2) * Math.sin(sl), 9 + sg * (L / 2) * Math.cos(sl), sg * sl);
+      const sh = new THREE.Shape(); sh.moveTo(-hd, 0); sh.lineTo(hd, 0); sh.lineTo(0, RISE - 0.06); sh.lineTo(-hd, 0); for (const s of [-1, 1]) K.add(new THREE.ShapeGeometry(sh), BM.wall(col, y, true), s * 5.995, 2.8, 9, 0, s * Math.PI / 2); }
+    for (const x of [-4, 0, 4]) { K.box(1.5, 1.2, 0.08, BM.door, x, 1.0, 6.47); K.box(1.5, 0.9, 0.05, BM.dark, x, 2.1, 6.49); K.box(1.7, 0.1, 0.1, BM.trim, x, 1.62, 6.45); for (const s of [-1, 1]) K.box(0.1, 2.2, 0.1, BM.trim, x + s * 0.8, 1.5, 6.45); }
+    K.build(gr); scene.add(gr);
+    const t = signTexture(g.name + (/[sxz]$/i.test(g.name) ? '' : 's') + ' stall'); if (t) for (const s of [0, 1]) { const p = MOB(new THREE.PlaneGeometry(4.4, 1.1), new THREE.MeshBasicMaterial({ map: t }), gr); p.position.set(0, 4.0, s ? 0.03 : -0.03); p.rotation.y = s ? 0 : Math.PI; }
+    lanes.push([[[g.x, g.z], [g.vil.x + (g.x - g.vil.x) * 0.5, g.vil.z + (g.z - g.vil.z) * 0.5], [g.vil.x, g.vil.z]], 2.6, false]); const b = g.loc(0, 6); lanes.push([[[g.x, g.z], [b.x, b.z]], 4, false]); }
+  ribbons(scene, lanes);
 }
 export function signTexture(text) {
   if (typeof document === 'undefined') return null;
@@ -1257,7 +1324,7 @@ function buildTufts(scene, count, dense) {
 // Högt gräs på fälten. Det vajar i vinden och viker undan där hästen går.
 export function tallAt(x, z) {
   if (Math.hypot(x - Z.meadow.x, z - Z.meadow.z) < Z.meadow.r) return true;
-  if (fbm(x * 0.011 + 7, z * 0.011 + 3, 2) < 0.56 || forestAt(x, z) > 0.5) return false;
+  if (fbm(x * 0.011 + 7, z * 0.011 + 3, 2) < 0.56 || forestAt(x, z) > 0.5 || villageAt(x, z, 58)) return false;
   return Math.hypot(x, z) > 60 && rectDist(x, z, Z.arena) > 12 && trackDist(x, z) > RO + 10 && rectDist(x, z, Z.pasture) > 6 && pathDist(x, z) > 3.5;
 }
 function buildTall(scene, count) {

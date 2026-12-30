@@ -1,4 +1,4 @@
-# Ponyworld
+# Ponyria
 
 Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. Det här är en första spelbar pilot.
 

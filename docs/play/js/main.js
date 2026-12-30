@@ -1,16 +1,16 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
-import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798623080';
-import { HOME, HOME as YARDPOS } from './world.js?v=1798623080';
-import { buildHome, YARD, MOVE } from './home.js?v=1798623080';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, HOUSES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798623080';
-import { buildHorse, HORSE_OPT } from './horse.js?v=1798623080';
-import { buildRider, HIP } from './rider.js?v=1798623080';
-import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798623080';
-import { buildInteriors } from './interiors.js?v=1798623080';
-import { buildBirds, buildAnimals } from './birds.js?v=1798623080';
-import { OPTIONS, TABS, defaultSave, normalizeSave, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798623080';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798623080';
+import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798624772';
+import { HOME, HOME as YARDPOS } from './world.js?v=1798624772';
+import { buildHome, YARD, MOVE, BIG } from './home.js?v=1798624772';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, HOUSES, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798624772';
+import { buildHorse, HORSE_OPT } from './horse.js?v=1798624772';
+import { buildRider, HIP } from './rider.js?v=1798624772';
+import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798624772';
+import { buildInteriors } from './interiors.js?v=1798624772';
+import { buildBirds, buildAnimals } from './birds.js?v=1798624772';
+import { OPTIONS, TABS, defaultSave, normalizeSave, normalizeHome, STABLES, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798624772';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798624772';
 { const q = new URLSearchParams(location.search).get('inv'); if (q && /^[\p{L}\p{N}_]{3,16}$/u.test(q)) { try { localStorage.setItem('ponyworld.inv', q); } catch (e) { /* ingen lagring */ } } }
 onInvite((names, by) => { const fresh = names.filter(n => !(save.inv || []).includes(n)), mine = by && save.invBy !== by ? by : '', k = fresh.length + (mine ? 1 : 0); if (!k) return;
   save.inv = [...(save.inv || []), ...fresh]; if (mine) save.invBy = mine; save.shoes += INVITE.shoes * k; game.riderXp(INVITE.xp * k);
@@ -27,7 +27,7 @@ function updateGroom(dt) { const G = groomS; if (!G || !groomNpc || !groomNpc.vi
   let sp = 0;
   if (G.wait > 0) { G.wait -= dt; G.yaw += angDiff(G.yaw, G.face) * Math.min(1, dt * 5); if (G.act) { G.act.t += dt / 1.7; if (G.act.t >= 1) G.act.t = 0; }
     if (G.wait <= 0) { G.act = null; const k = Math.floor(Math.random() * (n + 2));   // nästa syssla
-      if (k < n) { G.tx = x0 + k * YARD.boxW + (Math.random() - 0.5); G.tz = YARD.front + 1.5; G.next = Math.random() < 0.5 ? 'brush' : 'feed'; G.nface = Math.PI; }
+      if (k < n) { [G.tx, G.tz] = home.rowT(x0 + k * YARD.boxW + (Math.random() - 0.5), YARD.front + 1.5); G.next = Math.random() < 0.5 ? 'brush' : 'feed'; G.nface = Math.PI + home.rowRot(); }
       else if (k === n) { G.tx = -13; G.tz = -20.3; G.next = 'feed'; G.nface = Math.PI; } else { const a = Math.random() * 6.28, r = 3 + Math.random() * 8; G.tx = Math.cos(a) * r; G.tz = 4 + Math.sin(a) * r; G.next = 'brush'; G.nface = a; } } }
   else { const dx = G.tx - G.x, dz = G.tz - G.z, d = Math.hypot(dx, dz); if (d < 0.25) { G.wait = 5 + Math.random() * 5; G.face = G.nface; G.act = { kind: G.next, t: 0 }; } else { sp = 1.45; G.yaw += angDiff(G.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 6); G.x += (dx / d) * sp * dt; G.z += (dz / d) * sp * dt; } }
   G.g.position.set(P.x + G.x, P.y + HIP, P.z + G.z); G.g.rotation.y = G.yaw; G.tag.position.set(P.x + G.x, P.y + 2.25, P.z + G.z);
@@ -61,26 +61,26 @@ function inviteCard() {
   a.append(icon('friends')); t.append(el('b', '', 'Bjud in en vän'), el('span', '', `${tr('Skicka din länk. När din vän går med får ni båda')} ${INVITE.xp} XP ${tr('och')} ${INVITE.shoes} ${tr('hästskor')}. ${tr('Du kan bjuda in hur många du vill.')}`));
   const rw = el('span', 'irw'); rw.append(el('u', '', `+${INVITE.xp} XP`)); { const u = el('u'); u.append(document.createTextNode('+' + INVITE.shoes), ic('shoe')); rw.append(u); } if (n) rw.append(el('i', '', `${tr('Vänner som gått med')}: ${n}`)); t.append(rw);
   const b = el('button', 'sm go', ok ? 'Dela min länk' : 'Logga in för att bjuda in'); b.disabled = !ok;
-  b.addEventListener('click', async () => { const url = `${location.origin}${location.pathname.replace(/play\/(index\.html)?$/, '')}?inv=${encodeURIComponent(save.username)}`   // länken går till hemsidan, där Spela nu finns, text = tr('Kom och rid med mig i Ponyworld!');
-    try { if (navigator.share) { await navigator.share({ title: 'Ponyworld', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  b.addEventListener('click', async () => { const url = `${location.origin}${location.pathname.replace(/play\/(index\.html)?$/, '')}?inv=${encodeURIComponent(save.username)}`   // länken går till hemsidan, där Spela nu finns, text = tr('Kom och rid med mig i Ponyria!');
+    try { if (navigator.share) { await navigator.share({ title: 'Ponyria', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(url); toast('Länken är kopierad. Skicka den till en vän!', 4000); } catch (e) { b.textContent = url; b.style.fontSize = '13px'; b.style.userSelect = 'text'; } });
   c.append(a, t, b); return c;
 }
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798623080';
-import { createNet } from './net.js?v=1798623080';
-import { buildAlive } from './alive.js?v=1798623080';
-import { buildPost } from './post.js?v=1798623080';
-import { SUNV } from './fx.js?v=1798623080';
-import { BUILD } from './config.js?v=1798623080';
-import { buildWeather } from './weather.js?v=1798623080';
-import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798623080';
-import { askHorse } from './talk.js?v=1798623080';
-import { buildWheel } from './wheel.js?v=1798623080';
-import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js?v=1798623080';
-import { icon } from './icons.js?v=1798623080';
-import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798623080';
-import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798623080';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798624772';
+import { createNet } from './net.js?v=1798624772';
+import { buildAlive } from './alive.js?v=1798624772';
+import { buildPost } from './post.js?v=1798624772';
+import { SUNV } from './fx.js?v=1798624772';
+import { BUILD } from './config.js?v=1798624772';
+import { buildWeather } from './weather.js?v=1798624772';
+import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798624772';
+import { askHorse } from './talk.js?v=1798624772';
+import { buildWheel } from './wheel.js?v=1798624772';
+import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js?v=1798624772';
+import { icon } from './icons.js?v=1798624772';
+import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798624772';
+import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798624772';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = tr(text); return e; };
@@ -531,6 +531,20 @@ for (const n of NPCS) {
   scene.add(h, tag);
 }
 
+// Byborna: två i varje by. De går mellan sitt hus, torget och baksidan av huset, och stannar till en stund på varje ställe.
+const villagers = [];
+for (const h of HOUSES) { if (h.i !== 1 && h.i !== 3) continue; const r = buildRider(), g = new THREE.Group(), n = villagers.length;
+  const LOOKS = [{ top: 'bla', pants: 'gra', hair: 'brun', hairStyle: 'kort', skin: 'b', body: 'kille' }, { top: 'rod', pants: 'marin', hair: 'blond', hairStyle: 'flata', skin: 'a' }, { top: 'gron', pants: 'svart', hair: 'svart', hairStyle: 'svans', skin: 'd' }, { top: 'vit', pants: 'gra', hair: 'rod', hairStyle: 'kort', skin: 'c', body: 'kille' }];
+  r.setLook({ ...defaultSave().look, ...LOOKS[n % 4] }); g.add(r.root); const tag = nameTag(tr(h.name)); tag.scale.set(3, 0.75, 1); g.visible = tag.visible = false; scene.add(g, tag);
+  const a = h.loc(0, -h.hd - 1.8), b = h.loc(h.hw + 1.6, -h.hd - 0.5), c = h.loc(-h.hw - 1.5, h.hd * 0.3), d = { x: h.vil.x + (a.x - h.vil.x) * 0.25, z: h.vil.z + (a.z - h.vil.z) * 0.25 };
+  villagers.push({ r, g, tag, v: h.vil, pts: [a, d, a, b, a, c], k: 0, x: a.x, z: a.z, yaw: h.ry + Math.PI, wait: 1 + n }); }
+function updateVillagers(dt) { if (!game) return; const S = game.S, px = S.mode === 'foot' ? S.fx : S.x, pz = S.mode === 'foot' ? S.fz : S.z;
+  for (const V of villagers) { const on = Math.hypot(px - V.v.x, pz - V.v.z) < 230; if (V.g.visible !== on) V.g.visible = V.tag.visible = on; if (!on) continue; let sp = 0;
+    if (V.wait > 0) { V.wait -= dt; if (V.wait <= 0) V.k = (V.k + 1) % V.pts.length; }
+    else { const t = V.pts[V.k], dx = t.x - V.x, dz = t.z - V.z, d = Math.hypot(dx, dz); if (d < 0.25) V.wait = 4 + ((V.k * 7 + V.x) % 5 + 5) % 5; else { sp = 1.3; V.yaw += angDiff(V.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 6); V.x += (dx / d) * sp * dt; V.z += (dz / d) * sp * dt; } }
+    const y = heightAt(V.x, V.z); V.g.position.set(V.x, y + HIP, V.z); V.g.rotation.y = V.yaw; V.tag.position.set(V.x, y + 2.25, V.z);
+    V.r.update(dt, { mounted: false, speed: sp, gait: 0, stride: 0, action: null, wave: -1, jump: -1 }); } }
+
 // ---------- Ljud och återkoppling ----------
 const alive = buildAlive(scene);
 horse.onHoof = (i, g) => { if (!playing) return; const S = game.S, sf = S.surface; if (!(S.swim && i % 2)) hoof(S.swim ? 'swim' : sf, g);
@@ -654,7 +668,7 @@ function updateBoxFx(dt, T) {
 // Där syns bara de som är i samma stall. På spelets egen server är det dessutom en egen värld som servern vaktar.
 const home = buildHome(scene);
 const homeS = { in: false, owner: '', visit: null, ask: 0 };
-const ownView = () => ({ name: save.username, own: true, home: save.home, herd: save.herd, active: { name: save.horseName, look: save.look }, activeHome: false, ros: rosettes(save) });
+const ownView = () => ({ name: save.username, own: true, home: save.home, herd: save.herd.slice(0, Math.max(0, save.home.slots - 1)), active: { name: save.horseName, look: save.look }, activeHome: false, ros: rosettes(save) });
 const refreshHome = () => home.apply(homeS.visit || ownView());
 const myHm = () => (homeS.in ? homeS.owner.toLowerCase() : '');
 function movePlayer(p) { const S = game.S; S.x = p.x; S.z = p.z; S.yaw = p.yaw; S.speed = 0; S.gait = 0; S.jump = null; S.y = heightAt(p.x, p.z); S.fx = p.x + 1.7; S.fz = p.z; S.fyaw = p.yaw; S.hmove = null; S.called = false; auto = null; if (follow) setFollow(null); cb.enter(); }
@@ -667,7 +681,7 @@ async function enterHome(owner) {
   // Att gå in i ett stall är att komma till en egen plats, så där visas titeln varje gång.
   setTimeout(() => { if (homeS.in) showArea(mine ? 'Ditt stall' : `${homeS.owner}${/[sxz]$/i.test(homeS.owner) ? '' : 's'} stall`, mine ? 'Välkommen hem' : 'På besök'); }, 700);
 }
-function leaveHome(msg) { if (!homeS.in) return; homeS.in = false; homeS.owner = ''; homeS.visit = null; refreshHome(); movePlayer(home.spotOut()); if (net && accountMode() === 'server') net.join(''); if (msg) toast(msg); }
+function leaveHome(msg) { if (!homeS.in) return; homeS.in = false; homeS.owner = ''; homeS.visit = null; refreshHome(); movePlayer(homeS.ret || home.spotOut()); homeS.ret = null; if (net && accountMode() === 'server') net.join(''); if (msg) toast(msg); }
 // Byta ridhäst: hästen man red ställs in i stallet och den man valde blir ens ridhäst.
 function swapHorse(q) {
   groomTick();
@@ -678,15 +692,26 @@ function swapHorse(q) {
   Object.assign(save.stats, { energy: Math.min(100, o.stats.energy + hrs * 40), mood: Math.max(35, o.stats.mood - hrs * 1.5), clean: o.stats.clean });
   save.herd[i] = cur;
   const out = q.out, x0 = -((save.home.slots - 1) * YARD.boxW) / 2;
-  S.x = YARDPOS.x + (out ? q.x : x0 + (i + 1) * YARD.boxW); S.z = YARDPOS.z + (out ? q.z : YARD.front + 2.6); S.yaw = out ? q.yaw : 0; S.speed = 0; S.gait = 0; S.y = heightAt(S.x, S.z); S.hmove = null; S.called = false;
+  { const rp = home.rowT(x0 + (i + 1) * YARD.boxW, YARD.front + 2.6); S.x = YARDPOS.x + (out ? q.x : rp[0]); S.z = YARDPOS.z + (out ? q.z : rp[1]); S.yaw = out ? q.yaw : home.rowRot(); } S.speed = 0; S.gait = 0; S.y = heightAt(S.x, S.z); S.hmove = null; S.called = false;
   applyLook(); $('#horseName').textContent = save.horseName; refreshHome(); saveNow(); sfx('whinny'); horse.emote('happy', 2.2);
   toast(`Nu är ${save.horseName} din ridhäst. ${cur.name} vilar i stallet.`);
 }
 function patHerd(q) { const o = save.herd[q.idx]; if (!o || performance.now() - (q.patT || -1e9) < 6000) return; q.patT = performance.now(); o.stats.mood = Math.min(100, o.stats.mood + 6); q.h.emote('happy', 1.8); sfx('soft'); toast(`${o.name} blir glad av att du hälsar på.`); cb.saveSoon(); }
+// Stallen i byarna. Det stall man går in i blir det som visas på gården, och de andra sparas undan så länge.
+const vgateNear = () => { if (!game || game.S.inside) return null; const [x, z] = footPos(); return SGATES.find(g => Math.hypot(x - g.x, z - g.z) < 8) || null; };
+const stableOf = id => STABLES.find(s => s.id === id), ownsStable = id => (save.stables || []).includes(id);
+function useStable(id) { const cur = save.homeId || 'main'; if (cur === id) return; save.homes = save.homes || {}; save.homes[cur] = save.home; save.home = save.homes[id] || normalizeHome({ slots: (stableOf(id) || { slots: 1 }).slots }); delete save.homes[id]; save.homeId = id; cb.saveSoon(); }
+let buyAsk = { id: '', t: 0 };
+function stableGate(g) { const st = stableOf(g.id);
+  if (ownsStable(g.id)) { useStable(g.id); homeS.ret = g.spot; enterHome(); return; }
+  if (save.shoes < st.cost) { toast(`${tr('Stallet kostar')} ${st.cost} ${tr('hästskor')}. ${tr('Du har')} ${save.shoes}.`); sfx('no'); return; }
+  if (buyAsk.id !== g.id || Date.now() - buyAsk.t > 6000) { buyAsk = { id: g.id, t: Date.now() }; gateBtn.cur = null; return; }   // första trycket frågar, andra köper
+  buyAsk = { id: '', t: 0 }; save.shoes -= st.cost; save.stables = [...(save.stables || []), g.id]; sfx('good'); cb.saveSoon(); gateBtn.cur = null;
+  showArea(`${g.name}${/[sxz]$/i.test(g.name) ? '' : 's'} ${tr('stall')}`, tr('Stallet är ditt!')); toast(`${tr('Du äger nu stallet i')} ${g.name}. ${st.slots} ${tr('boxar från början.')}`); }
 const footPos = () => { const S = game.S; return S.mode === 'ride' ? [S.x, S.z] : [S.fx, S.fz]; };
 const herdNear = () => { const S = game.S; return homeS.in && !homeS.visit && S.mode === 'foot' && !game.nearHorse() ? home.nearHorse(S.fx, S.fz) : null; };
 function homeAct(id) {
-  if (id === 'home') { if (homeS.in) leaveHome(); else enterHome(); return true; }
+  if (id === 'home') { const g = !homeS.in && vgateNear(); if (homeS.in) leaveHome(); else if (g) stableGate(g); else { if (home.nearGate(...footPos())) { useStable('main'); homeS.ret = null; } enterHome(); } return true; }
   const q = (id === 'hpat' || id === 'hswap') && herdNear(); if (!q) return id === 'hpat' || id === 'hswap';
   if (id === 'hpat') patHerd(q); else swapHorse(q);
   return true;
@@ -826,7 +851,7 @@ addEventListener('keydown', e => {
   else if (k === 'g' && wildNear() && wildOf(wildNear()).trust >= 100) act('wfeed');
   else if (k === 'e') act(game.nearDoor() && !(game.nearHorse() && !game.S.inside) ? 'door' : !game.nearHorse() && game.nearNpc() ? 'talk' : 'toggle');
   else if (k === 'q') wheel.tap();                                    // samma som att trycka på den runda knappen
-  else if (k === 'o') act(!game.S.inside && home.nearGate(...footPos()) ? 'home' : 'door');
+  else if (k === 'o') act(!game.S.inside && (home.nearGate(...footPos()) || vgateNear()) ? 'home' : 'door');
   else if ((k === 'f' || k === 'b' || k === 'g') && ghostNear() && !game.nearHorse() && !herdNear() && !game.nearShop()) act(k === 'f' ? 'gpat' : k === 'b' ? 'gbrush' : 'gfeed');
   else if (k === 'f') act(homeS.in && game.S.mode === 'foot' && !game.nearHorse() && home.dogNear(game.S.fx, game.S.fz) ? 'dogpat' : herdNear() ? 'hpat' : 'pat');
   else if (k === 'g') act(game.nearShop() ? 'shop' : feedOrCarrots());
@@ -970,8 +995,9 @@ const mountBtn = (() => { const b = el('button'); b.id = 'btnMount'; const i = e
 // Vid grinden till den egna stallgården kommer en stor knapp fram: Gå in, eller Lämna gården när man är på väg ut.
 // Stall man inte äger än ska i stället visa Köp med priset, så att det syns att man inte kommer in förrän man har köpt det.
 const gateBtn = (() => { const b = el('button'); b.id = 'btnGate'; b.className = 'hide'; const i = el('span', 'gi'), l = el('span'), k = el('kbd', '', 'O'); i.append(icon('home')); b.append(i, l, k); $('#actions').parentElement.append(b); b.addEventListener('click', () => act('home')); return { b, l, cur: '' }; })();
-function updateGate() { const S = game.S, near = playing && !menuOpen && !layoutS.on && !wildS.ride && !S.inside && home.nearGate(...footPos()), t = near ? (homeS.in ? 'Lämna gården' : 'Gå in i ditt stall') : '';
-  if (t === gateBtn.cur) return; gateBtn.cur = t; gateBtn.b.classList.toggle('hide', !t); if (t) gateBtn.l.textContent = tr(t); }
+function updateGate() { const S = game.S, ok = playing && !menuOpen && !layoutS.on && !wildS.ride && !S.inside, near = ok && home.nearGate(...footPos()), g = ok && !homeS.in && !near ? vgateNear() : null, st = g && stableOf(g.id);
+  const t = near ? tr(homeS.in ? 'Lämna gården' : 'Gå in i ditt stall') : g ? (ownsStable(g.id) ? `${tr('Gå in i ditt stall i')} ${g.name}` : buyAsk.id === g.id && Date.now() - buyAsk.t < 6000 ? `${tr('Tryck igen för att köpa')} · ${st.cost}` : `${tr('Köp stallet')} · ${st.cost} ${tr('hästskor')}`) : '';
+  if (t === gateBtn.cur) return; gateBtn.cur = t; gateBtn.b.classList.toggle('hide', !t); gateBtn.b.classList.toggle('buy', !!g && !ownsStable(g.id)); gateBtn.b.classList.toggle('dim', !!g && !ownsStable(g.id) && save.shoes < st.cost); if (t) gateBtn.l.textContent = t; }
 function updateMount() { const S = game.S, mb = mountBtn; let a = null;
   if (!wildS.ride) { if (S.mode === 'ride') a = ['toggle', 'Sitt av', 'saddle', 'E', S.speed > 0.4]; else if (!S.inside) a = game.nearHorse() && !S.hmove ? ['toggle', 'Sitt upp', 'saddle', 'E', false] : ['call', 'Ropa', 'call', 'R', false]; }
   const key = a ? a.join() : ''; if (key === mb.cur) return; mb.cur = key; mb.b.style.display = a ? '' : 'none'; if (!a) return;
@@ -1064,6 +1090,7 @@ function openMenu(tab) {
   renderPanel();
 }
 function closeMenu() { menuOpen = false; studioOn = false; cam.free = false; if (pendingBuy) { pendingBuy = null; applyLook(); } $('#menu').classList.add('hide'); $('#spinHint').classList.add('hide'); canvas.focus(); }
+let mapZoom = 2.5;
 function drawMap(cv) {
   const N = (cv.width = cv.height = 1080), c = cv.getContext('2d'), X = v => (v / MAPW + 0.5) * N, S = v => (v / MAPW) * N, T = Z.track;
   c.fillStyle = '#8fb561'; c.fillRect(0, 0, N, N);
@@ -1120,9 +1147,9 @@ function layoutPos(id) { const p = home.movers[id].o; return [p.position.x, p.po
 const layoutItem = id => (home.movers[id] && home.movers[id].item !== undefined ? home.movers[id].item : -1), fenceLeft = () => (save.home.fence || 0) - (save.home.items || []).length;
 function layoutKeep(id) { const p = layoutPos(id).map(v => +v.toFixed(2)), ix = layoutItem(id); if (ix >= 0) { const it = save.home.items[ix]; if (it) { it.x = p[0]; it.z = p[1]; it.r = p[2]; } } else save.home.pos = { ...(save.home.pos || {}), [id]: p }; cb.saveSoon(); }
 function layoutDraw() { const b = layoutBar, L = layoutS; b.classList.toggle('hide', !L.on); layoutRing.visible = L.on && !!L.sel && !!home.movers[L.sel]; if (!L.on) return;
-  const mk = (t, fn, cls = 'sm alt') => { const x = el('button', cls, t); x.addEventListener('click', fn); return x; }, name = id => (layoutItem(id) >= 0 ? tr('Staket') : tr((STALL.decor.find(q => q[0] === id) || [0, id])[1])), kids = [];
+  const mk = (t, fn, cls = 'sm alt') => { const x = el('button', cls, t); x.addEventListener('click', fn); return x; }, name = id => (layoutItem(id) >= 0 ? tr('Staket') : tr(BIG[id] || (STALL.decor.find(q => q[0] === id) || [0, id])[1])), kids = [];
   kids.push(el('b', '', L.sel ? name(L.sel) : tr('Tryck på en sak och dra den dit du vill ha den')));
-  if (L.sel) kids.push(mk(tr('Vrid'), () => { const [x, z, r] = layoutPos(L.sel); home.moveItem(L.sel, x, z, r + Math.PI / 4); layoutKeep(L.sel); }), mk(tr('Lägg undan'), () => { const ix = layoutItem(L.sel); if (ix >= 0) save.home.items.splice(ix, 1); else save.home.on = save.home.on.filter(q => q !== L.sel); L.sel = null; refreshHome(); cb.saveSoon(); layoutDraw(); }));
+  if (L.sel) kids.push(mk(tr('Vrid'), () => { const [x, z, r] = layoutPos(L.sel); home.moveItem(L.sel, x, z, r + Math.PI / 4); layoutKeep(L.sel); })); if (L.sel && !BIG[L.sel]) kids.push(mk(tr('Lägg undan'), () => { const ix = layoutItem(L.sel); if (ix >= 0) save.home.items.splice(ix, 1); else save.home.on = save.home.on.filter(q => q !== L.sel); L.sel = null; refreshHome(); cb.saveSoon(); layoutDraw(); }));
   const stored = STALL.decor.filter(q => save.home.own.includes('decor:' + q[0]) && !save.home.on.includes(q[0]));
   for (const q of stored) kids.push(mk('＋ ' + tr(q[1]), () => { save.home.on = [...save.home.on, q[0]]; if (home.movers && MOVE[q[0]]) save.home.pos = { ...(save.home.pos || {}), [q[0]]: [0, 8, 0] }; refreshHome(); L.sel = MOVE[q[0]] ? q[0] : null; cb.saveSoon(); layoutDraw(); }));
   if (fenceLeft() > 0) kids.push(mk(`＋ ${tr('Staket')} (${fenceLeft()})`, () => { const n = save.home.items.length, last = save.home.items[n - 1]; save.home.items.push(last ? { k: 'staket', x: clamp(last.x + Math.cos(last.r) * 4, -HOME.hw + 3, HOME.hw - 3), z: clamp(last.z - Math.sin(last.r) * 4, -HOME.hd + 3, HOME.hd - 3), r: last.r } : { k: 'staket', x: 0, z: 10, r: 0 }); refreshHome(); L.sel = 'i' + n; cb.saveSoon(); layoutDraw(); }));
@@ -1319,7 +1346,12 @@ function renderPanel() {
   } else if (curTab === 'map') {
     if (pendingTravel) { const t = pendingTravel, box = el('div'), btns = el('div'); box.id = 'buy'; box.append(el('span', '', `Rida till ${t[0]}?`));
       const y = el('button', 'sm', 'Ja, rid dit'); y.addEventListener('click', () => { pendingTravel = null; startTravel(t); }); const n = el('button', 'sm alt', 'Nej'); n.addEventListener('click', () => { pendingTravel = null; renderPanel(); }); btns.append(y, n); box.append(btns); kids.push(box); }
-    const cv = el('canvas'); cv.id = 'mapC'; kids.push(cv);
+    const cv = el('canvas'); cv.id = 'mapC';
+    // Kartan kan zoomas. Inzoomad ligger den med dig i mitten, så att stigar och platser nära dig syns ordentligt.
+    { const box = el('div', 'mapBox'), zb = el('div', 'mapZoom'), S = game.S, px = S.mode === 'foot' && !S.inside ? S.fx : S.x, pz = S.mode === 'foot' && !S.inside ? S.fz : S.z;
+      const set = z => { mapZoom = clamp(z, 1, 6); const u = clamp(px / MAPW + 0.5, 0.5 / mapZoom, 1 - 0.5 / mapZoom), v = clamp(pz / MAPW + 0.5, 0.5 / mapZoom, 1 - 0.5 / mapZoom); cv.style.transformOrigin = '0 0'; cv.style.transform = `translate(${(0.5 - u * mapZoom) * 100}%, ${(0.5 - v * mapZoom) * 100}%) scale(${mapZoom})`; };
+      for (const [t, f, lab] of [['+', () => set(mapZoom * 1.6), 'Zooma in'], ['−', () => set(mapZoom / 1.6), 'Zooma ut']]) { const b = el('button', 'sm', t); b.setAttribute('aria-label', tr(lab)); b.addEventListener('click', e => { e.stopPropagation(); f(); }); zb.append(b); }
+      box.append(cv, zb); kids.push(box); set(mapZoom); }
     cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(), wx = ((e.clientX - r.left) / r.width - 0.5) * MAPW, wz = ((e.clientY - r.top) / r.height - 0.5) * MAPW; let best = null, bd = 190;
       for (const t of TRAVEL) { if (t[0] !== 'Stallet' && !save.seen.includes(t[0])) continue; const d = Math.hypot(t[1] - wx, t[2] - wz); if (d < bd) { bd = d; best = t; } }
       if (best) { pendingTravel = best; renderPanel(); $('#panel').scrollTop = 0; } });
@@ -1669,7 +1701,7 @@ function tick(dt) {
   if (!playing || !S.inside) birds.update(dt, px, pz, ride ? S.speed : S.fspeed, () => playing && sfx('flutter'));
   shoeGroup.children.forEach((g, i) => { const bob = Math.sin(T * 1.8 + i) * 0.14; g.children[0].rotation.y = T * 1.5 + i; g.children[0].position.y = bob; g.children[1].position.y = bob; g.children[1].scale.setScalar(g.userData.k * (2.3 + 0.35 * Math.sin(T * 3.1 + i * 1.7))); });
   groomT -= dt; if (groomT < 0) { groomT = 20; groomTick(); }
-  updateDesign(dt); updateLayout(); updateGroom(dt);
+  updateDesign(dt); updateLayout(); updateGroom(dt); updateVillagers(dt);
   updateFades(dt, T); updateBoxFx(dt, T); updateRare(dt); updateRainbow(dt);
   for (const h of hearts) { h.t += dt / 1.5; const v = h.t > 0 && h.t < 1; h.s.visible = v; if (v) { h.s.position.set(h.x, h.y + h.t * 1.3, h.z); h.s.material.opacity = 1 - h.t * h.t; } }
   if (playing) {
