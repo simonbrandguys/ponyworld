@@ -24,10 +24,10 @@ export function createGame(save, cb) {
   const msgT = {}, careT = {}, st = save.stats;
   const say = (key, msg, cool = 4) => { if (S.time - (msgT[key] ?? -99) < cool) return; msgT[key] = S.time; cb.toast(msg); };
   { // Startplatsen måste vara giltig, annars börjar vi vid stallet.
-    const p = { x: S.x, z: S.z };
-    if (!(Math.hypot(S.x, S.z) < LIMIT - 5) || depthAt(S.x, S.z, heightAt(S.x, S.z)) > 0.5 || collide(p, 0.8)) {
+    const p = { x: S.x, z: S.z }, glow = (x, z) => Math.hypot(x - VOLC.x, z - VOLC.z) < VOLC.rim + 6;
+    if (!(Math.hypot(S.x, S.z) < LIMIT - 5) || depthAt(S.x, S.z, heightAt(S.x, S.z)) > 0.5 || glow(S.x, S.z) || collide(p, 0.8)) {
       // Den som sparade där det nu är vatten, sten eller träd flyttas till närmaste torra mark. Hittas ingen börjar man vid stallet.
-      let ok = null; if (Math.hypot(S.x, S.z) < LIMIT - 5) for (let r = 2; r < 160 && !ok; r += 2) for (let a = 0; a < 6.28 && !ok; a += 0.4) { const q = { x: S.x + Math.cos(a) * r, z: S.z + Math.sin(a) * r }; const h = heightAt(q.x, q.z); if (Math.hypot(q.x, q.z) < LIMIT - 5 && h > 0.2 && depthAt(q.x, q.z, h) < 0.05 && !collide({ ...q }, 0.9) && Math.abs(heightAt(q.x + 2, q.z) - h) < 1.4 && Math.abs(heightAt(q.x, q.z + 2) - h) < 1.4) ok = q; }
+      let ok = null; if (Math.hypot(S.x, S.z) < LIMIT - 5) for (let r = 2; r < 160 && !ok; r += 2) for (let a = 0; a < 6.28 && !ok; a += 0.4) { const q = { x: S.x + Math.cos(a) * r, z: S.z + Math.sin(a) * r }; const h = heightAt(q.x, q.z); if (Math.hypot(q.x, q.z) < LIMIT - 5 && h > 0.2 && !glow(q.x, q.z) && depthAt(q.x, q.z, h) < 0.05 && !collide({ ...q }, 0.9) && Math.abs(heightAt(q.x + 2, q.z) - h) < 1.4 && Math.abs(heightAt(q.x, q.z + 2) - h) < 1.4) ok = q; }
       if (ok) { S.x = ok.x; S.z = ok.z; } else { S.x = 2; S.z = 9; S.yaw = 0.4; } }
     S.y = heightAt(S.x, S.z);
     if (Date.now() - save.lastSeen > 8 * 3600e3) { st.energy = 100; st.mood = Math.max(40, st.mood - 10); }

@@ -8,8 +8,8 @@ import { SERVER } from './config.js';
 const num = (v, a, b, d = 0) => (typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d);
 function clean(p) {
   if (!p || typeof p !== 'object' || typeof p.x !== 'number' || typeof p.z !== 'number') return null;
-  return { x: num(p.x, -1000, 1000), z: num(p.z, -1000, 1000), yaw: num(p.yaw, -1e4, 1e4), sp: num(p.sp, 0, 14), m: p.m ? 1 : 0,
-    fx: num(p.fx, -1000, 1000), fz: num(p.fz, -1000, 1000), fyaw: num(p.fyaw, -1e4, 1e4), wt: num(p.wt, 0, 1e15),
+  return { x: num(p.x, -4000, 4000), z: num(p.z, -4000, 4000), y: typeof p.y === 'number' && isFinite(p.y) ? clamp(p.y, -50, 400) : undefined, yaw: num(p.yaw, -1e4, 1e4), sp: num(p.sp, 0, 14), m: p.m ? 1 : 0,
+    fx: num(p.fx, -4000, 4000), fz: num(p.fz, -4000, 4000), fyaw: num(p.fyaw, -1e4, 1e4), wt: num(p.wt, 0, 1e15),
     n: typeof p.n === 'string' ? p.n.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16) : '',
     fj: num(p.fj, -1, 1, -1), rt: (typeof performance !== 'undefined' ? performance.now() : Date.now()),
     jt: num(p.jt, -1, 1, -1), jp: num(p.jp, 0, 4), jd: num(p.jd, 0, 2), cn: typeof p.cn === 'string' ? p.cn.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16) : '', ck: Number.isInteger(p.ck) ? clamp(p.ck, 0, 2) : 0, cs: num(p.cs, 0, 1e15),

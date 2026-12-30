@@ -105,6 +105,7 @@ body.touch #lvl{left:calc(max(12px,env(safe-area-inset-left)) + 52px);width:40px
 #toast{position:absolute;left:50%;top:80px;transform:translateX(-50%);max-width:min(520px,calc(100% - 24px));padding:10px 16px;text-align:center;font-size:16px;opacity:0;transition:opacity .25s;pointer-events:none}
 #toast.on{opacity:1}
 #hint{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);max-width:min(480px,calc(100% - 24px));padding:10px 16px;text-align:center;font-size:15px;border:2px solid var(--gold);pointer-events:none}
+#tide{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);padding:7px 14px;font-size:15px;font-weight:800;white-space:nowrap;pointer-events:none}@media (max-width:760px){#tide{top:calc(max(12px,env(safe-area-inset-top)) + 58px);font-size:13px;padding:5px 11px}body:has(#toast.on) #tide{opacity:0}}
 #timer{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:6px 16px;font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
 #timer small{display:block;font-size:11px;color:var(--soft);text-align:center}
 #gait{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:6px}
@@ -176,6 +177,7 @@ body.touch #stats{width:170px;padding:8px 10px} body.touch #statsBtn{width:46px;
   </div>
   <div id="lvlCard" class="pill hide"></div>
   <div id="timer" class="pill hide"><span id="timerT"></span><small id="timerL"></small></div>
+  <div id="tide" class="pill hide"></div>
   <div id="toast" class="pill" role="status"></div>
   <div id="pop"></div>
   <div id="area"></div>

@@ -480,7 +480,7 @@ export const BUSHES = [], FLOWERS = [], ROCKS = [], FERNS = [], WILDFL = [];
     FLOWERS.forEach((f, n) => { if (n % 3) return; const k = (W() * 3) | 0; for (let c = 0; c < 3; c++) { const x = f.x + (W() - 0.5) * 7, z = f.z + (W() - 0.5) * 7, h = heightAt(x, z); if (h > 1.3 && surfaceAt(x, z, h) === 'grass') WILDFL.push({ x, z, h, s: (tallAt(x, z) ? 1.7 : 1.0) + W() * 0.5, rot: W() * 6.28, k: W() < 0.75 ? k : (W() * 3) | 0 }); } }); }
 }
 // Stenar och buskar ute i områdena: längs floden, i klyftan, vid klipporna, på öarna och på hedens åsar. De ligger sist i listorna, så att mittens inte ändras.
-{ const R = rng(5252), put = (x, z, s) => { if (!clearRamp(x, z) || roadDist(x, z) < 5 || villageAt(x, z, 66) || (deckNear(x, z))) return; ROCKS.push({ x, z, h: terrainAt(x, z), s, rot: R() * 6, k: ROCKS.length % 3 }); if (s > 1.7) addCollider(x, z, 0.3 * s); };
+{ const R = rng(5252), put = (x, z, s) => { if (!clearRamp(x, z) || roadDist(x, z) < 5 || villageAt(x, z, 66) || (deckNear(x, z))) return; const h = terrainAt(x, z); if (Math.max(Math.abs(terrainAt(x + 1.5, z) - h), Math.abs(terrainAt(x, z + 1.5) - h)) > 1.3) return; ROCKS.push({ x, z, h, lt: 2.3, s, rot: R() * 6, k: ROCKS.length % 3 }); if (s > 1.7) addCollider(x, z, 0.3 * s); };
   for (const F of FLOWS) for (let i = 6; i < F.length - 8; i += 4 + (R() * 6 | 0)) { const p = F[i]; if (p.ford > 0.02 && p.ford < 0.99) continue; const sd = R() < 0.5 ? -1 : 1, w = p.gorge > 0.4 ? (sd < 0 ? 7 + R() * 5 : 14) : p.hw + R() * 6; if (!p.ford) put(p.x - p.dz * w * sd, p.z + p.dx * w * sd, 0.7 + R() * R() * 2.4); if (p.ford > 0.3) for (const s of [-1, 1]) for (const e of [-1, 1]) put(p.x - p.dz * p.hw * s + p.dx * 8 * e, p.z + p.dx * p.hw * s + p.dz * 8 * e, 1.1 + R() * 0.5); }
   for (let i = 0; i < 70; i++) { const x = -470 + R() * 420, z = 1530 + R() * 170, m = headland(x, z); if (m !== null && m > 7 && m < 24) put(x, z, 1.4 + R() * 2.6); }
   for (const s of ISLES) for (let i = 0; i < (s.id === 'sal' ? 16 : 8); i++) { const a = R() * 6.283, r = s.r * (0.7 + R() * 0.5); put(s.x + Math.cos(a) * r, s.z + Math.sin(a) * r, 0.8 + R() * 2); }
@@ -686,8 +686,10 @@ function buildTerrain(q) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setIndex(idx); geo.computeVertexNormals();
+  geo.setIndex(idx); geo.computeVertexNormals(); seamNormals(geo, SIZE / G);
   const map = paintGround(q.tex || 2048), det = detailTexture(); GROUND.map = map; GROUND.det = det; GROUND.n = n; GROUND.h = new Float32Array(n * n); for (let k = 0; k < n * n; k++) GROUND.h[k] = pos[k * 3 + 1];
+  // Inget tätt gräs i floden, på stränderna, i kratern eller på vulkanen: där sänks stråna under marken.
+  for (let k = 0; k < n * n; k++) { const x = pos[k * 3], z = pos[k * 3 + 2]; if (x * x + z * z < 672400 || !isFine(x + 0.1, z + 0.1)) continue; const h = pos[k * 3 + 1], l = levelAt(x, z), c = landPaint(x, z, h, 0); if ((l !== null && h < l + 0.15) || (c && c[3] > 0.45)) GROUND.h[k] = -60; }
   const mat = new THREE.MeshLambertMaterial(map ? { map } : { color: '#6f9a46' });
   if (map && det) {
     mat.onBeforeCompile = s => {
@@ -721,11 +723,17 @@ ${LITE ? ' gBump = vec3(0.0);   // på svagare enheter hoppas reliefen över, de
 }
 // Marken utanför mitten: ett grövre rutnät med hål där den fina marken ligger, och en egen färgbild över hela världen.
 // Den använder samma shader som den fina marken, så att gräsmönster, molnskuggor och dis ser likadana ut över skarven.
+// Där den grova marken möter den fina räknas ljuset ur markens verkliga lutning, annars syns skarven som kantiga fält.
+function seamNormals(geo, st) {
+  const p = geo.attributes.position, n = geo.attributes.normal, H = SIZE / 2;
+  for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k); if (x * x + z * z < 672400 || Math.max(Math.abs(x), Math.abs(z)) > OUT / 2 - 30) continue; let near = Math.abs(Math.abs(x) - H) < 1 || Math.abs(Math.abs(z) - H) < 1; for (let a = -1; a < 2 && !near; a += 2) for (let b = -1; b < 2; b += 2) if (isFine(x + a * st * 0.5, z + b * st * 0.5)) { near = true; break; } if (!near) continue;
+    const gx = (terrainAt(x + 3.125, z) - terrainAt(x - 3.125, z)) / 6.25, gz = (terrainAt(x, z + 3.125) - terrainAt(x, z - 3.125)) / 6.25, l = Math.hypot(gx, 1, gz); n.setXYZ(k, -gx / l, 1 / l, -gz / l); }
+}
 function buildOuter(inner, q) {
   const N = OUT / OCELL, n = N + 1, H = SIZE / 2, pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i * OCELL - OUT / 2, z = j * OCELL - OUT / 2, k = j * n + i; pos[k * 3] = x; pos[k * 3 + 1] = OH[k]; pos[k * 3 + 2] = z; uv[k * 2] = x / SIZE + 0.5; uv[k * 2 + 1] = 0.5 - z / SIZE; }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x0 = i * OCELL - OUT / 2, z0 = j * OCELL - OUT / 2; if (x0 >= -H && x0 + OCELL <= H && z0 >= -H && z0 + OCELL <= H) continue; if (isFine(x0 + 1, z0 + 1)) continue; const a = j * n + i, b = a + 1, c = a + n, d = c + 1; idx.push(a, c, b, b, c, d); }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals(); seamNormals(geo, OCELL);
   let map = null;
   if (typeof document !== 'undefined') { const M = q.lite ? 448 : 768, cv = document.createElement('canvas'); cv.width = cv.height = M; const c = cv.getContext('2d'), img = c.createImageData(M, M), d = img.data;
     for (let py = 0; py < M; py++) for (let px = 0; px < M; px++) { const x = ((px + 0.5) / M - 0.5) * OUT, z = ((py + 0.5) / M - 0.5) * OUT, o = (py * M + px) * 4; if (Math.abs(x) < H - 30 && Math.abs(z) < H - 30) { d[o + 3] = 255; continue; }
@@ -737,19 +745,22 @@ function buildOuter(inner, q) {
   const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.frustumCulled = false; return mesh;
 }
 // Den finare marken, i bitar om 200 meter så att bara det som syns ritas. Den har samma material som marken runt om, plus en egen färg per punkt.
-function buildFine(scene, inner, outer) {
-  const tint = (im, key) => { const m = im.clone(); m.map = im.map; m.onBeforeCompile = (s, r) => { im.onBeforeCompile(s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aTint; varying vec4 vTint;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = aTint;');
-      s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec4 vTint;\nvoid main() {').replace(/(#include <map_fragment>|#ifdef USE_MAP\n diffuseColor \*=[^\n]*\n#endif)/, '$1\n diffuseColor.rgb = mix(diffuseColor.rgb, vTint.rgb, vTint.a);'); }; m.customProgramCacheKey = () => 'fine-' + key; return m; };
+function buildFine(scene, inner, outer, lodDist) {
+  const tint = (im, key) => { const m = im.clone(); m.map = im.map; m.onBeforeCompile = (s, r) => { im.onBeforeCompile(s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aTint; varying vec4 vTint; varying float vBr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = aTint; vBr = ( 1.0 - smoothstep( 0.45, 0.85, normal.y ) ) * aTint.a;'); s.uniforms.uNatt = NIGHT;;
+      s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec4 vTint; varying float vBr; uniform float uNatt;\nvoid main() {').replace(/(#include <map_fragment>|#ifdef USE_MAP\n diffuseColor \*=[^\n]*\n#endif)/, '$1\n diffuseColor.rgb = mix(diffuseColor.rgb, vTint.rgb, vTint.a);\n totalEmissiveRadiance += diffuseColor.rgb * vec3(0.42, 0.33, 0.2) * vBr * (1.0 - uNatt);'); }; m.customProgramCacheKey = () => 'fine-' + key; return m; };
   const mats2 = [tint(inner.material, 'in'), tint(outer.material, 'out')], groups = new Map(), H = SIZE / 2, col = new THREE.Color();
   for (const T of TILES.values()) { const io = Math.max(Math.abs(T.x0 + 12), Math.abs(T.z0 + 12)) < H ? 0 : 1, k = io + ',' + Math.floor(T.x0 / 200) + ',' + Math.floor(T.z0 / 200); if (!groups.has(k)) groups.set(k, { io, L: [] }); groups.get(k).L.push(T); }
-  const st = OCELL / FS;
-  for (const { io, L } of groups.values()) { const nv = L.length * FN * FN, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), ti = new Float32Array(nv * 4), idx = []; let k = 0;
+  const st = OCELL / FS, chunks = [];
+  for (const { io, L } of groups.values()) { const idx2 = [], nv = L.length * FN * FN, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), ti = new Float32Array(nv * 4), idx = []; let k = 0;
     for (const T of L) { const b0 = k; for (let b = 0; b < FN; b++) for (let a = 0; a < FN; a++, k++) { const x = T.x0 + a * st, z = T.z0 + b * st, h = T.h[b * FN + a]; pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; uv[k * 2] = x / SIZE + 0.5; uv[k * 2 + 1] = 0.5 - z / SIZE;
         const gx = (terrainAt(x + st, z) - terrainAt(x - st, z)) / (2 * st), gz = (terrainAt(x, z + st) - terrainAt(x, z - st)) / (2 * st), l = Math.hypot(gx, 1, gz); nor[k * 3] = -gx / l; nor[k * 3 + 1] = 1 / l; nor[k * 3 + 2] = -gz / l;
         const c = landPaint(x, z, h, Math.hypot(gx, gz)); if (c) { col.setRGB(clamp(c[0], 0, 255) / 255, clamp(c[1], 0, 255) / 255, clamp(c[2], 0, 255) / 255, THREE.SRGBColorSpace); ti[k * 4] = col.r; ti[k * 4 + 1] = col.g; ti[k * 4 + 2] = col.b; ti[k * 4 + 3] = c[3]; } }
-      for (let b = 0; b < FS; b++) for (let a = 0; a < FS; a++) { const q = b0 + b * FN + a; idx.push(q, q + FN, q + 1, q + 1, q + FN, q + FN + 1); } }
+      for (let b = 0; b < FS; b++) for (let a = 0; a < FS; a++) { const q = b0 + b * FN + a; idx.push(q, q + FN, q + 1, q + 1, q + FN, q + FN + 1); if (!(a & 1) && !(b & 1)) idx2.push(q, q + 2 * FN, q + 2, q + 2, q + 2 * FN, q + 2 * FN + 2); } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('aTint', new THREE.BufferAttribute(ti, 4)); geo.setIndex(idx); geo.computeBoundingSphere();
-    const m = new THREE.Mesh(geo, mats2[io]); m.receiveShadow = true; scene.add(m); }
+    // Långt bort räcker varannan punkt, alltså en fjärdedel av trianglarna. Kanten vid vattenfallet behåller sin form, annars skymmer berget fallet.
+    const far = new THREE.BufferGeometry(); for (const k in geo.attributes) far.setAttribute(k, geo.attributes[k]); far.setIndex(idx2); far.boundingSphere = geo.boundingSphere;
+    const m = new THREE.Mesh(geo, mats2[io]); m.receiveShadow = true; m.userData.keep = true; scene.add(m); chunks.push({ m, geo, far, c: geo.boundingSphere.center, keep: L.some(T => Math.hypot(T.x0 + 250, T.z0 + 1836) < 40) }); }
+  return (x, z) => { for (const c of chunks) { const g = !c.keep && Math.hypot(c.c.x - x, c.c.z - z) > lodDist ? c.far : c.geo; if (c.m.geometry !== g) c.m.geometry = g; } };
 }
 function buildTrees(scene, max) {
   const list = TREES.slice(0, max), pines = list.filter(t => t.pine), leafy = list.filter(t => !t.pine);
@@ -847,12 +858,12 @@ async function loadModels(scene, base, chunks, q) {
     const lmats = levels.map((lv, li) => lv.map(p => ditherLod(p.mat, fds[li])));
     for (const t of items) { const key = Math.floor(t.x / CS) + ',' + Math.floor(t.z / CS); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); }
     for (const arr of cells.values()) {
-      const sets = levels.map((lv, li) => lv.map((p, pi) => { const m = new THREE.InstancedMesh(p.geo, lmats[li][pi], arr.length); m.castShadow = shadow && !LITE && li === 0; if (p.depth) m.customDepthMaterial = p.depth; m.userData.tint = p.imp ? true : !!prims[pi % prims.length].tint; return m; })), ms = sets.flat();
+      const light = arr.some(t => t.lt), sets = levels.map((lv, li) => lv.map((p, pi) => { const m = new THREE.InstancedMesh(p.geo, lmats[li][pi], arr.length); m.castShadow = shadow && !LITE && li === 0; if (p.depth) m.customDepthMaterial = p.depth; m.userData.tint = p.imp ? true : !!prims[pi % prims.length].tint; return m; })), ms = sets.flat();
       let cx = 0, cz = 0;
       arr.forEach((t, i) => {
         o.position.set(t.x, t.h + lift * t.s, t.z); o.rotation.y = t.rot; o.scale.setScalar(t.s); o.updateMatrix();
         const v = R(); if (yellow && v > 0.88) col.setRGB(0.86, 0.78, 0.3, THREE.SRGBColorSpace); else col.setRGB(0.3 + v * 0.2, 0.6 + v * 0.16, 0.22 + v * 0.1, THREE.SRGBColorSpace);
-        ms.forEach(m => { m.setMatrixAt(i, o.matrix); if (m.userData.tint) m.setColorAt(i, col); });
+        ms.forEach(m => { m.setMatrixAt(i, o.matrix); if (m.userData.tint) m.setColorAt(i, col); else if (light) m.setColorAt(i, col.setScalar(t.lt || 1)); });
         cx += t.x / arr.length; cz += t.z / arr.length;
       });
       ms.forEach(m => { m.computeBoundingSphere(); scene.add(m); });
@@ -1435,12 +1446,12 @@ let LITE = false, treesSolid = false;
 export function buildWorld(scene, q) {
   LITE = !!q.lite;
   const terrain = buildTerrain(q);
-  const outerG = buildOuter(terrain, q); scene.add(terrain); scene.add(outerG); buildFine(scene, terrain, outerG);
+  const outerG = buildOuter(terrain, q); scene.add(terrain); scene.add(outerG); const fineLod = buildFine(scene, terrain, outerG, q.lite ? 260 : q.shadow >= 2048 ? 700 : 420);
   // Träden ute i områdena tar emot, precis som i mitten. På svagare enheter ritas vartannat träd, och då är det bara de som tar emot.
   if (!treesSolid) { treesSolid = true; for (const L of [BIOME_TREES, EDGE_TREES]) L.forEach((t, i) => { if (!LITE || i % 2 === 0) addCollider(t.x, t.z, 0.3 * t.s); }); }
   // Havet söder om kusten: samma vatten som i sjön, i ett glest rutnät som vet djupet i varje punkt.
   // Rutnätet är tätare vid klipporna, öarna och sandbanken.
-  let sea; { const fine = LITE ? 12 : 6, line = (a, b, c, d, st) => { const o = []; for (let v = a; v < c; v += Math.min(50, c - v)) o.push(v); for (let v = c; v < d; v += st) o.push(v); for (let v = d; v < b; v += Math.min(50, b - v)) o.push(v); o.push(b); return o; };
+  let sea; { const fine = LITE ? 16 : 6, line = (a, b, c, d, st) => { const o = []; for (let v = a; v < c; v += Math.min(50, c - v)) o.push(v); for (let v = c; v < d; v += st) o.push(v); for (let v = d; v < b; v += Math.min(50, b - v)) o.push(v); o.push(b); return o; };
     const xs = line(-OUT / 2, OUT / 2, -1200, 1200, fine * 2).concat([]).filter(v => v < -540 || v > 420), xf = []; for (let v = -540; v <= 420; v += fine) xf.push(v); const X = xs.concat(xf).sort((p, q) => p - q), Zs = line(1100, 2600, 1440, 1860, fine), pos = new Float32Array(X.length * Zs.length * 3), dep = new Float32Array(X.length * Zs.length), nor = new Float32Array(pos.length), idx = [], nx = X.length;
     for (let j = 0, k = 0; j < Zs.length; j++) for (let i = 0; i < nx; i++, k++) { pos[k * 3] = X[i]; pos[k * 3 + 2] = Zs[j]; nor[k * 3 + 1] = 1; dep[k] = WATER_Y - terrainAt(X[i], Zs[j]); if (i && j) idx.push(k - nx - 1, k - 1, k - nx, k - nx, k - 1, k); }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); sg.setAttribute('aDepth', new THREE.BufferAttribute(dep, 1)); sg.setIndex(idx);
@@ -1492,7 +1503,7 @@ export function buildWorld(scene, q) {
     knock(id) { if (fx[id]) fx[id].t = 0; },
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
     update(dt, tod, focus, camPos, wx = { cover: 0.3, haze: 0 }) {
-      extras.blades.rotation.z += dt * 0.5; land.update(dt, focus, tod, wx.px || 900);
+      extras.blades.rotation.z += dt * 0.5; land.update(dt, focus, tod, wx.px || 900); fineLod(focus.x, focus.z);
       { const l = TIDE.level; sea.mesh.position.y = l; sea.mesh.material.uniforms.uDy.value = l; sea.mirror.y = l; }
       // Träd nära kameran ritas i full detalj, träd längre bort i enklare varianter. Bytet sker ruta för ruta,
       // med lite marginal så att en ruta inte växlar fram och tillbaka.
@@ -1540,7 +1551,7 @@ export function buildWorld(scene, q) {
       scene.fog.color.copy(u.uHor.value).lerp(_c.set('#7fa3d4'), (0.62 - 0.3 * warm) * (1 - night)).multiplyScalar(1 - 0.1 * (1 - night));   // blått dis på avstånd
       WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSun.value.copy(dir); WU.uSunCol.value.copy(u.uSunCol.value); WU.uTime.value += dt;
       // Morgondimma som lättar under förmiddagen.
-      { const mist = smooth(0.15, 0.03, tod); scene.fog.near = lerp(170, 25, mist); scene.fog.far = lerp(q.fog, 230, mist); const my = land.myr(focus.x, focus.z); if (my > 0) { scene.fog.near = lerp(scene.fog.near, 8, my); scene.fog.far = Math.min(scene.fog.far, lerp(scene.fog.far, lerp(260, 150, mist), my)); } }
+      { const mist = smooth(0.15, 0.03, tod); scene.fog.near = lerp(170, 25, mist); scene.fog.far = lerp(q.fog, 230, mist); const my = land.myr(focus.x, focus.z); if (my > 0) { scene.fog.near = lerp(scene.fog.near, 18, my); scene.fog.far = Math.min(scene.fog.far, lerp(scene.fog.far, lerp(260, 150, mist), my)); } }
       C('#ffffff', '#ffd9b0', warm, u.uLit.value); C('#9fb2cc', '#b98f8c', warm, u.uDark.value);
       u.uTime.value += dt;
       // Vädret: moln som kommer och går, och ibland ett mjukt dis som lägger sig över landskapet och ger djup.

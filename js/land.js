@@ -179,7 +179,7 @@ export function rails(p, y) { const q = deckAt(p.x, p.z, y); if (!q) return fals
 export function clearLand(x, z) {
   const f = flowAt(x, z); if (f && f.d < (f.p.gorge > 0.2 ? 25 : f.p.hw + 4)) return false;
   const D = (a, r) => Math.hypot(x - a.x, z - a.z) < r;
-  if (D(TARN, 84) || D(POOL, 28) || D(MYR, 196) || D(VOLC, 285) || D(CRATER, 122) || SPRINGS.some(s => D(s, 15))) return false;
+  if (D(TARN, 84) || D(POOL, 34) || (z > POOL.z && z < -1600 && Math.abs(x - lerp(-250, -175, clamp((z - POOL.z) / 200, 0, 1))) < 34) || D(MYR, 196) || D(VOLC, 285) || D(CRATER, 122) || SPRINGS.some(s => D(s, 15))) return false;
   if (D(VOLC, 400) && noise(x * 0.05, z * 0.05) > 0.35) return false;
   const m = headland(x, z); if (m !== null && m < 14) return false;
   for (const d of DECKS) if (Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < 5 && Math.hypot(x - d.x, z - d.z) < d.hl + 14) return false;
@@ -196,9 +196,9 @@ export function landPaint(x, z, h, steep) {
   { const d = D(CRATER); if (d < 200) { put(122 + n * 34, 104 + n * 28, 84 + n * 24, smooth(185, 105, d + (n - 0.5) * 60) * 0.9); put(78 + n2 * 20, 72 + n2 * 18, 70 + n2 * 16, smooth(0.55, 1.0, steep) * smooth(125, 110, d)); } }
   { const d = D(MYR); if (d < 230) { const w = smooth(225, 170, d + (n - 0.5) * 30), wet = smooth(MYR.y + 0.5, MYR.y - 0.1, h); put(lerp(112, 58, wet) + n * 24, lerp(112, 58, wet) + n * 22, lerp(58, 38, wet) + n * 8, w * 0.92); } }
   { const m = headland(x, z); if (m !== null && m < 40) { const k = smooth(0.6, 1.2, steep); put(rock + 18, rock + 10, rock, k); } if (z > 1480 && Math.abs(x) < 400) { for (const i of ISLES) { const d = D(i); if (d < i.r + 40) { put(222 - n * 14, 206 - n * 14, 160, smooth(i.r + 40, i.r + 8, d)); put(128 + n * 30, 150 + n * 22, 84, smooth(i.r * 0.75, i.r * 0.4, d) * 0.9); } } const b = capsule(x, z, BANK.x1, BANK.z1, BANK.x2, BANK.z2); put(226 - n * 12, 210 - n * 12, 164, smooth(18, 9, b)); } }
-  { const d = D(TARN); if (d < 180) { put(rock + 8, rock + 8, rock + 10, smooth(0.8, 1.4, steep)); put(150 + n * 24, 146 + n * 22, 136 + n * 20, smooth(TARN.r + 12, TARN.r, d)); } }
+  { const d = D(TARN); if (d < 180) { put(rock + 8, rock + 8, rock + 10, smooth(0.8, 1.4, steep) * smooth(138, 104, d)); put(150 + n * 24, 146 + n * 22, 136 + n * 20, smooth(TARN.r + 12, TARN.r, d)); } }
   { const f = flowAt(x, z); if (f && f.d < 60 && z > FALL.z) { const p = f.p, e = f.d - p.hw; put(rock, rock - 4, rock - 10, p.gorge * smooth(0.7, 1.3, steep)); put(150 + n2 * 26, 138 + n2 * 24, 112 + n2 * 20, smooth(5, 1, e + n * 3) * 0.9); put(98 + n2 * 20, 104 + n2 * 18, 90 + n2 * 14, smooth(1.2, -1.5, e) * 0.9); put(196, 186, 156, p.ford * smooth(12, 6, f.d) * 0.8);
-      if (p.gorge > 0) put(146, 118, 82, p.gorge * smooth(2, 1.1, Math.abs(f.d - 10.2)) * (f.side > 0 ? 1 : 0)); } }
+      if (p.gorge > 0) put(140, 122, 96, p.gorge * smooth(2, 1.1, Math.abs(f.d - 10.2)) * (f.side > 0 ? 1 : 0)); } }
   { const r = rampAt(x, z); if (r && r.d < r.w + 1) put(r.id === 'vulkan' ? 104 : 148, r.id === 'vulkan' ? 92 : 122, r.id === 'vulkan' ? 84 : 84, smooth(r.w + 0.6, r.w - 1.4, r.d) * 0.9); }
   return c ? [c[0], c[1], c[2], a] : null;
 }

@@ -11,7 +11,9 @@ export const DEADTREES = (() => { const R = rng(3131), out = []; for (let i = 0;
 export const METEORS = Array.from({ length: 7 }, (_, i) => { const a = i * 0.9 + 0.4, r = i ? 53 + (i % 3) * 9 : 51; return { x: CRATER.x + Math.cos(a) * r, z: CRATER.z + Math.sin(a) * r, s: i ? 1 + (i % 3) * 0.5 : 3.1 }; });
 
 export function buildLand(scene, W) {
-  const { waterMaterial, MIRRORS, terrainAt, lite, addCollider, WU } = W, BM = mats(), R = rng(6161), T = { value: 0 }, add = (g, m, p = scene) => { const o = new THREE.Mesh(g, m); p.add(o); return o; };
+  const { waterMaterial, MIRRORS, terrainAt, lite, addCollider, WU } = W, BM = mats(), R = rng(6161), T = { value: 0 }, add = (g, m, p = scene) => { const o = new THREE.Mesh(g, m); o.userData.keep = true; p.add(o); return o; };
+  // Landmärken ska synas på långt håll även på telefon, så de undantas från gallringen i main.js.
+  const keep = o => o.traverse(q => { q.userData.keep = true; });
   // ---------- Vatten ----------
   const pond = (x, z, r, y, step, tint) => { const n = Math.max(8, Math.ceil(r * 2 / step)), g = new THREE.PlaneGeometry(r * 2, r * 2, n, n); g.rotateX(-Math.PI / 2); const p = g.attributes.position, d = new Float32Array(p.count);
     for (let i = 0; i < p.count; i++) { const px = p.getX(i), pz = p.getZ(i), q = Math.hypot(px, pz); d[i] = q > r ? -1 : y - terrainAt(x + px, z + pz); }
@@ -42,7 +44,7 @@ void main(){ float y = 1.0 - vU.y, s = n(vec2(vU.x * 22.0, y * 5.0 - uT * 2.6)) 
       fragmentShader: 'uniform vec3 uC; uniform float uA, uL; varying float vA; varying float vR; void main(){ vec2 q = gl_PointCoord - 0.5; float a = atan(q.y, q.x) + vR, d = length(q) * (1.0 + 0.16 * sin(a * 3.0) + 0.09 * sin(a * 7.0 + 1.0)); gl_FragColor = vec4(uC * uL, vA * uA * smoothstep(0.46, 0.05, d));\n#include <colorspace_fragment>\n}' });
     const o2 = new THREE.Points(g, m); o2.renderOrder = 4; scene.add(o2); return m; };
   const pm = [puffs(Array.from({ length: 26 }, (_, i) => ({ x: FALL.x + (R() - 0.5) * 11, y: FALL.bot, z: FALL.z + 13 + (R() - 0.5) * 5, ph: R(), s: 4 + R() * 3, rise: 5, sp: 0.3 })), { col: '#eef6fa', a: 0.5, pad: 12 }),
-    puffs(SPRINGS.flatMap(s => Array.from({ length: 9 }, () => ({ x: s.x + (R() - 0.5) * 10, y: s.y, z: s.z + (R() - 0.5) * 10, ph: R(), s: 4 + R() * 3, rise: 6, sp: 0.11 }))), { col: '#f4f6f4', a: 0.32, pad: 14 }),
+    puffs(SPRINGS.flatMap(s => Array.from({ length: 9 }, () => ({ x: s.x + (R() - 0.5) * 10, y: s.y + 1.6, z: s.z + (R() - 0.5) * 10, ph: R(), s: 3 + R() * 2.4, rise: 6, sp: 0.11 }))), { col: '#f4f6f4', a: 0.32, pad: 14 }),
     puffs(Array.from({ length: 34 }, () => ({ x: VOLC.x + (R() - 0.5) * 34, y: 137, z: VOLC.z + (R() - 0.5) * 34, ph: R(), s: 30 + R() * 22, rise: 190, sp: 0.028 })), { col: '#6d6766', a: 0.5, pad: 260, wind: 0.5 })];
   // ---------- Glöden i vulkanen ----------
   const lava = new THREE.ShaderMaterial({ uniforms: { uT: T }, vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `uniform float uT; varying vec2 vP; float h(vec2 p){ p = fract(p * vec2(0.1031, 0.103)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -59,7 +61,7 @@ void main(){ vec2 p = vP * 0.22 + 50.0; float a = n(p + vec2(uT * 0.05, 0.0)) * 
       for (const s of [-1, 1]) { for (const [y, r] of [[1.15, 0.055], [0.6, 0.03], [-0.12, 0.06]]) K.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1, -0.5, 0, 0.5, 1].map(t => new THREE.Vector3(s * w, (y > 1 ? lerp(2.1, 1.05, 1 - t * t) : y) + Y(t * L), t * L))), 24, r, 5), rope); for (let u = -L + 2; u < L; u += 2) K.cyl(0.02, 0.02, 1.2, rope, s * w, Y(u) + 0.52, u, 4);
         for (const e of [-1, 1]) { K.box(0.36, 4.6, 0.36, BM.wood, s * (w + 0.15), 0.6, e * (L + 0.2)); K.cyl(0.05, 0.05, 5.2, rope, s * (w + 0.15), 0.9, e * (L + 2.2), 5, e * -0.95); } }
       for (const e of [-1, 1]) K.box(w * 2 + 1, 0.25, 0.3, BM.wood, 0, 2.7, e * (L + 0.2)); }
-    K.build(g); scene.add(g); if (d.hang) d.mesh = g; }
+    K.build(g); keep(g); scene.add(g); if (d.hang) d.mesh = g; }
   // ---------- Myren ----------
   { const list = []; for (const p of SPANG) for (let k = 0; k < p.length - 1; k++) { const [ax, az] = p[k], [bx, bz] = p[k + 1], L = Math.hypot(bx - ax, bz - az), n = Math.round(L / 0.62), a = Math.atan2(bx - ax, bz - az); for (let i = 0; i < n; i++) list.push([lerp(ax, bx, i / n), lerp(az, bz, i / n), a]); }
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(2.7, 0.1, 0.5), new THREE.MeshLambertMaterial(), list.length), o = new THREE.Object3D(), c = new THREE.Color();
@@ -70,7 +72,7 @@ void main(){ vec2 p = vP * 0.22 + 50.0; float a = n(p + vec2(uT * 0.05, 0.0)) * 
     const im = new THREE.InstancedMesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ color: '#8a8378' }), DEADTREES.length), o = new THREE.Object3D(); DEADTREES.forEach((t, i) => { o.position.set(t.x, terrainAt(t.x, t.z) - 0.2, t.z); o.rotation.set((R() - 0.5) * 0.24, t.rot, (R() - 0.5) * 0.24); o.scale.setScalar(t.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); addCollider(t.x, t.z, 0.35 * t.s); }); im.castShadow = !lite; im.computeBoundingSphere(); scene.add(im); }
   const mist = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: T, uC: WU.uFog, uA: { value: 0.3 } }, vertexShader: 'varying vec3 vP; varying float vD; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vD = distance(w.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform float uT, uA; uniform vec3 uC; varying vec3 vP; varying float vD; float h(vec2 p){ p = fract(p * vec2(0.1031, 0.103)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-void main(){ vec2 q = vP.xz - vec2(${MYR.x.toFixed(1)}, ${MYR.z.toFixed(1)}); float a = n(vP.xz * 0.035 + vP.y * 3.0 + vec2(uT * 0.05, uT * 0.02)) * 0.65 + n(vP.xz * 0.11 - uT * 0.04) * 0.35; a = smoothstep(0.35, 0.8, a) * smoothstep(200.0, 130.0, length(q)) * smoothstep(3.0, 16.0, vD); gl_FragColor = vec4(uC * 1.12, a * uA);
+void main(){ vec2 q = vP.xz - vec2(${MYR.x.toFixed(1)}, ${MYR.z.toFixed(1)}); float a = n(vP.xz * 0.035 + vP.y * 3.0 + vec2(uT * 0.05, uT * 0.02)) * 0.65 + n(vP.xz * 0.11 - uT * 0.04) * 0.35; a = smoothstep(0.35, 0.8, a) * smoothstep(200.0, 130.0, length(q)) * smoothstep(9.0, 48.0, vD); gl_FragColor = vec4(uC * 1.12, a * uA);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` });
@@ -81,7 +83,7 @@ void main(){ vec2 q = vP.xz - vec2(${MYR.x.toFixed(1)}, ${MYR.z.toFixed(1)}); fl
     for (let i = 0; i < 5; i++) { const r = y => lerp(2.9, 1.9, y / 15); LK.cyl(r((i + 1) * 3), r(i * 3), 3, i % 2 ? red : white, 0, 2.6 + i * 3, 0, 20); }
     LK.cyl(2.7, 2.5, 0.35, BM.iron, 0, 16.3, 0, 20); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; LK.box(0.07, 1.1, 0.07, BM.iron, Math.cos(a) * 2.55, 17, Math.sin(a) * 2.55); } LK.add(new THREE.TorusGeometry(2.55, 0.05, 5, 28), BM.iron, 0, 17.5, 0, Math.PI / 2);
     LK.cyl(1.35, 1.35, 2.1, BM.glow, 0, 17.6, 0, 12); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; LK.box(0.09, 2.2, 0.09, BM.iron, Math.cos(a) * 1.42, 17.6, Math.sin(a) * 1.42); } LK.add(new THREE.ConeGeometry(1.95, 1.5, 20), red, 0, 19.4, 0); LK.add(new THREE.SphereGeometry(0.2, 8, 6), BM.iron, 0, 20.3, 0);
-    LK.box(1.1, 2.1, 0.3, BM.door, 0, 2.2, -3.0); for (const y of [6, 10.4, 13.6]) LK.box(0.6, 0.9, 0.5, BM.glass, 0, y, -(lerp(2.9, 1.9, (y - 1.1) / 15) - 0.12)); LK.build(lh); }
+    LK.box(1.1, 2.1, 0.3, BM.door, 0, 2.2, -3.0); for (const y of [6, 10.4, 13.6]) LK.box(0.6, 0.9, 0.5, BM.glass, 0, y, -(lerp(2.9, 1.9, (y - 1.1) / 15) - 0.12)); LK.build(lh); keep(lh); }
   const beamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uN: NIGHT }, vertexShader: 'varying float vL; varying vec3 vN2, vV; void main(){ vL = uv.y; vec4 m = modelViewMatrix * vec4(position, 1.0); vN2 = normalMatrix * normal; vV = -m.xyz; gl_Position = projectionMatrix * m; }', fragmentShader: 'uniform float uN; varying float vL; varying vec3 vN2, vV; void main(){ float f = pow(abs(dot(normalize(vN2), normalize(vV))), 2.0); gl_FragColor = vec4(vec3(1.0, 0.9, 0.62) * uN * 0.42 * f * vL * vL, 1.0); }' });
   const beam = new THREE.Group(); beam.position.y = 17.6; lh.add(beam); for (const s of [0, Math.PI]) { const g = new THREE.CylinderGeometry(0.7, 13, 170, 20, 1, true); g.translate(0, -85, 0); g.rotateX(-Math.PI / 2 + 0.03); g.rotateY(s); add(g, beamMat, beam); }
   // Vattenmätarna: en randig påle där en röd pil visar hur högt havet står
@@ -94,7 +96,7 @@ void main(){ vec2 q = vP.xz - vec2(${MYR.x.toFixed(1)}, ${MYR.z.toFixed(1)}); fl
   return {
     update(dt, focus, tod, px) { T.value += dt; tideTick(); fallMat.uniforms.uL.value = 1 - 0.72 * NIGHT.value; for (const m of pm) m.uniforms.uK.value = px * 0.9; beam.rotation.y += dt * 0.5; beam.visible = NIGHT.value > 0.02; met.emissiveIntensity = 0.05 + 0.75 * NIGHT.value;
       for (const p of ptr) for (const a of p) a.position.y = 1.75 + TIDE.level * 1.15;
-      const dawn = smooth(0.2, 0.04, tod) + smooth(0.86, 0.98, tod); mist.uniforms.uA.value = 0.34 + 0.4 * Math.min(1, dawn);
+      const dawn = smooth(0.2, 0.04, tod) + smooth(0.86, 0.98, tod); mist.uniforms.uA.value = 0.3 + 0.28 * Math.min(1, dawn);
       if (HANG.mesh) { const near = Math.hypot(focus.x - HANG.x, focus.z - HANG.z) < HANG.hl ? 1 : 0.35; HANG.mesh.rotation.z = Math.sin(T.value * 1.3) * 0.008 * near; } },
     // Hur tät myrens dimma är där man står, 0 till 1
     myr(x, z) { return inMyr(x, z, 230) ? smooth(225, 140, Math.hypot(x - MYR.x, z - MYR.z)) : 0; } };
