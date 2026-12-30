@@ -5,7 +5,7 @@
 //  - Lobby:   håller reda på vilken värld varje ryttare är i, så att stallkompisar kan hitta varandra.
 import { DurableObject } from 'cloudflare:workers';
 import { cleanChat } from './filter.js';
-import { Stats, statsPage, touchPlay, newPlay } from './stats.js';   // mejl om nya spelare och sidan med speltid
+import { Stats, statsPage, touchPlay, prunePlay, newPlay } from './stats.js';   // mejl om nya spelare och sidan med speltid
 export { Stats };
 import { buildTalkPrompt } from './talkprompt.js';   // kopia av js/talkprompt.js: samtalet med hästen   // kopia av js/filter.js, så att servern klarar sig själv
 
@@ -99,9 +99,13 @@ export class Account extends DurableObject {
   async played(acc, now) {
     try {
       const st = this.ctx.storage, p = (await st.get('play')) || newPlay(now), fresh = touchPlay(p, now); await st.put('play', p);
+      if (fresh && !(await st.getAlarm())) await st.setAlarm(prunePlay(p, now));
       if (fresh && !p.idx) this.ctx.waitUntil((async () => { await this.env.STATS.get(this.env.STATS.idFromName('stats')).add(acc.name, acc.created); const q = await st.get('play'); if (q) { q.idx = 1; await st.put('play', q); } })().catch(e => console.error('Statistik:', e && e.message)));
     } catch (e) { console.error('Statistik:', e && e.message); }
   }
+  // Raderar besökstider som är äldre än 90 dagar, även för den som har slutat spela.
+  async alarm() { const st = this.ctx.storage, p = await st.get('play'); if (!p) return; const next = prunePlay(p, Date.now()); await st.put('play', p); if (next) await st.setAlarm(next); }
+  async erase() { await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); }
   // Anropas bara av sidan /stats, inifrån servern.
   async playStats() { const st = this.ctx.storage, acc = await st.get('acc'); if (!acc) return null; const s = (await st.get('save')) || {}, num = v => (Number.isFinite(v) ? Math.floor(v) : 0);
     return { name: acc.name, created: acc.created, play: (await st.get('play')) || null, shoes: num(s.shoes), xp: num(s.rxp) }; }

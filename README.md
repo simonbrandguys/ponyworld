@@ -136,5 +136,10 @@ med typen Secret. De får aldrig ligga i repot:
   som Resend-kontot är skapat med, så skapa kontot med samma adress som i `MAIL_TO`.
 - `STATS_KEY`: lösenordet till `/stats`, minst 12 tecken.
 
+Cloudflares egen mejltjänst går inte att använda så länge domänens DNS ligger någon annanstans än hos Cloudflare.
+
+Integritetstexten på hemsidan ligger i `tools/site_privacy.py`. Den beskriver exakt vad som sparas, så den ska ändras
+samtidigt som servern, sparningen eller de tjänster som används.
+
 Ordningen för hur spelare hittar varandra: Claudes rum om spelet körs i Claude, annars den egna servern
 om en adress står i `js/config.js`, annars direktkoppling mellan webbläsarna (endast för test).

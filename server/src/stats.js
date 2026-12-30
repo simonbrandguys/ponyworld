@@ -13,9 +13,11 @@ const NAME = /^[A-Za-z0-9_åäöÅÄÖ]{3,16}$/, COOKIE = 'ponyria_stats';
 export function touchPlay(p, now) {
   const cur = p.list[p.list.length - 1];
   if (cur && now - cur[1] < GAP) { p.total += Math.max(0, now - cur[1]); cur[1] = Math.max(cur[1], now); return false; }
-  p.visits++; p.list.push([now, now]); p.list = p.list.filter(v => now - v[1] < KEEP).slice(-MAX_VISITS);
+  p.visits++; p.list.push([now, now]); prunePlay(p, now);
   return true;
 }
+// Tider för enskilda besök raderas efter 90 dagar.
+export function prunePlay(p, now) { p.list = p.list.filter(v => now - v[1] < KEEP).slice(-MAX_VISITS); return p.list.length ? p.list[0][1] + KEEP : 0; }
 export const newPlay = now => ({ since: now, total: 0, visits: 0, list: [] });
 
 // Listan över spelare, och utskicket av mejl.
@@ -36,17 +38,21 @@ export class Stats extends DurableObject {
     await st.put('mails', { day, n: n + 1 });
     const link = origin + '/stats?u=' + encodeURIComponent(name), total = this.count();
     const lines = ['Användarnamn: ' + name, 'Skapade konto: ' + when(created), 'Spelare i listan: ' + total];
+    await this.send('Ny spelare i Ponyria: ' + name, lines.join('\n') + '\n\nSe speltid: ' + link + '\n',
+      '<p>' + lines.map(esc).join('<br>') + '</p><p><a href="' + esc(link) + '">Se hur länge ' + esc(name) + ' har spelat</a></p>');
+  }
+  async send(subject, text, html) {
     let err = '';
     try {
       const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + this.env.RESEND_API_KEY, 'content-type': 'application/json' },
-        body: JSON.stringify({ from: this.env.MAIL_FROM, to: [this.env.MAIL_TO], subject: 'Ny spelare i Ponyria: ' + name,
-          text: lines.join('\n') + '\n\nSe speltid: ' + link + '\n',
-          html: '<p>' + lines.map(esc).join('<br>') + '</p><p><a href="' + esc(link) + '">Se hur länge ' + esc(name) + ' har spelat</a></p>' }) });
-      if (!r.ok) err = 'Mejltjänsten svarade ' + r.status + ': ' + (await r.text()).slice(0, 200);
-    } catch (e) { err = 'Mejltjänsten gick inte att nå.'; }
-    if (err) console.error(err);
-    await st.put('mailState', { t: Date.now(), err });
+        body: JSON.stringify({ from: this.env.MAIL_FROM, to: [this.env.MAIL_TO], subject, text, html }) });
+      if (!r.ok) err = 'Resend svarade ' + r.status + ': ' + (await r.text()).slice(0, 200);
+    } catch (e) { err = 'Resend gick inte att nå.'; }
+    if (err) console.error('Mejlet kom inte iväg:', err);
+    await this.ctx.storage.put('mailState', { t: Date.now(), err });
   }
+  async test() { if (this.env.RESEND_API_KEY) await this.send('Testmejl från Ponyria', 'Mejlen från Ponyria fungerar.', '<p>Mejlen från Ponyria fungerar.</p>'); }
+  remove(name) { this.ctx.storage.sql.exec('DELETE FROM players WHERE k = ?', name.toLowerCase()); }
   async setMail(on) { await this.ctx.storage.put('mailOff', !on); }
   async overview(page) {
     const st = this.ctx.storage;
@@ -102,6 +108,12 @@ export async function statsPage(req, env, url) {
   const want = url.searchParams.get('u') || '', u = NAME.test(want) ? want : '';
   if (!(await loggedIn(req, key))) return loginPage(u);
   if (path === '/stats/mail' && req.method === 'POST') { const f = await req.formData().catch(() => new FormData()); await stats.setMail(f.get('on') === '1'); return go('/stats'); }
+  if (path === '/stats/test' && req.method === 'POST') { await stats.test(); return go('/stats'); }
+  if (path === '/stats/delete' && req.method === 'POST') {
+    const f = await req.formData().catch(() => new FormData()), n = String(f.get('u') || '');
+    if (!NAME.test(n) || String(f.get('c') || '').trim().toLowerCase() !== n.toLowerCase()) return page('Inte raderat', `<h1>Inget raderades</h1><p>Namnet stämde inte. <a href="/stats${NAME.test(n) ? '?u=' + encodeURIComponent(n) : ''}">Tillbaka</a></p>`, 400);
+    await env.ACCOUNT.get(env.ACCOUNT.idFromName(n.toLowerCase())).erase(); await stats.remove(n); return go('/stats');
+  }
   if (path !== '/stats' || req.method !== 'GET') return page('Finns inte', '<h1>Sidan finns inte</h1><p><a href="/stats">Alla spelare</a></p>', 404);
 
   if (u) {
@@ -113,12 +125,13 @@ export async function statsPage(req, env, url) {
 <div>Skapade konto<b>${when(s.created)}</b></div><div>Hästskor<b>${s.shoes}</b></div><div>Erfarenhet<b>${s.xp} XP</b></div></div>
 ${p && p.since - s.created > 60e3 ? `<p class="note">Speltiden räknas från ${when(p.since)}. Tid före det mättes inte.</p>` : ''}
 <h2>Senaste besöken</h2>${p && p.list.length ? `<div class="wrap"><table><tr><th>Började</th><th>Längd</th><th>Slutade</th></tr>${[...p.list].reverse().map(v => `<tr><td>${when(v[0])}</td><td>${long(v[1] - v[0])}</td><td>${when(v[1])}</td></tr>`).join('')}</table></div>` : '<p>Inga besök än.</p>'}
-<p class="note">Listan visar högst ${MAX_VISITS} besök. Vid nya besök rensas de som är äldre än 90 dagar.</p>`);
+<p class="note">Listan visar högst ${MAX_VISITS} besök. De raderas efter 90 dagar.</p>
+<h2>Radera kontot</h2><form class="box" method="post" action="/stats/delete"><p>Raderar inloggningen, hästen och speltiden. Det går inte att ångra. Skriv användarnamnet för att bekräfta.</p><input type="hidden" name="u" value="${esc(s.name)}"><p><input name="c" aria-label="Användarnamn" autocomplete="off" required> <button>Radera kontot</button></p></form>`);
   }
   const n = Math.max(0, Math.min(1e5, Math.floor(+url.searchParams.get('p') || 0))), o = await stats.overview(n);
   const rows = await Promise.all(o.rows.map(async r => ({ ...r, s: await player(env, r.name).catch(() => null) })));
   const mail = !o.key ? 'Mejl skickas inte: hemligheten RESEND_API_KEY saknas i Cloudflare.' : o.off ? 'Mejl om nya spelare är avstängda.' : `Mejl om nya spelare skickas till ${esc(env.MAIL_TO)}.`;
-  return page('Ponyria: spelare', `<h1>Spelare (${o.total})</h1><form class="box" method="post" action="/stats/mail"><p>${mail}</p>${o.state && o.state.err ? `<p class="box warn">Senaste mejlet kom inte iväg (${when(o.state.t)}). ${esc(o.state.err)}</p>` : ''}${o.key ? `<button name="on" value="${o.off ? 1 : 0}">${o.off ? 'Slå på mejlen' : 'Stäng av mejlen'}</button>` : ''}</form>
+  return page('Ponyria: spelare', `<h1>Spelare (${o.total})</h1><form class="box" method="post" action="/stats/mail"><p>${mail}</p>${o.state && o.state.err ? `<p class="box warn">Senaste mejlet kom inte iväg (${when(o.state.t)}). Kontrollera nyckeln, och att Resend-kontot är skapat med mottagarens adress. ${esc(o.state.err)}</p>` : ''}${o.key ? `<button name="on" value="${o.off ? 1 : 0}">${o.off ? 'Slå på mejlen' : 'Stäng av mejlen'}</button> <button formaction="/stats/test">Skicka testmejl</button>` : ''}${o.state && !o.state.err ? `<p class="note">Senaste mejlet skickades ${when(o.state.t)}.</p>` : ''}</form>
 <div class="wrap"><table><tr><th>Namn</th><th>Speltid</th><th>Besök</th><th>Senast inne</th><th>Skapade konto</th></tr>${rows.map(({ name, created, s }) => { const p = s && s.play, l = p && p.list[p.list.length - 1]; return `<tr><td><a href="/stats?u=${encodeURIComponent(name)}">${esc(name)}</a></td><td>${p ? long(p.total) : ''}</td><td>${p ? p.visits : 0}</td><td>${l ? when(l[1]) : ''}</td><td>${when(created)}</td></tr>`; }).join('')}</table></div>
 <p>${n > 0 ? `<a href="/stats?p=${n - 1}">Nyare</a> ` : ''}${(n + 1) * PAGE < o.total ? `<a href="/stats?p=${n + 1}">Äldre</a>` : ''}</p><p class="note">Konton som skapades innan sidan fanns dyker upp här nästa gång de spelar.</p>`);
 }
