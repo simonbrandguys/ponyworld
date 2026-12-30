@@ -373,6 +373,10 @@ body.boxing #menu{visibility:hidden} body.boxing #hud,body.boxing #joy,body.boxi
 .offer.star{background:linear-gradient(160deg,rgba(255,224,138,.55),rgba(255,154,208,.3),rgba(143,208,255,.35));box-shadow:0 0 0 3px #e0a92b,0 6px 18px rgba(224,169,43,.4)} .bar.sk s{font-size:12px;margin:0 6px 0 auto}
 .talrows{display:flex;flex-direction:column;gap:6px;min-width:min(300px,80vw);margin:6px 0} .talrow{display:flex;justify-content:space-between;gap:18px;font-size:20px;font-weight:900;animation:bxup .4s both} .talrow s{text-decoration:none;color:#ffd257;letter-spacing:2px} .talrow s.t1,.talrow s.t2{color:#cfc6ba}
 .hero .pr .ico{width:22px;height:22px} .purse span .ico{width:20px;height:20px;margin-left:8px} .bxbtns .ico{width:20px;height:20px}
+.wmain kbd{right:-6px;top:-6px;font-size:17px;min-width:32px;height:32px;border-radius:10px;background:#e0a92b;color:#2a1c10;box-shadow:0 2px 6px rgba(0,0,0,.35),inset 0 -2px 0 rgba(0,0,0,.18)}
+#btnMount{position:absolute;right:max(104px,calc(env(safe-area-inset-right) + 96px));bottom:max(14px,env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;border:0;background:var(--panel);color:var(--ink);box-shadow:var(--shadow,0 4px 14px rgba(0,0,0,.25));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:inherit;font-weight:900;font-size:13px;cursor:pointer;touch-action:manipulation}
+#btnMount .mi{font-size:28px;line-height:1;display:grid} #btnMount.dim{opacity:.55} #btnMount kbd{position:absolute;right:-4px;top:-4px;font:inherit;font-size:15px;font-weight:900;min-width:28px;height:28px;display:grid;place-items:center;border-radius:9px;background:var(--ink);color:var(--panel)} body.touch #btnMount kbd{display:none}
+body.wheel-open #btnMount,body.boxing #btnMount{opacity:0;pointer-events:none}
 </style>
 <div id="photoBar" class="hide"><span id="photoMsg">Dra för att välja vinkel.</span><button id="photoSave" class="sm">Spara bild</button><button id="photoDone" class="sm alt">Klar</button></div>
 <div id="fade"></div>
@@ -383,6 +387,6 @@ body.boxing #menu{visibility:hidden} body.boxing #hud,body.boxing #joy,body.boxi
   <div id="panel"></div>
 </div>
 
-<script type="module" src="js/main.js?v=1798586487"></script>
+<script type="module" src="js/main.js?v=1798616260"></script>
 </body>
 </html>

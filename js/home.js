@@ -92,7 +92,7 @@ export function buildHome(scene) {
     c = mix(c, vec3(0.08, 0.06, 0.05), smoothstep(0.572, 0.59, vOp.z) * smoothstep(0.7, 0.74, vOp.y) * smoothstep(0.83, 0.79, vOp.y));   // nosen
     diffuseColor.rgb *= c; }`); };
       const m = new THREE.Mesh(geo, mat); m.scale.setScalar(0.64); m.castShadow = true; m.frustumCulled = false; g.add(m); body.visible = false; d.U = U; d.mesh = m;
-      for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), new THREE.MeshBasicMaterial({ color: '#17110c' })); e.position.set(s * EYE[0], EYE[1], EYE[2]); m.add(e); }
+      for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), new THREE.MeshBasicMaterial({ color: '#17110c' })); e.position.set(s * EYE[0], EYE[1], EYE[2]); m.add(e); (d.eyes = d.eyes || []).push(e); }
     }).catch(() => { /* lådhunden får duga */ });
     return d; })();
   const EYE = [0.085, 0.865, 0.43];
@@ -114,6 +114,7 @@ export function buildHome(scene) {
     d.tail.rotation.z = Math.sin(T * (happy ? 17 : 5)) * (happy ? 0.75 : 0.25); d.tail.rotation.x = happy ? 0.5 : -0.1 - d.mood * 0.6;
     d.head.rotation.x = -d.mood * 0.25 + (still && happy ? -0.3 : 0) + Math.sin(T * 1.3) * 0.05; d.head.rotation.z = still && !happy ? Math.sin(T * 0.6) * 0.12 : 0;
     if (d.U) { d.U.uPh.value = d.ph; d.U.uSw.value = sw * (run ? 0.85 : 0.5); d.U.uRun.value = run ? 1 : 0; d.U.uWag.value = T * (happy ? 16 : 4); d.U.uWagA.value = happy ? 0.07 : 0.025; d.U.uHead.value += ((still && happy ? 0.35 : 0) + Math.sin(T * 1.3) * 0.04 - d.U.uHead.value) * Math.min(1, dt * 5);
+      { const a = d.U.uHead.value, dy = EYE[1] - 0.68, dz = EYE[2] - 0.2, c = Math.cos(a), s = Math.sin(a); for (const e of d.eyes || []) { e.position.y = 0.68 + dy * c + dz * s; e.position.z = 0.2 - dy * s + dz * c; } }   // ögonen vrids med huvudet, som shadern vrider det
       d.mesh.position.y = Math.abs(Math.sin(d.ph)) * 0.03 * sw + (still && happy ? Math.abs(Math.sin(T * 7)) * 0.03 : 0); d.mesh.rotation.x = run ? Math.sin(d.ph) * 0.06 : 0; }
     d.g.position.set(d.x, 0, d.z); d.g.rotation.y = d.yaw;
   }

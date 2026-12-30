@@ -148,7 +148,7 @@ export function terrainAt(x, z) {
   const rv = riverAt(x, z);
   if (rv && rv.d < 11) h = lerp(h, rv.bed - 0.7, smooth(11, 3.5, rv.d));
   const r = Math.hypot(x, z);
-  if (r > EDGE) { const t = Math.min((r - EDGE) / 110, 0.72); h += t * t * 62; }   // kanten reser sig lagom för att stoppa ryttaren; höjderna bakom är ritade för sig
+  if (r > EDGE) { const t = Math.min((r - EDGE) / 110, 1.25); h += t * t * 62; }   // kanten reser sig lagom för att stoppa ryttaren; höjderna bakom är ritade för sig
   return h;
 }
 const onBridge = (x, z) => Math.abs(x - BRIDGE.x) < BRIDGE.hw && Math.abs(z - BRIDGE.z) < BRIDGE.hl;
@@ -1018,7 +1018,7 @@ function buildReeds(scene) {
 function buildMountains(scene) {
   const out = [];
   // Närmast står en ring av skogsklädda höjder precis bakom världens kant. Den ritas lika skarpt som fjällen bakom, så att det nära inte ser suddigare ut än det som är långt bort.
-  for (const [rad, hmax, haze, seed, kind] of [[856, 215, 0.1, 5.3, 1], [1180, 300, 0.26, 3.1, 0], [1560, 520, 0.5, 8.7, 0]]) {
+  for (const [rad, hmax, haze, seed, kind] of [[1250, 210, 0.3, 3.1, 2], [1650, 330, 0.62, 8.7, 2]]) {
     const SEG = 220, pos = [], kk = [], idx = [];
     for (let i = 0; i <= SEG; i++) { const a = (i / SEG) * 6.2832, ca = Math.cos(a), sa = Math.sin(a), per = i % SEG;
       const ridge = hmax * ((kind ? 0.5 : 0.32) + (kind ? 0.5 : 0.68) * Math.pow(fbm(Math.cos((per / SEG) * 6.2832) * 2.6 + seed, Math.sin((per / SEG) * 6.2832) * 2.6 + seed, 4), 1.3)) * (kind ? 0.88 + 0.24 * noise(per * 0.35 + seed, seed) : 0.75 + 0.5 * noise(per * 0.9 + seed, seed));
@@ -1039,7 +1039,7 @@ void main(){
   float u = atan(vP.z, vP.x) / 6.2832 + 0.5, k = vK.x;
   vec2 p = vec2(u * 96.0, vP.y / 70.0 + uSeed);
   float cut = 1.0 + 0.13 * (fb(vec2(u * 170.0, uSeed), 170.0) - 0.5) + 0.03 * (vn(vec2(u * 900.0, uSeed + 4.0), 900.0) - 0.5);
-  if (uKind > 0.5) cut = 1.0 + 0.1 * (fb(vec2(u * 120.0, uSeed), 120.0) - 0.5) + 0.035 * (vn(vec2(u * 2600.0, uSeed + 4.0), 2600.0) - 0.5);   // trädtoppar längs kammen
+  if (uKind > 1.5) cut = 1.0 + 0.08 * (fb(vec2(u * 40.0, uSeed), 40.0) - 0.5); else if (uKind > 0.5) cut = 1.0 + 0.1 * (fb(vec2(u * 120.0, uSeed), 120.0) - 0.5) + 0.035 * (vn(vec2(u * 2600.0, uSeed + 4.0), 2600.0) - 0.5);   // trädtoppar längs kammen
   if (k > cut) discard;
   float n = fb(p, 96.0), streak = fb(vec2(u * 330.0, vP.y / 95.0 + uSeed), 330.0), hk = vP.y / uH;
   vec3 tang = vec3(-vP.z, 0.0, vP.x) / length(vP.xz);
@@ -1048,7 +1048,7 @@ void main(){
   float sunUp = smoothstep(-0.12, 0.18, uSun.y), diff = clamp(0.42 + 0.5 * face + relief * 2.6, 0.0, 1.0) * sunUp;
   vec3 forest = mix(vec3(0.07, 0.13, 0.09), vec3(0.13, 0.21, 0.12), n), rock = mix(vec3(0.2, 0.21, 0.25), vec3(0.4, 0.39, 0.39), streak) * (0.75 + 0.5 * n);
   float tree = smoothstep(0.42, 0.3, hk + (n - 0.5) * 0.22 + (streak - 0.5) * 0.1), snow = smoothstep(0.66, 0.8, hk + (streak - 0.5) * 0.4 + (n - 0.5) * 0.4) * smoothstep(1.02, 0.9, k / cut + (streak - 0.5) * 0.12 - 0.02 * step(0.5, n));
-  if (uKind > 0.5) { float crown = vn(vec2(u * 2600.0, vP.y / 4.5 + uSeed), 2600.0), glade = fb(vec2(u * 60.0, vP.y / 90.0 + uSeed + 3.0), 60.0);
+  if (uKind > 0.5 && uKind < 1.5) { float crown = vn(vec2(u * 2600.0, vP.y / 4.5 + uSeed), 2600.0), glade = fb(vec2(u * 60.0, vP.y / 90.0 + uSeed + 3.0), 60.0);
     forest = mix(vec3(0.025, 0.065, 0.04), vec3(0.11, 0.2, 0.08), clamp(n * 0.4 + crown * 0.75 - 0.05, 0.0, 1.0)); forest = mix(forest, vec3(0.15, 0.22, 0.08), smoothstep(0.55, 0.75, glade) * 0.5);   // ljusare lövskog och gläntor här och där
     tree = 1.0 - smoothstep(0.78, 0.95, hk + (n - 0.5) * 0.5) * 0.7; snow = 0.0; relief = fb(p + vec2(dot(uSun, tang), uSun.y) * 0.22, 96.0) - n + (crown - 0.5) * 0.07; diff = clamp(0.4 + 0.45 * face + relief * 2.4, 0.0, 1.0) * sunUp; }
   vec3 alb = mix(mix(rock, forest, tree), vec3(0.93, 0.95, 0.98), snow);
@@ -1058,6 +1058,8 @@ void main(){
   float mist = (uKind > 0.5 ? smoothstep(0.13, 0.0, hk) * 0.32 : smoothstep(0.42, -0.02, hk) * 0.55) * (0.7 + 0.6 * vn(vec2(u * 60.0, uSeed + 9.0), 60.0));   // dis i dalarna
   c = mix(c, uFog, clamp(uHaze + mist, 0.0, 0.96));
   if (uKind < 0.5) c = mix(c, uHor, smoothstep(0.05, -0.08, hk)); else c = mix(c, uFog, smoothstep(0.06, -0.04, hk) * 0.7);                             // foten smälter in i horisonten
+  // Mjuka blå höjder i dis: bara en lugn silhuett som ger djup, utan detaljer som kan se påklistrade ut.
+  if (uKind > 1.5) c = mix(mix(uFog * vec3(0.7, 0.8, 0.98), uFog, smoothstep(0.75, 0.0, hk)), uHor, uHaze);
   gl_FragColor = vec4(c, 1.0);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -1065,6 +1067,22 @@ void main(){
     const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = -5; scene.add(m); out.push(m);
   }
   return out;
+}
+
+// Skogen på höjderna runt världens kant: riktiga träd i samma stil som resten av världen, så att kanten ser ut som skogsklädda berg
+// och inte som en målad kuliss. De är enkla (några trianglar var), står stilla och ritas alla i två anrop.
+function buildEdgeForest(scene) {
+  const R = rng(4471), merge = gs => { const pos = [], col = []; for (const [g, c] of gs) { const p = g.toNonIndexed().attributes.position.array; for (let i = 0; i < p.length; i += 3) { pos.push(p[i], p[i + 1], p[i + 2]); col.push(...c); } } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); o.computeVertexNormals(); return o; };
+  const trunk = h => new THREE.CylinderGeometry(0.11, 0.17, h, 5, 1, true).translate(0, h / 2, 0), BR = [0.32, 0.22, 0.14], W = [1, 1, 1];
+  const pine = merge([[trunk(1.2), BR], [new THREE.ConeGeometry(1.0, 2.1, 6, 1, true).translate(0, 1.9, 0), W], [new THREE.ConeGeometry(0.74, 1.8, 6, 1, true).translate(0, 3.0, 0), [0.9, 0.95, 0.9]], [new THREE.ConeGeometry(0.46, 1.4, 6, 1, true).translate(0, 4.0, 0), [0.82, 0.9, 0.82]]]);
+  const leaf = merge([[trunk(1.7), BR], [new THREE.IcosahedronGeometry(1.25, 0).scale(1, 0.92, 1).translate(0, 2.5, 0), W], [new THREE.IcosahedronGeometry(0.8, 0).translate(0.7, 3.1, 0.2), [0.92, 0.97, 0.9]]]);
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), spots = [[], []];
+  for (let i = 0; i < 26000 && spots[0].length + spots[1].length < 2300; i++) { const a = R() * 6.2832, r = EDGE + 22 + Math.pow(R(), 0.8) * 200, x = Math.cos(a) * r, z = Math.sin(a) * r; if (fbm(x * 0.012 + 3, z * 0.012 - 7, 2) < 0.32 && R() < 0.8) continue;   // gläntor, så att skogen inte blir en jämn matta
+    spots[R() < 0.7 ? 0 : 1].push([x, z, 3.3 + R() * 2.6 + (r - EDGE) * 0.004, R() * 6.28, R()]); }
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
+  [pine, leaf].forEach((geo, k) => { const im = new THREE.InstancedMesh(geo, mat, spots[k].length); spots[k].forEach(([x, z, s, yaw, t], i) => { P.set(x, heightAt(x, z) - 0.3, z); Q.setFromAxisAngle(Y, yaw); S.set(s, s * (0.9 + t * 0.35), s); im.setMatrixAt(i, M4.compose(P, Q, S));
+      if (k) C.setRGB(0.16 + t * 0.12, 0.3 + t * 0.14, 0.1 + t * 0.05); else C.setRGB(0.05 + t * 0.06, 0.16 + t * 0.1, 0.09 + t * 0.05); im.setColorAt(i, C); });
+    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.matrixAutoUpdate = false; scene.add(im); });
 }
 
 // Himlen ritas helt i en shader: en mjuk övergång från horisont till zenit, sol med dis runt, och moln
@@ -1203,7 +1221,7 @@ export function buildWorld(scene, q) {
   const water = MOB(wg, waterMaterial(0), scene); water.position.set(Z.lake.x, WATER_Y, Z.lake.z);
   const treeBase = buildTrees(scene, q.trees), treeChunks = [];
   loadModels(scene, treeBase, treeChunks, q);
-  buildFences(scene); buildStable(scene); buildReeds(scene); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
+  buildFences(scene); buildStable(scene); buildReeds(scene); buildMountains(scene); buildEdgeForest(scene); buildLandmarks(scene); buildPonds(scene);
   const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 2048), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { map: GROUND.map, det: GROUND.det, heights: GROUND.h, n: GROUND.n, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
   const hemi = new THREE.HemisphereLight('#a9c8ff', '#8f8a5a', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
   scene.add(hemi, sun, sun.target);
@@ -1251,7 +1269,7 @@ export function buildWorld(scene, q) {
       C('#fff0d2', '#ffc27c', warm, sun.color); sun.intensity = lerp(4.1, 3.4, warm);
       C('#a9c8ff', '#ffd9b8', warm * 0.8, hemi.color); hemi.intensity = lerp(1.95, 1.9, warm);   // himlen lyser upp skuggorna, så att de blir blågrå i stället för svarta
       const u = skyO.mat.uniforms;
-      C('#2f74c8', '#4f84cf', warm, u.uTop.value); C('#c4ddf2', '#f6dcbc', warm, u.uHor.value);
+      C('#1560d8', '#3f78d4', warm, u.uTop.value); C('#a6d0fb', '#f6dcbc', warm, u.uHor.value);   // klarblå himmel på dagen
       C('#fff6e0', '#ffcf8a', warm, u.uSunCol.value); u.uSun.value.copy(dir);
       if (tod > 0.82) u.uHor.value.lerp(_c.set('#f7965a'), smooth(0.82, 0.97, tod) * 0.7);
       // Natten: en kort stund mellan skymning och gryning med månljus, stjärnor och mörkblå himmel.
