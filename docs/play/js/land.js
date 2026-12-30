@@ -1,7 +1,7 @@
 // Landskapet i områdena runt mitten: floden, fjällsjön, klyftan, myren, klippkusten, öarna, tidvattnet, vulkanen och meteoritkratern.
 // Här finns bara form och regler: hur marken skärs ut, var det är vatten och vad man kan rida på. world.js bygger marken av det, och landview.js ritar resten.
-import { clamp, lerp, smooth, noise, fbm, rng, segDist } from './util.js?v=1798645962';
-import { carve, sitesFine, clearSites, sitesPaint, caveAt, caveHold, towerAt, CAVES } from './sites.js?v=1798645962';
+import { clamp, lerp, smooth, noise, fbm, rng, segDist } from './util.js?v=1798646884';
+import { carve, sitesFine, clearSites, sitesPaint, caveAt, caveHold, towerAt, CAVES } from './sites.js?v=1798646884';
 
 // ---------- Tidvattnet ----------
 // Havet stiger och sjunker en meter åt varje håll. Ett varv tar 20 minuter och räknas ur klockan, så att alla spelare har samma hav.
@@ -21,6 +21,10 @@ export const LIGHT = { x: -250, z: 1640 };
 export const ISLES = [{ id: 'ebb', name: 'Ebbön', x: 200, z: 1660, r: 30, top: 4 }, { id: 'sal', name: 'Sälön', x: 300, z: 1745, r: 22, top: 3.4 }, { id: 'fagel', name: 'Fågelön', x: -250, z: 1790, r: 22, top: 6 }];
 export const BANK = { x1: 196, z1: 1520, x2: 200, z2: 1650, y: -1.4 };   // sandbanken till Ebbön: vadbar ungefär sju av tjugo minuter
 export const SPRINGS = [[1212, -806], [1262, -768], [1172, -858]].map(([x, z]) => ({ x, z, r: 9, y: 0 }));
+
+// Små dammar i områdena. y fylls i av world.js, som vet hur hög marken är.
+export const MEREN = [{ x: 330, z: 1130, r: 15 }, { x: -430, z: 1010, r: 13 }, { x: 640, z: 1215, r: 17 }, { x: 1560, z: 300, r: 13 }, { x: 1120, z: -430, r: 14 }, { x: 1800, z: -150, r: 15 }, { x: 480, z: -1290, r: 14 }, { x: -395, z: -1135, r: 13 }, { x: -1250, z: -560, r: 13 }, { x: -1660, z: 60, r: 14 }];
+export const mereAt = (x, z, pad = 0) => { for (const p of MEREN) if (Math.abs(x - p.x) < p.r + pad && Math.abs(z - p.z) < p.r + pad && Math.hypot(x - p.x, z - p.z) < p.r + pad) return p; return null; };
 
 // ---------- Floden ----------
 // Varje punkt är x, z och vattenytans höjd. Höjden sjunker hela vägen, så att vattnet aldrig rinner uppför.
@@ -139,7 +143,7 @@ export const HILL_RIVER = (x, z) => { const f = flowAt(x, z); return f ? smooth(
 
 // Var marken behöver ritas finare än 25 meter.
 export function wantsFine(x, z) {
-  if (sitesFine(x, z)) return true;
+  if (sitesFine(x, z) || mereAt(x, z, 24)) return true;
   const f = flowAt(x, z); if (f && f.d < 30 + 14 * f.p.gorge + 6) return true;
   const D = (a, r) => Math.hypot(x - a.x, z - a.z) < r;
   if (D(TARN, 145) || D(POOL, 50) || D(MYR, 215) || D(VOLC, 95) || D(CRATER, 170) || SPRINGS.some(s => D(s, 48)) || ISLES.some(i => D(i, i.r + 26))) return true;
@@ -152,13 +156,14 @@ export function wantsFine(x, z) {
 // Vattenytans höjd där det finns vatten i områdena, annars null. Mittens sjö, å och dammar sköts av world.js.
 export function levelAt(x, z) {
   if (Math.hypot(x, z) < 822) return null;
-  if (z > 1180) { const f = flowAt(x, z), sea = TIDE.level; if (f && f.d < f.p.hw + 2) return Math.max(f.y, sea); return sea; }
+  if (z > 1180) { const p = mereAt(x, z, 4); if (p) return p.y; const f = flowAt(x, z), sea = TIDE.level; if (f && f.d < f.p.hw + 2) return Math.max(f.y, sea); return sea; }
   { const f = flowAt(x, z); if (f && f.d < f.p.hw + 2 && z > FALL.z + 8) return f.y; }
   if (Math.hypot(x - TARN.x, z - TARN.z) < TARN.r + 6 || (Math.abs(x - FALL.x) < 5 && z > TARN.z && z < FALL.z)) return TARN.y;
   if (Math.hypot(x - POOL.x, z - POOL.z) < POOL.r + 2 && z > FALL.z + 3) return POOL.y;
   if (inMyr(x, z, 186)) return MYR.y;
   if (Math.hypot(x - CRATER.x, z - CRATER.z) < CRATER.lake + 8) return CRATER.y;
   for (const s of SPRINGS) if (Math.hypot(x - s.x, z - s.z) < s.r + 1) return s.y;
+  { const p = mereAt(x, z, 4); if (p) return p.y; }
   return null;
 }
 export const inSpring = (x, z) => SPRINGS.some(s => Math.hypot(x - s.x, z - s.z) < s.r);
@@ -181,7 +186,7 @@ export function rails(p, y, rad) { if (caveHold(p, y, rad)) return true; const q
 
 // Platser där inga träd ska stå.
 export function clearLand(x, z) {
-  if (!clearSites(x, z)) return false;
+  if (!clearSites(x, z) || mereAt(x, z, 5)) return false;
   const f = flowAt(x, z); if (f && f.d < (f.p.gorge > 0.2 ? 25 : f.p.hw + 4)) return false;
   const D = (a, r) => Math.hypot(x - a.x, z - a.z) < r;
   if (D(TARN, 84) || D(POOL, 34) || (z > POOL.z && z < -1600 && Math.abs(x - lerp(-250, -175, clamp((z - POOL.z) / 200, 0, 1))) < 34) || D(MYR, 196) || D(VOLC, 285) || D(CRATER, 122) || SPRINGS.some(s => D(s, 15))) return false;
@@ -205,6 +210,7 @@ export function landPaint(x, z, h, steep) {
   { const f = flowAt(x, z); if (f && f.d < 60 && z > FALL.z) { const p = f.p, e = f.d - p.hw; put(rock, rock - 4, rock - 10, p.gorge * smooth(0.7, 1.3, steep)); put(150 + n2 * 26, 138 + n2 * 24, 112 + n2 * 20, smooth(5, 1, e + n * 3) * 0.9); put(98 + n2 * 20, 104 + n2 * 18, 90 + n2 * 14, smooth(1.2, -1.5, e) * 0.9); put(196, 186, 156, p.ford * smooth(12, 6, f.d) * 0.8);
       if (p.gorge > 0) put(140, 122, 96, p.gorge * smooth(2, 1.1, Math.abs(f.d - 10.2)) * (f.side > 0 ? 1 : 0)); } }
   { const r = rampAt(x, z); if (r && r.d < r.w + 1) put(r.id === 'vulkan' ? 104 : 148, r.id === 'vulkan' ? 92 : 122, r.id === 'vulkan' ? 84 : 84, smooth(r.w + 0.6, r.w - 1.4, r.d) * 0.9); }
+  { const p = mereAt(x, z, 7); if (p) { put(126 + n * 30, 112 + n * 26, 78 + n * 18, smooth(p.y + 0.75, p.y + 0.2, h) * 0.85); put(70, 84, 72, smooth(p.y, p.y - 0.7, h) * 0.9); } }
   { const s = sitesPaint(x, z, h); if (s) put(...s); }
   return c ? [c[0], c[1], c[2], a] : null;
 }
