@@ -1,16 +1,16 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
-import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798626469';
-import { HOME, HOME as YARDPOS } from './world.js?v=1798626469';
-import { buildHome, YARD, MOVE, BIG } from './home.js?v=1798626469';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, HOUSES, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798626469';
-import { buildHorse, HORSE_OPT } from './horse.js?v=1798626469';
-import { buildRider, HIP } from './rider.js?v=1798626469';
-import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798626469';
-import { buildInteriors } from './interiors.js?v=1798626469';
-import { buildBirds, buildAnimals } from './birds.js?v=1798626469';
-import { OPTIONS, TABS, defaultSave, normalizeSave, normalizeHome, STABLES, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798626469';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798626469';
+import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798628062';
+import { HOME, HOME as YARDPOS } from './world.js?v=1798628062';
+import { buildHome, YARD, MOVE, BIG } from './home.js?v=1798628062';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, HOUSES, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js?v=1798628062';
+import { buildHorse, HORSE_OPT } from './horse.js?v=1798628062';
+import { buildRider, HIP } from './rider.js?v=1798628062';
+import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798628062';
+import { buildInteriors } from './interiors.js?v=1798628062';
+import { buildBirds, buildAnimals } from './birds.js?v=1798628062';
+import { OPTIONS, TABS, defaultSave, normalizeSave, normalizeHome, STABLES, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798628062';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798628062';
 { const q = new URLSearchParams(location.search).get('inv'); if (q && /^[\p{L}\p{N}_]{3,16}$/u.test(q)) { try { localStorage.setItem('ponyworld.inv', q); } catch (e) { /* ingen lagring */ } } }
 onInvite((names, by) => { const fresh = names.filter(n => !(save.inv || []).includes(n)), mine = by && save.invBy !== by ? by : '', k = fresh.length + (mine ? 1 : 0); if (!k) return;
   save.inv = [...(save.inv || []), ...fresh]; if (mine) save.invBy = mine; save.shoes += INVITE.shoes * k; game.riderXp(INVITE.xp * k);
@@ -67,20 +67,20 @@ function inviteCard() {
   c.append(a, t, b); return c;
 }
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798626469';
-import { createNet } from './net.js?v=1798626469';
-import { buildAlive } from './alive.js?v=1798626469';
-import { buildPost } from './post.js?v=1798626469';
-import { SUNV } from './fx.js?v=1798626469';
-import { BUILD } from './config.js?v=1798626469';
-import { buildWeather } from './weather.js?v=1798626469';
-import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798626469';
-import { askHorse } from './talk.js?v=1798626469';
-import { buildWheel } from './wheel.js?v=1798626469';
-import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js?v=1798626469';
-import { icon } from './icons.js?v=1798626469';
-import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798626469';
-import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798626469';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, setVolume, getVolume, musicState } from './audio.js?v=1798628062';
+import { createNet } from './net.js?v=1798628062';
+import { buildAlive } from './alive.js?v=1798628062';
+import { buildPost } from './post.js?v=1798628062';
+import { SUNV } from './fx.js?v=1798628062';
+import { BUILD } from './config.js?v=1798628062';
+import { buildWeather } from './weather.js?v=1798628062';
+import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798628062';
+import { askHorse } from './talk.js?v=1798628062';
+import { buildWheel } from './wheel.js?v=1798628062';
+import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js?v=1798628062';
+import { icon } from './icons.js?v=1798628062';
+import { tr, setLang, getLang, LANGS, trDom } from './i18n.js?v=1798628062';
+import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798628062';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = tr(text); return e; };
@@ -1786,9 +1786,13 @@ async function boot(hotData) {
   }
   $('#acctNew').classList.remove('hide');
   // Med egen server: konto med användarnamn och lösenord, så att hästen följer med mellan enheter.
-  let loginMode = false; const srv = acct.mode === 'server', inPass = $('#inPass'), swap = $('#btnHave');
-  if (srv) { note.textContent = tr('Din häst sparas på ditt konto och följer med mellan mobil och dator.'); $('#passRow').classList.remove('hide'); swap.classList.remove('hide');
-    swap.addEventListener('click', () => { loginMode = !loginMode; $('#horseRow').classList.toggle('hide', loginMode); $('#okRow').classList.toggle('hide', loginMode); $('#btnCreate').textContent = tr(loginMode ? 'Logga in' : 'Skapa konto och börja'); swap.textContent = tr(loginMode ? 'Jag är ny här' : 'Jag har redan ett konto'); msg.textContent = ''; }); }
+  let loginMode = false; const srv = acct.mode === 'server', inPass = $('#inPass');
+  // Två tydliga lägen: nytt konto eller logga in. Rubriker, fält och knapp byts efter läget.
+  if (srv) { $('#passRow').classList.remove('hide'); $('#acctTabs').classList.remove('hide');
+    const setMode = login => { loginMode = login; $('#tabNew').classList.toggle('on', !login); $('#tabLogin').classList.toggle('on', login); $('#horseRow').classList.toggle('hide', login); $('#okRow').classList.toggle('hide', login);
+      $('#lblName').textContent = tr(login ? 'Ditt användarnamn' : 'Välj ett användarnamn'); $('#lblPass').textContent = tr(login ? 'Ditt lösenord' : 'Välj ett lösenord'); inName.placeholder = login ? '' : tr('3–16 tecken'); inPass.placeholder = login ? '' : tr('Minst 6 tecken'); inPass.autocomplete = login ? 'current-password' : 'new-password';
+      $('#btnCreate').textContent = tr(login ? 'Logga in' : 'Skapa konto'); msg.textContent = ''; };
+    $('#tabNew').addEventListener('click', () => setMode(false)); $('#tabLogin').addEventListener('click', () => setMode(true)); setMode(false); }
   $('#acctNew').addEventListener('submit', async e => {
     e.preventDefault();
     if (!loginMode && !$('#inOk').checked) { msg.textContent = tr('Kryssa i rutan först: du behöver vara 13 år eller ha en förälders godkännande.'); return; }

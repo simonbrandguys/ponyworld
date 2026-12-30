@@ -44,6 +44,7 @@ const EN = [
   ['Köp stallet', 'Buy the stable'], ['Tryck igen för att köpa', 'Tap again to buy'], ['Gå in i ditt stall i', 'Enter your stable in'], ['Stallet kostar', 'The stable costs'], ['Du har', 'You have'], ['Stallet är ditt!', 'The stable is yours!'], ['Du äger nu stallet i', 'You now own the stable in'], ['boxar från början.', 'stalls from the start.'], ['stall', 'stable'],
   ['Zooma in', 'Zoom in'], ['Zooma ut', 'Zoom out'], ['Ridbanan', 'The arena'], ['Stallängan', 'The stable row'], ['Sadelmakare', 'Saddler'], ['Hovslagare', 'Farrier'], ['Veterinär', 'Vet'], ['Foderbod', 'Feed store'], ['Tvättstall', 'Wash stall'],
   ['Jag är 13 år eller äldre, eller har en förälders godkännande att spela.', 'I am 13 or older, or I have a parent’s permission to play.'], ['Kryssa i rutan först: du behöver vara 13 år eller ha en förälders godkännande.', 'Tick the box first: you need to be 13 or have a parent’s permission.'],
+  ['Nytt konto', 'New account'], ['Ditt användarnamn', 'Your username'], ['Ditt lösenord', 'Your password'], ['Skapa konto', 'Create account'], ['Minst 6 tecken', 'At least 6 characters'],
   ['Kusten', 'The coast'], ['Fjällen', 'The mountains'], ['Storskogen', 'The great forest'], ['Heden', 'The heath'], ['Havet', 'The sea'],
   ['Stallet', 'The stable'], ['Travbanan', 'The track'], ['Hagen', 'The pasture'], ['Sjön', 'The lake'], ['Utsikten', 'The lookout'], ['Fjället', 'The mountain'], ['Kvarnen', 'The mill'], ['Blomsterängen', 'The flower meadow'], ['Terrängbanan', 'Cross-country'], ['Bron', 'The bridge'],
   // Meddelanden

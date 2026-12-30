@@ -50,22 +50,22 @@ input,select{font:inherit;color:inherit}
 <div id="start">
   <div id="card">
     <h1>Ponyria</h1>
-    <p class="tag">Din häst. Din värld.</p> <p class="tag2">Rid vart du vill, träna din häst, bygg ditt stall och rid med dina vänner.</p> <ul class="sfacts"><li>Gratis att spela</li><li>Från 10 år</li></ul>
+    <p class="tag">Din häst. Din värld.</p>
     <div id="acctLoading">Hämtar ditt konto …</div>
     <div id="acctBack" class="hide">
       <p id="welcome"></p>
       <button class="big" id="btnContinue">Fortsätt rida</button>
     </div>
     <form id="acctNew" class="hide" autocomplete="off">
-      <label for="inName">Välj ett användarnamn</label>
+      <div id="acctTabs" class="hide" role="tablist"><button type="button" id="tabNew" class="on" role="tab">Nytt konto</button><button type="button" id="tabLogin" role="tab">Logga in</button></div>
+      <label for="inName" id="lblName">Välj ett användarnamn</label>
       <input id="inName" maxlength="16" placeholder="3–16 tecken" autocapitalize="off" spellcheck="false">
-      <div id="passRow" class="hide"><label for="inPass">Välj ett lösenord</label>
-      <input id="inPass" type="password" maxlength="64" autocomplete="current-password"></div>
+      <div id="passRow" class="hide"><label for="inPass" id="lblPass">Välj ett lösenord</label>
+      <input id="inPass" type="password" maxlength="64" placeholder="Minst 6 tecken" autocomplete="current-password"></div>
       <div id="horseRow"><label for="inHorse">Vad heter din häst?</label>
       <input id="inHorse" maxlength="16" placeholder="Stjärna" spellcheck="false"></div>
       <label id="okRow" class="okRow" for="inOk"><input id="inOk" type="checkbox"><span>Jag är 13 år eller äldre, eller har en förälders godkännande att spela.</span></label>
-      <button class="big" id="btnCreate" type="submit">Skapa konto och börja</button>
-      <button class="hide" id="btnHave" type="button">Jag har redan ett konto</button>
+      <button class="big" id="btnCreate" type="submit">Skapa konto</button>
     </form>
     <div id="startMsg" role="alert"></div>
     <div id="modeNote"></div>
@@ -387,7 +387,8 @@ body.wheel-open #btnMount,body.boxing #btnMount{opacity:0;pointer-events:none}
 body.wheel-open #btnGate,body.boxing #btnGate{display:none}
     .mapBox { position: relative; overflow: hidden; border-radius: 14px; } .mapBox { margin-top: 12px; } .mapBox #mapC { margin-top: 0; border-radius: 0; } .mapZoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; } .mapZoom button { width: 44px; height: 44px; font-size: 24px; font-weight: 900; padding: 0; }
       #btnGate.buy { background: #f2c230; color: #3a2a1c; } #btnGate.buy.dim { opacity: .75; }
-      .okRow { display: flex; gap: 10px; align-items: flex-start; text-align: left; font-size: 14px; font-weight: 700; line-height: 1.35; margin: 12px 0 4px; cursor: pointer; } .okRow input { width: 24px; height: 24px; flex: none; margin: 0; accent-color: #8f2a22; }
+      #card .okRow { display: flex; gap: 10px; align-items: center; text-align: left; font-size: 14px; font-weight: 700; line-height: 1.35; margin: 14px 0 4px; cursor: pointer; } #card .okRow.hide { display: none; } #card .okRow input { width: 26px; height: 26px; min-width: 26px; padding: 0; margin: 0; border-radius: 6px; accent-color: #4d7a4a; }
+      #acctTabs { display: flex; gap: 6px; padding: 5px; border-radius: 16px; background: rgba(0,0,0,.08); margin: 14px 0 6px; } #acctTabs.hide { display: none; } #acctTabs button { flex: 1; height: 46px; border-radius: 12px; font-size: 17px; font-weight: 900; background: transparent; color: inherit; opacity: .65; } #acctTabs button.on { background: var(--green); color: #fff; opacity: 1; box-shadow: 0 2px 0 var(--green-d); }
   </style>
 <div id="photoBar" class="hide"><span id="photoMsg">Dra för att välja vinkel.</span><button id="photoSave" class="sm">Spara bild</button><button id="photoDone" class="sm alt">Klar</button></div>
 <div id="fade"></div>

@@ -1786,9 +1786,13 @@ async function boot(hotData) {
   }
   $('#acctNew').classList.remove('hide');
   // Med egen server: konto med användarnamn och lösenord, så att hästen följer med mellan enheter.
-  let loginMode = false; const srv = acct.mode === 'server', inPass = $('#inPass'), swap = $('#btnHave');
-  if (srv) { note.textContent = tr('Din häst sparas på ditt konto och följer med mellan mobil och dator.'); $('#passRow').classList.remove('hide'); swap.classList.remove('hide');
-    swap.addEventListener('click', () => { loginMode = !loginMode; $('#horseRow').classList.toggle('hide', loginMode); $('#okRow').classList.toggle('hide', loginMode); $('#btnCreate').textContent = tr(loginMode ? 'Logga in' : 'Skapa konto och börja'); swap.textContent = tr(loginMode ? 'Jag är ny här' : 'Jag har redan ett konto'); msg.textContent = ''; }); }
+  let loginMode = false; const srv = acct.mode === 'server', inPass = $('#inPass');
+  // Två tydliga lägen: nytt konto eller logga in. Rubriker, fält och knapp byts efter läget.
+  if (srv) { $('#passRow').classList.remove('hide'); $('#acctTabs').classList.remove('hide');
+    const setMode = login => { loginMode = login; $('#tabNew').classList.toggle('on', !login); $('#tabLogin').classList.toggle('on', login); $('#horseRow').classList.toggle('hide', login); $('#okRow').classList.toggle('hide', login);
+      $('#lblName').textContent = tr(login ? 'Ditt användarnamn' : 'Välj ett användarnamn'); $('#lblPass').textContent = tr(login ? 'Ditt lösenord' : 'Välj ett lösenord'); inName.placeholder = login ? '' : tr('3–16 tecken'); inPass.placeholder = login ? '' : tr('Minst 6 tecken'); inPass.autocomplete = login ? 'current-password' : 'new-password';
+      $('#btnCreate').textContent = tr(login ? 'Logga in' : 'Skapa konto'); msg.textContent = ''; };
+    $('#tabNew').addEventListener('click', () => setMode(false)); $('#tabLogin').addEventListener('click', () => setMode(true)); setMode(false); }
   $('#acctNew').addEventListener('submit', async e => {
     e.preventDefault();
     if (!loginMode && !$('#inOk').checked) { msg.textContent = tr('Kryssa i rutan först: du behöver vara 13 år eller ha en förälders godkännande.'); return; }

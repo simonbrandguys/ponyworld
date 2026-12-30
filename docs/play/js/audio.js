@@ -1,11 +1,13 @@
 // Ljud gjorda med kod: hovslag, vind, fåglar och små signaler.
 let ctx = null, master = null, noiseBuf = null, wind = null, water = null, on = true, dst = null;
 // Fyra reglage: musik, natur (vind, vatten, fåglar), hästar (hovar, frustanden, gnägg) och övriga ljud.
-const VOL = { music: 0.6, amb: 0.8, horse: 0.8, fx: 0.8 }, BUS = {};
+const VOL = { music: 0.7, amb: 0.8, horse: 0.8, fx: 0.8 }, BUS = {};
 const HORSE_SFX = { nicker: 1, neigh2: 1, drink: 1, snort: 1, land: 1, crunch: 1, brush: 1, hop: 1, whinny: 1, wash: 1 }, AMB_SFX = { wolf: 1, flutter: 1 };
 const use = k => { dst = BUS[k] || master; };
 const after = (name, fn, ms) => setTimeout(() => { use(HORSE_SFX[name] ? 'horse' : AMB_SFX[name] ? 'amb' : 'fx'); fn(); use('fx'); }, ms);
-export function setVolume(k, v) { if (!(k in VOL)) return; VOL[k] = Math.max(0, Math.min(1, v)); if (BUS[k]) { BUS[k].gain.cancelScheduledValues(0); BUS[k].gain.value = VOL[k] * VOL[k]; } }   // kvadrat: reglaget känns jämnare för örat
+// Musiken är lugnt inspelad och får därför mer förstärkning än de andra ljuden.
+const busGain = k => VOL[k] * VOL[k] * (k === 'music' ? 1.7 : 1);
+export function setVolume(k, v) { if (!(k in VOL)) return; VOL[k] = Math.max(0, Math.min(1, v)); if (BUS[k]) { BUS[k].gain.cancelScheduledValues(0); BUS[k].gain.value = busGain(k); } }   // kvadrat: reglaget känns jämnare för örat
 export const getVolume = k => VOL[k];
 
 export function initAudio() {
@@ -14,7 +16,7 @@ export function initAudio() {
   if (!AC) return;
   try {
     ctx = new AC(); master = ctx.createGain(); master.gain.value = on ? 0.9 : 0; master.connect(ctx.destination);
-    for (const k in VOL) { BUS[k] = ctx.createGain(); BUS[k].gain.value = VOL[k] * VOL[k]; BUS[k].connect(master); } use('fx');
+    for (const k in VOL) { BUS[k] = ctx.createGain(); BUS[k].gain.value = busGain(k); BUS[k].connect(master); } use('fx');
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -148,11 +150,12 @@ function musicUnlock() {
 function musicTick(dt) {
   // Räknas i verklig tid, så att pausen blir lika lång även när spelet går trögt.
   if (MUS.state !== 'wait') return; const now = Date.now(); if (MUS.wait > 0) { MUS.at = now + MUS.wait * 1000; MUS.wait = 0; } if (now < MUS.at) return;
-  const t = ctx.currentTime; BUS.music.gain.cancelScheduledValues(t); BUS.music.gain.setValueAtTime(0.0001, t); BUS.music.gain.linearRampToValueAtTime(VOL.music * VOL.music, t + 3);   // mjuk start
+  const t = ctx.currentTime; BUS.music.gain.cancelScheduledValues(t); BUS.music.gain.setValueAtTime(0.0001, t); BUS.music.gain.linearRampToValueAtTime(busGain('music'), t + 3);   // mjuk start
   if (MUS.buf) { const s = ctx.createBufferSource(); s.buffer = MUS.buf; s.connect(BUS.music); s.onended = nextTrack; s.start(); MUS.state = 'play'; return; }
   if (!MUS.el || MUS.step > 0) { if (MUS.state !== 'off') MUS.wait = 3; return; }   // filen hämtas fortfarande
   MUS.state = 'play'; MUS.el.muted = false; MUS.el.currentTime = 0;
-  const p = MUS.el.play(); if (p && p.catch) p.catch(() => { MUS.state = 'wait'; MUS.wait = 5; });
+  // Vägrar webbläsaren spela filen direkt (vanligt på Iphone och Ipad) hämtas den i stället och spelas på samma sätt som de andra ljuden.
+  const p = MUS.el.play(); if (p && p.catch) p.catch(() => { MUS.state = 'wait'; MUS.wait = 2; if (MUS.step++ === 0) fetchTrack(); });
 }
 export const musicState = () => ({ state: MUS.state, wait: MUS.wait || Math.round((MUS.at - Date.now()) / 1000), step: MUS.step, track: MUS.i, t: MUS.el ? MUS.el.currentTime : 0, paused: MUS.el ? MUS.el.paused : true });
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!MUS.el || MUS.state !== 'play' || MUS.buf) return; if (document.hidden) MUS.el.pause(); else if (on) MUS.el.play().catch(() => {}); });
