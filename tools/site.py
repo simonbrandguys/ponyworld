@@ -76,13 +76,15 @@ T = {
      ('h2','Canter'),('p','The canter has three beats followed by a moment of suspension. It feels like a rocking motion. A collected canter is about 20 kilometres an hour, and a horse that stretches out can go a good deal faster.'),
      ('h2','Try the gaits yourself'),('p','In Ponyria you change gait whenever you like. The horse needs trot or canter to jump, and gets tired if it canters too long without a rest.'),('play','')])]) }
 e = html.escape
-import site_more, site_pages
+import site_more, site_pages, site_privacy
 T.update(site_more.MORE)
 # De gemensamma undersidorna läggs till efter språkets egna sidor. Varje sida har en nyckel, så att samma sida på olika språk hittar varandra.
 OLD = ['online', 'free', 'gaits']
 for L in T:
     T[L]['pages'] = [tuple(p) + (OLD[i],) for i, p in enumerate(T[L]['pages'])] + [(fn, short, title, desc, [('h1', h1), ('p', intro), ('play', ''), ('h2', h2a), ('ul', bl), ('h2', h2b), ('p', para)], key) for key, fn, short, title, desc, h1, intro, h2a, bl, h2b, para in site_pages.PAGES[L]]
-def pageOf(l, key): return next((p for p in T[l]['pages'] if p[5] == key), None)
+def pageOf(l, key):
+    if key == 'privacy': return site_privacy.PRIVACY.get(l)   # ligger utanför listorna över undersidor, och länkas från sidfoten
+    return next((p for p in T[l]['pages'] if p[5] == key), None)
 NAMES = {'sv': 'Svenska', 'en': 'English', 'de': 'Deutsch', 'nl': 'Nederlands', 'no': 'Norsk', 'da': 'Dansk', 'fi': 'Suomi', 'fr': 'Français'}
 D = lambda l: '' if l == 'sv' else l + '/'
 # Varje sida pekar ut samma sida på de andra språken (hreflang), och engelskan är den som visas för övriga länder. Ingen skickas vidare automatiskt.
@@ -105,7 +107,7 @@ def playBtn(t): return f'<a class="play" href="{PLAY}" onclick="{GO}" aria-label
 def footer(L, t):
     d = '/' + D(L)
     g = ''.join(f'<a href="{d}{p[0]}">{e(p[1])}</a>' for p in t['pages'] if p[5] != 'gaits'); gu = ''.join(f'<a href="{d}{p[0]}">{e(p[1])}</a>' for p in t['pages'] if p[5] == 'gaits')
-    return f'<footer><div class="wrap"><div class="cols"><div><h3>Ponyria</h3><a href="{d}">Ponyria</a><a href="{PLAY}" onclick="{GO}">{e(t["play"])}</a></div><div><h3>{e(t["fGames"])}</h3>{g}</div>' + (f'<div><h3>{e(t["fGuides"])}</h3>{gu}</div>' if gu else '') + f'<div><h3>{e(t["fLang"])}</h3>{langs(L, False)}</div></div><small>{e(t["rights"])} {e(t["pilot"])}</small></div></footer></body></html>'
+    return f'<footer><div class="wrap"><div class="cols"><div><h3>Ponyria</h3><a href="{d}">Ponyria</a><a href="{PLAY}" onclick="{GO}">{e(t["play"])}</a></div><div><h3>{e(t["fGames"])}</h3>{g}</div>' + (f'<div><h3>{e(t["fGuides"])}</h3>{gu}</div>' if gu else '') + f'<div><h3>{e(t["fLang"])}</h3>{langs(L, False)}</div></div><small>{e(t["rights"])} {e(t["pilot"])} <a href="{site_privacy.link(L)}">{e(site_privacy.LABEL[L])}</a></small></div></footer></body></html>'
 for L, t in T.items(): t['L'] = L
 urls = []
 for L, t in T.items():
@@ -120,7 +122,8 @@ for L, t in T.items():
       + f'<main><section><div class="wrap rows">{rows}</div></section><section style="padding-top:0"><div class="wrap"><h2 class="sec">{e(t["shoesH"])}</h2><p class="lead">{e(t["shoesP"])}</p><div class="shoes">{shoes}</div></div></section>' \
       + f'<section class="band"><div class="wrap"><h2>{e(t["bandH"])}</h2>{playBtn(t)}</div></section><section style="padding-bottom:0"><div class="wrap"><nav class="more" aria-label="{e(t["fGames"])}">{"".join(f'<a href="{home}{p[0]}">{e(p[1])}</a>' for p in t["pages"])}</nav></div></section><section><div class="wrap"><h2 class="sec">{e(t["faqH"])}</h2><div class="faq">{faq}</div><span class="note">{e(t["pilot"])}</span></div></section></main>' + footer(L, t)
     open(f'{OUT}/{d}index.html', 'w').write(page); urls.append(d)
-    for fn, short, title, desc, body, slot in t['pages']:
+    extra = [(p[0], '', p[1], p[2], p[3], 'privacy') for p in [site_privacy.PRIVACY.get(L)] if p]
+    for fn, short, title, desc, body, slot in t['pages'] + extra:
         b = ''
         for kind, c in body:
             b += playBtn(t) if kind == 'play' else '<ul>' + ''.join(f'<li>{e(i)}</li>' for i in c) + '</ul>' if kind == 'ul' else f'<{kind}>{e(c)}</{kind}>'

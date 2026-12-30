@@ -310,7 +310,8 @@ const EN = [
   ["{} med {} rivning", "{1} with {2} knockdown"],
   ["{} med {} rivningar", "{1} with {2} knockdowns"],
   ["{} är riden! Du fick en stämpel i ridboken och {} hästskor.", "{1} is complete! You got a stamp in your riding book and {2} horseshoes."],
-  ["{} är riden! Du fick en stämpel i ridboken.", "{1} is complete! You got a stamp in your riding book."]
+  ["{} är riden! Du fick en stämpel i ridboken.", "{1} is complete! You got a stamp in your riding book."],
+  ["{} letar sig försiktigt loss från branten.", "{1} carefully finds a way off the steep slope."]
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };
