@@ -1,9 +1,9 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798626309';
-import { buildGrass } from './grass.js?v=1798626309';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798626309';
-import { backlit, ditherLod } from './fx.js?v=1798626309';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798626469';
+import { buildGrass } from './grass.js?v=1798626469';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798626469';
+import { backlit, ditherLod } from './fx.js?v=1798626469';
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
 // LIMIT och EDGE är hela världens gräns, och OUT är sidan på den grövre marken som ligger runt mitten.
