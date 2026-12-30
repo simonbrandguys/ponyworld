@@ -1,7 +1,7 @@
 // Fåglar: småflockar som går på marken och lyfter när man kommer nära, och rovfåglar som kretsar högt upp.
 import * as THREE from 'three';
-import { rng, clamp } from './util.js?v=1798645962';
-import { heightAt, surfaceAt, CORE as LIMIT } from './world.js?v=1798645962';
+import { rng, clamp } from './util.js?v=1798646884';
+import { heightAt, surfaceAt, CORE as LIMIT } from './world.js?v=1798646884';
 
 const KINDS = [
   { body: '#7a5a3c', wing: '#5a4028', s: 1 },     // sparv
@@ -50,13 +50,14 @@ export function buildBirds(scene, flocks = 9) {
     }
     for (const fl of list) {
       const d = Math.hypot(fl.c.x - px, fl.c.z - pz);
-      if (d > 220 && fl.state === 'ground') continue;
+      // Fåglarna följer med ut i hela världen: en flock som har hamnat långt bort flyttas till fri mark en bit framför ryttaren, utom synhåll för något så litet.
+      if (d > 260 && fl.state === 'ground') { fl.mv = (fl.mv || 0) - dt; if (fl.mv > 0) continue; fl.mv = 4 + Math.random() * 6; const a = Math.random() * 6.283, q = 110 + Math.random() * 90, x = px + Math.cos(a) * q, z = pz + Math.sin(a) * q; if (Math.hypot(x, z) < 2150 && x < 2600 && surfaceAt(x, z) === 'grass') { fl.c = { x, z }; fl.t = 0; } continue; }
       fl.t += dt;
       if (fl.state === 'ground' && d < 8 + speed * 0.7) {
         fl.state = 'fly'; fl.t = 0; onFlee && onFlee();
         const ax = (fl.c.x - px) / (d || 1), az = (fl.c.z - pz) / (d || 1);
         for (const b of fl.birds) { const sp = 7 + Math.random() * 3, j = (Math.random() - 0.5) * 1.2; b.vx = (ax * Math.cos(j) - az * Math.sin(j)) * sp; b.vz = (az * Math.cos(j) + ax * Math.sin(j)) * sp; b.vy = 3.5 + Math.random() * 2; }
-        fl.next = spot(Math.random, { x: px, z: pz }, 45, 90);
+        fl.next = null; for (let i = 0; i < 30 && !fl.next; i++) { const a = Math.random() * 6.28, q = 45 + Math.random() * 45, x = px + Math.cos(a) * q, z = pz + Math.sin(a) * q; if (surfaceAt(x, z) === 'grass') fl.next = { x, z }; } fl.next = fl.next || { x: fl.c.x + ax * 20, z: fl.c.z + az * 20 };
       } else if (fl.state === 'fly' && fl.t > 4) { fl.state = 'land'; fl.t = 0; fl.c = fl.next; }
       for (const b of fl.birds) {
         if (fl.state === 'ground') {

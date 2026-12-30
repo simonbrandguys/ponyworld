@@ -39,6 +39,8 @@ npx serve .
 | `js/world.js` | Terräng, platser, träd, staket, hinder, himmel och ljus |
 | `js/land.js` | Landskapet runt mitten: form och regler för floden, klyftan, myren, kusten, tidvattnet, vulkanen och kratern |
 | `js/landview.js` | Det som syns av landskapet: vattenytor, vattenfall, broar, spänger, fyr, rök och stenar |
+| `js/wild.js` | Kullarna, åkrarna, blomsterfälten, dammarna och höladornas platser: regler som resten av världen frågar |
+| `js/wildview.js` | Det som syns av dem: granar, gärdsgårdar, stenmurar, hölador och hässjor |
 | `js/sites.js` | Ruinerna, grottorna, tornen, rastplatserna och de hemliga platserna: form, regler och väggar |
 | `js/sitesview.js` | Det som syns av platserna: murar, grottgångar, torn, vrak och lyktan på sadeln |
 | `js/spots.js` | Uträknade vägar till platserna och lägen för hästskorna ute i områdena |

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kit, mats, NIGHT } from './build.js';
 import { lerp, smooth, rng, noise, clamp } from './util.js';
-import { FLOWS, TARN, FALL, POOL, MYR, VOLC, CRATER, LIGHT, SPRINGS, DECKS, deckY, SPANG, TIDE, tideTick, flowAt, HANG, inMyr } from './land.js';
+import { FLOWS, TARN, FALL, POOL, MYR, VOLC, CRATER, LIGHT, SPRINGS, DECKS, deckY, SPANG, TIDE, tideTick, flowAt, HANG, inMyr, MEREN } from './land.js';
 
 export const TIDEPOSTS = [{ x: 78, z: 1512 }, { x: -238, z: 1618 }];
 export const DEADTREES = (() => { const R = rng(3131), out = []; for (let i = 0; i < 900 && out.length < 60; i++) { const a = R() * 6.283, r = 18 + Math.sqrt(R()) * 165, x = MYR.x + Math.cos(a) * r, z = MYR.z + Math.sin(a) * r, s = 0.8 + R() * 0.8, rot = R() * 6; let near = 1e9; for (const p of SPANG) for (let k = 0; k < p.length - 1; k++) for (let t = 0; t <= 1; t += 0.05) near = Math.min(near, Math.hypot(lerp(p[k][0], p[k + 1][0], t) - x, lerp(p[k][1], p[k + 1][1], t) - z)); const f = flowAt(x, z); if (near < 5 || (f && f.d < 30) || out.some(o => Math.hypot(o.x - x, o.z - z) < 9)) continue; out.push({ x, z, s, rot }); } return out; })();
@@ -19,7 +19,7 @@ export function buildLand(scene, W) {
     for (let i = 0; i < p.count; i++) { const px = p.getX(i), pz = p.getZ(i), q = Math.hypot(px, pz); d[i] = q > r ? -1 : y - terrainAt(x + px, z + pz); }
     g.setAttribute('aDepth', new THREE.BufferAttribute(d, 1)); const m = add(g, waterMaterial(0)); m.position.set(x, y, z); if (tint) m.material.uniforms.uTint.value.set(...tint); MIRRORS.push({ x, z, r, y, mat: m.material, mesh: m }); return m; };
   pond(TARN.x, TARN.z, TARN.r + 5, TARN.y, 3.2); pond(POOL.x, POOL.z, POOL.r + 3, POOL.y, 1.6); pond(CRATER.x, CRATER.z, CRATER.lake + 6, CRATER.y, 3);
-  pond(MYR.x, MYR.z, 184, MYR.y, lite ? 6 : 4, [0.1, 0.075, 0.035, 0.75]); for (const s of SPRINGS) pond(s.x, s.z, s.r + 1, s.y, 1.2, [0.16, 0.5, 0.5, 0.7]);
+  pond(MYR.x, MYR.z, 184, MYR.y, lite ? 6 : 4, [0.1, 0.075, 0.035, 0.75]); for (const s of SPRINGS) pond(s.x, s.z, s.r + 1, s.y, 1.2, [0.16, 0.5, 0.5, 0.7]); for (const p of MEREN) pond(p.x, p.z, p.r + 3, p.y, 1.8);
   // Utloppet från fjällsjön fram till fallets kant
   { const g = new THREE.PlaneGeometry(7.4, 24, 6, 6); g.rotateX(-Math.PI / 2); g.setAttribute('aDepth', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(0.7), 1)); add(g, waterMaterial(0)).position.set(FALL.x, TARN.y + 0.01, FALL.z - 11.5); }
   // Floden i bitar, så att bara det som syns ritas. Sju punkter tvärs över ger en mjuk strandkant.
