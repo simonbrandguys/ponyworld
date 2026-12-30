@@ -398,7 +398,7 @@ export function collide(p, rad, skipJumps, lift = 0) {
   for (const s of SEGS) {
     if (s.jump !== undefined && skipJumps) continue;
     if (s.home && !HOME.on.bana) continue;
-    if (s.fh !== undefined && lift > s.fh - 0.15) continue;
+    if (s.fh !== undefined && lift > s.fh * 0.55) continue;   // staket går att hoppa: hästen drar upp benen, så det räcker att vara en bra bit över halva höjden
     const q = segDist(p.x, p.z, s), min = rad + s.r;
     if (q.d < min) {
       const d = q.d || 1e-4;

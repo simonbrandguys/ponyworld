@@ -109,6 +109,7 @@ export function normalizeHome(raw) {
   const pick = (kind, v) => (ids(STALL[kind]).includes(v) && (STALL[kind].find(a => a[0] === v)[3] === 0 || own.includes(kind + ':' + v)) ? v : STALL[kind][0][0]);
   return { slots: Number.isInteger(r.slots) ? Math.min(STALL.maxSlots, Math.max(1, r.slots)) : 1, open: [0, 1, 2].includes(r.open) ? r.open : 0, own, wall: pick('wall', r.wall), roof: pick('roof', r.roof),
     dog: r.dog ? 1 : 0,
+    pos: r.pos && typeof r.pos === 'object' ? Object.fromEntries(Object.entries(r.pos).filter(([k, v]) => /^[a-z]{2,10}$/.test(k) && Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)).slice(0, 30).map(([k, v]) => [k, [Math.max(-40, Math.min(40, v[0])), Math.max(-40, Math.min(40, v[1])), v[2] % 6.2832]])) : {},
     on: Array.isArray(r.on) ? r.on.filter(s => typeof s === 'string' && HEX.test(s) && own.includes('decor:' + s)).slice(0, 20) : [] };
 }
 export function normalizeHerd(raw, max) {

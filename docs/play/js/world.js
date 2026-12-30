@@ -1,9 +1,9 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798619630';
-import { buildGrass } from './grass.js?v=1798619630';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798619630';
-import { backlit, ditherLod } from './fx.js?v=1798619630';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798620522';
+import { buildGrass } from './grass.js?v=1798620522';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798620522';
+import { backlit, ditherLod } from './fx.js?v=1798620522';
 
 export const SIZE = 2000, LIMIT = 765, EDGE = 715, MAPW = 1640, WATER_Y = 0;
 export const Z = {
@@ -398,7 +398,7 @@ export function collide(p, rad, skipJumps, lift = 0) {
   for (const s of SEGS) {
     if (s.jump !== undefined && skipJumps) continue;
     if (s.home && !HOME.on.bana) continue;
-    if (s.fh !== undefined && lift > s.fh - 0.15) continue;
+    if (s.fh !== undefined && lift > s.fh * 0.55) continue;   // staket går att hoppa: hästen drar upp benen, så det räcker att vara en bra bit över halva höjden
     const q = segDist(p.x, p.z, s), min = rad + s.r;
     if (q.d < min) {
       const d = q.d || 1e-4;

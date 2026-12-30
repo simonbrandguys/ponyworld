@@ -1,12 +1,14 @@
 // Stallgården: varje spelares egna stall. Samma plats i världen för alla, men det som står där inne
 // byggs upp efter den vars stall man tittar på: stallplatser, färger, inredning, hage, ridbana och hästarna som är hemma.
 import * as THREE from 'three';
-import { HOME, heightAt, setHomeSegs, signTexture, JUMPS, weatherWood } from './world.js?v=1798619630';
-import { STALL } from './data.js?v=1798619630';
-import { buildHorse } from './horse.js?v=1798619630';
-import { rng, clamp, angDiff } from './util.js?v=1798619630';
+import { HOME, heightAt, setHomeSegs, signTexture, JUMPS, weatherWood } from './world.js?v=1798620522';
+import { STALL } from './data.js?v=1798620522';
+import { buildHorse } from './horse.js?v=1798620522';
+import { rng, clamp, angDiff } from './util.js?v=1798620522';
 
 // Mått inne på gården, räknat från gårdens mitt. +z är söderut, mot grinden.
+// Lösa saker på gården och var de står från början (mitt på saken).
+export const MOVE = { ho: [-11, -8], bank: [11, -21.5], hobal: [-14.7, -22.2], flagga: [9.5, 22] };
 export const YARD = { rowZ: -27.2, boxW: 4.2, back: -29.6, front: -24.8, hage: { x: -27, z: 2, hw: 11, hd: 20 }, bana: { x: 27, z: 3, hw: 11, hd: 19 } };
 const colOf = (kind, id) => (STALL[kind].find(a => a[0] === id) || STALL[kind][0])[2];
 const M = o => new THREE.MeshLambertMaterial(o);
@@ -67,6 +69,7 @@ export function buildHome(scene) {
       segs.push({ x1: HOME.x + x1, z1: HOME.z + z1, x2: HOME.x + x2, z2: HOME.z + z2, r: 0.18, fh }); } };
   const plate = (g, text, x, y, z, w = 2.2) => { const t = signTexture(text); if (t) add(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t }), x, y, z, g); };
 
+  const movers = {};
   // ----- Stallhunden: bor på gården, springer fram och hälsar, följer efter en stund och lägger sig sedan och vilar -----
   const dog = (() => { const g = new THREE.Group(), fur = M({ color: '#c98a4b' }), pale = M({ color: '#f4e6cf' }), dark = M({ color: '#2a2018' }), part = (geo, mat, x, y, z, par = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; };
     const body = new THREE.Group(); body.position.y = 0.42; g.add(body);
@@ -152,14 +155,18 @@ export function buildHome(scene) {
     if (view.ros.length) { const bx = x0 + L - YARD.boxW / 2 + 2.6; add(new THREE.BoxGeometry(2.6, 1.7, 0.1), wood, bx, 1.9, YARD.front - 0.6, D); for (const s of [-1.1, 1.1]) add(new THREE.BoxGeometry(0.12, 2.8, 0.12), wood, bx + s, 1.4, YARD.front - 0.6, D);
       view.ros.slice(0, 8).forEach((c, i) => { const rx = bx - 0.9 + (i % 4) * 0.6, ry = 2.3 - Math.floor(i / 4) * 0.75, m = new THREE.MeshBasicMaterial({ color: c }); add(new THREE.CircleGeometry(0.2, 14), m, rx, ry, YARD.front - 0.54, D); add(new THREE.PlaneGeometry(0.1, 0.34), m, rx - 0.07, ry - 0.3, YARD.front - 0.545, D); add(new THREE.PlaneGeometry(0.1, 0.34), m, rx + 0.07, ry - 0.3, YARD.front - 0.545, D);
         add(new THREE.CircleGeometry(0.09, 12), new THREE.MeshBasicMaterial({ color: '#fff3c4' }), rx, ry, YARD.front - 0.53, D); }); }
-    // Inredning
+    // Inredning. Lösa saker står i en egen grupp som går att flytta och vrida utan att gården byggs om: läget sparas i hm.pos.
+    for (const k in movers) delete movers[k];
+    const slot = id => { const [dx, dz] = MOVE[id], p = (hm.pos && hm.pos[id]) || [dx, dz, 0], o = new THREE.Group(), g = new THREE.Group(), c = Math.cos(p[2] || 0), s = Math.sin(p[2] || 0), small = id === 'flagga';
+      o.position.set(p[0], 0, p[1]); o.rotation.y = p[2] || 0; g.position.set(-dx, 0, -dz); o.add(g); D.add(o); movers[id] = { o };
+      segs.push({ x1: HOME.x + p[0] - c * (small ? 0.1 : 0.9), z1: HOME.z + p[1] + s * (small ? 0.1 : 0.9), x2: HOME.x + p[0] + c * (small ? 0.1 : 0.9), z2: HOME.z + p[1] - s * (small ? 0.1 : 0.9), r: small ? 0.3 : 0.6 }); return g; };
     if (on('lyktor')) for (const [x, z] of [[-6, HOME.hd - 2], [6, HOME.hd - 2], [x0 - YARD.boxW / 2 - 1.4, YARD.front + 1], [x0 - YARD.boxW / 2 + L + 1.4, YARD.front + 1]]) { add(new THREE.CylinderGeometry(0.07, 0.09, 2.6, 8), M({ color: '#2b2622' }), x, 1.3, z, D); add(new THREE.BoxGeometry(0.34, 0.42, 0.34), new THREE.MeshBasicMaterial({ color: '#ffd98a' }), x, 2.8, z, D); add(new THREE.ConeGeometry(0.32, 0.22, 4), M({ color: '#2b2622' }), x, 3.12, z, D).rotation.y = Math.PI / 4; }
     if (on('vimplar')) { const cols = ['#e5567a', '#f2c230', '#4f9cf0', '#6fbf6a', '#ffffff']; for (let k = 0; k < 22; k++) { const t = k / 21, x = -(L / 2 + 0.6) + t * (L + 1.2), f = add(new THREE.ConeGeometry(0.2, 0.42, 3), new THREE.MeshBasicMaterial({ color: cols[k % 5], side: THREE.DoubleSide }), x, 3.55 - Math.sin(t * Math.PI) * 0.0 - 0.2 * Math.sin(t * Math.PI * (n + 0)) ** 2, YARD.front + 1.85, D); f.rotation.x = Math.PI; f.scale.z = 0.12; }
       for (let k = 0; k < 9; k++) { const x = -3.6 + k * 0.9, f = add(new THREE.ConeGeometry(0.2, 0.42, 3), new THREE.MeshBasicMaterial({ color: cols[k % 5], side: THREE.DoubleSide }), x, 3.95, HOME.hd, D); f.rotation.x = Math.PI; f.scale.z = 0.12; } }
-    if (on('ho')) { add(new THREE.BoxGeometry(2.4, 0.7, 1), M({ color: '#7d8388' }), -11, 0.35, -8, D).castShadow = true; add(new THREE.BoxGeometry(2.1, 0.06, 0.74), M({ color: '#5aa0d0' }), -11, 0.68, -8, D); segs.push({ x1: HOME.x - 12, z1: HOME.z - 8, x2: HOME.x - 10, z2: HOME.z - 8, r: 0.6 }); }
-    if (on('bank')) { add(new THREE.BoxGeometry(2.2, 0.1, 0.5), wood, 11, 0.5, -21.5, D); add(new THREE.BoxGeometry(2.2, 0.5, 0.08), wood, 11, 0.85, -21.75, D); for (const s of [-0.95, 0.95]) add(new THREE.BoxGeometry(0.1, 0.5, 0.45), wood, 11 + s, 0.25, -21.5, D); segs.push({ x1: HOME.x + 10, z1: HOME.z - 21.5, x2: HOME.x + 12, z2: HOME.z - 21.5, r: 0.4 }); }
-    if (on('hobal')) { const hay = M({ color: '#d6b85a' }); for (const [x, y, z] of [[-14, 0.6, -22], [-15.4, 0.6, -22.4], [-14.7, 1.75, -22.2]]) { const b = add(new THREE.CylinderGeometry(0.62, 0.62, 1.2, 14), hay, x, y, z, D); b.rotation.z = Math.PI / 2; b.rotation.y = 0.3; b.castShadow = true; } segs.push({ x1: HOME.x - 15.6, z1: HOME.z - 22.2, x2: HOME.x - 13.8, z2: HOME.z - 22.2, r: 0.8 }); }
-    if (on('flagga')) { add(new THREE.CylinderGeometry(0.06, 0.09, 8, 8), white, 9, 4, 22, D); add(new THREE.SphereGeometry(0.13, 8, 6), M({ color: '#e0a92b' }), 9, 8.05, 22, D); const fl = add(new THREE.PlaneGeometry(2, 1.2), new THREE.MeshBasicMaterial({ color: colOf('wall', hm.wall), side: THREE.DoubleSide }), 10.05, 7.3, 22, D); fl.userData.flag = true; add(new THREE.PlaneGeometry(2, 0.28), new THREE.MeshBasicMaterial({ color: '#fff3c4', side: THREE.DoubleSide }), 10.05, 7.3, 22.01, D); }
+    if (on('ho')) { const G = slot('ho'); add(new THREE.BoxGeometry(2.4, 0.7, 1), M({ color: '#7d8388' }), -11, 0.35, -8, G).castShadow = true; add(new THREE.BoxGeometry(2.1, 0.06, 0.74), M({ color: '#5aa0d0' }), -11, 0.68, -8, G); }
+    if (on('bank')) { const G = slot('bank'); add(new THREE.BoxGeometry(2.2, 0.1, 0.5), wood, 11, 0.5, -21.5, G); add(new THREE.BoxGeometry(2.2, 0.5, 0.08), wood, 11, 0.85, -21.75, G); for (const s of [-0.95, 0.95]) add(new THREE.BoxGeometry(0.1, 0.5, 0.45), wood, 11 + s, 0.25, -21.5, G); }
+    if (on('hobal')) { const G = slot('hobal'); const hay = M({ color: '#d6b85a' }); for (const [x, y, z] of [[-14, 0.6, -22], [-15.4, 0.6, -22.4], [-14.7, 1.75, -22.2]]) { const b = add(new THREE.CylinderGeometry(0.62, 0.62, 1.2, 14), hay, x, y, z, G); b.rotation.z = Math.PI / 2; b.rotation.y = 0.3; b.castShadow = true; } }
+    if (on('flagga')) { const G = slot('flagga'); add(new THREE.CylinderGeometry(0.06, 0.09, 8, 8), white, 9, 4, 22, G); add(new THREE.SphereGeometry(0.13, 8, 6), M({ color: '#e0a92b' }), 9, 8.05, 22, G); const fl = add(new THREE.PlaneGeometry(2, 1.2), new THREE.MeshBasicMaterial({ color: colOf('wall', hm.wall), side: THREE.DoubleSide }), 10.05, 7.3, 22, G); fl.userData.flag = true; add(new THREE.PlaneGeometry(2, 0.28), new THREE.MeshBasicMaterial({ color: '#fff3c4', side: THREE.DoubleSide }), 10.05, 7.3, 22.01, G); }
     // Hagen: staket med en öppning mot gårdsplanen.
     const hg = YARD.hage, hasHage = built('hage');
     if (hasHage) fence(D, [[hg.x + hg.hw, hg.z - 2], [hg.x + hg.hw, hg.z - hg.hd], [hg.x - hg.hw, hg.z - hg.hd], [hg.x - hg.hw, hg.z + hg.hd], [hg.x + hg.hw, hg.z + hg.hd], [hg.x + hg.hw, hg.z + 2]], 1.3, segs, 1.3);
@@ -197,7 +204,10 @@ export function buildHome(scene) {
   }
   // Vilken av hästarna hemma står man bredvid? Svarar med hästens plats i listan, eller -1.
   const nearHorse = (x, z) => { let best = null, bd = 3.4; for (const q of horses) { if (q.idx < 0) continue; const d = Math.hypot(x - HOME.x - q.x, z - HOME.z - q.z); if (d < bd) { bd = d; best = q; } } return best; };
-  const api = { apply, update, nearHorse, horses, dog, view: null,
+  const api = { apply, update, nearHorse, horses, dog, movers, root,
+    moveItem(id, x, z, rot) { const q = movers[id]; if (q) { q.o.position.set(x, 0, z); q.o.rotation.y = rot; } },
+    pick(x, z) { let best = null, bd = 3.2; for (const id in movers) { const p = movers[id].o.position, dd = Math.hypot(p.x - x, p.z - z); if (dd < bd) { bd = dd; best = id; } } return best; },
+    view: null,
     inside: (x, z) => Math.abs(x - HOME.x) < HOME.hw && Math.abs(z - HOME.z) < HOME.hd,
     nearGate: (x, z) => Math.hypot(x - HOME.gate.x, z - HOME.gate.z) < 7.5,
     spotIn: () => ({ x: HOME.x, z: HOME.gate.z - 6, yaw: Math.PI }), spotOut: () => ({ x: HOME.x, z: HOME.gate.z + 6, yaw: 0 }) };

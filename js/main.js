@@ -1,8 +1,8 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
 import { clamp, lerp, angDiff, rng, smooth } from './util.js';
-import { HOME as YARDPOS } from './world.js';
-import { buildHome, YARD } from './home.js';
+import { HOME, HOME as YARDPOS } from './world.js';
+import { buildHome, YARD, MOVE } from './home.js';
 import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, ROOMS, NPCS, PLACES, TRAILS, collectList, inStable, collide } from './world.js';
 import { buildHorse, HORSE_OPT } from './horse.js';
 import { buildRider, HIP } from './rider.js';
@@ -209,7 +209,8 @@ let studioOn = false;
 const inStudio = () => menuOpen && studioOn && STUDIO_TABS.includes(curTab);
 // Fågelvy över den egna stallgården när man bygger och inreder: snett uppifrån, och man kan vrida och zooma.
 const birdS = { yaw: 0.55, pitch: 0.72, dist: 88, was: false, keep: 0 };
-const birdOn = () => menuOpen && curTab === 'home' && homeS.in && !homeS.visit && !!game && !game.S.inside;
+const layoutS = { on: false, sel: null, drag: null };
+const birdOn = () => ((menuOpen && curTab === 'home') || layoutS.on) && homeS.in && !homeS.visit && !!game && !game.S.inside;
 applyLook();
 let blob = null;
 if (!q.shadow) {
@@ -952,7 +953,7 @@ const wheel = buildWheel($('#actions'), id => act(id), tr);
 // Knappen bredvid "Välj": alltid samma plats. Sitt av när man rider, Sitt upp när hästen står bredvid, annars Ropa.
 const mountBtn = (() => { const b = el('button'); b.id = 'btnMount'; const i = el('span', 'mi'), l = el('span', 'ml'), k = el('kbd'); b.append(i, l, k); $('#actions').parentElement.append(b); b.addEventListener('click', () => { if (b.dataset.act) act(b.dataset.act); }); return { b, i, l, k, cur: '' }; })();
 function updateMount() { const S = game.S, mb = mountBtn; let a = null;
-  if (!wildS.ride) { if (S.mode === 'ride') a = ['toggle', 'Sitt av', 'dismount', 'E', S.speed > 0.4]; else if (!S.inside) a = game.nearHorse() && !S.hmove ? ['toggle', 'Sitt upp', 'mount', 'E', false] : ['call', 'Ropa', 'call', 'R', false]; }
+  if (!wildS.ride) { if (S.mode === 'ride') a = ['toggle', 'Sitt av', 'saddle', 'E', S.speed > 0.4]; else if (!S.inside) a = game.nearHorse() && !S.hmove ? ['toggle', 'Sitt upp', 'saddle', 'E', false] : ['call', 'Ropa', 'call', 'R', false]; }
   const key = a ? a.join() : ''; if (key === mb.cur) return; mb.cur = key; mb.b.style.display = a ? '' : 'none'; if (!a) return;
   mb.b.dataset.act = a[0]; mb.i.replaceChildren(icon(a[2])); mb.l.textContent = tr(a[1]); mb.k.textContent = a[3]; mb.b.classList.toggle('dim', a[4]); mb.b.setAttribute('aria-label', tr(a[1])); }
 function actionList() {
@@ -1082,6 +1083,29 @@ function talentReveal(name, tal, look) {
   TAL.forEach((k, i) => setTimeout(() => { const r = el('div', 'talrow'); r.append(el('span', '', tr(SKILLS.find(s => s[0] === k)[1])), el('s', 't' + tal[k], stars(tal[k]))); rows.append(r); sfx(tal[k] >= 4 ? 'good' : 'boxpop'); }, 700 + i * 650));
   setTimeout(() => { if (star) { st.append(el('div', 'bxtag', tr('Stjärnhäst'))); sfx('boxbig'); confetti(170); } else confetti(40); const b = el('div', 'bxbtns'), c = el('button', 'sm go', tr('Klar')); c.addEventListener('click', () => ov.remove()); b.append(c); st.append(b); }, 700 + 4 * 650 + 300);
 }
+// Möblera gården: gården ses snett uppifrån, och man tar tag i en sak och drar den dit man vill ha den. Som att bygga om en bas.
+const layoutBar = (() => { const b = el('div'); b.id = 'layoutBar'; b.className = 'hide'; document.body.append(b); return b; })();
+const layoutRing = (() => { const r = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.75, 40), new THREE.MeshBasicMaterial({ color: '#ffd257', transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.renderOrder = 9; r.visible = false; scene.add(r); return r; })();
+const _lr = new THREE.Raycaster(), _lp = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _lv = new THREE.Vector3(), _ln = new THREE.Vector2();
+function layoutPoint(e) { const r = canvas.getBoundingClientRect(); _ln.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); _lr.setFromCamera(_ln, camera); _lp.constant = -home.root.position.y; return _lr.ray.intersectPlane(_lp, _lv) ? [_lv.x - home.root.position.x, _lv.z - home.root.position.z] : null; }
+function layoutPos(id) { const p = home.movers[id].o; return [p.position.x, p.position.z, p.rotation.y]; }
+function layoutKeep(id) { save.home.pos = { ...(save.home.pos || {}), [id]: layoutPos(id).map(v => +v.toFixed(2)) }; cb.saveSoon(); }
+function layoutDraw() { const b = layoutBar, L = layoutS; b.classList.toggle('hide', !L.on); layoutRing.visible = L.on && !!L.sel && !!home.movers[L.sel]; if (!L.on) return;
+  const mk = (t, fn, cls = 'sm alt') => { const x = el('button', cls, t); x.addEventListener('click', fn); return x; }, name = id => tr((STALL.decor.find(q => q[0] === id) || [0, id])[1]), kids = [];
+  kids.push(el('b', '', L.sel ? name(L.sel) : tr('Tryck på en sak och dra den dit du vill ha den')));
+  if (L.sel) kids.push(mk(tr('Vrid'), () => { const [x, z, r] = layoutPos(L.sel); home.moveItem(L.sel, x, z, r + Math.PI / 4); layoutKeep(L.sel); }), mk(tr('Lägg undan'), () => { save.home.on = save.home.on.filter(q => q !== L.sel); L.sel = null; refreshHome(); cb.saveSoon(); layoutDraw(); }));
+  const stored = STALL.decor.filter(q => save.home.own.includes('decor:' + q[0]) && !save.home.on.includes(q[0]));
+  for (const q of stored) kids.push(mk('＋ ' + tr(q[1]), () => { save.home.on = [...save.home.on, q[0]]; if (home.movers && MOVE[q[0]]) save.home.pos = { ...(save.home.pos || {}), [q[0]]: [0, 8, 0] }; refreshHome(); L.sel = MOVE[q[0]] ? q[0] : null; cb.saveSoon(); layoutDraw(); }));
+  kids.push(mk(tr('Börja om'), () => { save.home.pos = {}; refreshHome(); cb.saveSoon(); layoutDraw(); toast('Allt står där det stod från början.'); }), mk(tr('Rensa gården'), () => { save.home.on = []; L.sel = null; refreshHome(); cb.saveSoon(); layoutDraw(); toast('Allt är undanlagt. Sakerna finns kvar och går att ställa ut igen.'); }),
+    mk(tr('Klar'), () => { L.on = false; L.sel = null; refreshHome(); layoutDraw(); }, 'sm go'));
+  b.replaceChildren(...kids); }
+function layoutStart() { closeMenu(); layoutS.on = true; layoutS.sel = null; birdS.dist = Math.min(birdS.dist, 58); layoutDraw(); }
+{ const down = e => { if (!layoutS.on) return; const p = layoutPoint(e), id = p && home.pick(p[0], p[1]); if (!id) { if (layoutS.sel) { layoutS.sel = null; layoutDraw(); } return; }
+    e.stopImmediatePropagation(); e.preventDefault(); const q = layoutPos(id); layoutS.sel = id; layoutS.drag = { id, pid: e.pointerId, ox: q[0] - p[0], oz: q[1] - p[1] }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* syntetiskt */ } layoutDraw(); },
+  move = e => { const d = layoutS.drag; if (!d || d.pid !== e.pointerId) return; e.stopImmediatePropagation(); const p = layoutPoint(e); if (!p) return; home.moveItem(d.id, clamp(p[0] + d.ox, -HOME.hw + 2.5, HOME.hw - 2.5), clamp(p[1] + d.oz, -HOME.hd + 2.5, HOME.hd - 2.5), layoutPos(d.id)[2]); },
+  up = e => { const d = layoutS.drag; if (!d || d.pid !== e.pointerId) return; e.stopImmediatePropagation(); layoutS.drag = null; layoutKeep(d.id); sfx('soft'); };
+  canvas.addEventListener('pointerdown', down, true); canvas.addEventListener('pointermove', move, true); canvas.addEventListener('pointerup', up, true); canvas.addEventListener('pointercancel', up, true); }
+function updateLayout() { if (!layoutS.on) return; if (!homeS.in || homeS.visit) { layoutS.on = false; layoutDraw(); return; } const q = layoutS.sel && home.movers[layoutS.sel]; if (q) layoutRing.position.set(home.root.position.x + q.o.position.x, home.root.position.y + 0.12, home.root.position.z + q.o.position.z); }
 // Designa sin nya häst: en egen sida där hästen står framför en medan man väljer, så att man ser precis hur den blir.
 const designS = { on: false, h: null, x: 0, z: 0, yaw: 0 };
 const designOn = () => designS.on && menuOpen && curTab === 'home';
@@ -1109,6 +1133,7 @@ function renderHome(kids) {
   if (designS.on && !homeS.visit) { renderDesign(kids, redo, pay, btn, field); return; }
   if (homeS.visit) { kids.push(el('p', 'note', `Du är på besök i stallet hos ${homeS.owner}.`), field(btn('Rid hem igen', () => { closeMenu(); leaveHome(); }))); return; }
   if (!homeS.in) kids.push(el('p', 'note', 'Ditt stall ligger på Stallgården, norr om det stora stallet. Rid dit och gå in genom grinden.'), field(btn('Rid till Stallgården', () => { closeMenu(); startTravel(TRAVEL.find(t => t[0] === 'Stallgården')); }, 'sm alt')));
+  if (homeS.in) { const lb = el('button', 'sm go big', tr('Möblera gården')); lb.addEventListener('click', layoutStart); kids.push(lb, el('p', 'note', 'Flytta, vrid och lägg undan sakerna på gården. Du ser gården uppifrån och drar sakerna dit du vill.')); }
   kids.push(el('h3', '', 'Stallshop'), el('p', 'note', homeS.in ? 'Här köper du det som hör till din gård. Byggen och färger hittar du längre ner.' : 'Stallshopen är öppen när du är hemma på din gård.')); { const sg = el('div', 'shelves'); sg.append(groomCard(), dogCard()); kids.push(sg); }
   kids.push(el('h3', '', 'Vem får komma in'));
   const og = el('div', 'grid'); STALL.open.forEach((n, i) => { const b = el('button', 'opt' + (hm.open === i ? ' on' : '')); b.append(el('span', '', n)); b.addEventListener('click', () => { hm.open = i; saveNow(); renderPanel(); }); og.append(b); }); kids.push(og);
@@ -1547,7 +1572,7 @@ function tick(dt) {
   if (onFoot) { const so = S.inside ? 0.22 : 0.42; bx -= Math.cos(cam.yaw) * so; bz += Math.sin(cam.yaw) * so; tgtY = 1.55; }   // kameran sitter snett bakom höger axel
   if (bird) { bx = YARDPOS.x; bz = YARDPOS.z - 4; by = heightAt(bx, bz); tgtY = 0; cam.yaw = birdS.yaw; pitch = birdS.pitch; dist = birdS.dist; }
   // I utseendemenyn flyttas bilden så att häst eller ryttare hamnar mitt i den fria ytan bredvid menyn.
-  { let ox = 0, oy = 0; if (document.body.classList.contains('boxing')) ox = vw * 0.27; else if (st || bird) { const mr = $('#menu').getBoundingClientRect(); if (mr.width < vw * 0.9) ox = mr.width / 2; else oy = Math.max(0, vh - mr.top) / 2; }
+  { let ox = 0, oy = 0; if (document.body.classList.contains('boxing')) ox = vw * 0.27; else if ((st || bird) && !layoutS.on) { const mr = $('#menu').getBoundingClientRect(); if (mr.width < vw * 0.9) ox = mr.width / 2; else oy = Math.max(0, vh - mr.top) / 2; }
     studio.ox += (ox - studio.ox) * Math.min(1, dt * 8); studio.oy += (oy - studio.oy) * Math.min(1, dt * 8);
     if (Math.abs(studio.ox) > 0.5 || Math.abs(studio.oy) > 0.5) camera.setViewOffset(vw, vh, studio.ox, studio.oy, vw, vh); else if (camera.view && camera.view.enabled) camera.clearViewOffset(); }
   cam.tgt.lerp(want.set(bx, by + tgtY, bz), cam.tgt.lengthSq() ? 1 - Math.exp(-dt * (bird || birdS.t > 0 ? 5 : onFoot ? 22 : 14)) : 1);
@@ -1613,7 +1638,7 @@ function tick(dt) {
   if (!playing || !S.inside) birds.update(dt, px, pz, ride ? S.speed : S.fspeed, () => playing && sfx('flutter'));
   shoeGroup.children.forEach((g, i) => { const bob = Math.sin(T * 1.8 + i) * 0.14; g.children[0].rotation.y = T * 1.5 + i; g.children[0].position.y = bob; g.children[1].position.y = bob; g.children[1].scale.setScalar(g.userData.k * (2.3 + 0.35 * Math.sin(T * 3.1 + i * 1.7))); });
   groomT -= dt; if (groomT < 0) { groomT = 20; groomTick(); }
-  updateDesign(dt);
+  updateDesign(dt); updateLayout();
   updateFades(dt, T); updateBoxFx(dt, T); updateRare(dt); updateRainbow(dt);
   for (const h of hearts) { h.t += dt / 1.5; const v = h.t > 0 && h.t < 1; h.s.visible = v; if (v) { h.s.position.set(h.x, h.y + h.t * 1.3, h.z); h.s.material.opacity = 1 - h.t * h.t; } }
   if (playing) {
