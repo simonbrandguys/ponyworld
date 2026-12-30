@@ -1,9 +1,9 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798618872';
-import { buildGrass } from './grass.js?v=1798618872';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798618872';
-import { backlit } from './fx.js?v=1798618872';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798619630';
+import { buildGrass } from './grass.js?v=1798619630';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798619630';
+import { backlit, ditherLod } from './fx.js?v=1798619630';
 
 export const SIZE = 2000, LIMIT = 765, EDGE = 715, MAPW = 1640, WATER_Y = 0;
 export const Z = {
@@ -330,7 +330,7 @@ export const ORCHARD = [];
 // på avstånd ritas de som bilder, precis som de andra, men de slutar aldrig ritas, så att kanten alltid är skogsklädd.
 export const EDGE_TREES = (() => { const R = rng(4471), out = [];
   for (let i = 0; i < 60000 && out.length < 7000; i++) { const a = R() * 6.2832, r = EDGE + 14 + Math.pow(R(), 0.9) * 150, x = Math.cos(a) * r, z = Math.sin(a) * r; if (fbm(x * 0.012 + 3, z * 0.012 - 7, 2) < 0.3 && R() < 0.7) continue;
-    out.push({ x, z, h: heightAt(x, z), s: 1.3 + R() * 0.9, rot: R() * 6.28, pine: R() < 0.08 }); }
+    out.push({ x, z, h: heightAt(x, z), s: 1.3 + R() * 0.9, rot: R() * 6.28, pine: false }); R(); }
   return out; })();
 export const BUSHES = [], FLOWERS = [], ROCKS = [], FERNS = [], WILDFL = [];
 {
@@ -526,7 +526,7 @@ function paintGround(W) {
   // Mjuka mörka fläckar under träd och intill hus. De får sakerna att stå i marken i stället för att sväva,
   // och de kostar ingenting att rita eftersom de är målade i marken. Gräset hämtar sin färg härifrån och mörknar med.
   { const tr = Math.max(S(4.4), 2.2);
-    for (const t of TREES) { const x = X(t.x), y = X(t.z), r = tr * (0.8 + 0.4 * (t.s || 1)), g2 = c.createRadialGradient(x, y, 0, x, y, r); g2.addColorStop(0, 'rgba(18,32,12,0.52)'); g2.addColorStop(0.5, 'rgba(18,32,12,0.24)'); g2.addColorStop(1, 'rgba(22,38,16,0)'); c.fillStyle = g2; c.fillRect(x - r, y - r, r * 2, r * 2); }
+    for (const t of TREES.concat(EDGE_TREES)) { const x = X(t.x), y = X(t.z), r = tr * (0.8 + 0.4 * (t.s || 1)), g2 = c.createRadialGradient(x, y, 0, x, y, r); g2.addColorStop(0, 'rgba(18,32,12,0.52)'); g2.addColorStop(0.5, 'rgba(18,32,12,0.24)'); g2.addColorStop(1, 'rgba(22,38,16,0)'); c.fillStyle = g2; c.fillRect(x - r, y - r, r * 2, r * 2); }
     c.save(); c.shadowColor = 'rgba(18,28,12,0.6)'; c.shadowBlur = Math.max(3, S(4.5)); c.fillStyle = 'rgba(18,28,12,0.5)';
     c.fillRect(X(Z.barn.x - Z.barn.hw), X(Z.barn.z - Z.barn.hd), S(Z.barn.hw * 2), S(Z.barn.hd * 2));
     for (const b of CABINS) c.fillRect(X(b.x - b.hw), X(b.z - b.hd), S(b.hw * 2), S(b.hd * 2));
@@ -590,7 +590,11 @@ ${LITE ? ' gBump = vec3(0.0);   // på svagare enheter hoppas reliefen över, de
  float hx = mix(dx1.g, dx1.r, grassy) - mix(d1.g, d1.r, grassy), hz = mix(dz1.g, dz1.r, grassy) - mix(d1.g, d1.r, grassy);
  float nearK = smoothstep(120.0, 12.0, vViewPosition.z > 0.0 ? vViewPosition.z : -vViewPosition.z);
  gBump = vec3(-hx, 0.0, hz) * mix(2.2, 3.4, grassy) * nearK;`}
- diffuseColor.rgb *= mix(0.72 + 0.62 * hS, 0.6 + 0.9 * hG, grassy) * (0.86 + 0.28 * big);
+ float gDist = length(vViewPosition), carpet = grassy * smoothstep(34.0, 82.0, gDist);
+ float blades = texture2D( uDet, vMapUv * vec2(2100.0, 640.0) ).r * 0.6 + texture2D( uDet, vMapUv * vec2(520.0, 1400.0) ).r * 0.4, graze = 1.0 - abs(dot(normalize(vViewPosition), normalize(vNormal)));
+ float nearTone = mix(0.72 + 0.62 * hS, 0.6 + 0.9 * hG, grassy), farTone = (1.06 + 0.3 * (blades - 0.5) * smoothstep(260.0, 60.0, gDist)) * (1.0 + 0.2 * graze);   // ljusare och jämnare, som strån sedda från sidan
+ diffuseColor.rgb *= mix(nearTone, farTone, carpet) * (0.86 + 0.28 * big);
+ diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 1.03, 0.84), carpet * 0.5);
  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.04, 0.72), grassy * smoothstep(0.55, 0.8, texture2D( uDet, vMapUv * 91.0 ).b) * 0.5);   // gulnade fläckar i gräset
  float cs = smoothstep(0.42, 0.62, texture2D( uDet, vMapUv * 0.31 + uCl * vec2(0.0011, 0.0004) ).b * 0.6 + texture2D( uDet, vMapUv * 0.12 - uCl * vec2(0.0003, 0.0007) ).b * 0.4); diffuseColor.rgb *= 1.0 - 0.24 * cs;   // molnskuggor som driver över marken`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(gBump, 0.0)).xyz);');
@@ -691,9 +695,12 @@ async function loadModels(scene, base, chunks, q) {
   }
   function scatter(prims, items, far, lift, shadow, yellow, lod, cell) {
     const cells = new Map(), CS = cell || (lod ? 64 : 200), levels = lod ? [prims, prims.map(p => simpler(p, 3, 1.7)), impostor(prims) || prims.map(p => simpler(p, 8, 2.7))] : [prims];
+    const BAND = 14, hh = CS * 0.71, L = lod ? [Math.max(20, lod[0] - 16), lod[1] - 10] : null, cut = lod ? far + 150 - hh - 40 : far + 10;
+    const fds = lod ? [new THREE.Vector4(0, L[0], BAND, BAND), new THREE.Vector4(L[0], L[1], BAND, BAND), new THREE.Vector4(L[1], cut, BAND, 40)] : [new THREE.Vector4(0, cut, 1, 34)];
+    const lmats = levels.map((lv, li) => lv.map(p => ditherLod(p.mat, fds[li])));
     for (const t of items) { const key = Math.floor(t.x / CS) + ',' + Math.floor(t.z / CS); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); }
     for (const arr of cells.values()) {
-      const sets = levels.map((lv, li) => lv.map((p, pi) => { const m = new THREE.InstancedMesh(p.geo, p.mat, arr.length); m.castShadow = shadow && !LITE && li === 0; if (p.depth) m.customDepthMaterial = p.depth; m.userData.tint = p.imp ? true : !!prims[pi % prims.length].tint; return m; })), ms = sets.flat();
+      const sets = levels.map((lv, li) => lv.map((p, pi) => { const m = new THREE.InstancedMesh(p.geo, lmats[li][pi], arr.length); m.castShadow = shadow && !LITE && li === 0; if (p.depth) m.customDepthMaterial = p.depth; m.userData.tint = p.imp ? true : !!prims[pi % prims.length].tint; return m; })), ms = sets.flat();
       let cx = 0, cz = 0;
       arr.forEach((t, i) => {
         o.position.set(t.x, t.h + lift * t.s, t.z); o.rotation.y = t.rot; o.scale.setScalar(t.s); o.updateMatrix();
@@ -702,7 +709,7 @@ async function loadModels(scene, base, chunks, q) {
         cx += t.x / arr.length; cz += t.z / arr.length;
       });
       ms.forEach(m => { m.computeBoundingSphere(); scene.add(m); });
-      chunks.push({ x: cx, z: cz, ms, far, sets: lod ? sets : null, lod, cs: CS, cur: -2 });
+      chunks.push({ x: cx, z: cz, ms, far, sets: lod ? sets : null, lod: L, cs: CS, cur: -2, hh, band: BAND });
     }
   }
   try {
@@ -710,8 +717,8 @@ async function loadModels(scene, base, chunks, q) {
     scatter(birch, base.list.filter((t, i) => i % 3 === 0).map(t => ({ ...t, s: t.s * 2.0, h: t.h - 0.15 })), q.treeDist, 0, true, true, q.lod || [150, 340]);
     scatter(maple, base.list.filter((t, i) => i % 3 !== 0).map(t => ({ ...t, s: t.s * 2.4, h: t.h - 0.15 })), q.treeDist, 0, true, false, q.lod || [150, 340]);
     { const el = EDGE_TREES.filter((t, i) => !t.pine && (!LITE || i % 2 === 0)), lod = q.lod || [150, 340];
-      scatter(birch, el.filter((t, i) => i % 3 === 0).map(t => ({ ...t, s: t.s * 2.1, h: t.h - 0.15 })), 6000, 0, false, true, lod, 176);
-      scatter(maple, el.filter((t, i) => i % 3 !== 0).map(t => ({ ...t, s: t.s * 2.5, h: t.h - 0.15 })), 6000, 0, false, false, lod, 176); }
+      scatter(birch, el.filter((t, i) => i % 3 === 0).map(t => ({ ...t, s: t.s * 2.1, h: t.h - 0.15 })), 6000, 0, true, true, lod, 120);
+      scatter(maple, el.filter((t, i) => i % 3 !== 0).map(t => ({ ...t, s: t.s * 2.5, h: t.h - 0.15 })), 6000, 0, true, false, lod, 120); }
     base.leafMesh.visible = false; base.trunkMesh.visible = false;
     const [bush, bushFl, flower] = await Promise.all([model('Bush'), model('Bush_Flowers'), model('Flower_1_Clump')]);
     scatter(bush, BUSHES.filter((b, i) => i % 3 !== 0), 300, 0.5, true, false);
@@ -1264,9 +1271,9 @@ export function buildWorld(scene, q) {
       // med lite marginal så att en ruta inte växlar fram och tillbaka.
       for (const c of treeChunks) { const d = Math.hypot(c.x - camPos.x, c.z - camPos.z);
         if (!c.sets) { const v = Math.hypot(c.x - focus.x, c.z - focus.z) < c.far + 150; if (v !== c.cur) { c.cur = v; for (const m of c.ms) m.visible = v; } continue; }
-        const h = c.cs * 0.5, m0 = c.cur === 0 ? 10 : 0, m1 = c.cur === 1 ? 10 : 0;
-        const lv = d > c.far + 150 ? -1 : d < c.lod[0] + h + m0 ? 0 : d < c.lod[1] + h + m1 ? 1 : 2;
-        if (lv !== c.cur) { c.cur = lv; c.sets.forEach((set, k) => { for (const m of set) m.visible = k === lv; }); } }
+        // En nivå ritas så länge något träd i rutan kan ligga inom dess avstånd. Själva övergången sköter varje träd för sig, i sin shader.
+        const a = d - c.hh, b = d + c.hh, v = (a < c.lod[0] + c.band ? 1 : 0) | (b > c.lod[0] && a < c.lod[1] + c.band ? 2 : 0) | (b > c.lod[1] && a < c.far + 150 ? 4 : 0);
+        if (v !== c.cur) { c.cur = v; c.sets.forEach((set, k) => { const on = !!(v & (1 << k)); for (const m of set) m.visible = on; }); } }
       if (extras.fall) extras.fall.material.map.offset.y += dt * 0.9;
       for (const k in extras.finds) extras.finds[k].children[extras.finds[k].children.length - 1].position.y = 1.15 + Math.sin(tod * 4000 + k) * 0.08;
       for (const f of fx) if (f && f.t >= 0) {

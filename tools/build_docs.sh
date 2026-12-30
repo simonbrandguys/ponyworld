@@ -13,6 +13,8 @@ STAMP=$(TZ=Europe/Stockholm date +%d/%m-%H:%M)
 sed -i "s#BUILD = '[^']*'#BUILD = '$STAMP'#" docs/play/js/config.js
 # Alla spelets filer får samma versionsmärke i sin adress. Annars kan webbläsaren blanda en ny fil med en äldre
 # kopia av en annan fil som den har sparad, och då startar spelet inte alls.
+# Den som öppnar spelets adress direkt hamnar först på hemsidan, där "Spela nu" finns. Hemsidan märker besöket, så att knappen sedan leder rakt in.
+sed -i "s#<head>#<head><script>try{if(!sessionStorage.getItem('pw.go'))location.replace('../'+location.search)}catch(e){}</script>#" docs/play/index.html
 V=$(date +%s)
 sed -i "s#src=\"js/main.js\"#src=\"js/main.js?v=$V\"#" docs/play/index.html
 sed -i -E "s#(from '\./[a-z0-9_]+\.js)'#\1?v=$V'#g" docs/play/js/*.js

@@ -7,30 +7,31 @@ ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d=
 T = {
  'sv': dict(home='index.html', other='en/index.html', otherName='English', play='Spela nu', playSub='Spela Ponyworld gratis',
   title='Ponyworld – gratis hästspel online i 3D', desc='Rid fritt i en öppen värld, hoppa hinder, sköt om din häst och träffa andra ryttare. Gratis i webbläsaren på mobil och dator, utan nedladdning.',
-  h1='Din häst. Din värld.', sub='Ett gratis hästspel i 3D som du spelar direkt i webbläsaren. Rid vart du vill, hoppa hinder och ta hand om din egen häst.',
-  facts=['Gratis', 'Ingen nedladdning', 'Mobil och dator'],
+  h1='Din häst. Din värld.', sub='Ett hästspel i 3D som du spelar direkt i webbläsaren. Rid vart du vill, träna din häst, bygg ditt stall och rid tillsammans med dina vänner.',
+  facts=['Gratis att spela', 'Ingen nedladdning', 'Mobil och dator', 'Från 10 år'],
   rows=[('jump','Rid, trava, galoppera och hoppa','Håll in hoppknappen och släpp i rätt ögonblick. Ett perfekt hopp ger mest poäng, och flera felfria i rad ger ännu mer. Det finns hinderbana, travbana, terränghinder och staket att flyga över.'),
-        ('care','En häst som är din','Borsta, mata, duscha och kratsa hovarna. Hästen spetsar öronen när den är glad och lägger dem bakåt när något gick snett. Välj päls, mönster, man, sadel och schabrak precis som du vill.'),
-        ('lake','En hel värld att upptäcka','Skog, sjö, fjäll, blomsteräng och en gammal kvarn. Simma över sjön, följ ridlederna, hitta hemliga platser och fyll samlarboken med fjädrar, svampar och blommor.'),
-        ('together','Rid tillsammans','Se andra ryttare i samma värld, vinka, dansa, låt hästen stegra och följ efter en kompis med ett tryck. Chatten tar bort fula ord, telefonnummer och länkar.')],
-  shoesH='Samla hästskor, öppna Pony Box', shoesP='Hästskor dyker upp på nya ställen var femtonde minut. Färgen visar värdet, och de mest värdefulla ligger på svåra platser. Byt dem mot en Pony Box med allt från nya färger till en guldhäst. Hästskor går inte att köpa för pengar.',
+        ('care','Hästar med egna talanger','Varje häst är född med sina egna talanger i hoppning, snabbhet, kondition och smidighet, och blir bättre när du tränar den. Designa din nästa häst själv, tämj en vildhäst, eller leta efter de sällsynta hästarna som bara visar sig ibland. Borsta, mata och prata med din häst så växer bandet mellan er.'),
+        ('lake','En hel värld att upptäcka','Skog, sjö, ängar, en gammal kvarn och skogsklädda höjder runt omkring. Simma över sjön, följ ridlederna, hitta hemliga platser och fyll samlarboken. Någon gång i veckan står en regnbåge över landskapet, med en skatt där den slutar.'),
+        ('home','Ditt eget stall','Du har en egen stallgård som du bygger ut och inreder. Skaffa fler hästar, en stallhund som blir glad när du kommer hem, och en hästskötare som tar hand om hästarna när du är ute och rider. Dina vänner kan komma och hälsa på.'),
+        ('together','Rid tillsammans','Se andra ryttare i samma värld, vinka, följ efter en kompis med ett tryck och klappa varandras hästar. Bjud in en vän med din egen länk, så får ni båda en belöning när hen börjar spela. Chatten tar bort fula ord, telefonnummer och länkar.')],
+  shoesH='Samla hästskor, handla i butiken', shoesP='Hästskor dyker upp på nya ställen var femtonde minut, och du får fler för uppdrag och nya nivåer. I butiken köper du kläder, sadlar och färger för dem, och allt du köper ger erfarenhet. Pony Box öppnas med boxnycklar som du bara kan tjäna genom att spela, och chanserna står alltid utskrivna.',
   shoes=[('1','Silver','#b9bfc8'),('3','Guld','#e0a92b'),('5','Blå','#3f8fe0'),('10','Lila','#a25ce0'),('50','Regnbåge','#ff5fa8')],
   bandH='Sadla upp. Det tar tio sekunder.', faqH='Vanliga frågor',
-  faq=[('Kostar Ponyworld något?','Nej. Spelet är gratis och det finns inget att köpa för riktiga pengar.'),
+  faq=[('Kostar Ponyworld något?','Spelet är gratis att spela. Allt i butiken köps med hästskor som du samlar i spelet. I dag finns inget att köpa för riktiga pengar.'),
        ('Behöver jag ladda ner något?','Nej. Spelet körs i webbläsaren på mobil, surfplatta och dator. Tryck på Spela nu så startar det.'),
-       ('Hur gammal ska man vara?','Spelet är gjort för dig som är mellan 10 och 18 år och tycker om hästar.'),
+       ('Hur gammal ska man vara?','Ponyworld är gjort för dig som är 10 år eller äldre och tycker om hästar.'),
        ('Kan jag spela med kompisar?','Ja. Du ser andra ryttare i världen, kan skicka hälsningar och emotes, följa efter varandra och spara stallkompisar med användarnamn.'),
        ('Är chatten säker?','Chatten tar automatiskt bort fula ord, telefonnummer, länkar och namn på andra appar, och du kan tysta en ryttare eller stänga av chatten helt. Berätta aldrig vad du heter på riktigt eller var du bor.'),
        ('Sparas min häst?','Ja. Du väljer ett användarnamn, och din häst, dina saker och dina rekord sparas på kontot.')],
   pilot='Ponyworld är i pilotversion. Mer kommer.', fGames='Hästspel', fGuides='Guider', fLang='Språk', rights='Ponyworld är ett gratis hästspel för webbläsaren.',
   pages=[('hastspel-online.html','Hästspel online','Hästspel online – rid fritt i 3D direkt i webbläsaren','Letar du efter ett hästspel online? I Ponyworld rider du i en öppen 3D-värld direkt i webbläsaren, gratis och utan nedladdning.',
     [('h1','Hästspel online som du spelar direkt'),('p','Ponyworld är ett hästspel online i 3D. Du behöver inte installera något: öppna sidan, välj ett användarnamn och ge din häst ett namn, så sitter du i sadeln inom några sekunder. Spelet fungerar på mobil, surfplatta och dator.'),('play',''),
-     ('h2','Vad gör man i spelet?'),('ul',['Rider fritt i skritt, trav och galopp i en stor öppen värld','Hoppar hinder där tajmingen avgör hur högt hästen går','Sköter om hästen: borstar, matar, duschar och kratsar hovar','Samlar hästskor i fem färger och öppnar Pony Box','Träffar andra ryttare, skickar emotes och rider tillsammans']),
+     ('h2','Vad gör man i spelet?'),('ul',['Rider fritt i skritt, trav och galopp i en stor öppen värld','Hoppar hinder där tajmingen avgör hur högt hästen går','Sköter om hästen: borstar, matar, duschar och kratsar hovar','Samlar hästskor, handlar i butiken och öppnar Pony Box med nycklar du tjänar','Träffar andra ryttare, skickar emotes och rider tillsammans']),
      ('h2','Varför ett hästspel i webbläsaren?'),('p','Ett spel som startar direkt går att spela var som helst: hemma på datorn, på mobilen i bilen eller på surfplattan hos en kompis. Din häst följer med, eftersom allt sparas på ditt konto och inte på enheten.'),
-     ('h2','För vem är Ponyworld?'),('p','Spelet är gjort för dig mellan 10 och 18 år. Det är lätt att börja: på mobil styr du med en spak där ett litet drag är skritt och ett fullt drag är galopp. På dator rider du med W, A, S och D.')]),
+     ('h2','För vem är Ponyworld?'),('p','Spelet är gjort för dig som är 10 år eller äldre. Det är lätt att börja: på mobil styr du med en spak där ett litet drag är skritt och ett fullt drag är galopp. På dator rider du med W, A, S och D.')]),
    ('gratis-hastspel.html','Gratis hästspel','Gratis hästspel – ingen nedladdning, inga köp','Ponyworld är ett gratis hästspel utan nedladdning och utan köp för riktiga pengar. Allt i spelet tjänar du genom att rida och utforska.',
-    [('h1','Ett gratis hästspel, på riktigt'),('p','Många spel kallar sig gratis men säljer sedan det roliga. I Ponyworld finns inget att köpa för riktiga pengar. Nya färger, mönster och utrustning låser du upp med hästskor, och hästskor hittar du bara genom att rida ut i världen.'),('play',''),
-     ('h2','Så tjänar du saker i spelet'),('ul',['Hästskor dyker upp på nya ställen var femtonde minut','Silver är värd 1, guld 3, blå 5, lila 10 och regnbåge 50','För 25 hästskor öppnar du en Pony Box','Chanserna för varje nivå står utskrivna i spelet','Saker du redan har kommer aldrig igen']),
+    [('h1','Ett gratis hästspel, på riktigt'),('p','Många spel kallar sig gratis men säljer sedan det roliga. I Ponyworld finns i dag inget att köpa för riktiga pengar. Nya färger, mönster och utrustning låser du upp med hästskor, och hästskor hittar du bara genom att rida ut i världen.'),('play',''),
+     ('h2','Så tjänar du saker i spelet'),('ul',['Hästskor dyker upp på nya ställen var femtonde minut','Silver är värd 1, guld 3, blå 5, lila 10 och regnbåge 50','Pony Box öppnas med boxnycklar från uppdrag, nya nivåer och regnbågens skatt','Chanserna för varje nivå står utskrivna i spelet','Saker du redan har kommer aldrig igen']),
      ('h2','Vad ingår från början?'),('p','Du får en egen häst, hela världen att rida i, hinderbanan, travbanan, ridlederna och stallet med alla stationer. Ingenting av det är låst.'),
      ('h2','Behöver jag ett konto?'),('p','Du väljer ett användarnamn som bara är ditt. Det räcker för att din häst, dina saker och dina rekord ska sparas.')]),
    ('gangarter.html','Hästens gångarter','Hästens gångarter: skritt, trav och galopp förklarade','Skritt, trav och galopp: så rör sig hästen i varje gångart, hur fort det går och hur du känner skillnaden i sadeln.',
@@ -41,18 +42,19 @@ T = {
      ('h2','Prova gångarterna själv'),('p','I Ponyworld byter du gångart när du vill. Hästen behöver trav eller galopp för att hoppa, och blir trött om den får galoppera för länge utan vila.'),('play','')])]),
  'en': dict(home='index.html', other='../index.html', otherName='Svenska', play='Play now', playSub='Play Ponyworld for free',
   title='Ponyworld – free online horse game in 3D', desc='Ride freely in an open world, jump fences, care for your horse and meet other riders. Free in your browser on mobile and desktop, no download.',
-  h1='Your horse. Your world.', sub='A free 3D horse game you play right in your browser. Ride wherever you like, jump fences and care for your very own horse.',
-  facts=['Free', 'No download', 'Mobile and desktop'],
+  h1='Your horse. Your world.', sub='A 3D horse game you play right in your browser. Ride wherever you like, train your horse, build your stable and ride with your friends.',
+  facts=['Free to play', 'No download', 'Mobile and desktop', 'Ages 10+'],
   rows=[('jump','Walk, trot, canter and jump','Hold the jump button and let go at the right moment. A perfect jump scores the most, and several clear jumps in a row score even more. There is a jumping course, a track, cross-country fences and paddock rails to fly over.'),
-        ('care','A horse that is yours','Brush, feed, wash and pick the hooves. Your horse pricks its ears when it is happy and pins them back when something went wrong. Choose coat, pattern, mane, saddle and pad exactly the way you like.'),
-        ('lake','A whole world to explore','Forest, lake, mountain, flower meadow and an old mill. Swim across the lake, follow the trails, find secret places and fill your collection with feathers, mushrooms and flowers.'),
-        ('together','Ride together','See other riders in the same world, wave, dance, make your horse rear and follow a friend with one tap. The chat removes bad words, phone numbers and links.')],
-  shoesH='Collect horseshoes, open the Pony Box', shoesP='Horseshoes pop up in new places every fifteen minutes. The colour shows the value, and the most valuable ones hide in hard places. Trade them for a Pony Box with anything from new colours to a golden horse. Horseshoes cannot be bought for money.',
+        ('care','Horses with talents of their own','Every horse is born with its own talents for jumping, speed, stamina and agility, and gets better as you train it. Design your next horse yourself, tame a wild one, or look for the rare horses that only show up now and then. Brush, feed and talk to your horse and the bond between you grows.'),
+        ('lake','A whole world to explore','Forest, lake, meadows, an old mill and wooded hills all around. Swim across the lake, follow the trails, find secret places and fill your collection. Now and then a rainbow stands over the land, with a treasure where it ends.'),
+        ('home','A stable of your own','You have your own yard to build and decorate. Get more horses, a stable dog that is happy when you come home, and a groom who looks after the horses while you are out riding. Your friends can come and visit.'),
+        ('together','Ride together','See other riders in the same world, wave, follow a friend with one tap and pat each other\'s horses. Invite a friend with your own link and you both get a reward when they start playing. The chat removes bad words, phone numbers and links.')],
+  shoesH='Collect horseshoes, shop in the store', shoesP='Horseshoes pop up in new places every fifteen minutes, and you earn more from quests and new levels. In the shop they buy clothes, saddles and colours, and everything you buy gives experience. The Pony Box opens with box keys that you can only earn by playing, and the odds are always shown.',
   shoes=[('1','Silver','#b9bfc8'),('3','Gold','#e0a92b'),('5','Blue','#3f8fe0'),('10','Purple','#a25ce0'),('50','Rainbow','#ff5fa8')],
   bandH='Saddle up. It takes ten seconds.', faqH='Common questions',
-  faq=[('Does Ponyworld cost anything?','No. The game is free and there is nothing to buy for real money.'),
+  faq=[('Does Ponyworld cost anything?','The game is free to play. Everything in the shop is bought with horseshoes you collect in the game. Today there is nothing to buy for real money.'),
        ('Do I need to download anything?','No. The game runs in the browser on phones, tablets and computers. Press Play now and it starts.'),
-       ('How old should I be?','The game is made for horse lovers between 10 and 18.'),
+       ('How old should I be?','Ponyworld is made for horse lovers aged 10 and up.'),
        ('Can I play with friends?','Yes. You see other riders in the world, can send greetings and emotes, follow each other and save stable friends by username.'),
        ('Is the chat safe?','The chat automatically removes bad words, phone numbers, links and names of other apps, and you can mute a rider or turn chat off completely. Never share your real name or where you live.'),
        ('Is my horse saved?','Yes. You choose a username, and your horse, your things and your records are saved on the account.')],
@@ -76,8 +78,11 @@ T = {
 e = html.escape
 def head(L, title, desc, path, up):
     alt = ''.join(f'<link rel="alternate" hreflang="{l}" href="{SITE}/{"" if l=="sv" else "en/"}">' for l in T) + f'<link rel="alternate" hreflang="x-default" href="{SITE}/en/">' if path.endswith('index.html') else ''
-    return f'<!DOCTYPE html>\n<html lang="{L}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{SITE}/{path.replace("index.html","")}">{alt}<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:image" content="{SITE}/img/hero.jpg">{FONTS}<link rel="stylesheet" href="{up}css/site.css">'
-def playBtn(t): return f'<a class="play" href="{PLAY}" aria-label="{e(t["playSub"])}">{ICON}{e(t["play"])}</a>'
+    return f'<!DOCTYPE html>\n<html lang="{L}"><head><script>{SEEN}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{SITE}/{path.replace("index.html","")}">{alt}<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:image" content="{SITE}/img/hero.jpg">{FONTS}<link rel="stylesheet" href="{up}css/site.css">'
+GO = "try{sessionStorage.setItem('pw.go','1')}catch(e){}"
+# Varje sida på hemsidan märker att besökaren har varit här, och sparar en inbjudan som följde med länken.
+SEEN = "try{sessionStorage.setItem('pw.go','1');var i=new URLSearchParams(location.search).get('inv');if(i&&/^[^<>\\s]{3,16}$/.test(i))localStorage.setItem('ponyworld.inv',i)}catch(e){}"
+def playBtn(t): return f'<a class="play" href="{PLAY}" onclick="{GO}" aria-label="{e(t["playSub"])}">{ICON}{e(t["play"])}</a>'
 def footer(L, t, up):
     pre = up if L == 'sv' else ''
     g = ''.join(f'<a href="{p[0]}">{e(p[1])}</a>' for p in t['pages'][:2]); gu = ''.join(f'<a href="{p[0]}">{e(p[1])}</a>' for p in t['pages'][2:])

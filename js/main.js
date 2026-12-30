@@ -46,7 +46,7 @@ function inviteCard() {
   a.append(icon('friends')); t.append(el('b', '', 'Bjud in en vän'), el('span', '', `${tr('Skicka din länk. När din vän går med får ni båda')} ${INVITE.xp} XP ${tr('och')} ${INVITE.shoes} ${tr('hästskor')}. ${tr('Du kan bjuda in hur många du vill.')}`));
   const rw = el('span', 'irw'); rw.append(el('u', '', `+${INVITE.xp} XP`)); { const u = el('u'); u.append(document.createTextNode('+' + INVITE.shoes), ic('shoe')); rw.append(u); } if (n) rw.append(el('i', '', `${tr('Vänner som gått med')}: ${n}`)); t.append(rw);
   const b = el('button', 'sm go', ok ? 'Dela min länk' : 'Logga in för att bjuda in'); b.disabled = !ok;
-  b.addEventListener('click', async () => { const url = `${location.origin}${location.pathname}?inv=${encodeURIComponent(save.username)}`, text = tr('Kom och rid med mig i Ponyworld!');
+  b.addEventListener('click', async () => { const url = `${location.origin}${location.pathname.replace(/play\/(index\.html)?$/, '')}?inv=${encodeURIComponent(save.username)}`   // länken går till hemsidan, där Spela nu finns, text = tr('Kom och rid med mig i Ponyworld!');
     try { if (navigator.share) { await navigator.share({ title: 'Ponyworld', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(url); toast('Länken är kopierad. Skicka den till en vän!', 4000); } catch (e) { b.textContent = url; b.style.fontSize = '13px'; b.style.userSelect = 'text'; } });
   c.append(a, t, b); return c;
