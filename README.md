@@ -123,5 +123,23 @@ Lägg upp servern:
 Skriv sedan in adressen som visas, till exempel `https://ponyworld-server.dittnamn.workers.dev`,
 i `js/config.js` och bygg om testsidan med `tools/build_docs.sh <lösenord>`.
 
+### Mejl om nya spelare och speltid
+
+När någon skapar ett konto skickar servern ett mejl till adressen i `MAIL_TO` (`server/wrangler.jsonc`) med
+användarnamnet och en länk till `/stats`, en lösenordsskyddad sida med speltid och besök. Mejlen kan stängas av
+på den sidan. Koden ligger i `server/src/stats.js`.
+
+Två hemligheter läggs in i Cloudflare under Workers & Pages → ponyworld-server → Settings → Variables and Secrets,
+med typen Secret. De får aldrig ligga i repot:
+
+- `RESEND_API_KEY`: nyckel från resend.com. Utan en egen verifierad domän där går mejlen bara till den adress
+  som Resend-kontot är skapat med, så skapa kontot med samma adress som i `MAIL_TO`.
+- `STATS_KEY`: lösenordet till `/stats`, minst 12 tecken.
+
+Cloudflares egen mejltjänst går inte att använda så länge domänens DNS ligger någon annanstans än hos Cloudflare.
+
+Integritetstexten på hemsidan ligger i `tools/site_privacy.py`. Den beskriver exakt vad som sparas, så den ska ändras
+samtidigt som servern, sparningen eller de tjänster som används.
+
 Ordningen för hur spelare hittar varandra: Claudes rum om spelet körs i Claude, annars den egna servern
 om en adress står i `js/config.js`, annars direktkoppling mellan webbläsarna (endast för test).

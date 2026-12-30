@@ -1,9 +1,12 @@
 // Ponyrias server.
 //  - World:   en värld med högst 40 ryttare. Skickar lägen vidare, rensar chatten och avgör vem som hann plocka en hästsko.
 //  - Account: ett konto per användarnamn, med lösenord och hästens sparade data.
+//  - Stats:   listan över spelare och mejlen om nya konton, se stats.js.
 //  - Lobby:   håller reda på vilken värld varje ryttare är i, så att stallkompisar kan hitta varandra.
 import { DurableObject } from 'cloudflare:workers';
 import { cleanChat } from './filter.js';
+import { Stats, statsPage, touchPlay, prunePlay, newPlay } from './stats.js';   // mejl om nya spelare och sidan med speltid
+export { Stats };
 import { buildTalkPrompt } from './talkprompt.js';   // kopia av js/talkprompt.js: samtalet med hästen   // kopia av js/filter.js, så att servern klarar sig själv
 
 const MAX_RIDERS = 40, MAX_BYTES = 2400, MAX_PER_SEC = 12, ROUND_MS = 900e3, PICK_WINDOW = 9500;
@@ -92,6 +95,20 @@ export class Account extends DurableObject {
     const fresh = list.filter(n => !got.includes(n)), mine = by && save.invBy !== by ? by : '', k = fresh.length + (mine ? 1 : 0); if (!k) return { fresh: [], by: '' };
     save.shoes = (Number.isFinite(save.shoes) ? save.shoes : 0) + INV.shoes * k; save.rxp = (Number.isFinite(save.rxp) ? save.rxp : 0) + INV.xp * k; save.inv = [...got, ...fresh]; if (mine) save.invBy = mine;
     return { fresh, by: mine }; }
+  // Speltiden räknas från sparningarna. Får aldrig stoppa en sparning, så fel fångas här.
+  async played(acc, now) {
+    try {
+      const st = this.ctx.storage, p = (await st.get('play')) || newPlay(now), fresh = touchPlay(p, now); await st.put('play', p);
+      if (fresh && !(await st.getAlarm())) await st.setAlarm(prunePlay(p, now));
+      if (fresh && !p.idx) this.ctx.waitUntil((async () => { await this.env.STATS.get(this.env.STATS.idFromName('stats')).add(acc.name, acc.created); const q = await st.get('play'); if (q) { q.idx = 1; await st.put('play', q); } })().catch(e => console.error('Statistik:', e && e.message)));
+    } catch (e) { console.error('Statistik:', e && e.message); }
+  }
+  // Raderar besökstider som är äldre än 90 dagar, även för den som har slutat spela.
+  async alarm() { const st = this.ctx.storage, p = await st.get('play'); if (!p) return; const next = prunePlay(p, Date.now()); await st.put('play', p); if (next) await st.setAlarm(next); }
+  async erase() { await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); }
+  // Anropas bara av sidan /stats, inifrån servern.
+  async playStats() { const st = this.ctx.storage, acc = await st.get('acc'); if (!acc) return null; const s = (await st.get('save')) || {}, num = v => (Number.isFinite(v) ? Math.floor(v) : 0);
+    return { name: acc.name, created: acc.created, play: (await st.get('play')) || null, shoes: num(s.shoes), xp: num(s.rxp) }; }
   async auth(req, acc) { const tok = (req.headers.get('authorization') || '').replace(/^Bearer /, ''); return !!acc && !!tok && acc.toks.includes(await sha(tok)); }
   async fetch(req) {
     const op = new URL(req.url).pathname.split('/').pop(), st = this.ctx.storage, acc = await st.get('acc'), now = Date.now();
@@ -105,10 +122,12 @@ export class Account extends DurableObject {
         const salt = rnd(16), token = rnd(32);
         await st.put('acc', { name, salt, hash: await hashPass(pass, salt), toks: [await sha(token)], created: now });
         if (NAME.test(inv) && inv.toLowerCase() !== name.toLowerCase()) { try { const r = await this.env.ACCOUNT.get(this.env.ACCOUNT.idFromName(inv.toLowerCase())).fetch(new Request('https://acc/invited', { method: 'POST', body: JSON.stringify({ name }) })), j = await r.json(); if (j.ok) await st.put('invBy', j.name); } catch (e) { /* inbjudan gick inte att bokföra */ } }
+        await this.played({ name, created: now }, now);
+        this.ctx.waitUntil(this.env.STATS.get(this.env.STATS.idFromName('stats')).registered(name, now, new URL(req.url).origin).catch(e => console.error('Mejl om ny spelare:', e && e.message)));
         return json({ token, save: null });
       }
       if (!acc || (await hashPass(pass, acc.salt)) !== acc.hash) return json({ error: 'Fel användarnamn eller lösenord.' }, 401);
-      const token = rnd(32); acc.toks = [...acc.toks.slice(-4), await sha(token)]; await st.put('acc', acc);
+      const token = rnd(32); acc.toks = [...acc.toks.slice(-4), await sha(token)]; await st.put('acc', acc); await this.played(acc, now);
       const sv = (await st.get('save')) || null, g0 = this.gift(acc, sv), i0 = await this.invites(st, sv); if (g0 || i0.fresh.length || i0.by) await st.put('save', sv);
       return json({ token, save: sv });
     }
@@ -130,7 +149,7 @@ export class Account extends DurableObject {
     }
     if (op === 'save') {
       if (!(await this.auth(req, acc))) return json({ error: 'Logga in igen.' }, 401);
-      if (req.method === 'GET') { const sv = (await st.get('save')) || null, g0 = this.gift(acc, sv), i0 = await this.invites(st, sv); if (g0 || i0.fresh.length || i0.by) await st.put('save', sv); return json({ save: sv }); }
+      if (req.method === 'GET') { await this.played(acc, now); const sv = (await st.get('save')) || null, g0 = this.gift(acc, sv), i0 = await this.invites(st, sv); if (g0 || i0.fresh.length || i0.by) await st.put('save', sv); return json({ save: sv }); }
       const text = await req.text(); if (text.length > 90000) return json({ error: 'För stor sparning.' }, 413);
       let b; try { b = JSON.parse(text); } catch (e) { return json({ error: 'Trasig sparning.' }, 400); }
       const save = b && b.save; if (!save || typeof save !== 'object') return json({ error: 'Trasig sparning.' }, 400);
@@ -142,7 +161,7 @@ export class Account extends DurableObject {
       if (prev && Number.isFinite(prev.shoes) && Number.isFinite(save.shoes)) { const max = prev.shoes + 70 + ((now - meta.t) / 60000) * 14 + extra; if (save.shoes > max) save.shoes = Math.floor(max); }
       else if (!prev && save.shoes > 150 + extra) save.shoes = 150 + extra;
       const g = this.gift(acc, save), iv = await this.invites(st, save);
-      await st.put('save', save); await st.put('meta', { t: now });
+      await st.put('save', save); await st.put('meta', { t: now }); await this.played(acc, now);
       return json({ ok: true, shoes: save.shoes, gift: g ? g.n : 0, giftId: g ? g.id : '', inv: iv.fresh, invBy: iv.by });
     }
     return json({ error: 'Okänd väg.' }, 404);
@@ -194,6 +213,7 @@ export default {
       const view = await homeAccess(env, url.searchParams.get('owner') || '', name, (req.headers.get('authorization') || '').replace(/^Bearer /, ''));
       return view ? json({ view }) : json({ error: 'Det stallet är stängt för besök, eller så finns det inte.' }, 403);
     }
+    if (url.pathname === '/stats' || url.pathname.startsWith('/stats/')) return statsPage(req, env, url);
     if (url.pathname === '/api/where') return env.LOBBY.get(env.LOBBY.idFromName('lobby')).fetch(new Request('https://lobby/where' + url.search));
     if (url.pathname === '/api/register' || url.pathname === '/api/login' || url.pathname === '/api/save') {
       let name = '';
