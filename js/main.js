@@ -21,20 +21,35 @@ const DOG_COST = 1500;
 // Hästskötaren: anställs en vecka i taget. Hästarna som står hemma hålls mätta, rena och glada, och tränas lite varje timme,
 // så att de långsamt blir bättre även när man rider en annan häst.
 const GROOM = { cost: 60, days: 7, xp: 0.35 };
-let groomNpc = null, groomT = 0;
+let groomNpc = null, groomT = 0, groomS = null;
+// Hästskötaren går runt på gården och gör sysslor: borstar och matar hästarna i tur och ordning, hämtar hö och krattar gruset.
+function updateGroom(dt) { const G = groomS; if (!G || !groomNpc || !groomNpc.visible) return; const n = save.home.slots || 1, x0 = -((n - 1) * YARD.boxW) / 2, P = home.root.position;
+  let sp = 0;
+  if (G.wait > 0) { G.wait -= dt; G.yaw += angDiff(G.yaw, G.face) * Math.min(1, dt * 5); if (G.act) { G.act.t += dt / 1.7; if (G.act.t >= 1) G.act.t = 0; }
+    if (G.wait <= 0) { G.act = null; const k = Math.floor(Math.random() * (n + 2));   // nästa syssla
+      if (k < n) { G.tx = x0 + k * YARD.boxW + (Math.random() - 0.5); G.tz = YARD.front + 1.5; G.next = Math.random() < 0.5 ? 'brush' : 'feed'; G.nface = Math.PI; }
+      else if (k === n) { G.tx = -13; G.tz = -20.3; G.next = 'feed'; G.nface = Math.PI; } else { const a = Math.random() * 6.28, r = 3 + Math.random() * 8; G.tx = Math.cos(a) * r; G.tz = 4 + Math.sin(a) * r; G.next = 'brush'; G.nface = a; } } }
+  else { const dx = G.tx - G.x, dz = G.tz - G.z, d = Math.hypot(dx, dz); if (d < 0.25) { G.wait = 5 + Math.random() * 5; G.face = G.nface; G.act = { kind: G.next, t: 0 }; } else { sp = 1.45; G.yaw += angDiff(G.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 6); G.x += (dx / d) * sp * dt; G.z += (dz / d) * sp * dt; } }
+  G.g.position.set(P.x + G.x, P.y + HIP, P.z + G.z); G.g.rotation.y = G.yaw; G.tag.position.set(P.x + G.x, P.y + 2.25, P.z + G.z);
+  G.r.update(dt, { mounted: false, speed: sp, gait: 0, stride: 0, action: G.act, wave: -1, jump: -1 }); }
 function groomTick() { if (!save) return; const now = Date.now(), end = save.groom || 0;
   for (const h of save.herd) { const from = h.gt || now, to = Math.min(now, end), hrs = Math.max(0, Math.min(24 * GROOM.days, (to - from) / 3600e3)); h.gt = now;
     if (hrs > 0) { for (const [k] of SKILLS) h.skills[k] = Math.min(2000, (h.skills[k] || 0) + hrs * GROOM.xp); h.bondXp = (h.bondXp || 0) + hrs * 0.5; }
     if (end > now) { h.stats.energy = 100; h.stats.mood = Math.max(h.stats.mood, 90); h.stats.clean = Math.max(h.stats.clean, 90); h.t = now; } }
   const show = end > now && homeS.in && !homeS.visit;
-  if (show && !groomNpc) { const r = buildRider(), g = new THREE.Group(), x = YARDPOS.x + 7, z = YARDPOS.z - 17; r.setLook({ ...defaultSave().look, top: 'gron', helmet: 'ingen', hairStyle: 'kort' }); g.add(r.root); g.position.set(x, heightAt(x, z) + HIP, z); g.rotation.y = 0.6; r.update(1, { mounted: false, speed: 0, gait: 0, stride: 0, action: null, wave: -1, jump: -1 });
-    const tag = nameTag(tr('Hästskötaren')); tag.position.set(x, heightAt(x, z) + 2.25, z); tag.scale.set(3, 0.75, 1); groomNpc = new THREE.Group(); groomNpc.add(g, tag); scene.add(groomNpc); }
+  if (show && !groomNpc) { const r = buildRider(), g = new THREE.Group(), tag = nameTag(tr('Hästskötaren')); r.setLook({ ...defaultSave().look, top: 'gron', helmet: 'ingen', hairStyle: 'kort' }); g.add(r.root); tag.scale.set(3, 0.75, 1);
+    groomNpc = new THREE.Group(); groomNpc.add(g, tag); scene.add(groomNpc); groomS = { r, g, tag, x: 7, z: -17, yaw: 0.6, tx: 7, tz: -17, wait: 1, act: null, face: 0 }; }
   if (groomNpc) groomNpc.visible = show; }
 function groomCard() { const left = Math.max(0, ((save.groom || 0) - Date.now()) / 864e5), on = left > 0, b = el('button', 'shelf dogc' + (on ? ' own' : save.shoes < GROOM.cost ? ' poor' : '')), bi = el('span', 'si'); bi.append(icon('brush')); const pr = el('em'); pr.append(ic('shoe'), document.createTextNode(`${GROOM.cost} · ${tr('en vecka')}`));
   b.append(bi, el('b', '', tr('Hästskötare')), el('span', '', on ? `${tr('Anställd i')} ${left < 1 ? tr('mindre än en dag') : Math.ceil(left) + ' ' + tr('dagar till')}. ${tr('Tryck för att förlänga en vecka.')}` : tr('Tar hand om hästarna som står hemma: mat, borstning och lite träning varje dag, så att de blir bättre även när du rider en annan.')), pr);
   let sure = 0; b.addEventListener('click', () => { if (!homeS.in) { toast('Rid hem till ditt stall för att handla i stallshopen.'); return; } if (save.shoes < GROOM.cost) { toast(`${tr('Du behöver')} ${GROOM.cost} ${tr('hästskor')}. ${tr('Du har')} ${save.shoes}.`); return; }
     if (Date.now() - sure > 4000) { sure = Date.now(); pr.textContent = tr('Tryck igen för att köpa'); return; }
     const from = b.getBoundingClientRect(), x0 = save.rxp || 0; groomTick(); save.shoes -= GROOM.cost; game.buyXp(GROOM.cost); save.groom = Math.max(Date.now(), save.groom || 0) + GROOM.days * 864e5; groomTick(); cb.saveSoon(); celebrate((save.rxp || 0) - x0, from, tr('Hästskötaren')); renderPanel(); }); return b; }
+// Staketdelar: köps fem åt gången och ställs ut fritt när man möblerar gården.
+function fenceCard() { const cost = 10, b = el('button', 'shelf' + (save.shoes < cost ? ' poor' : '')), bi = el('span', 'si'); bi.append(icon('stable')); const pr = el('em'); pr.append(ic('shoe'), document.createTextNode(`${cost} · ${tr('5 delar')}`));
+  b.append(bi, el('b', '', tr('Staket')), el('span', '', `${tr('Bygg hagar i vilken form du vill. Du har')} ${save.home.fence || 0} ${tr('delar')}.`), pr);
+  b.addEventListener('click', () => { if (!homeS.in) { toast('Rid hem till ditt stall för att handla i stallshopen.'); return; } if (save.shoes < cost) { toast(`${tr('Du behöver')} ${cost} ${tr('hästskor')}. ${tr('Du har')} ${save.shoes}.`); return; } if ((save.home.fence || 0) >= 200) { toast('Du har redan så många staketdelar som får plats.'); return; }
+    const from = b.getBoundingClientRect(), x0 = save.rxp || 0; save.shoes -= cost; game.buyXp(cost); save.home.fence = (save.home.fence || 0) + 5; cb.saveSoon(); celebrate((save.rxp || 0) - x0, from, tr('Staket')); renderPanel(); }); return b; }
 // Stallhunden: dyr, köps i stallshopen hemma på gården och bor sedan där.
 function dogCard() { const has = !!save.home.dog, poor = save.shoes < DOG_COST, b = el('button', 'shelf dogc' + (has ? ' own' : poor ? ' poor' : '')), bi = el('span', 'si'); bi.append(icon('dog')); const pr = el('em'); if (has) pr.textContent = tr('Bor på din gård'); else pr.append(ic('shoe'), document.createTextNode(String(DOG_COST)));
       b.append(bi, el('b', '', tr('Stallhund')), el('span', '', has ? tr('Den väntar på dig hemma.') : tr('En egen hund som springer runt på din stallgård och blir glad när du kommer hem.')), pr); if (!has) b.append(el('u', '', `+${Math.round(DOG_COST * 0.6)} XP`));
@@ -783,7 +798,7 @@ const cb = { toast, spook() { horse.emote('alert', 3); camShake = 0.9; auto = nu
 const keys = {}, input = { steer: 0, mx: 0, my: 0, run: false }, joy = { x: 0, y: 0, id: null, up: false, down: false };
 const cam = { mode: +pref('ponyworld.cam', '0') || 0, yaw: 0, off: 0, pitch: 0.24, zoom: 1, idle: 9, drag: null, pos: new THREE.Vector3(), tgt: new THREE.Vector3() };
 function feedOrCarrots() { return game.nearFeed() && (!game.nearHorse() || save.carrots < 1) ? 'carrots' : 'feed'; }
-function act(id) { if (!playing || menuOpen) return; initAudio(); resumeAudio(); if (wildS.ride && id !== 'wride') return; if (id === 'talk2') { if (talkS.open) closeTalk(); else openTalk(); } else if (id === 'drink') drinkAct(); else if (!wildAct(id) && !ghostAct(id) && !homeAct(id)) game.action(id); hudT = 0; }
+function act(id) { if (!playing || menuOpen) return; initAudio(); resumeAudio(); if (id === 'dogpat') { home.patDog(); sfx('soft'); spawnFx('brush'); game.riderXp(1); toast('Hunden viftar på svansen och hoppar av glädje.'); return; } if (wildS.ride && id !== 'wride') return; if (id === 'talk2') { if (talkS.open) closeTalk(); else openTalk(); } else if (id === 'drink') drinkAct(); else if (!wildAct(id) && !ghostAct(id) && !homeAct(id)) game.action(id); hudT = 0; }
 addEventListener('keydown', e => {
   if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   const k = e.key.toLowerCase();
@@ -813,7 +828,7 @@ addEventListener('keydown', e => {
   else if (k === 'q') wheel.tap();                                    // samma som att trycka på den runda knappen
   else if (k === 'o') act(!game.S.inside && home.nearGate(...footPos()) ? 'home' : 'door');
   else if ((k === 'f' || k === 'b' || k === 'g') && ghostNear() && !game.nearHorse() && !herdNear() && !game.nearShop()) act(k === 'f' ? 'gpat' : k === 'b' ? 'gbrush' : 'gfeed');
-  else if (k === 'f') act(herdNear() ? 'hpat' : 'pat');
+  else if (k === 'f') act(homeS.in && game.S.mode === 'foot' && !game.nearHorse() && home.dogNear(game.S.fx, game.S.fz) ? 'dogpat' : herdNear() ? 'hpat' : 'pat');
   else if (k === 'g') act(game.nearShop() ? 'shop' : feedOrCarrots());
   else if (k === 'y') act(herdNear() ? 'hswap' : 'station');
   else if (k === 'p') act('talk');
@@ -952,6 +967,11 @@ const HINTS = touch
 const wheel = buildWheel($('#actions'), id => act(id), tr);
 // Knappen bredvid "Välj": alltid samma plats. Sitt av när man rider, Sitt upp när hästen står bredvid, annars Ropa.
 const mountBtn = (() => { const b = el('button'); b.id = 'btnMount'; const i = el('span', 'mi'), l = el('span', 'ml'), k = el('kbd'); b.append(i, l, k); $('#actions').parentElement.append(b); b.addEventListener('click', () => { if (b.dataset.act) act(b.dataset.act); }); return { b, i, l, k, cur: '' }; })();
+// Vid grinden till den egna stallgården kommer en stor knapp fram: Gå in, eller Lämna gården när man är på väg ut.
+// Stall man inte äger än ska i stället visa Köp med priset, så att det syns att man inte kommer in förrän man har köpt det.
+const gateBtn = (() => { const b = el('button'); b.id = 'btnGate'; b.className = 'hide'; const i = el('span', 'gi'), l = el('span'), k = el('kbd', '', 'O'); i.append(icon('home')); b.append(i, l, k); $('#actions').parentElement.append(b); b.addEventListener('click', () => act('home')); return { b, l, cur: '' }; })();
+function updateGate() { const S = game.S, near = playing && !menuOpen && !layoutS.on && !wildS.ride && !S.inside && home.nearGate(...footPos()), t = near ? (homeS.in ? 'Lämna gården' : 'Gå in i ditt stall') : '';
+  if (t === gateBtn.cur) return; gateBtn.cur = t; gateBtn.b.classList.toggle('hide', !t); if (t) gateBtn.l.textContent = tr(t); }
 function updateMount() { const S = game.S, mb = mountBtn; let a = null;
   if (!wildS.ride) { if (S.mode === 'ride') a = ['toggle', 'Sitt av', 'saddle', 'E', S.speed > 0.4]; else if (!S.inside) a = game.nearHorse() && !S.hmove ? ['toggle', 'Sitt upp', 'saddle', 'E', false] : ['call', 'Ropa', 'call', 'R', false]; }
   const key = a ? a.join() : ''; if (key === mb.cur) return; mb.cur = key; mb.b.style.display = a ? '' : 'none'; if (!a) return;
@@ -959,7 +979,7 @@ function updateMount() { const S = game.S, mb = mountBtn; let a = null;
 function actionList() {
   const S = game.S;
   if (wildS.ride) return [{ id: 'wride', label: 'Hoppa av vildhästen', key: 'E' }];
-  const gate = !S.inside && home.nearGate(...footPos()) ? [{ id: 'home', label: homeS.in ? 'Lämna stallgården' : 'Gå in i ditt stall', key: 'O', dim: S.mode === 'ride' && S.speed > 3 }] : [];
+  const gate = [];   // grinden till stallgården har en egen, tydlig knapp mitt på skärmen
   if (S.mode === 'ride') return [...gate, ...(S.course.active || S.lap.active ? [{ id: 'abort', label: S.course.active ? 'Avbryt banan' : 'Avbryt varvet', key: 'Z' }] : []), ...(canDrink() ? [{ id: 'drink', label: 'Låt hästen dricka', key: 'J' }] : []), { id: 'talk2', label: talkS.open ? 'Sluta prata' : `Prata med ${save.horseName}`, key: 'N' }];
   const out = [...gate], door = game.nearDoor(), hq = herdNear();
   if (hq) out.push({ id: 'hswap', label: `Rid ${hq.name} i stället`, key: 'Y' }, { id: 'hpat', label: `Klappa ${hq.name}`, key: 'F' });
@@ -967,6 +987,7 @@ function actionList() {
   if (S.inside) return out;
   { const gq = ghostNear(); if (gq && !game.nearHorse() && !herdNear()) { const hn = gq.d.hn || tr('hästen'); out.push({ id: 'gpat', label: `Klappa ${hn}`, key: 'F' }, { id: 'gbrush', label: `Borsta ${hn}`, key: 'B' }, { id: 'gfeed', label: `Ge ${hn} en morot`, key: 'G', dim: save.carrots < 1 }); } }
   { const wq = wildNear(); if (wq && !game.nearHorse()) { const w = wildOf(wq); out.push({ id: 'wride', label: w.trust >= 100 ? 'Sitt upp på vildhästen' : `Försök rida vildhästen · ${tr('Vana')} ${Math.round(w.trust)} %`, key: 'E' }); if (w.trust >= 100) out.push({ id: 'wfeed', label: `Ge en morot · ${w.car} av 4`, key: 'G', dim: save.carrots < 1 }); } }
+  if (homeS.in && !game.nearHorse() && home.dogNear(S.fx, S.fz)) out.push({ id: 'dogpat', label: 'Klappa hunden', key: 'F' });
   const npc = game.nearNpc(), stn = game.nearStation(), near = game.nearHorse();
   if (npc) out.push({ id: 'talk', label: `Prata med ${npc.name.toLowerCase()}`, key: 'P' });
   if (game.nearShop()) out.push({ id: 'shop', label: 'Köp 5 morötter · 1 hästsko', key: 'G', dim: save.shoes < 1 });
@@ -1012,7 +1033,7 @@ function updateHud(dt) {
   const list = actionList();
   // Det hästen behöver mest just nu lyser, så att man ser vad man ska göra.
   { const st = save.stats; for (const a of list) a.need = (a.id === 'brush' && st.clean < 40) || (a.id === 'feed' && st.energy < 35 && save.carrots > 0) || (a.id === 'pat' && st.mood < 40) || (a.id === 'drink' && st.energy < 35); }
-  wheel.set(list); updateMount();
+  wheel.set(list); updateMount(); updateGate();
   // Kom igång-tips
   if (save.tut === 0 && S.speed > 1) save.tut = 1;
   else if (save.tut === 1 && S.speed > 6.5) save.tut = 2;
@@ -1089,21 +1110,23 @@ const layoutRing = (() => { const r = new THREE.Mesh(new THREE.RingGeometry(1.5,
 const _lr = new THREE.Raycaster(), _lp = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _lv = new THREE.Vector3(), _ln = new THREE.Vector2();
 function layoutPoint(e) { const r = canvas.getBoundingClientRect(); _ln.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); _lr.setFromCamera(_ln, camera); _lp.constant = -home.root.position.y; return _lr.ray.intersectPlane(_lp, _lv) ? [_lv.x - home.root.position.x, _lv.z - home.root.position.z] : null; }
 function layoutPos(id) { const p = home.movers[id].o; return [p.position.x, p.position.z, p.rotation.y]; }
-function layoutKeep(id) { save.home.pos = { ...(save.home.pos || {}), [id]: layoutPos(id).map(v => +v.toFixed(2)) }; cb.saveSoon(); }
+const layoutItem = id => (home.movers[id] && home.movers[id].item !== undefined ? home.movers[id].item : -1), fenceLeft = () => (save.home.fence || 0) - (save.home.items || []).length;
+function layoutKeep(id) { const p = layoutPos(id).map(v => +v.toFixed(2)), ix = layoutItem(id); if (ix >= 0) { const it = save.home.items[ix]; if (it) { it.x = p[0]; it.z = p[1]; it.r = p[2]; } } else save.home.pos = { ...(save.home.pos || {}), [id]: p }; cb.saveSoon(); }
 function layoutDraw() { const b = layoutBar, L = layoutS; b.classList.toggle('hide', !L.on); layoutRing.visible = L.on && !!L.sel && !!home.movers[L.sel]; if (!L.on) return;
-  const mk = (t, fn, cls = 'sm alt') => { const x = el('button', cls, t); x.addEventListener('click', fn); return x; }, name = id => tr((STALL.decor.find(q => q[0] === id) || [0, id])[1]), kids = [];
+  const mk = (t, fn, cls = 'sm alt') => { const x = el('button', cls, t); x.addEventListener('click', fn); return x; }, name = id => (layoutItem(id) >= 0 ? tr('Staket') : tr((STALL.decor.find(q => q[0] === id) || [0, id])[1])), kids = [];
   kids.push(el('b', '', L.sel ? name(L.sel) : tr('Tryck på en sak och dra den dit du vill ha den')));
-  if (L.sel) kids.push(mk(tr('Vrid'), () => { const [x, z, r] = layoutPos(L.sel); home.moveItem(L.sel, x, z, r + Math.PI / 4); layoutKeep(L.sel); }), mk(tr('Lägg undan'), () => { save.home.on = save.home.on.filter(q => q !== L.sel); L.sel = null; refreshHome(); cb.saveSoon(); layoutDraw(); }));
+  if (L.sel) kids.push(mk(tr('Vrid'), () => { const [x, z, r] = layoutPos(L.sel); home.moveItem(L.sel, x, z, r + Math.PI / 4); layoutKeep(L.sel); }), mk(tr('Lägg undan'), () => { const ix = layoutItem(L.sel); if (ix >= 0) save.home.items.splice(ix, 1); else save.home.on = save.home.on.filter(q => q !== L.sel); L.sel = null; refreshHome(); cb.saveSoon(); layoutDraw(); }));
   const stored = STALL.decor.filter(q => save.home.own.includes('decor:' + q[0]) && !save.home.on.includes(q[0]));
   for (const q of stored) kids.push(mk('＋ ' + tr(q[1]), () => { save.home.on = [...save.home.on, q[0]]; if (home.movers && MOVE[q[0]]) save.home.pos = { ...(save.home.pos || {}), [q[0]]: [0, 8, 0] }; refreshHome(); L.sel = MOVE[q[0]] ? q[0] : null; cb.saveSoon(); layoutDraw(); }));
-  kids.push(mk(tr('Börja om'), () => { save.home.pos = {}; refreshHome(); cb.saveSoon(); layoutDraw(); toast('Allt står där det stod från början.'); }), mk(tr('Rensa gården'), () => { save.home.on = []; L.sel = null; refreshHome(); cb.saveSoon(); layoutDraw(); toast('Allt är undanlagt. Sakerna finns kvar och går att ställa ut igen.'); }),
+  if (fenceLeft() > 0) kids.push(mk(`＋ ${tr('Staket')} (${fenceLeft()})`, () => { const n = save.home.items.length, last = save.home.items[n - 1]; save.home.items.push(last ? { k: 'staket', x: clamp(last.x + Math.cos(last.r) * 4, -HOME.hw + 3, HOME.hw - 3), z: clamp(last.z - Math.sin(last.r) * 4, -HOME.hd + 3, HOME.hd - 3), r: last.r } : { k: 'staket', x: 0, z: 10, r: 0 }); refreshHome(); L.sel = 'i' + n; cb.saveSoon(); layoutDraw(); }));
+  kids.push(mk(tr('Börja om'), () => { save.home.pos = {}; refreshHome(); cb.saveSoon(); layoutDraw(); toast('Allt står där det stod från början.'); }), mk(tr('Rensa gården'), () => { save.home.on = []; save.home.items = []; L.sel = null; refreshHome(); cb.saveSoon(); layoutDraw(); toast('Allt är undanlagt. Sakerna finns kvar och går att ställa ut igen.'); }),
     mk(tr('Klar'), () => { L.on = false; L.sel = null; refreshHome(); layoutDraw(); }, 'sm go'));
   b.replaceChildren(...kids); }
-function layoutStart() { closeMenu(); layoutS.on = true; layoutS.sel = null; birdS.dist = Math.min(birdS.dist, 58); layoutDraw(); }
+function layoutStart() { if (!Array.isArray(save.home.items)) save.home.items = []; closeMenu(); layoutS.on = true; layoutS.sel = null; birdS.dist = Math.min(birdS.dist, 58); layoutDraw(); }
 { const down = e => { if (!layoutS.on) return; const p = layoutPoint(e), id = p && home.pick(p[0], p[1]); if (!id) { if (layoutS.sel) { layoutS.sel = null; layoutDraw(); } return; }
     e.stopImmediatePropagation(); e.preventDefault(); const q = layoutPos(id); layoutS.sel = id; layoutS.drag = { id, pid: e.pointerId, ox: q[0] - p[0], oz: q[1] - p[1] }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* syntetiskt */ } layoutDraw(); },
   move = e => { const d = layoutS.drag; if (!d || d.pid !== e.pointerId) return; e.stopImmediatePropagation(); const p = layoutPoint(e); if (!p) return; home.moveItem(d.id, clamp(p[0] + d.ox, -HOME.hw + 2.5, HOME.hw - 2.5), clamp(p[1] + d.oz, -HOME.hd + 2.5, HOME.hd - 2.5), layoutPos(d.id)[2]); },
-  up = e => { const d = layoutS.drag; if (!d || d.pid !== e.pointerId) return; e.stopImmediatePropagation(); layoutS.drag = null; layoutKeep(d.id); sfx('soft'); };
+  up = e => { const d = layoutS.drag; if (!d || d.pid !== e.pointerId) return; e.stopImmediatePropagation(); layoutS.drag = null; { const q = layoutPos(d.id); home.moveItem(d.id, Math.round(q[0] * 2) / 2, Math.round(q[1] * 2) / 2, q[2]); } layoutKeep(d.id); sfx('soft'); };
   canvas.addEventListener('pointerdown', down, true); canvas.addEventListener('pointermove', move, true); canvas.addEventListener('pointerup', up, true); canvas.addEventListener('pointercancel', up, true); }
 function updateLayout() { if (!layoutS.on) return; if (!homeS.in || homeS.visit) { layoutS.on = false; layoutDraw(); return; } const q = layoutS.sel && home.movers[layoutS.sel]; if (q) layoutRing.position.set(home.root.position.x + q.o.position.x, home.root.position.y + 0.12, home.root.position.z + q.o.position.z); }
 // Designa sin nya häst: en egen sida där hästen står framför en medan man väljer, så att man ser precis hur den blir.
@@ -1134,7 +1157,7 @@ function renderHome(kids) {
   if (homeS.visit) { kids.push(el('p', 'note', `Du är på besök i stallet hos ${homeS.owner}.`), field(btn('Rid hem igen', () => { closeMenu(); leaveHome(); }))); return; }
   if (!homeS.in) kids.push(el('p', 'note', 'Ditt stall ligger på Stallgården, norr om det stora stallet. Rid dit och gå in genom grinden.'), field(btn('Rid till Stallgården', () => { closeMenu(); startTravel(TRAVEL.find(t => t[0] === 'Stallgården')); }, 'sm alt')));
   if (homeS.in) { const lb = el('button', 'sm go big', tr('Möblera gården')); lb.addEventListener('click', layoutStart); kids.push(lb, el('p', 'note', 'Flytta, vrid och lägg undan sakerna på gården. Du ser gården uppifrån och drar sakerna dit du vill.')); }
-  kids.push(el('h3', '', 'Stallshop'), el('p', 'note', homeS.in ? 'Här köper du det som hör till din gård. Byggen och färger hittar du längre ner.' : 'Stallshopen är öppen när du är hemma på din gård.')); { const sg = el('div', 'shelves'); sg.append(groomCard(), dogCard()); kids.push(sg); }
+  kids.push(el('h3', '', 'Stallshop'), el('p', 'note', homeS.in ? 'Här köper du det som hör till din gård. Byggen och färger hittar du längre ner.' : 'Stallshopen är öppen när du är hemma på din gård.')); { const sg = el('div', 'shelves'); sg.append(fenceCard(), groomCard(), dogCard()); kids.push(sg); }
   kids.push(el('h3', '', 'Vem får komma in'));
   const og = el('div', 'grid'); STALL.open.forEach((n, i) => { const b = el('button', 'opt' + (hm.open === i ? ' on' : '')); b.append(el('span', '', n)); b.addEventListener('click', () => { hm.open = i; saveNow(); renderPanel(); }); og.append(b); }); kids.push(og);
   kids.push(el('p', 'note', accountMode() === 'server' ? 'Stallkompisar är de du har lagt till under Vänner. De besöker dig från sin vänlista.' : 'Besök mellan spelare fungerar när spelet körs på den egna servern. Här är stallet bara ditt.'));
@@ -1308,6 +1331,7 @@ function renderPanel() {
     for (const f of collectList()) { const has = save.found.includes(f.id), b = el('div', 'opt' + (has ? ' on' : '')); b.append(el('span', '', has ? f.name : '?')); g.append(b); }
     kids.push(g, el('p', 'note', 'Fjädrar, svampar och blommor ligger gömda i världen. Svampar växer i skogen och blommor på öppna fält. Leta efter en liten ljus prick som svävar.'));
   } else {
+    if (/\/play\/(index\.html)?$/.test(location.pathname)) { const lv = el('button', 'sm alt leave', tr('Lämna spelet')); lv.addEventListener('click', () => { saveNow(); setTimeout(() => { location.href = location.pathname.replace(/play\/(index\.html)?$/, ''); }, 350); }); kids.push(lv); }
     // Knapparna står här i menyn, så att de inte behöver ligga på spelskärmen.
     if (!touch) { kids.push(el('h3', '', 'Knappar'));
       for (const [k, t] of [['W / S', 'Fortare och saktare'], ['A / D', 'Styr'], ['Mellanslag', 'Håll in och släpp för att hoppa'], ['X', 'Stanna hästen'], ['Z', 'Avbryt en bana eller ett varv'], ['E', 'Sitt av och sitt upp'], ['F', 'Klappa'], ['G', 'Mata'], ['B', 'Borsta'], ['H', 'Kratsa hovarna'],
@@ -1546,7 +1570,7 @@ function tick(dt) {
   // Till fots styr man kameran själv, som i andra spel i tredje person: den vrider sig aldrig av sig själv,
   // och personen springer åt det håll man styr i förhållande till kameran.
   let dist, pitch = cam.pitch;
-  if (!playing) { cam.yaw = 2.5 + T * 0.1; dist = 8.5; pitch = 0.16; }
+  if (!playing) { cam.yaw = 2.5 + T * 0.05; dist = 17; pitch = 0.13; }
   else if (ride) {
     cam.idle += dt;
     const ms = menuOpen && studioOn, home = ms ? 2.45 : 0;
@@ -1559,7 +1583,7 @@ function tick(dt) {
   if (showHorse) { cam.yaw += angDiff(cam.yaw, S.yaw + 2.3) * Math.min(1, dt * 3); dist = 5.6; }
   if (ride && document.body.classList.contains('boxing')) { cam.yaw += angDiff(cam.yaw, S.yaw + 2.3) * Math.min(1, dt * 3); dist = 5.2; }   // Pony Box: visa hästen från sidan
   const dsg = designOn() ? designS : null;
-  const px = dsg ? dsg.x : ride || showHorse ? S.x : S.fx, pz = dsg ? dsg.z : ride || showHorse ? S.z : S.fz, py = dsg ? heightAt(dsg.x, dsg.z) : ride || showHorse ? S.y : S.fy;
+  const px = !playing ? -150 : dsg ? dsg.x : ride || showHorse ? S.x : S.fx, pz = !playing ? -78 : dsg ? dsg.z : ride || showHorse ? S.z : S.fz, py = !playing ? heightAt(-150, -78) : dsg ? heightAt(dsg.x, dsg.z) : ride || showHorse ? S.y : S.fy;
   focus.set(px, py, pz);
   let tgtY = ride ? 1.9 : showHorse ? 1.3 : 1.45;
   const st = playing && (inStudio() || !!dsg);
@@ -1638,7 +1662,7 @@ function tick(dt) {
   if (!playing || !S.inside) birds.update(dt, px, pz, ride ? S.speed : S.fspeed, () => playing && sfx('flutter'));
   shoeGroup.children.forEach((g, i) => { const bob = Math.sin(T * 1.8 + i) * 0.14; g.children[0].rotation.y = T * 1.5 + i; g.children[0].position.y = bob; g.children[1].position.y = bob; g.children[1].scale.setScalar(g.userData.k * (2.3 + 0.35 * Math.sin(T * 3.1 + i * 1.7))); });
   groomT -= dt; if (groomT < 0) { groomT = 20; groomTick(); }
-  updateDesign(dt); updateLayout();
+  updateDesign(dt); updateLayout(); updateGroom(dt);
   updateFades(dt, T); updateBoxFx(dt, T); updateRare(dt); updateRainbow(dt);
   for (const h of hearts) { h.t += dt / 1.5; const v = h.t > 0 && h.t < 1; h.s.visible = v; if (v) { h.s.position.set(h.x, h.y + h.t * 1.3, h.z); h.s.material.opacity = 1 - h.t * h.t; } }
   if (playing) {

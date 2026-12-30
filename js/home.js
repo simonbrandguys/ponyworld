@@ -52,7 +52,7 @@ export function buildHome(scene) {
       for (const x of [-gap / 2 + 0.2, 0, gap / 2 - 0.2]) add(new THREE.BoxGeometry(0.12, 1.6, 0.12), white, x, 0.8, 0, leaf); }
     const gravel = add(new THREE.CircleGeometry(13, 40), ground('#d6c7a4', 26, 26), 0, 0.075, 4); gravel.rotation.x = -Math.PI / 2; gravel.receiveShadow = true;
     const strip = add(new THREE.PlaneGeometry(34, 9), ground('#d6c7a4', 34, 9), 0, 0.06, -22); strip.rotation.x = -Math.PI / 2; strip.receiveShadow = true;
-    const road = add(new THREE.PlaneGeometry(6, 22), ground('#d6c7a4', 6, 22), 0, 0.045, hd - 10); road.rotation.x = -Math.PI / 2; road.receiveShadow = true; }
+    const road = add(new THREE.PlaneGeometry(6, hd - 14), ground('#d6c7a4', 6, hd - 14), 0, 0.045, 15 + (hd - 14) / 2); road.rotation.x = -Math.PI / 2; road.receiveShadow = true; }
   // Skylten över grinden, läsbar från båda håll.
   const signMat = new THREE.MeshBasicMaterial({ map: signTexture('Stallgården') });
   add(new THREE.PlaneGeometry(6.4, 1.6), signMat, 0, 5.5, HOME.hd + 0.03); add(new THREE.PlaneGeometry(6.4, 1.6), signMat, 0, 5.5, HOME.hd - 0.03).rotation.y = Math.PI;
@@ -109,7 +109,7 @@ export function buildHome(scene) {
   function updateDog(dt, px, pz, T) { const d = dog; if (!d.g.visible) return;
     const lx = px - HOME.x, lz = pz - HOME.z, here = Math.abs(lx) < HOME.hw + 3 && Math.abs(lz) < HOME.hd + 3, dp = Math.hypot(lx - d.x, lz - d.z);
     if (here && !d.was) { d.greet = 9; d.wait = 0; } d.was = here;            // någon kommer hem: spring dit och hälsa
-    d.greet = Math.max(0, d.greet - dt);
+    d.greet = Math.max(0, d.greet - dt); d.pat = Math.max(0, (d.pat || 0) - dt);
     let goal = 0;                                                               // 0 strosar, 1 springer till spelaren
     if (here && (d.greet > 0 || dp < 7) && dp > 1.9) { d.tx = clamp(lx, -HOME.hw + 2, HOME.hw - 2); d.tz = clamp(lz, -HOME.hd + 2, HOME.hd - 2); goal = 1; d.wait = 0; }
     else if (here && dp <= 1.9) { d.wait = Math.max(d.wait, 1.5); }
@@ -125,7 +125,7 @@ export function buildHome(scene) {
     d.head.rotation.x = -d.mood * 0.25 + (still && happy ? -0.3 : 0) + Math.sin(T * 1.3) * 0.05; d.head.rotation.z = still && !happy ? Math.sin(T * 0.6) * 0.12 : 0;
     if (d.U) { d.U.uPh.value = d.ph; d.U.uSw.value = sw * (run ? 0.85 : 0.5); d.U.uRun.value = run ? 1 : 0; d.U.uWag.value = T * (happy ? 16 : 4); d.U.uWagA.value = happy ? 0.07 : 0.025; d.U.uHead.value += ((still && happy ? 0.35 : 0) + Math.sin(T * 1.3) * 0.04 - d.U.uHead.value) * Math.min(1, dt * 5);
       { const a = d.U.uHead.value, dy = EYE[1] - 0.68, dz = EYE[2] - 0.2, c = Math.cos(a), s = Math.sin(a); for (const e of d.eyes || []) { e.position.y = 0.68 + dy * c + dz * s; e.position.z = 0.2 - dy * s + dz * c; } }   // ögonen vrids med huvudet, som shadern vrider det
-      d.mesh.position.y = Math.abs(Math.sin(d.ph)) * 0.03 * sw + (still && happy ? Math.abs(Math.sin(T * 7)) * 0.03 : 0); d.mesh.rotation.x = run ? Math.sin(d.ph) * 0.06 : 0; }
+      d.mesh.position.y = (d.pat > 0 ? Math.abs(Math.sin(T * 11)) * 0.1 : 0) + Math.abs(Math.sin(d.ph)) * 0.03 * sw + (still && happy ? Math.abs(Math.sin(T * 7)) * 0.03 : 0); d.mesh.rotation.x = run ? Math.sin(d.ph) * 0.06 : 0; }
     d.g.position.set(d.x, 0, d.z); d.g.rotation.y = d.yaw;
   }
   function apply(view) {
@@ -167,6 +167,10 @@ export function buildHome(scene) {
     if (on('bank')) { const G = slot('bank'); add(new THREE.BoxGeometry(2.2, 0.1, 0.5), wood, 11, 0.5, -21.5, G); add(new THREE.BoxGeometry(2.2, 0.5, 0.08), wood, 11, 0.85, -21.75, G); for (const s of [-0.95, 0.95]) add(new THREE.BoxGeometry(0.1, 0.5, 0.45), wood, 11 + s, 0.25, -21.5, G); }
     if (on('hobal')) { const G = slot('hobal'); const hay = M({ color: '#d6b85a' }); for (const [x, y, z] of [[-14, 0.6, -22], [-15.4, 0.6, -22.4], [-14.7, 1.75, -22.2]]) { const b = add(new THREE.CylinderGeometry(0.62, 0.62, 1.2, 14), hay, x, y, z, G); b.rotation.z = Math.PI / 2; b.rotation.y = 0.3; b.castShadow = true; } }
     if (on('flagga')) { const G = slot('flagga'); add(new THREE.CylinderGeometry(0.06, 0.09, 8, 8), white, 9, 4, 22, G); add(new THREE.SphereGeometry(0.13, 8, 6), M({ color: '#e0a92b' }), 9, 8.05, 22, G); const fl = add(new THREE.PlaneGeometry(2, 1.2), new THREE.MeshBasicMaterial({ color: colOf('wall', hm.wall), side: THREE.DoubleSide }), 10.05, 7.3, 22, G); fl.userData.flag = true; add(new THREE.PlaneGeometry(2, 0.28), new THREE.MeshBasicMaterial({ color: '#fff3c4', side: THREE.DoubleSide }), 10.05, 7.3, 22.01, G); }
+    // Egna staketdelar: fyra meter långa, ställs ut en och en så att man kan bygga hagar i vilken form man vill.
+    (Array.isArray(hm.items) ? hm.items : []).forEach((it, i) => { if (it.k !== 'staket') return; const o = new THREE.Group(), c = Math.cos(it.r), s = Math.sin(it.r); o.position.set(it.x, 0, it.z); o.rotation.y = it.r; D.add(o); movers['i' + i] = { o, item: i };
+      for (const e of [-2, 2]) add(new THREE.BoxGeometry(0.14, 1.3, 0.14), white, e, 0.65, 0, o).castShadow = true; for (const y of [0.45, 0.8, 1.15]) add(new THREE.BoxGeometry(4, 0.1, 0.07), white, 0, y, 0, o);
+      segs.push({ x1: HOME.x + it.x - c * 2, z1: HOME.z + it.z + s * 2, x2: HOME.x + it.x + c * 2, z2: HOME.z + it.z - s * 2, r: 0.18, fh: 1.2 }); });
     // Hagen: staket med en öppning mot gårdsplanen.
     const hg = YARD.hage, hasHage = built('hage');
     if (hasHage) fence(D, [[hg.x + hg.hw, hg.z - 2], [hg.x + hg.hw, hg.z - hg.hd], [hg.x - hg.hw, hg.z - hg.hd], [hg.x - hg.hw, hg.z + hg.hd], [hg.x + hg.hw, hg.z + hg.hd], [hg.x + hg.hw, hg.z + 2]], 1.3, segs, 1.3);
@@ -205,6 +209,7 @@ export function buildHome(scene) {
   // Vilken av hästarna hemma står man bredvid? Svarar med hästens plats i listan, eller -1.
   const nearHorse = (x, z) => { let best = null, bd = 3.4; for (const q of horses) { if (q.idx < 0) continue; const d = Math.hypot(x - HOME.x - q.x, z - HOME.z - q.z); if (d < bd) { bd = d; best = q; } } return best; };
   const api = { apply, update, nearHorse, horses, dog, movers, root,
+    dogNear(x, z) { return dog.g.visible && Math.hypot(root.position.x + dog.x - x, root.position.z + dog.z - z) < 2.6; }, patDog() { dog.pat = 2.2; dog.greet = 6; dog.wait = 3; },
     moveItem(id, x, z, rot) { const q = movers[id]; if (q) { q.o.position.set(x, 0, z); q.o.rotation.y = rot; } },
     pick(x, z) { let best = null, bd = 3.2; for (const id in movers) { const p = movers[id].o.position, dd = Math.hypot(p.x - x, p.z - z); if (dd < bd) { bd = dd; best = id; } } return best; },
     view: null,

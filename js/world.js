@@ -17,7 +17,7 @@ export const Z = {
   feed: { x: 9, z: -12 },
   mount: { x: 430, z: 430, r: 300, h: 112, top: 118 },
   mill: { x: -380, z: -330 },
-  home: { x: 0, z: -222, hw: 42, hd: 33, h: 8 },   // stallgården: varje spelares egna stall
+  home: { x: 0, z: -222, hw: 58, hd: 46, h: 8 },   // stallgården: varje spelares egna stall
   meadow: { x: -350, z: -265, r: 150 },
 };
 // Hemliga platser, ridleder med skyltar och gläntan som bara nås genom att hoppa en stock.
@@ -235,7 +235,7 @@ for (const f of FENCES) for (let i = 0; i < f.pts.length - 1; i++) SEGS.push({ x
   const b = { x: 0, z: 1e5, hw: 1, hd: 1 }, c = [[b.x - b.hw, b.z - b.hd], [b.x + b.hw, b.z - b.hd], [b.x + b.hw, b.z + b.hd], [b.x - b.hw, b.z + b.hd]];
   for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r: 0.3 });
 }
-for (const s of [-1, 1]) SEGS.push({ x1: BRIDGE.x + s * BRIDGE.hw, z1: BRIDGE.z - BRIDGE.hl + 1, x2: BRIDGE.x + s * BRIDGE.hw, z2: BRIDGE.z + BRIDGE.hl - 1, r: 0.2 });
+for (const s of [-1, 1]) SEGS.push({ x1: BRIDGE.x + s * BRIDGE.hw, z1: BRIDGE.z - BRIDGE.hl + 1, x2: BRIDGE.x + s * BRIDGE.hw, z2: BRIDGE.z + BRIDGE.hl - 1, r: 0.2, fh: 1.1 });   // broräcket går att hoppa, rakt ut i vattnet
 const rectSegs = (x, z, hw, hd, r = 0.25) => { const c = [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]; for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r }); };
 for (const r of ROOMS) {
   if (r.id !== 'stable') rectSegs(r.ox, r.oz, r.hw + 0.25, r.hd + 0.25);
@@ -505,7 +505,7 @@ function paintGround(W) {
     c.strokeStyle = col; c.lineWidth = S(wd);
     for (const p of PATHS) { c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(X(q[0]), X(q[1])) : c.moveTo(X(q[0]), X(q[1])))); c.stroke(); }
   }
-  { const H = Z.home; c.fillStyle = '#b3a383'; c.beginPath(); c.arc(X(H.x), X(H.z + 4), S(13.5), 0, 7); c.fill(); c.fillRect(X(H.x - 17.5), X(H.z - 31), S(35), S(14)); c.fillRect(X(H.x - 3.5), X(H.z + 12), S(7), S(24)); }
+  { const H = Z.home; c.fillStyle = '#b3a383'; c.beginPath(); c.arc(X(H.x), X(H.z + 4), S(13.5), 0, 7); c.fill(); c.fillRect(X(H.x - 17.5), X(H.z - 31), S(35), S(14)); c.fillRect(X(H.x - 3.5), X(H.z + 12), S(7), S(H.hd - 9)); }
   let g = c.createRadialGradient(X(0), X(0), S(8), X(0), X(0), S(26));
   g.addColorStop(0, '#927651'); g.addColorStop(1, 'rgba(146,118,81,0)');
   c.fillStyle = g; c.beginPath(); c.arc(X(0), X(0), S(26), 0, 7); c.fill();
