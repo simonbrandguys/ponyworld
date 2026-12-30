@@ -204,7 +204,9 @@ let save = defaultSave(), game = null, playing = false, menuOpen = false, net = 
 const applyLook = (lk = save.look) => { horse.setLook(lk, true, game ? game.S.mode === 'ride' : true); rider.setLook(lk); };
 // Utseendemenyn: hästen eller ryttaren visas mitt i den fria delen av skärmen och går att snurra på.
 const studio = { yaw: 0.75, pitch: 0.12, k: 0, ox: 0, oy: 0 }, STUDIO_TABS = ['horse', 'tack', 'rider'];
-const inStudio = () => menuOpen && STUDIO_TABS.includes(curTab);
+// Kameran vrids mot hästen eller ryttaren först när man faktiskt provar eller byter något. Att bara öppna menyn rör inte kameran.
+let studioOn = false;
+const inStudio = () => menuOpen && studioOn && STUDIO_TABS.includes(curTab);
 // Fågelvy över den egna stallgården när man bygger och inreder: snett uppifrån, och man kan vrida och zooma.
 const birdS = { yaw: 0.55, pitch: 0.72, dist: 88, was: false, keep: 0 };
 const birdOn = () => menuOpen && curTab === 'home' && homeS.in && !homeS.visit && !!game && !game.S.inside;
@@ -1039,7 +1041,7 @@ function openMenu(tab) {
   $('#tabs').replaceChildren(...TABROW.map(([id, icn, label]) => { const on = id === 'style' ? !!TABS[curTab] && !shop.on : id === 'shop' ? curTab === 'shop' || curTab === 'box' || (!!TABS[curTab] && shop.on) : id === curTab || (id === 'more' && curTab === 'book'), b = el('button', (on ? 'on' : '') + (id === 'quests' && achReady(save) ? ' dot' : '')), bi = el('b'); bi.append(icon(icn)); b.append(bi, el('span', '', label)); b.addEventListener('click', () => openMenu(id)); return b; }));
   renderPanel();
 }
-function closeMenu() { menuOpen = false; cam.free = false; if (pendingBuy) { pendingBuy = null; applyLook(); } $('#menu').classList.add('hide'); $('#spinHint').classList.add('hide'); canvas.focus(); }
+function closeMenu() { menuOpen = false; studioOn = false; cam.free = false; if (pendingBuy) { pendingBuy = null; applyLook(); } $('#menu').classList.add('hide'); $('#spinHint').classList.add('hide'); canvas.focus(); }
 function drawMap(cv) {
   const N = (cv.width = cv.height = 720), c = cv.getContext('2d'), X = v => (v / MAPW + 0.5) * N, S = v => (v / MAPW) * N, T = Z.track;
   c.fillStyle = '#8fb561'; c.fillRect(0, 0, N, N);
@@ -1153,6 +1155,7 @@ function renderPanel() {
       if (poor) { const pb = el('span', 'need'), bb = el('b'); bb.style.width = Math.round((save.shoes / it.cost) * 100) + '%'; pb.append(bb); b.append(pb, el('span', 'xp', `${it.cost - save.shoes} ${tr('kvar att samla')}`)); } else b.append(el('span', 'xp', `+${xpOf(it.cost)} XP`)); }
     b.addEventListener('click', () => {
       if (mode === 'buy' && it.box) { boxRes = null; openMenu('box'); return; }
+      studioOn = true;
       if (has) { save.look[key] = it.id; pendingBuy = null; applyLook(); sfx('soft'); cb.saveSoon(); } else { pendingBuy = { key, it }; applyLook({ ...save.look, [key]: it.id }); sfx('soft'); }
       renderPanel(); });
     return b; };
@@ -1521,13 +1524,13 @@ function tick(dt) {
   if (!playing) { cam.yaw = 2.5 + T * 0.1; dist = 8.5; pitch = 0.16; }
   else if (ride) {
     cam.idle += dt;
-    const home = menuOpen ? 2.45 : 0;
-    if (!cam.drag && ((menuOpen && !cam.free) || (!menuOpen && cam.idle > 1.8 && S.speed > 0.5))) cam.off += angDiff(cam.off, home) * Math.min(1, dt * 2);
-    cam.yaw = S.yaw + cam.off; dist = (menuOpen ? 5.4 : (cam.mode ? 3.7 : 6.6) * cam.zoom) + S.speed * (cam.mode ? 0.05 : 0.1);
+    const ms = menuOpen && studioOn, home = ms ? 2.45 : 0;
+    if (!cam.drag && ((ms && !cam.free) || (!menuOpen && cam.idle > 1.8 && S.speed > 0.5))) cam.off += angDiff(cam.off, home) * Math.min(1, dt * 2);
+    cam.yaw = S.yaw + cam.off; dist = (ms ? 5.4 : (cam.mode ? 3.7 : 6.6) * cam.zoom) + S.speed * (cam.mode ? 0.05 : 0.1);
   } else if (S.inside) { dist = 3.4 * cam.zoom; pitch = Math.max(pitch, 0.3); }
-  else dist = (menuOpen ? 5 : (cam.mode ? 2.6 : 3.9) * cam.zoom);
+  else dist = (menuOpen && studioOn ? 5 : (cam.mode ? 2.6 : 3.9) * cam.zoom);
   // I menyn för hästens utseende och utrustning visas hästen, även när man står bredvid den.
-  const showHorse = ((menuOpen && (curTab === 'horse' || curTab === 'tack')) || document.body.classList.contains('boxing')) && !ride && Math.hypot(S.fx - S.x, S.fz - S.z) < 14;
+  const showHorse = ((menuOpen && studioOn && (curTab === 'horse' || curTab === 'tack')) || document.body.classList.contains('boxing')) && !ride && Math.hypot(S.fx - S.x, S.fz - S.z) < 14;
   if (showHorse) { cam.yaw += angDiff(cam.yaw, S.yaw + 2.3) * Math.min(1, dt * 3); dist = 5.6; }
   if (ride && document.body.classList.contains('boxing')) { cam.yaw += angDiff(cam.yaw, S.yaw + 2.3) * Math.min(1, dt * 3); dist = 5.2; }   // Pony Box: visa hästen från sidan
   const dsg = designOn() ? designS : null;
