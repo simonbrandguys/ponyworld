@@ -77,7 +77,7 @@ import { buildWeather } from './weather.js';
 import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js';
 import { LINKS } from './spots.js';
 import { TOWERS, RESTS, BORG, RING, KYRKA, inChurch, caveAt, towerAt, nearTower, caveDark } from './sites.js';
-import { FLOWS, DECKS, SPANG, TARN, POOL, FALL, MYR, VOLC, CRATER, LIGHT, ISLES, SPRINGS, GORGE, flowAt, tideInfo } from './land.js';
+import { rampAt, inMyr, FLOWS, DECKS, SPANG, TARN, POOL, FALL, MYR, VOLC, CRATER, LIGHT, ISLES, SPRINGS, GORGE, flowAt, tideInfo } from './land.js';
 import { askHorse } from './talk.js';
 import { buildWheel } from './wheel.js';
 import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js';
@@ -781,6 +781,8 @@ function updateCull(dt) {
     if (far !== (o.layers.mask === 2)) o.layers.set(far ? 1 : 0); }
 }
 const _ap = { x: 0, z: 0 };
+// Smala stigar, spänger och klyftans botten rids i trav.
+function narrowAt(x, z) { const r = rampAt(x, z), f = flowAt(x, z); return (r && r.d < 30) || inMyr(x, z, 210) || (f && f.d < 40); }
 // I grottorna och vid tornen dras kameran in, så att den aldrig hamnar i berget eller i muren.
 // Hur långt det är upp till det buktiga taket i grottan, rakt ovanför en punkt.
 function roomAt(q, y) { const f = (q.w - q.m) / (0.88 * (q.w + 0.45)); if (f >= 1) return -1; const c = Math.pow(f, 1.61); return q.y + Math.pow(1 - c * c, 0.36) * q.c.ch * 0.92 - y; }
@@ -813,7 +815,7 @@ function driveAuto() {
   if (auto.back > 0) { auto.back -= 1 / 60; go = auto.backDir * 1.6; }
   input.steer = clamp(-go * 1.7, -1, 1);
   // Jämn galopp hela vägen. Hästen saktar bara in för tvära svängar, trånga passager och de sista metrarna.
-  if (!S.jump) { const want = auto.back > 0 ? 1 : t.wild || tight || Math.abs(go) > 1.25 ? 2 : last() && d < 9 ? 1 : last() && d < 22 ? 2 : 3;
+  if (!S.jump) { const want = auto.back > 0 ? 1 : (t.wild && narrowAt(S.x, S.z)) || tight || Math.abs(go) > 1.25 ? 2 : last() && d < 9 ? 1 : last() && d < 22 ? 2 : 3;
     if (want < 3) auto.slowT = 0.5; else if (auto.slowT > 0) auto.slowT -= 1 / 60;
     S.gait = want < 3 ? want : auto.slowT > 0 && S.gait < 3 ? S.gait : 3; }
   // Hinder på vägen hoppar hästen själv.
@@ -1625,6 +1627,7 @@ function updateGhosts(dt) {
     g.fx = lerp(g.fx, d.fx, k); g.fz = lerp(g.fz, d.fz, k); g.fyaw += angDiff(g.fyaw, d.fyaw) * k;
     // Hopp: den andra spelaren skickar var i hoppet hen är. Här räknas hoppet vidare mellan meddelandena, så att bågen blir jämn.
     if (d.jt >= 0 && !g.jdone) { if (!(g.jt >= 0) || d.jt > g.jt + 0.3) g.jt = d.jt; g.jt += dt / (d.jd || 0.75); if (g.jt >= 1) { g.jt = -1; g.jdone = true; } } else { g.jt = -1; if (!(d.jt >= 0)) g.jdone = false; }
+    { const c = inChurch(g.x, g.z); if (c && !g.church) { const S = game.S, k = 1 - Math.hypot(g.x - (S.mode === 'ride' ? S.x : S.fx), g.z - (S.mode === 'ride' ? S.z : S.fz)) / 150; if (k > 0) { bell(k * k); world.ringBell(); } } g.church = c; }   // kyrkklockan hörs när andra rider in också
     const y = heightAt(g.x, g.z, d.y) + (g.jt >= 0 ? Math.sin(Math.PI * g.jt) * (d.jp || 1) : 0);
     g.h.root.position.set(g.x, y, g.z); g.h.root.rotation.y = g.yaw + g.h.spin();
     g.h.update(dt, { speed: d.sp, steer: 0, jump: g.jt >= 0 ? g.jt : -1, mode: 'idle', react: null, slope: 0 });

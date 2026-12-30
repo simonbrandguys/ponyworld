@@ -1259,17 +1259,19 @@ void main(){
 #include <colorspace_fragment>
 }` });
 }
+const APPLES = [];   // äpplena ritas bara på nära håll
 // Platser att upptäcka: Hästskoporten på en kulle och Äppellunden med röda äpplen.
 function buildLandmarks(scene) {
   const stone = new THREE.MeshLambertMaterial({ color: '#8d9197' }), a = PLACES[3], ay = heightAt(a.x, a.z);
   const arch = MOB(new THREE.TorusGeometry(4.6, 0.85, 7, 22, Math.PI * 1.3), stone, scene); arch.position.set(a.x, ay + 4.3, a.z); arch.rotation.z = -Math.PI * 0.15; arch.castShadow = true;
   for (let i = 0; i < 9; i++) { const an = (i / 9) * 6.283, s = MOB(new THREE.DodecahedronGeometry(0.7 + (i % 3) * 0.25, 0), stone, scene); s.position.set(a.x + Math.cos(an) * 9, heightAt(a.x + Math.cos(an) * 9, a.z + Math.sin(an) * 9) + 0.3, a.z + Math.sin(an) * 9); s.rotation.set(i, i * 2, i * 3); s.castShadow = true; }
-  const o = new THREE.Object3D(), n = ORCHARD.length, tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.24, 2, 7), new THREE.MeshLambertMaterial({ color: '#6a4a30' }), n),
+  // Äppellunden och kyrkogården ritas var för sig, så att träd långt borta inte ritas i onödan.
+  for (const list of [ORCHARD.slice(0, -KYRKTRAD.length), ORCHARD.slice(-KYRKTRAD.length)]) { const o = new THREE.Object3D(), n = list.length, tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.24, 2, 7), new THREE.MeshLambertMaterial({ color: '#6a4a30' }), n),
     cr = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1, 1), new THREE.MeshLambertMaterial({ color: '#4f9440' }), n), ap = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 7, 6), new THREE.MeshLambertMaterial({ color: '#d6282a' }), n * 12), R = rng(5);
-  ORCHARD.forEach((t, i) => { o.rotation.set(0, t.rot, 0); o.scale.setScalar(t.s); o.position.set(t.x, t.h + 1 * t.s, t.z); o.updateMatrix(); tr.setMatrixAt(i, o.matrix);
+  list.forEach((t, i) => { o.rotation.set(0, t.rot, 0); o.scale.setScalar(t.s); o.position.set(t.x, t.h + 1 * t.s, t.z); o.updateMatrix(); tr.setMatrixAt(i, o.matrix);
     o.position.y = t.h + 3.3 * t.s; o.scale.set(t.s, t.s * 0.8, t.s); o.updateMatrix(); cr.setMatrixAt(i, o.matrix);
     for (let k = 0; k < 12; k++) { const an = R() * 6.283, el = R() * 1.9 - 0.75, rr = 2.05 * t.s; o.scale.setScalar(1); o.position.set(t.x + Math.cos(an) * Math.cos(el) * rr, t.h + 3.3 * t.s + Math.sin(el) * rr * 0.8, t.z + Math.sin(an) * Math.cos(el) * rr); o.updateMatrix(); ap.setMatrixAt(i * 12 + k, o.matrix); } });
-  tr.castShadow = cr.castShadow = true; scene.add(tr, cr, ap);
+  tr.castShadow = cr.castShadow = true; for (const q of [tr, cr, ap]) q.computeBoundingSphere(); scene.add(tr, cr, ap); APPLES.push({ o: ap, x: list[0].x, z: list[0].z }); }
 }
 // Dammarna: en vattenyta med mjuk kant, näckrosblad och några stenar.
 function buildPonds(scene) {
@@ -1536,7 +1538,7 @@ export function buildWorld(scene, q) {
     knock(id) { if (fx[id]) fx[id].t = 0; },
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
     update(dt, tod, focus, camPos, wx = { cover: 0.3, haze: 0 }) {
-      extras.blades.rotation.z += dt * 0.5; land.update(dt, focus, tod, wx.px || 900); sites.update(dt, focus, wx); fineLod(focus.x, focus.z);
+      extras.blades.rotation.z += dt * 0.5; land.update(dt, focus, tod, wx.px || 900); sites.update(dt, focus, wx); for (const a of APPLES) a.o.visible = Math.hypot(a.x - focus.x, a.z - focus.z) < 260; fineLod(focus.x, focus.z);
       { const l = TIDE.level; sea.mesh.position.y = l; sea.mesh.material.uniforms.uDy.value = l; sea.mirror.y = l; }
       // Träd nära kameran ritas i full detalj, träd längre bort i enklare varianter. Bytet sker ruta för ruta,
       // med lite marginal så att en ruta inte växlar fram och tillbaka.

@@ -135,7 +135,7 @@ export function defaultSave() {
     look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
       rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga',
       helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a', body: 'tjej' },
-    owned: [], friends: [], muted: [], seen: [], fog: [], moons: 0, shoes: 0, carrots: 3,
+    owned: [], friends: [], muted: [], seen: [], fog: [...Array(28).fill(0), 2], moons: 0, shoes: 0, carrots: 3,
     stats: { energy: 100, mood: 80, clean: 90 },
     bondXp: 0, dist: 0, jumps: 0, points: 0, boxes: 0, pity: 0, shoesFound: 0, bestStreak: 0, cleanJumps: 0, cares: 0, q: { day: 0 }, found: [], places: [], towers: [], chests: [], stamps: {}, stampDay: {},
     best: { course: 0, lap: 0 },

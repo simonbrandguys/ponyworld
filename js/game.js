@@ -337,7 +337,7 @@ export function createGame(save, cb) {
         S.finds.splice(i, 1); save.found.push(f.id); save.shoes++;
         const all = save.found.length >= collectList().length; if (all) save.shoes += 5;
         cb.sfx('good'); cb.find(f.id); cb.saveSoon();
-        say('find' + f.id, all ? `${f.name}! Samlarboken är full. +6 hästskor` : `Du hittade en ${f.name.toLowerCase()} till samlarboken. +1 hästsko`, 0);
+        say('find' + f.id, all ? `${f.name}! Samlarboken är full. +6 hästskor` : `Nytt i samlarboken: ${f.name}. +1 hästsko`, 0);
       }
       const qy = S.mode === 'ride' ? S.y : S.fy;
       for (const p of PLACES) if (!save.places.includes(p.id) && Math.hypot(qx - p.x, qz - p.z) < p.r && (p.y === undefined || Math.abs(qy - p.y) < 3)) { save.places.push(p.id); save.shoes += 5; cb.sfx('good'); cb.saveSoon(); say('pl' + p.id, `Du har hittat en hemlig plats: ${p.name}. +5 hästskor`, 0); }
