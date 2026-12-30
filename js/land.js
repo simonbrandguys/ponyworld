@@ -1,6 +1,7 @@
 // Landskapet i områdena runt mitten: floden, fjällsjön, klyftan, myren, klippkusten, öarna, tidvattnet, vulkanen och meteoritkratern.
 // Här finns bara form och regler: hur marken skärs ut, var det är vatten och vad man kan rida på. world.js bygger marken av det, och landview.js ritar resten.
 import { clamp, lerp, smooth, noise, fbm, rng, segDist } from './util.js';
+import { carve, sitesFine, clearSites, sitesPaint, caveAt, caveHold, towerAt, CAVES } from './sites.js';
 
 // ---------- Tidvattnet ----------
 // Havet stiger och sjunker en meter åt varje håll. Ett varv tar 20 minuter och räknas ur klockan, så att alla spelare har samma hav.
@@ -129,7 +130,7 @@ export function shape(x, z, h) {
   // Brofästena: banken höjs så att det går att simma och rida under alla broar.
   for (const d of DECKS) { if (d.hang) continue; const ax = x - d.x, az = z - d.z; if (Math.abs(ax) > 48 || Math.abs(az) > 48) continue; const u = Math.abs(ax * d.ux + az * d.uz), v = Math.abs(ax * d.uz - az * d.ux); if (u < 10) continue;
     h = Math.max(h, d.top - Math.max(0, 14.5 - u) * 1.3 * (d.hl / 15) - Math.max(0, u - d.hl - 2) * 0.2 - Math.max(0, v - 4) * 0.6); }
-  return h;
+  return carve(x, z, h);
 }
 const springY = s => s.y || (s.y = coneAt(Math.hypot(s.x - V.x, s.z - V.z)) - 0.2);
 SPRINGS.forEach(springY);
@@ -137,9 +138,10 @@ export const HILL_RIVER = (x, z) => { const f = flowAt(x, z); return f ? smooth(
 
 // Var marken behöver ritas finare än 25 meter.
 export function wantsFine(x, z) {
+  if (sitesFine(x, z)) return true;
   const f = flowAt(x, z); if (f && f.d < 30 + 14 * f.p.gorge + 6) return true;
   const D = (a, r) => Math.hypot(x - a.x, z - a.z) < r;
-  if (D(TARN, 145) || D(POOL, 50) || D(MYR, 215) || D(VOLC, 95) || D(CRATER, 170) || SPRINGS.some(s => D(s, 34)) || ISLES.some(i => D(i, i.r + 26))) return true;
+  if (D(TARN, 145) || D(POOL, 50) || D(MYR, 215) || D(VOLC, 95) || D(CRATER, 170) || SPRINGS.some(s => D(s, 48)) || ISLES.some(i => D(i, i.r + 26))) return true;
   const m = headland(x, z); if (m !== null && m < 34 && z > 1400) return true;
   if (capsule(x, z, BANK.x1, BANK.z1, BANK.x2, BANK.z2) < 30) return true;
   const r = rampAt(x, z); return !!r && r.d < 24;
@@ -166,6 +168,7 @@ export function tooStrong(x, z, dx, dz) { const i = ISLES[1], ax = i.x - x, az =
 
 // Höjden på det man står på: däck, spång eller mark. y är höjden man kommer från; den avgör om man är på hängbron eller under den.
 export function standAt(x, z, ground, y) {
+  { const q = caveAt(x, z, y); if (q) return q.y; const t = towerAt(x, z); if (t) return t.y; }
   for (const d of DECKS) { if (Math.abs(x - d.x) > 30 || Math.abs(z - d.z) > 30) continue; const q = onDeck(d, x, z); if (!q) continue; const dy = deckY(d, q.u);
     if (y === undefined ? d.hang : y < dy - (d.hang ? 4 : 1.7)) continue; return Math.max(ground, dy); }
   if (inMyr(x, z, 200) && spangDist(x, z) < 1.5) return Math.max(ground, MYR.y + 0.55);
@@ -173,10 +176,11 @@ export function standAt(x, z, ground, y) {
 }
 export const deckAt = (x, z, y) => { for (const d of DECKS) { if (Math.abs(x - d.x) > 30 || Math.abs(z - d.z) > 30) continue; const q = onDeck(d, x, z, 0.1); if (q && (y === undefined ? !d.hang : y >= deckY(d, q.u) - (d.hang ? 4 : 1.7))) return { d, ...q }; } return null; };
 // Räckena: den som är på en bro hålls kvar mellan dem.
-export function rails(p, y) { const q = deckAt(p.x, p.z, y); if (!q) return false; const lim = q.d.hw - 0.75; if (Math.abs(q.v) <= lim || Math.abs(q.u) > q.d.hl - 0.6) return false; const k = clamp(q.v, -lim, lim) - q.v; p.x += q.d.uz * k; p.z -= q.d.ux * k; return true; }
+export function rails(p, y, rad) { if (caveHold(p, y, rad)) return true; const q = deckAt(p.x, p.z, y); if (!q) return false; const lim = q.d.hw - 0.75; if (Math.abs(q.v) <= lim || Math.abs(q.u) > q.d.hl - 0.6) return false; const k = clamp(q.v, -lim, lim) - q.v; p.x += q.d.uz * k; p.z -= q.d.ux * k; return true; }
 
 // Platser där inga träd ska stå.
 export function clearLand(x, z) {
+  if (!clearSites(x, z)) return false;
   const f = flowAt(x, z); if (f && f.d < (f.p.gorge > 0.2 ? 25 : f.p.hw + 4)) return false;
   const D = (a, r) => Math.hypot(x - a.x, z - a.z) < r;
   if (D(TARN, 84) || D(POOL, 34) || (z > POOL.z && z < -1600 && Math.abs(x - lerp(-250, -175, clamp((z - POOL.z) / 200, 0, 1))) < 34) || D(MYR, 196) || D(VOLC, 285) || D(CRATER, 122) || SPRINGS.some(s => D(s, 15))) return false;
@@ -192,7 +196,7 @@ export function landPaint(x, z, h, steep) {
   const n = fbm(x * 0.05 + 3, z * 0.05 + 8, 2), n2 = noise(x * 0.35, z * 0.35), D = o => Math.hypot(x - o.x, z - o.z);
   const rock = 92 + n * 46;
   { const d = D(VOLC); if (d < VOLC.r + 60) { const e = d + (n - 0.5) * 90, an = Math.atan2(z - VOLC.z, x - VOLC.x), fl = smooth(0.62, 0.75, noise(Math.cos(an) * 5 + 2, Math.sin(an) * 5 + 6)); put(46 + n * 22 + n2 * 8, 42 + n * 18 + n2 * 8, 41 + n * 16 + n2 * 8, smooth(VOLC.r + 40, VOLC.r - 90, e)); put(24 + n2 * 12, 22 + n2 * 10, 24 + n2 * 10, fl * smooth(VOLC.r + 20, VOLC.r - 60, d)); put(92, 48, 34, smooth(100, VOLC.rim, d) * 0.45 * (0.5 + n)); }
-    for (const s of SPRINGS) { const q = D(s); if (q < 20) { put(206, 176, 116, smooth(17, 10, q) * 0.85); put(108, 178, 170, smooth(9.5, 7, q) * 0.8); } } }
+    for (const s of SPRINGS) { const q = D(s); if (q < 38) { const e = q + (n - 0.5) * 9 + (n2 - 0.5) * 3; put(96, 82, 64, smooth(36, 16, e) * 0.7); put(188, 160, 108, smooth(19, 10, e) * 0.8); put(108, 170, 160, smooth(11, 6.5, q) * 0.8); } } }
   { const d = D(CRATER); if (d < 200) { put(122 + n * 34, 104 + n * 28, 84 + n * 24, smooth(185, 105, d + (n - 0.5) * 60) * 0.9); put(78 + n2 * 20, 72 + n2 * 18, 70 + n2 * 16, smooth(0.55, 1.0, steep) * smooth(125, 110, d)); } }
   { const d = D(MYR); if (d < 230) { const w = smooth(225, 170, d + (n - 0.5) * 30), wet = smooth(MYR.y + 0.5, MYR.y - 0.1, h); put(lerp(112, 58, wet) + n * 24, lerp(112, 58, wet) + n * 22, lerp(58, 38, wet) + n * 8, w * 0.92); } }
   { const m = headland(x, z); if (m !== null && m < 40) { const k = smooth(0.6, 1.2, steep); put(rock + 18, rock + 10, rock, k); } if (z > 1480 && Math.abs(x) < 400) { for (const i of ISLES) { const d = D(i); if (d < i.r + 40) { put(222 - n * 14, 206 - n * 14, 160, smooth(i.r + 40, i.r + 8, d)); put(128 + n * 30, 150 + n * 22, 84, smooth(i.r * 0.75, i.r * 0.4, d) * 0.9); } } const b = capsule(x, z, BANK.x1, BANK.z1, BANK.x2, BANK.z2); put(226 - n * 12, 210 - n * 12, 164, smooth(18, 9, b)); } }
@@ -200,5 +204,6 @@ export function landPaint(x, z, h, steep) {
   { const f = flowAt(x, z); if (f && f.d < 60 && z > FALL.z) { const p = f.p, e = f.d - p.hw; put(rock, rock - 4, rock - 10, p.gorge * smooth(0.7, 1.3, steep)); put(150 + n2 * 26, 138 + n2 * 24, 112 + n2 * 20, smooth(5, 1, e + n * 3) * 0.9); put(98 + n2 * 20, 104 + n2 * 18, 90 + n2 * 14, smooth(1.2, -1.5, e) * 0.9); put(196, 186, 156, p.ford * smooth(12, 6, f.d) * 0.8);
       if (p.gorge > 0) put(140, 122, 96, p.gorge * smooth(2, 1.1, Math.abs(f.d - 10.2)) * (f.side > 0 ? 1 : 0)); } }
   { const r = rampAt(x, z); if (r && r.d < r.w + 1) put(r.id === 'vulkan' ? 104 : 148, r.id === 'vulkan' ? 92 : 122, r.id === 'vulkan' ? 84 : 84, smooth(r.w + 0.6, r.w - 1.4, r.d) * 0.9); }
+  { const s = sitesPaint(x, z, h); if (s) put(...s); }
   return c ? [c[0], c[1], c[2], a] : null;
 }

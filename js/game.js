@@ -2,6 +2,8 @@
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
 import { clamp, lerp, angDiff, dayNumber } from './util.js';
 import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js';
+import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js';
+import { NIGHT } from './build.js';
 import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js';
 import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js';
 
@@ -20,7 +22,7 @@ export const fmtTime = t => { const m = Math.floor(t / 60), s = t - m * 60; retu
 export function createGame(save, cb) {
   const S = { mode: 'ride', x: save.pos.x, z: save.pos.z, y: 0, yaw: save.pos.yaw, speed: 0, gait: 0, steer: 0, jump: null, slope: 0, surface: 'grass',
     fx: 0, fz: 0, fy: 0, fyaw: 0, fspeed: 0, called: false, callT: 0, react: null, wave: -1, time: 0,
-    streak: 0, streakT: 0, charge: -1, inside: null, ret: null, ft: null, hmove: null, fj: -1, swim: false, tr: { sjo: 0, terrang: 0, fjall: 0 }, finds: collectList().filter(f => !save.found.includes(f.id)), course: { active: false, next: 1, t: 0, faults: 0 }, lap: { active: false, cp: false, t: 0 }, shoes: [], prevX: save.pos.x, distAcc: 0, dayT: 0 };
+    streak: 0, streakT: 0, charge: -1, inside: null, ret: null, ft: null, hmove: null, fj: -1, swim: false, tr: { sjo: 0, terrang: 0, fjall: 0 }, finds: collectList().filter(f => !save.found.includes(f.id)), course: { active: false, next: 1, t: 0, faults: 0 }, lap: { active: false, cp: false, t: 0 }, shoes: [], cave: 0, ring: { lit: 0, t: 0 }, prevX: save.pos.x, distAcc: 0, dayT: 0 };
   const msgT = {}, careT = {}, st = save.stats;
   const say = (key, msg, cool = 4) => { if (S.time - (msgT[key] ?? -99) < cool) return; msgT[key] = S.time; cb.toast(msg); };
   { // Startplatsen måste vara giltig, annars börjar vi vid stallet.
@@ -155,6 +157,7 @@ export function createGame(save, cb) {
       S.steer = lerp(S.steer, input.steer * 0.4, Math.min(1, dt * 8)); S.yaw -= S.steer * 0.5 * dt;
       const p = { x: S.x + Math.sin(S.yaw) * j.v * dt, z: S.z + Math.cos(S.yaw) * j.v * dt };
       const lift = Math.sin(Math.PI * clamp(j.t, 0, 1)) * j.peak;
+      rails(p, S.jy === undefined ? S.y : S.jy);
       if (collide(p, 0.75, true, lift)) j.v *= Math.max(0, 1 - dt * 5);
       if (blockedAt(p.x, p.z)) { p.x = S.x; p.z = S.z; j.v = 0; }
       // Ett staket som passeras i luften ger några poäng, en gång per hopp.
@@ -203,7 +206,7 @@ export function createGame(save, cb) {
     const p = { x: S.x + Math.sin(S.yaw) * S.speed * dt, z: S.z + Math.cos(S.yaw) * S.speed * dt };
     // Strömmen i floden för hästen med sig när den simmar.
     if (S.swim) { const c = currentAt(S.x, S.z); if (c) { p.x += c.x * dt; p.z += c.z * dt; } if (tooStrong(p.x, p.z, fx, fz)) { p.x = S.x; p.z = S.z; S.speed = Math.min(S.speed, 0.4); say('strom', 'Strömmen är för stark här vid högvatten. Vänta på ebben.', 8); } }
-    rails(p, h0);
+    rails(p, h0); ebbStop(p, S, h0);
     // Stup stoppar hästen både uppifrån och nerifrån.
     { const mx = p.x - S.x, mz = p.z - S.z, ml = Math.hypot(mx, mz); if (ml > 1e-5 && !S.swim && !dk) { const g = cliffAt(S.x, S.z, mx / ml, mz / ml, h0), under = Math.max(0, depthAt(S.x + mx / ml * 1.4, S.z + mz / ml * 1.4, h0 + g * 1.4));
       if ((g > 1.15 || (g < -1.3 && under < 0.5)) && !deckAt(S.x + mx / ml * 1.4, S.z + mz / ml * 1.4, h0)) { p.x = S.x; p.z = S.z; S.speed = Math.min(S.speed, 0.5); if (S.gait > 1) { S.gait = 1; cb.sfx('snort'); }
@@ -224,7 +227,28 @@ export function createGame(save, cb) {
     const hh = heightAt(S.x, S.z, h0), wl = waterAt(S.x, S.z), sw = wl !== null && wl - hh > 0.95;
     if (sw && !S.swim) say('swim', `${save.horseName} simmar!`, 20);
     S.swim = sw; S.y = sw ? lerp(S.y, wl - 1.0, Math.min(1, dt * 4)) : hh;
-    if (inSpring(S.x, S.z) && S.speed < 1.5) { S.springT = (S.springT || 0) + dt; if (S.springT > 2) { st.energy = clamp(st.energy + 9 * dt, 0, 100); st.clean = clamp(st.clean + 7 * dt, 0, 100); say('kalla', `${save.horseName} njuter i det varma vattnet och får nya krafter.`, 60); } } else S.springT = 0;
+    if ((inSpring(S.x, S.z) || caveSpring(S.x, S.z, S.y)) && S.speed < 1.5) { S.springT = (S.springT || 0) + dt; if (S.springT > 2) { st.energy = clamp(st.energy + (S.cave ? 25 : 9) * dt, 0, 100); st.clean = clamp(st.clean + 7 * dt, 0, 100); say('kalla', `${save.horseName} njuter i det varma vattnet och får nya krafter.`, 60); } } else S.springT = 0;
+  }
+  // Strandgrottan: när havet står högt slår vågorna mot öppningen, och då kommer man inte in. Ut kommer man alltid.
+  function ebbStop(p, o, y) { const q = caveAt(p.x, p.z, y); if (!q || !q.c.ebb || tideInfo().level < q.c.ebb || q.s < q.c.mouth - 2.5 || q.s > q.c.mouth + 2) return; const a = caveAt(o.x, o.z, y); if (a && a.s >= q.s) return;
+    p.x = o.x; p.z = o.z; if (S.mode === 'ride') S.speed = Math.min(S.speed, 0.4); say('ebbgrotta', 'Vågorna slår in i grottan. Vänta på ebben.', 8); }
+  // Tornens trappor: ett steg får inte vara för högt, varken upp eller ner. Går det inte rakt fram glider man längs kanten.
+  function climb(p) { const ok = (x, z) => Math.abs(heightAt(x, z, S.fy) - S.fgy) < 0.85, x = p.x, z = p.z; if (S.fgy === undefined) S.fgy = S.fy; if (ok(x, z)) return; if (ok(x, S.fz)) { p.z = S.fz; return; } if (ok(S.fx, z)) { p.x = S.fx; return; } p.x = S.fx; p.z = S.fz; }
+  // Det som händer på platserna ute i områdena.
+  function sites(dt) {
+    const rd = S.mode === 'ride', x = rd ? S.x : S.fx, z = rd ? S.z : S.fz, y = rd ? S.y : S.fy; S.cave = S.inside ? 0 : caveDark(x, z, y); if (S.inside) return;
+    // Rastplatserna: hästen blir pigg av att stå still. Från tom till full på tio sekunder.
+    if (S.speed < 0.3) { const r = restAt(S.x, S.z); if (r) { if (st.energy < 99) say('rast', `${save.horseName} vilar, dricker och blir pigg igen.`, 60); st.energy = clamp(st.energy + 10 * dt, 0, 100); } }
+    if (!rd && nearTower(x, z)) { const t = towerAt(x, z); if (t && t.top && !save.towers.includes(t.t.id)) { save.towers.push(t.t.id); cb.sfx('good'); cb.tower(t.t); cb.saveSoon(); } }
+    if (y < 8 && !save.chests.includes('strand') && Math.hypot(x - CHEST.x, z - CHEST.z) < 3.4 && caveAt(x, z, y)) { save.chests.push('strand'); cb.chest(); cb.saveSoon(); }
+    { const c = inChurch(x, z); if (c && !S.church) cb.bell(1); S.church = c; }
+    // Stencirkeln på natten: stenarna tänds i tur och ordning, och den som rider samma varv får hästskor en gång om dagen.
+    const g = S.ring, dr = Math.hypot(x - RING.x, z - RING.z);
+    if (NIGHT.value < 0.5 || dr > 45 || !rd) { g.lit = 0; g.t = 0; }
+    else { if (dr < 24) say('ringtips', 'Stenarna lyser i tur och ordning. Rid förbi dem i samma ordning.', 90); if (g.lit > 0) { g.t += dt; if (g.t > 25) { g.lit = 0; g.t = 0; } }
+      const s = STONES[g.lit]; if (s && Math.hypot(x - s.x, z - s.z) < 5.6) { g.lit++; g.t = 0; cb.sfx('stone' + g.lit);
+        if (g.lit === STONES.length) { if (!save.q.ring) { save.q.ring = 1; save.shoes += 10; cb.sfx('good'); addXp(6); cb.saveSoon(); say('ringok' + S.time, 'Stenarna sjunger! Du red hela varvet i rätt ordning. +10 hästskor', 0); } else say('ringigen', 'Hela varvet i rätt ordning! Du har redan fått dagens hästskor.', 5); g.done = 4; } }
+      if (g.done > 0) { g.done -= dt; if (g.done <= 0) { g.lit = 0; g.t = 0; } } }
   }
   function foot(dt, input, camYaw) {
     const len = Math.hypot(input.mx, input.my), busy = !!S.react;
@@ -237,7 +261,7 @@ export function createGame(save, cb) {
       const s = Math.sin(camYaw), c = Math.cos(camYaw), dx = s * input.my - c * input.mx, dz = c * input.my + s * input.mx;
       S.fyaw += angDiff(S.fyaw, Math.atan2(dx, dz)) * Math.min(1, dt * 12);
       const p = { x: S.fx + Math.sin(S.fyaw) * S.fspeed * dt, z: S.fz + Math.cos(S.fyaw) * S.fspeed * dt };
-      rails(p, S.fy); { const mx = p.x - S.fx, mz = p.z - S.fz, ml = Math.hypot(mx, mz); if (!S.inside && ml > 1e-5 && !deckAt(S.fx, S.fz, S.fy)) { const g = cliffAt(S.fx, S.fz, mx / ml, mz / ml, S.fy); if ((g > 1.2 || g < -1.5) && !deckAt(S.fx + mx / ml * 1.4, S.fz + mz / ml * 1.4, S.fy)) { p.x = S.fx; p.z = S.fz; } } }
+      rails(p, S.fy, 0.55); ebbStop(p, { x: S.fx, z: S.fz }, S.fy); if (!S.inside && nearTower(p.x, p.z)) climb(p); else { const mx = p.x - S.fx, mz = p.z - S.fz, ml = Math.hypot(mx, mz); if (!S.inside && ml > 1e-5 && !deckAt(S.fx, S.fz, S.fy)) { const g = cliffAt(S.fx, S.fz, mx / ml, mz / ml, S.fy); if ((g > 1.2 || g < -1.5) && !deckAt(S.fx + mx / ml * 1.4, S.fz + mz / ml * 1.4, S.fy)) { p.x = S.fx; p.z = S.fz; } } }
       collide(p, 0.35);
       const hd = Math.hypot(p.x - S.x, p.z - S.z);
       if (!S.inside && hd < 1.0) { p.x = S.x + ((p.x - S.x) / (hd || 1)) * 1.0; p.z = S.z + ((p.z - S.z) / (hd || 1)) * 1.0; }
@@ -256,7 +280,7 @@ export function createGame(save, cb) {
         S.yaw += clamp(turn, -2.4 * dt, 2.4 * dt);
         S.speed += clamp(Math.min(4.6, d * 0.9) * (Math.abs(turn) < 1 ? 1 : 0.3) - S.speed, -5 * dt, 3 * dt);
         const p = { x: S.x + Math.sin(S.yaw) * S.speed * dt, z: S.z + Math.cos(S.yaw) * S.speed * dt };
-        collide(p, 0.75);
+        rails(p, S.y); collide(p, 0.75);
         if (!blockedAt(p.x, p.z, true)) { S.x = p.x; S.z = p.z; }
       }
     }
@@ -311,11 +335,12 @@ export function createGame(save, cb) {
         const f = S.finds[i];
         if (Math.hypot(qx - f.x, qz - f.z) > 2.3) continue;
         S.finds.splice(i, 1); save.found.push(f.id); save.shoes++;
-        const all = save.found.length >= 18; if (all) save.shoes += 5;
+        const all = save.found.length >= collectList().length; if (all) save.shoes += 5;
         cb.sfx('good'); cb.find(f.id); cb.saveSoon();
-        say('find' + f.id, all ? `${f.name}! Samlarboken är full. +6 hästskor` : `Du hittade en ${f.name.toLowerCase()} till samlarboken. +1 hästsko`, 0);
+        say('find' + f.id, all ? `${f.name}! Samlarboken är full. +6 hästskor` : `Nytt i samlarboken: ${f.name}. +1 hästsko`, 0);
       }
-      for (const p of PLACES) if (!save.places.includes(p.id) && Math.hypot(qx - p.x, qz - p.z) < p.r) { save.places.push(p.id); save.shoes += 5; cb.sfx('good'); cb.saveSoon(); say('pl' + p.id, `Du har hittat en hemlig plats: ${p.name}. +5 hästskor`, 0); }
+      const qy = S.mode === 'ride' ? S.y : S.fy;
+      for (const p of PLACES) if (!save.places.includes(p.id) && Math.hypot(qx - p.x, qz - p.z) < p.r && (p.y === undefined || Math.abs(qy - p.y) < 3)) { save.places.push(p.id); save.shoes += 5; cb.sfx('good'); cb.saveSoon(); say('pl' + p.id, `Du har hittat en hemlig plats: ${p.name}. +5 hästskor`, 0); }
       if (S.mode === 'ride') for (const t of TRAILS) {
         const i = S.tr[t.id], pt = t.pts[i];
         if (Math.hypot(qx - pt[0], qz - pt[1]) > 12) continue;
@@ -332,7 +357,7 @@ export function createGame(save, cb) {
     { const o = PLACES[5]; if (o && !save.q.apples && Math.hypot(px - o.x, pz - o.z) < o.r - 4) { save.q.apples = 1; save.carrots = Math.min(10, save.carrots + 4); st.mood = Math.min(100, st.mood + (horseTraits(save).treat === 'Äpplen' ? 30 : 10)); cb.sfx('good'); say('apples', 'Du plockade äpplen till hästen. +4 godbitar', 0); cb.saveSoon(); } }
     for (let i = S.shoes.length - 1; i >= 0; i--) {
       const s = S.shoes[i];
-      if (Math.hypot(px - s.x, pz - s.z) < 2.6) {
+      if (Math.hypot(px - s.x, pz - s.z) < 2.6 && (!s.deep || Math.abs((S.mode === 'ride' ? S.y : S.fy) - s.y) < 3)) {
         S.shoes.splice(i, 1); save.collected.push(s.id); save.shoes += s.v; save.shoesFound++;
         cb.sfx(s.v >= 10 ? 'good' : 'shoe'); cb.pick(s);
         say('shoe' + s.id, `${SHOE_NAME[s.v] || 'En hästsko'}! +${s.v}`, 0);
@@ -475,13 +500,13 @@ export function createGame(save, cb) {
       return true;
     },
     update(dt, input, camYaw) {
-      S.time += dt;
+      S.time += dt; { const rd = S.mode === 'ride', q = S.inside ? null : caveAt(rd ? S.x : S.fx, rd ? S.z : S.fz, rd ? S.y : S.fy); hitInfo.under = !!q && q.s > q.c.mouth - 0.8; }
       if (S.charge >= 0) { S.charge += dt; if (S.mode !== 'ride' || S.jump) S.charge = -1; else if (S.charge > CHARGE_T * 1.5) { S.charge = -1; doJump(0.12); } }
       if (S.mode === 'ride') {
         ride(dt, input);
         if (ROOMS.some(r => !r.open && Math.hypot(S.x - r.out.x, S.z - r.out.z) < 3.2)) say('doorride', 'Sitt av för att gå in. Hästen väntar utanför.', 25);
       } else foot(dt, input, camYaw);
-      tickStats(dt); activities(dt); pickups();
+      tickStats(dt); activities(dt); pickups(); sites(dt);
       if (S.react) { S.react.t += dt / S.react.dur; if (S.react.t >= 1) S.react = null; }
       if (S.wave >= 0) { S.wave += dt / 1.6; if (S.wave > 1) S.wave = -1; }
       if (S.streak > 0) { S.streakT += dt; if (S.streakT > 30) S.streak = 0; }
