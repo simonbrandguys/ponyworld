@@ -15,7 +15,7 @@ import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addL
 import { buildWild, spruceModel } from './wildview.js';
 import { buildSites } from './sitesview.js';
 import { rampAt } from './land.js';
-import { VILLAGES, MITT, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js';
+import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js';
 import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
@@ -29,7 +29,6 @@ export const Z = {
   pasture: { x: -150, z: -72, hw: 56, hd: 40, h: 6.5 },
   lake: { x: -262, z: 118, r: 78 },
   hill: { x: 292, z: -252, r: 130, h: 34 },
-  barn: { x: -6, z: -25, hw: 23.3, hd: 8.3 },
   feed: { x: 9, z: -12 },
   mount: { x: 430, z: 430, r: 300, h: 112, top: 118 },
   mill: { x: -380, z: -330 },
@@ -66,10 +65,10 @@ export const CABINS = [
   { id: 'ang', name: 'Ängsstugan', x: -318, z: -292, hw: 3, hd: 2.2, col: '#c9962a' },
 ];
 // Byarna ute i områdena är gårdar. Lägen, mått och utseende finns i farms.js.
-export { VILLAGES, MITT, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, villageAt, houseAt };
+for (const [p, w] of MITTLANES) addLane(p, w);
+export { VILLAGES, MITT, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, villageAt, houseAt };
 // Rummen ligger långt utanför kartan. Man flyttas dit när dörren öppnas.
 export const ROOMS = [
-  { id: 'stable', name: 'Stallet', open: true, out: { x: 1e6, z: 1e6, yaw: 0 }, ox: -12, oz: -25, hw: 17, hd: 8, shop: { x: -23, z: -28.3 } },
   ...CABINS.map((c, i) => ({ id: c.id, name: c.name, out: { x: c.x - 1, z: c.z - c.hd - 1.3, yaw: Math.PI }, ox: 3100 + i * 100, oz: 0, hw: 3.6, hd: 3 })),
 ];
 export const PATHS = [
@@ -259,7 +258,7 @@ export function depthAt(x, z, h) { const l = waterAt(x, z); return l === null ? 
 // Lutningen räknas bara där stupen finns. Resten av världen går att rida överallt, som förut.
 export function cliffAt(x, z, dx, dz, h) { if (x * x + z * z < 700000 || !isFine(x, z)) return 0; const q = caveAt(x + dx * 1.4, z + dz * 1.4, h); return ((q ? q.y : terrainAt(x + dx * 1.4, z + dz * 1.4)) - h) / 1.4; }
 export function surfaceAt(x, z, h) {
-  if (x > 2900 || inStable(x, z)) return 'dirt';
+  if (x > 2900) return 'dirt';
   if (h === undefined) h = heightAt(x, z);
   if (onBridge(x, z)) return 'dirt';
   if (x * x + z * z > 672400) { if (deckAt(x, z, h)) return 'dirt'; const l = levelAt(x, z); if (l !== null && h < l - 0.1) return 'water'; if (caveAt(x, z, h)) return 'dirt'; if (roadDist(x, z) < 2 || laneDist(x, z) < 0) return 'dirt'; const lp = isFine(x, z) ? landPaint(x, z, h, 0) : null; if (lp && lp[3] > 0.6 && lp[1] < lp[0]) return z > 1450 ? 'sand' : 'dirt'; return h > 62 ? 'rock' : z > 1450 && h < 2.6 ? 'sand' : 'grass'; }
@@ -309,25 +308,18 @@ export const FENCES = [
   { pts: [[T.x + 8, T.z - RO], ...outer.slice(1), [T.x - T.half, T.z - RO], [T.x - 8, T.z - RO]], h: 1.15 },
   { pts: [...inner, inner[0]], h: 0.95 },
 ];
-// Stationerna i stallet. p är var man själv står, h är var hästen ställs.
-const SO = (dx, dz, yaw) => ({ x: -12 + dx, z: -25 + dz, yaw });
-export const STATIONS = [
-  { id: 'groom', name: 'Putsplatsen', p: SO(0, -1.4), h: SO(0, 0.7, Math.PI / 2) },
-  { id: 'wash', name: 'Spolspiltan', p: SO(11, -3), h: SO(14.2, -5.6, 0) },
-  { id: 'hay', name: 'Foderbordet', p: SO(8.4, -4.6), h: SO(6.5, -4.9, Math.PI) },
-  { id: 'tack', name: 'Sadelkammaren', p: SO(-5, -6.2) },
-  { id: 'style', name: 'Stylinghörnan', p: SO(-14.8, -0.6) },
-  { id: 'farrier', name: 'Hovslagaren', p: SO(21.5, 3.4), h: SO(24, 5, -Math.PI / 2) },
-  { id: 'vet', name: 'Veterinären', p: SO(21.5, -3.6), h: SO(24, -5.2, -Math.PI / 2) },
-];
-// Personerna i världen. De ger var sitt litet uppdrag varje dag.
+// Putsplatsen utanför stallet i startbyn. p är var man själv står, h är var hästen ställs. De andra stationerna är husen, se farms.js.
+export const STATIONS = [{ id: 'groom', name: 'Putsplatsen', p: { x: PUTS.x, z: PUTS.z + 2.1 }, h: { x: PUTS.x, z: PUTS.z, yaw: Math.PI / 2 } }];
+// Personerna i världen. De ger var sitt litet uppdrag varje dag. Hovslagaren och veterinären arbetar vid husen i startbyn och rör sig där (trade).
+const atDoor = t => { const h = HOUSES.find(q => q.vil === MITT && q.trade === t); return { x: h.door.x, z: h.door.z, yaw: h.ry + Math.PI, trade: t }; };
 export const NPCS = [
-  { id: 'owner', name: 'Stallägaren', ...SO(-11, -5.9, 0), look: { top: 'gron', pants: 'gra', hair: 'rod', hairStyle: 'flata', skin: 'a', helmet: 'brun' } },
-  { id: 'farrier', name: 'Hovslagaren', ...SO(27, 6.4, -2.2), look: { top: 'svart', pants: 'marin', hair: 'svart', hairStyle: 'kort', skin: 'c', helmet: 'svart', body: 'kille' } },
-  { id: 'vet', name: 'Veterinären', ...SO(27, -6.6, -0.9), look: { top: 'vit', pants: 'marin', hair: 'blond', hairStyle: 'svans', skin: 'b', helmet: 'vit' } },
+  { id: 'owner', name: 'Stallägaren', x: BUTIK.x, z: BUTIK.z - 1.1, yaw: 0, look: { top: 'gron', pants: 'gra', hair: 'rod', hairStyle: 'flata', skin: 'a', helmet: 'brun' } },
+  { id: 'farrier', name: 'Hovslagaren', ...atDoor('farrier'), look: { top: 'svart', pants: 'marin', hair: 'svart', hairStyle: 'kort', skin: 'c', helmet: 'svart', body: 'kille' } },
+  { id: 'vet', name: 'Veterinären', ...atDoor('vet'), look: { top: 'vit', pants: 'marin', hair: 'blond', hairStyle: 'svans', skin: 'b', helmet: 'vit' } },
   { id: 'trainer', name: 'Tränaren', x: 88.5, z: -27, yaw: -1.2, look: { top: 'rod', pants: 'vit', hair: 'brun', hairStyle: 'svans', skin: 'd', helmet: 'marin' } },
 ];
-export const inStable = (x, z) => x > -29 && x < 17 && Math.abs(z + 25) < 8;
+// Framför stallet i startbyn: här är hästen hemma, och här kan man kratsa hovarna.
+export const atStable = (x, z) => x > -24 && x < 12 && z > -21 && z < -8;
 export const SEGS = [];
 for (const f of FENCES) for (let i = 0; i < f.pts.length - 1; i++) SEGS.push({ x1: f.pts[i][0], z1: f.pts[i][1], x2: f.pts[i + 1][0], z2: f.pts[i + 1][1], r: 0.18, fh: f.h });
 {
@@ -336,14 +328,7 @@ for (const f of FENCES) for (let i = 0; i < f.pts.length - 1; i++) SEGS.push({ x
 }
 for (const s of [-1, 1]) SEGS.push({ x1: BRIDGE.x + s * BRIDGE.hw, z1: BRIDGE.z - BRIDGE.hl + 1, x2: BRIDGE.x + s * BRIDGE.hw, z2: BRIDGE.z + BRIDGE.hl - 1, r: 0.2, fh: 1.1 });   // broräcket går att hoppa, rakt ut i vattnet
 const rectSegs = (x, z, hw, hd, r = 0.25) => { const c = [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]; for (let i = 0; i < 4; i++) SEGS.push({ x1: c[i][0], z1: c[i][1], x2: c[(i + 1) % 4][0], z2: c[(i + 1) % 4][1], r }); };
-for (const r of ROOMS) {
-  if (r.id !== 'stable') rectSegs(r.ox, r.oz, r.hw + 0.25, r.hd + 0.25);
-  if (r.id === 'stable') {
-    // Stallets väggar, med den stora öppna porten på östra gaveln.
-    const W = (x1, z1, x2, z2) => SEGS.push({ x1, z1, x2, z2, r: 0.3 });
-    W(-29.2, -33.2, 17.2, -33.2); W(-29.2, -16.8, 17.2, -16.8); W(-29.2, -33.2, -29.2, -16.8); W(17.2, -33.2, 17.2, -28.5); W(17.2, -21.5, 17.2, -16.8); rectSegs(r.ox, r.oz + 5.95, 17, 2.05); rectSegs(r.ox - 11, r.oz - 4.6, 1.7, 0.45); rectSegs(r.ox + 11.6, r.oz - 5.9, 0.1, 2.1); rectSegs(r.ox + 6.5, r.oz - 7.5, 1.3, 0.4); }
-  else { rectSegs(r.ox + 2.4, r.oz + 1.8, 1.1, 1.05); rectSegs(r.ox - 2.1, r.oz + 0.4, 0.75, 0.75); rectSegs(r.ox - 0.3, r.oz + 2.7, 1.1, 0.3); }
-}
+for (const r of ROOMS) { rectSegs(r.ox, r.oz, r.hw + 0.25, r.hd + 0.25); rectSegs(r.ox + 2.4, r.oz + 1.8, 1.1, 1.05); rectSegs(r.ox - 2.1, r.oz + 0.4, 0.75, 0.75); rectSegs(r.ox - 0.3, r.oz + 2.7, 1.1, 0.3); }
 for (const w of FARMSEGS) SEGS.push({ ...w });   // gårdarnas väggar och staket
 for (const b of CABINS) {
   const c = [[b.x - b.hw, b.z - b.hd], [b.x + b.hw, b.z - b.hd], [b.x + b.hw, b.z + b.hd], [b.x - b.hw, b.z + b.hd]];
@@ -598,7 +583,7 @@ export function walkable(x, z) {
 // desto svårare ligger den: högt upp, långt från vägarna eller på en hemlig plats. Regnbågsskon (50) finns bara ibland.
 export function dailyShoes(day) {
   const R = rng(day * 7919 + 17), out = [];
-  const ok = (x, z, h) => !(h < 1.2 || h > 125 || surfaceAt(x, z, h) === 'water' || rectDist(x, z, { ...Z.barn, hw: Z.barn.hw + 2, hd: Z.barn.hd + 2 }) < 0 || rectDist(x, z, Z.home) < 4 || collide({ x, z }, 1.2));
+  const ok = (x, z, h) => !(h < 1.2 || h > 125 || surfaceAt(x, z, h) === 'water' || houseAt(x, z, 2) || rectDist(x, z, Z.home) < 4 || collide({ x, z }, 1.2));
   const place = (v, want, gap, test) => { let n = 0; for (let i = 0; i < 9000 && n < want; i++) {
     const a = R() * Math.PI * 2, r = 30 + Math.sqrt(R()) * (CORE - 75), x = Math.cos(a) * r, z = Math.sin(a) * r, h = heightAt(x, z);
     if (!ok(x, z, h) || (test && !test(x, z, h)) || out.some(o => Math.hypot(o.x - x, o.z - z) < gap)) continue;
@@ -677,13 +662,15 @@ function paintGround(W) {
     gr.addColorStop(0, `rgba(132,104,68,${a})`); gr.addColorStop(1, 'rgba(132,104,68,0)'); c.fillStyle = gr; c.fillRect(gx - rr, gz - rr, rr * 2, rr * 2); };
   for (const f of FENCES.slice(0, 3)) { const a = f.pts[0], e = f.pts[f.pts.length - 1]; worn((a[0] + e[0]) / 2, (a[1] + e[1]) / 2, 11, 0.6); }
   for (const j of JUMPS) if (j.kind !== 'arena') { worn(j.x + j.nx * 3, j.z + j.nz * 3, 4.5, 0.5); worn(j.x - j.nx * 3, j.z - j.nz * 3, 4.5, 0.5); }
-  worn(20, -25, 13, 0.65); worn(Z.feed.x, Z.feed.z, 7, 0.5);
+  worn(Z.feed.x, Z.feed.z, 7, 0.5);
   { const WR = rng(31); for (let i = 0; i < 26; i++) worn(P.x + (WR() - 0.5) * P.hw * 1.8, P.z + (WR() - 0.5) * P.hd * 1.8, 2.5 + WR() * 4, 0.28); }
   c.strokeStyle = 'rgba(150,128,88,0.16)'; c.lineWidth = S(12); for (const p of PATHS) { c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(X(q[0]), X(q[1])) : c.moveTo(X(q[0]), X(q[1])))); c.stroke(); }
   for (const [wd, col] of [[7, 'rgba(120,104,70,0.35)'], [4.4, '#927651']]) {
     c.strokeStyle = col; c.lineWidth = S(wd);
     for (const p of PATHS) { c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(X(q[0]), X(q[1])) : c.moveTo(X(q[0]), X(q[1])))); c.stroke(); }
   }
+  // Startbyns stigar målas som de andra vägarna, så att de ligger i marken och aldrig flimrar mot gräset.
+  for (const [ex, col] of [[2.4, 'rgba(120,104,70,0.35)'], [0, '#927651']]) { c.strokeStyle = col; for (const [p, w] of MITTLANES) { c.lineWidth = S(w + ex); c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(X(q[0]), X(q[1])) : c.moveTo(X(q[0]), X(q[1])))); c.stroke(); } }
   { const H = Z.home; c.fillStyle = '#b3a383'; c.beginPath(); c.arc(X(H.x), X(H.z + 4), S(13.5), 0, 7); c.fill(); c.fillRect(X(H.x - 17.5), X(H.z - 31), S(35), S(14)); c.fillRect(X(H.x - 3.5), X(H.z + 12), S(7), S(H.hd - 9)); }
   let g = c.createRadialGradient(X(0), X(3), S(15), X(0), X(3), S(27));   // startbyns gårdsplan
   g.addColorStop(0, '#927651'); g.addColorStop(1, 'rgba(146,118,81,0)');
@@ -707,7 +694,7 @@ function paintGround(W) {
   { const tr = Math.max(S(4.4), 2.2);
     for (const t of TREES.concat(EDGE_TREES)) { const x = X(t.x), y = X(t.z), r = tr * (0.8 + 0.4 * (t.s || 1)), g2 = c.createRadialGradient(x, y, 0, x, y, r); g2.addColorStop(0, 'rgba(18,32,12,0.52)'); g2.addColorStop(0.5, 'rgba(18,32,12,0.24)'); g2.addColorStop(1, 'rgba(22,38,16,0)'); c.fillStyle = g2; c.fillRect(x - r, y - r, r * 2, r * 2); }
     c.save(); c.shadowColor = 'rgba(18,28,12,0.6)'; c.shadowBlur = Math.max(3, S(4.5)); c.fillStyle = 'rgba(18,28,12,0.5)';
-    c.fillRect(X(Z.barn.x - Z.barn.hw), X(Z.barn.z - Z.barn.hd), S(Z.barn.hw * 2), S(Z.barn.hd * 2));
+    for (const b of BLDGS) if (b.h.vil === MITT) { c.save(); c.translate(X(b.x), X(b.z)); c.rotate(-b.ry); c.fillRect(-S(b.hw), -S(b.hd), S(b.hw * 2), S(b.hd * 2)); c.restore(); }
     for (const b of CABINS) c.fillRect(X(b.x - b.hw), X(b.z - b.hd), S(b.hw * 2), S(b.hd * 2));
     c.beginPath(); c.arc(X(Z.mill.x), X(Z.mill.z), S(3), 0, 7); c.fill(); c.restore(); }
   const tex = new THREE.CanvasTexture(cv);
@@ -1115,7 +1102,7 @@ function buildExtras(scene, waterMat) {
     woodStack(K, 0, 0.1, hd + 0.02, 0, 1.5, 0.95); flowerTub(K, 0.25, 0.3, -hd - 0.5, c.z & 3);
     K.build(cab); scene.add(cab);
   }
-  const nearMid = l => Math.hypot(...l[0][0]) < 200, farms = buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads: ROADS, vis: LITE ? [900, 120] : [1500, 210] }); ribbons(scene, [...ROADS.map(r => [r, 3.4, true]), ...HAYS.flatMap(f => [...(f.lane ? [[f.lane, 2, false]] : []), [f.lane2, 1.3, false]]), ...farms.lanes.filter(l => !nearMid(l))]); ribbons(scene, farms.lanes.filter(nearMid), '#786450');   // startbyns grus har samma färg som de målade vägarna där
+  const farms = buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads: ROADS, vis: LITE ? [900, 120] : [1500, 210] }); ribbons(scene, [...ROADS.map(r => [r, 3.4, true]), ...HAYS.flatMap(f => [...(f.lane ? [[f.lane, 2, false]] : []), [f.lane2, 1.3, false]]), ...farms.lanes]);
   const pole = MOB(new THREE.CylinderGeometry(0.06, 0.08, 7, 6), white, scene); pole.position.set(Z.mount.x + 6, terrainAt(Z.mount.x + 6, Z.mount.z - 4) + 3.5, Z.mount.z - 4);
   const flag = MOB(new THREE.BoxGeometry(1.8, 1.1, 0.04), new THREE.MeshLambertMaterial({ color: '#e0a92b' }), scene); flag.position.set(Z.mount.x + 6.95, pole.position.y + 2.9, Z.mount.z - 4);
   // Vattenfallet vid bäckens källa, med en grotta bakom
@@ -1168,7 +1155,7 @@ function buildExtras(scene, waterMat) {
 }
 // Ett band av grus som följer marken: stigarna mellan husen i byarna och vägarna ut till dem.
 // Vägar och stigar: grus med mjuka, ojämna kanter där gräset växer in, två hjulspår och en grön sträng i mitten på de breda.
-function roadMat(col = '#b39c78') { const m = new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), det = GROUND.det; if (!det) return m;
+function roadMat() { const m = new THREE.MeshLambertMaterial({ color: '#b39c78', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), det = GROUND.det; if (!det) return m;
   m.onBeforeCompile = s => { s.uniforms.uDet = { value: det }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRd; varying vec2 vRd; varying vec3 vRw;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vRd = aRd; vRw = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; varying vec2 vRd; varying vec3 vRw;').replace('#include <map_fragment>', `#include <map_fragment>
  vec3 r1 = texture2D(uDet, vRw.xz * 0.38).rgb, r2 = texture2D(uDet, vRw.xz * 0.071).rgb; float e = (1.0 - abs(vRd.x)) * vRd.y, wob = (r2.b - 0.5) * 0.9 + (r1.g - 0.5) * 0.5;   // e: meter in från kanten
@@ -1178,13 +1165,13 @@ function roadMat(col = '#b39c78') { const m = new THREE.MeshLambertMaterial({ co
  diffuseColor.rgb *= 1.0 - 0.2 * rut * wide; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.24, 0.07) * (0.6 + 0.8 * r1.r), mid * wide * 0.75);
  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.23, 0.08) * (0.6 + 0.8 * r1.r), smoothstep(0.6, 0.15, e + wob * 0.6) * 0.8);`); };
   return m; }
-function ribbons(scene, lines, col) { const pos = [], idx = [], rd = [], LIFT = 0.13;
-  for (const [pts, wd0, clip, plain] of lines) { if (!clip) addLane(pts, wd0); const wd = wd0 + 0.7, P = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3)); for (let k = i ? 1 : 0; k <= n; k++) P.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
+function ribbons(scene, lines) { const pos = [], idx = [], rd = [], LIFT = 0.13;
+  let ln = 0; for (const [pts, wd0, clip, plain] of lines) { const up = clip ? 0 : (ln++ % 6) * 0.008; if (!clip) addLane(pts, wd0); const wd = wd0 + 0.7, P = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3)); for (let k = i ? 1 : 0; k <= n; k++) P.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
     let prev = -1; for (let i = 0; i < P.length; i++) { const [x, z] = P[i], a = P[Math.max(i - 1, 0)], b = P[Math.min(i + 1, P.length - 1)], dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz) || 1, nx = -dz / d * wd / 2, nz = dx / d * wd / 2;
       if (clip && Math.max(Math.abs(x), Math.abs(z)) < 975) { prev = -1; continue; }
-      const k = pos.length / 3; for (const s of [1, 0, -1]) { pos.push(x + nx * s, terrainAt(x + nx * s, z + nz * s) + LIFT + (plain ? 0.03 : 0), z + nz * s); rd.push(plain ? 0 : s, plain ? 1.3 : wd / 2); } if (prev >= 0) for (const q of [0, 1]) idx.push(prev + q, k + q, prev + 1 + q, prev + 1 + q, k + q, k + 1 + q); prev = k; } }
+      const k = pos.length / 3; for (const s of [1, 0, -1]) { pos.push(x + nx * s, terrainAt(x + nx * s, z + nz * s) + LIFT + (plain ? 0.06 : up), z + nz * s); rd.push(plain ? 0 : s, plain ? 1.3 : wd / 2); } if (prev >= 0) for (const q of [0, 1]) idx.push(prev + q, k + q, prev + 1 + q, prev + 1 + q, k + q, k + 1 + q); prev = k; } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aRd', new THREE.Float32BufferAttribute(rd, 2)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, roadMat(col)); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
+  const m = new THREE.Mesh(g, roadMat()); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
 // Skyltar i världen, på spelarens språk. Texten är den svenska, eller en funktion som ger texten. Byts språket ritas alla om.
 const liveSigns = new Set();
 export function redrawSigns() { for (const draw of liveSigns) draw(); }
@@ -1202,7 +1189,7 @@ export function signTexture(text, { h = 128, size = 76, line = 10, upper = false
 }
 // "Annas stall" på svenska, och samma sak på de andra språken.
 export const stallOf = name => (getLang() === 'sv' ? name + (/[sxz]$/i.test(name) ? '' : 's') + ' stall' : tr(`Stallet hos ${name}`));
-function buildStable(scene) {
+function buildFeed(scene) {
   const y = Z.stable.h;
   const hay = new THREE.MeshLambertMaterial({ color: '#d9b65a' });
   for (const [dx, dz, dy, rot] of [[0, 0, 0.6, 0], [1.5, 0.3, 0.6, 0.4], [0.7, 0.2, 1.75, 1.2]]) {
@@ -1213,10 +1200,6 @@ function buildStable(scene) {
   crate.position.set(Z.feed.x - 1.4, y + 0.25, Z.feed.z + 0.9); crate.castShadow = true;
   const car = MOB(new THREE.BoxGeometry(0.66, 0.12, 0.46), new THREE.MeshLambertMaterial({ color: '#e8802a' }), scene);
   car.position.set(Z.feed.x - 1.4, y + 0.52, Z.feed.z + 0.9);
-  const trough = MOB(new THREE.BoxGeometry(2.2, 0.55, 0.8), new THREE.MeshLambertMaterial({ color: '#6f7479' }), scene);
-  trough.position.set(-13, y + 0.28, -9); trough.castShadow = true;
-  const wat = MOB(new THREE.BoxGeometry(2.0, 0.05, 0.6), new THREE.MeshLambertMaterial({ color: '#4a8aa0' }), scene);
-  wat.position.set(-13, y + 0.54, -9);
 }
 // Målat trä som har stått ute: brädor i lite olika ton, springor emellan och smuts nertill mot marken.
 export function weatherWood(mat, base = 0, plank = 0.21) {
@@ -1530,7 +1513,7 @@ export function buildWorld(scene, q) {
   const treeBase = buildTrees(scene, q.trees), treeChunks = [];
   treeShadeMap([[TREES, t => 2.8 * t.s], [EDGE_TREES, (t, i) => (t.sp ? 2.4 : 2.9) * t.s], [BIOME_TREES, t => (t.sp ? 2.4 : 2.9) * t.s]].map(([l, f], i) => [LITE && i ? l.filter((t, k) => k % 2 === 0) : l, f]), OUT, LITE ? 1024 : q.shadow >= 4096 ? 4096 : 2048);
   loadModels(scene, treeBase, treeChunks, q);
-  const wild = buildWild(scene, { terrainAt, lite: LITE, FENCEP, WALLP, HAYS, dist: q.treeDist }); buildFences(scene); buildStable(scene); buildReeds(scene); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
+  const wild = buildWild(scene, { terrainAt, lite: LITE, FENCEP, WALLP, HAYS, dist: q.treeDist }); buildFences(scene); buildFeed(scene); buildReeds(scene); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
   const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 2048), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { fancy: q.shadow >= 4096, petals: q.shadow >= 2048, map: GROUND.map, det: GROUND.det, cover: coverAt, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
   const hemi = new THREE.HemisphereLight('#a9c8ff', '#8f8a5a', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
   scene.add(hemi, sun, sun.target);
@@ -1598,12 +1581,11 @@ export function buildWorld(scene, q) {
       }
       const k = 0.5 - 0.5 * Math.cos(tod * Math.PI * 2), elev = lerp(0.16, 0.84, k), az = 1.6 + tod * 1.25, warm = smooth(0.55, 0.18, elev);
       dir.set(Math.cos(elev) * Math.cos(az), Math.sin(elev), Math.cos(elev) * Math.sin(az));
-      // Skuggkartan. Ute följer den ryttaren, inne i stallet ligger den still över hela byggnaden, så att taket skuggar
-      // allt där inne och solen bara faller in genom dörren. Den flyttas i hela bildpunkter, sedda från solen, så att
+      // Skuggkartan följer ryttaren. Den flyttas i hela bildpunkter, sedda från solen, så att
       // skuggornas kanter ligger stilla när man rör sig.
-      { const inB = (wx.indoor || 0) > 0.5 && !wx.room, e = inB ? 31 : q.lite ? 9 : q.shadow >= 4096 ? 36 : 30, sc = sun.shadow.camera;
+      { const e = q.lite ? 9 : q.shadow >= 4096 ? 36 : 30, sc = sun.shadow.camera;
         if (q.shadow && sc.right !== e) { sc.left = sc.bottom = -e; sc.right = sc.top = e; sc.near = 1; sc.far = 300; sc.updateProjectionMatrix(); }
-        _sf.copy(focus); if (inB) _sf.set(Z.barn.x, Z.stable.h, Z.barn.z);
+        _sf.copy(focus);
         if (q.shadow) { const ts = (2 * e) / q.shadow; _lx.crossVectors(_up, dir).normalize(); _ly.crossVectors(dir, _lx).normalize();
           const a1 = Math.round(_sf.dot(_lx) / ts) * ts, a2 = Math.round(_sf.dot(_ly) / ts) * ts, a3 = _sf.dot(dir);
           _sf.set(0, 0, 0).addScaledVector(_lx, a1).addScaledVector(_ly, a2).addScaledVector(dir, a3); } }
@@ -1647,7 +1629,7 @@ export function buildWorld(scene, q) {
       { const ind = wx.indoor || 0; if (ind > 0.001) { if (wx.room) sun.intensity *= 1 - 0.95 * ind;   // stugorna är slutna rum
           hemi.intensity *= 1 - 0.5 * ind; hemi.color.lerp(_c.set('#ffd2a0'), 0.5 * ind); } }
       skyO.sky.position.copy(camPos);
-      if (grass) grass.update(focus, focus, [HOME.on.bana ? { x: HOME.x + 27, z: HOME.z + 3, hw: 11, hd: 19 } : null, { x: Z.barn.x, z: Z.barn.z, hw: Z.barn.hw + 0.4, hd: Z.barn.hd + 0.4 }]);
+      if (grass) grass.update(focus, focus, [HOME.on.bana ? { x: HOME.x + 27, z: HOME.z + 3, hw: 11, hd: 19 } : null]);
       if (tufts) tufts.update(focus.x, focus.z);
       if (tall) { tall.update(focus.x, focus.z); tall.uni.uT.value += dt; tall.uni.uP.value.copy(focus); }
     } };
