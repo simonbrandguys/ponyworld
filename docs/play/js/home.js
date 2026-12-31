@@ -1,12 +1,12 @@
 // Stallgården: varje spelares egna stall. Samma plats i världen för alla, men det som står där inne
 // byggs upp efter den vars stall man tittar på: stallplatser, färger, inredning, hage, ridbana och hästarna som är hemma.
 import * as THREE from 'three';
-import { HOME, heightAt, setHomeSegs, signTexture, JUMPS, weatherWood } from './world.js?v=1798718554';
-import { STALL } from './data.js?v=1798718554';
-import { buildHorse } from './horse.js?v=1798718554';
-import { unpack } from './care.js?v=1798718554';
-import { seedOf } from './data.js?v=1798718554';
-import { rng, clamp, angDiff } from './util.js?v=1798718554';
+import { HOME, heightAt, setHomeSegs, signTexture, JUMPS, weatherWood } from './world.js?v=1798719313';
+import { STALL } from './data.js?v=1798719313';
+import { buildHorse } from './horse.js?v=1798719313';
+import { unpack } from './care.js?v=1798719313';
+import { seedOf } from './data.js?v=1798719313';
+import { rng, clamp, angDiff } from './util.js?v=1798719313';
 
 // Mått inne på gården, räknat från gårdens mitt. +z är söderut, mot grinden.
 // Lösa saker på gården och var de står från början (mitt på saken).

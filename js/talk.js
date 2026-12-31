@@ -26,7 +26,7 @@ export const TOPICS = {
   riders: ['nyfiken'], foal: ['glad'], moose: ['nyfiken'], seal: ['trott'], deer: ['nyfiken'], rainbow: ['nyfiken'], moon: ['nyfiken'], farrier: ['stolt'], shower: ['glad'], hum: ['nyfiken'], birds: ['nyfiken'], puddle: ['orolig'], race: ['stolt'], trot: ['glad'],
   brave: ['nyfiken'], secret: ['glad'], braid: ['nyfiken'], mirror: ['nyfiken'], dog: ['glad'], sheep: ['nyfiken'], stars2: ['glad', '', c => evening(c) || night(c)], team: ['stolt'], stone: ['nyfiken'], grass: ['stolt'],
 };
-const FEEL = { tired: 'trott', scared: 'orolig', wolf: 'orolig', win: 'stolt', praise: 'stolt', jump: 'stolt', why: 'nyfiken', unknown: 'nyfiken', food: 'nyfiken', no: 'nyfiken' };
+const FEEL = { sad: 'lugn', sorry: 'lugn', tired: 'trott', scared: 'orolig', wolf: 'orolig', win: 'stolt', praise: 'stolt', jump: 'stolt', why: 'nyfiken', unknown: 'nyfiken', food: 'nyfiken', no: 'nyfiken' };
 
 // Små bokstäver utan accenter och skiljetecken, med ett mellanslag på var sida, så att hela ord kan jämföras.
 const plain = s => ' ' + s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/œ/g, 'oe').replace(/ß/g, 'ss').replace(/[^a-z0-9*]+/g, ' ').trim() + ' ';

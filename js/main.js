@@ -466,7 +466,7 @@ async function horseSay(said) {
   if (!res) { p.sub.textContent = ''; p.say.textContent = tr('Hästen frustar bara. Försök igen om en stund.'); talkReplies([], null); return; }
   talkS.turns++;
   // Gnägget först, sedan vad hästen menar.
-  sfx(res.feel === 'trott' ? 'snort' : res.feel === 'orolig' ? 'neigh2' : res.feel === 'nyfiken' ? 'nicker' : 'whinny'); horse.emote(res.feel === 'orolig' ? 'alert' : res.feel === 'stolt' ? 'proud' : 'happy', 2);
+  sfx(res.feel === 'trott' ? 'snort' : res.feel === 'orolig' ? 'neigh2' : res.feel === 'nyfiken' || res.feel === 'lugn' ? 'nicker' : 'whinny'); horse.emote(res.feel === 'orolig' ? 'alert' : res.feel === 'stolt' ? 'proud' : 'happy', 2);
   p.sub.textContent = save.horseName + ' ' + tr({ glad: 'gnäggar glatt', orolig: 'gnäggar oroligt', stolt: 'gnäggar stolt', trott: 'frustar trött', nyfiken: 'gnäggar nyfiket' }[res.feel] || 'gnäggar');
   p.say.textContent = ''; let k = 0; clearInterval(talkS.typeT); talkS.typeT = setInterval(() => { k += 2; p.say.textContent = res.say.slice(0, k); if (k >= res.say.length) clearInterval(talkS.typeT); }, 22);
   // Ett vänligt svar stärker bandet. Högst sex gånger per tio minuter, så att det inte går att tjata sig till nivåer.
