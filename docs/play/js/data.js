@@ -1,4 +1,4 @@
-import { normalizeCare } from './care.js?v=1798721153';
+import { normalizeCare } from './care.js?v=1798722123';
 // Allt som går att välja på häst, utrustning och ryttare. cost = pris i hästskor (0 = ingår).
 // mkt = säljs bara på marknaden i Ljungtorp, den veckan i tur (1 till 3).
 export const OPTIONS = {

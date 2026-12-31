@@ -1,9 +1,9 @@
 // Sadla på och av för hand. Varje handgrepp är ett drag: man följer pilen på skärmen, och saken följer med på plats.
 // Man står på hästens vänstra sida, som på riktigt. Ordningen är schabrak, sadel, gjord i tre hål och sedan träns. Av går det i omvänd ordning.
 import * as THREE from 'three';
-import { TK } from './tackmesh.js?v=1798721153';
-import { icon } from './icons.js?v=1798721153';
-import { clamp, lerp, smooth } from './util.js?v=1798721153';
+import { TK } from './tackmesh.js?v=1798722123';
+import { icon } from './icons.js?v=1798722123';
+import { clamp, lerp, smooth } from './util.js?v=1798722123';
 
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 const svg = (t, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); return e; };
