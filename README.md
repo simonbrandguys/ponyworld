@@ -50,6 +50,8 @@ npx serve .
 | `js/birds.js` | Fåglar som lyfter när man kommer nära |
 | `js/horse.js` | Hästens modell och gångarter |
 | `js/rider.js` | Ryttarens modell, kläder och rörelser |
+| `js/talk.js` | Samtalet med hästen: väljer bland färdigskrivna repliker och tolkar det spelaren skriver |
+| `js/talk_xx.js` | Hästens repliker, en fil per språk. Kontrollera dem med `node tools/check_talk.mjs` |
 | `js/social.js` | Emotes, hälsningar och chatt med ordfilter |
 | `js/i18n.js` | Språk: svenska och engelska |
 | `js/data.js` | Allt som går att välja och låsa upp, samt sparningens innehåll |

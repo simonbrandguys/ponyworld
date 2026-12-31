@@ -83,7 +83,7 @@ import { createLife, HERDS, follow as trail, walkTo, weatherHere, areaNow as are
 import { buildLife } from './lifeview.js';
 import { TOWERS, RESTS, BORG, RING, KYRKA, inChurch, caveAt, towerAt, nearTower, caveDark } from './sites.js';
 import { rampAt, inMyr, FLOWS, DECKS, SPANG, TARN, POOL, FALL, MYR, VOLC, CRATER, LIGHT, ISLES, SPRINGS, GORGE, flowAt, tideInfo } from './land.js';
-import { askHorse } from './talk.js';
+import { askHorse, loadTalk, horseKnows } from './talk.js';
 import { buildWheel } from './wheel.js';
 import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js';
 import { icon } from './icons.js';
@@ -408,19 +408,15 @@ function ghostAct(id) {
   toast([`Du klappar ${hn}.`, `Du borstar ${hn}.`, `${hn} äter moroten ur din hand.`][k]); cb.saveSoon(); return true;
 }
 // Prata med hästen: hästen gnäggar, och under står vad den menar. Man svarar med ett förslag eller egna ord.
-// Replikerna skrivs av en språkmodell när en sådan går att nå, annars tas de ur ett förråd av färdiga repliker.
+// Replikerna är färdigskrivna och ligger i js/talk_xx.js, en fil per språk. js/talk.js väljer bland dem.
 const _tv = new THREE.Vector3(), _tv2 = new THREE.Vector3();
-const talkS = { open: false, busy: false, hist: [], el: null, nextT: 200 + Math.random() * 160, pend: false, turns: 0, xp: [], typeT: 0, seq: 0 };
+const talkS = { open: false, busy: false, el: null, nextT: 200 + Math.random() * 160, pend: false, turns: 0, xp: [], typeT: 0, seq: 0 };
 const canTalk = () => playing && !!game && !game.S.inside && !wildS.ride && (game.S.mode === 'ride' || !!game.nearHorse());
-function talkFacts() {
-  const S = game.S, st = save.stats, f = [S.mode === 'ride' ? 'Ryttaren sitter på din rygg.' : 'Ryttaren står bredvid dig.'];
-  f.push(st.energy < 30 ? 'Du är trött och hungrig.' : st.energy > 80 ? 'Du är pigg och full av energi.' : 'Du orkar en stund till.');
-  if (st.clean < 40) f.push('Din päls är smutsig och det kliar.'); if (st.mood < 40) f.push('Du är lite nere i dag.');
-  f.push(save.jumps < 12 ? `Ni har bara hoppat ${save.jumps} hinder tillsammans, och höga hinder känns läskiga för dig.` : `Ni har hoppat ${save.jumps} hinder tillsammans, och du har börjat tycka att det är roligt.`);
-  f.push(tod > 0.94 || tod < 0.04 ? 'Det är natt och stjärnorna syns.' : tod > 0.8 ? 'Solen håller på att gå ner.' : tod < 0.2 ? 'Det är tidig morgon.' : 'Det är dag.');
-  if (S.surface === 'water') f.push('Du står i vatten.'); else if (forestAt(S.x, S.z) > 0.58) f.push('Ni är inne i skogen.');
-  if (save.carrots > 0) f.push('Ryttaren har morötter med sig.'); if (S.speed > 6) f.push('Ni galopperar just nu.');
-  return f;
+// Hur hästen har det just nu. Biblioteket väljer helst ämnen som passar in.
+function talkNow() {
+  const S = game.S, st = save.stats, T = horseTraits(save), w = wHere || {}, riding = S.mode === 'ride';
+  return { riding, energy: st.energy, clean: st.clean, mood: st.mood, jumps: save.jumps || 0, bond: bondLevel(save.bondXp), carrots: save.carrots || 0, tod, treat: T.treat, place: T.place, quirk: T.quirk,
+    rain: (w.rain || 0) > 0.3, snow: (w.snow || 0) > 0.3, water: S.surface === 'water', forest: forestAt(S.x, S.z) > 0.58 };
 }
 // Det hästen säger står fritt över dess huvud, utan ruta. Svarsförslagen ligger som små brickor längst ner.
 function talkPanel() {
@@ -435,7 +431,7 @@ function talkPanel() {
   const fm = el('form'); fm.style.cssText = 'display:none;gap:6px;width:100%;pointer-events:auto'; const inp = el('input'); inp.maxLength = 120; inp.autocomplete = 'off';
   inp.style.cssText = 'flex:1;min-width:0;height:40px;border-radius:999px;border:0;background:rgba(40,28,18,.62);color:#fff;padding:0 16px;font:inherit;font-size:15px;user-select:text;-webkit-user-select:text;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)';
   const go = el('button', '', tr('Säg')); go.type = 'submit'; go.style.cssText = PILL + ';background:rgba(91,138,58,.92)'; fm.append(inp, go);
-  fm.addEventListener('submit', e => { e.preventDefault(); const t = cleanChat(inp.value, 120).trim(); inp.value = ''; fm.style.display = 'none'; if (t && !t.includes('♥♥♥')) horseSay(t, -1); else if (t) toast('Säg något snällt till din häst.'); });
+  fm.addEventListener('submit', e => { e.preventDefault(); const raw = inp.value.slice(0, 120).trim(), t = cleanChat(raw, 120).trim(); inp.value = ''; fm.style.display = 'none'; if (!raw) return; /* texten stannar i webbläsaren, så ordfiltret behövs bara för ord som hästen inte känner igen */ if ((t && !t.includes('♥♥♥')) || horseKnows(raw)) horseSay({ text: raw }); else toast('Säg något snällt till din häst.'); });
   low.append(rp, fm); p.append(box, low); Object.assign(p, { box, sub, say, rp, fm, inp }); document.body.append(p); return p;
 }
 const PILL = 'pointer-events:auto;cursor:pointer;border:0;border-radius:999px;padding:8px 15px;min-height:36px;font:inherit;font-size:14.5px;font-weight:800;color:#fff;background:rgba(40,28,18,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 2px 8px rgba(0,0,0,.25)';
@@ -447,32 +443,35 @@ function talkReplies(list, picker, extras = true) {
 }
 function openTalk() {
   if (!canTalk()) { toast('Gå fram till din häst för att prata med den.'); return; }
-  if (menuOpen) closeMenu(); const p = talkPanel(); p.style.display = 'block'; talkS.open = true; talkS.turns = 0; talkS.hist = [];
+  if (menuOpen) closeMenu(); const p = talkPanel(); p.style.display = 'block'; talkS.open = true; talkS.turns = 0; talkS.asked = []; loadTalk(getLang());
   p.inp.placeholder = tr('Skriv till din häst …');
-  if (talkS.pend) { talkS.pend = false; horseSay('', -1); }
+  if (talkS.pend) { talkS.pend = false; horseSay({}); }
   else { sfx('nicker'); p.sub.textContent = `${save.horseName} ${tr('spetsar öronen och lyssnar')}`; p.say.textContent = '';
-    talkReplies([tr('Hur mår du i dag?'), tr('Vad tänker du på?'), tr('Vart vill du rida?')], t => horseSay(t, -1)); }
+    talkReplies(TALK_ASK.map(q => tr(q[1])), (t, i) => askTalk(TALK_ASK[i][0])); }
 }
+const TALK_ASK = [['how', 'Hur mår du i dag?'], ['any', 'Vad tänker du på?'], ['go', 'Vart vill du rida?']];
+const askTalk = ask => { talkS.asked.push(ask); horseSay({ ask }); };
 function closeTalk() { if (!talkS.open) return; talkS.open = false; talkS.seq++; talkS.busy = false; if (talkS.el) { talkS.el.style.display = 'none'; talkS.el.inp.blur(); } canvas.focus(); }
-async function horseSay(text, pick) {
-  if (talkS.busy || !talkS.open) return; talkS.busy = true; const seq = ++talkS.seq, p = talkPanel(), tr8 = OPTIONS.coat.items.find(c => c.id === save.look.coat), T = horseTraits(save);
+// said: { ask } en av frågorna i TALK_ASK, { pick } ett av de tre svaren, { text } egna ord, eller {} om hästen börjar.
+async function horseSay(said) {
+  if (talkS.busy || !talkS.open) return; talkS.busy = true; const seq = ++talkS.seq, p = talkPanel(), spoke = !!said.ask || said.pick >= 0 || !!said.text;
   p.rp.replaceChildren(); p.fm.style.display = 'none'; p.sub.textContent = `${save.horseName} ${tr('tänker efter …')}`; p.say.textContent = '';
-  const input = { lang: getLang() === 'en' ? 'en' : 'sv', horse: { name: save.horseName, coat: tr8 ? tr8.n : '', treat: T.treat, place: T.place, quirk: T.quirk, bond: bondLevel(save.bondXp) }, facts: talkFacts(), hist: talkS.hist.slice(-8), text };
-  if (text) talkS.hist.push({ r: 'p', t: text });
-  let res = null; try { res = await askHorse(input, pick); } catch (e) { res = null; }
+  const [res] = await Promise.all([askHorse(getLang(), said, talkNow()).catch(() => null), new Promise(r => setTimeout(r, 450))]);   // en liten tankepaus
   if (seq !== talkS.seq || !talkS.open) return; talkS.busy = false;
-  if (!res) { p.sub.textContent = ''; p.say.textContent = tr('Hästen frustar bara. Försök igen om en stund.'); return; }
-  talkS.hist.push({ r: 'h', t: res.say }); talkS.turns++;
+  if (!res) { p.sub.textContent = ''; p.say.textContent = tr('Hästen frustar bara. Försök igen om en stund.'); talkReplies([], null); return; }
+  talkS.turns++;
   // Gnägget först, sedan vad hästen menar.
   sfx(res.feel === 'trott' ? 'snort' : res.feel === 'orolig' ? 'neigh2' : res.feel === 'nyfiken' ? 'nicker' : 'whinny'); horse.emote(res.feel === 'orolig' ? 'alert' : res.feel === 'stolt' ? 'proud' : 'happy', 2);
   p.sub.textContent = save.horseName + ' ' + tr({ glad: 'gnäggar glatt', orolig: 'gnäggar oroligt', stolt: 'gnäggar stolt', trott: 'frustar trött', nyfiken: 'gnäggar nyfiket' }[res.feel] || 'gnäggar');
   p.say.textContent = ''; let k = 0; clearInterval(talkS.typeT); talkS.typeT = setInterval(() => { k += 2; p.say.textContent = res.say.slice(0, k); if (k >= res.say.length) clearInterval(talkS.typeT); }, 22);
   // Ett vänligt svar stärker bandet. Högst sex gånger per tio minuter, så att det inte går att tjata sig till nivåer.
-  if (text && res.ok) save.talks = (save.talks || 0) + (talkS.turns === 1 ? 1 : 0);
-  if (text && res.ok) { const now = Date.now(); talkS.xp = talkS.xp.filter(t => now - t < 600e3); if (talkS.xp.length < 6) { talkS.xp.push(now); game.bond(3, 3); save.stats.mood = clamp(save.stats.mood + 2, 0, 100); cb.saveSoon(); } }
-  const more = talkS.turns < 6 && res.replies && res.replies.length;
-  if (more) talkReplies(res.replies, (t, i) => horseSay(t, i));
-  else talkReplies(talkS.turns < 6 ? [tr('Berätta mer.')] : [], () => horseSay('', -1));
+  if (spoke) save.talks = (save.talks || 0) + (talkS.turns === 1 ? 1 : 0);
+  if (spoke) { const now = Date.now(); talkS.xp = talkS.xp.filter(t => now - t < 600e3); if (talkS.xp.length < 6) { talkS.xp.push(now); game.bond(3, 3); save.stats.mood = clamp(save.stats.mood + 2, 0, 100); cb.saveSoon(); } }
+  // Mitt i ett ämne: tre svar att välja på. Är ämnet slut kan man be om mer, eller ställa en fråga man inte har ställt än.
+  if (res.replies.length) return talkReplies(res.replies, (t, i) => horseSay({ pick: i }));
+  if (talkS.turns >= 8) return talkReplies([], null);
+  const q = TALK_ASK.find(x => x[0] !== 'any' && !talkS.asked.includes(x[0]));
+  talkReplies([tr('Berätta mer.'), ...(q ? [tr(q[1])] : [])], (t, i) => (i ? askTalk(q[0]) : horseSay({ ask: 'any' })));
 }
 function updateTalk(dt) {
   if (talkS.open && (!canTalk() || menuOpen)) closeTalk();
