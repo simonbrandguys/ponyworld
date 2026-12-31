@@ -15,7 +15,7 @@ import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addL
 import { buildWild, spruceModel } from './wildview.js';
 import { buildSites } from './sitesview.js';
 import { rampAt } from './land.js';
-import { VILLAGES, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js';
+import { VILLAGES, MITT, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js';
 import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
@@ -66,7 +66,7 @@ export const CABINS = [
   { id: 'ang', name: 'Ängsstugan', x: -318, z: -292, hw: 3, hd: 2.2, col: '#c9962a' },
 ];
 // Byarna ute i områdena är gårdar. Lägen, mått och utseende finns i farms.js.
-export { VILLAGES, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, villageAt, houseAt };
+export { VILLAGES, MITT, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, villageAt, houseAt };
 // Rummen ligger långt utanför kartan. Man flyttas dit när dörren öppnas.
 export const ROOMS = [
   { id: 'stable', name: 'Stallet', open: true, out: { x: 1e6, z: 1e6, yaw: 0 }, ox: -12, oz: -25, hw: 17, hd: 8, shop: { x: -23, z: -28.3 } },
@@ -75,7 +75,7 @@ export const ROOMS = [
 export const PATHS = [
   [[0, 4], [50, -18], [92, -34]],
   [[0, 4], [-6, 80], [-10, 150], [-10, 190]],
-  [[0, 4], [-50, -40], [-94, -72]],
+  [[0, 4], [-34, -11], [-50, -40], [-94, -72]],   // runt stallets hörn
   [[-10, 150], [-90, 141], [-150, 130], [-198, 122]],
   [[50, -18], [120, -66], [180, -110], [236, -181], [292, -252]],
   [[180, -110], [250, -50], [330, 30], [370, 130], [320, 230], [335, 300]],
@@ -272,7 +272,7 @@ export function surfaceAt(x, z, h) {
     if (Math.abs(lx) < Z.home.hw && Math.abs(lz) < Z.home.hd + 1) { if (lx > 16 && lx < 38 && lz > -16 && lz < 22) return 'sand'; if (Math.hypot(lx, lz - 4) < 13 || (Math.abs(lx) < 17 && lz > -26.5 && lz < -17.5) || (Math.abs(lx) < 3 && lz > 12)) return 'dirt'; } }
   if (Math.abs(trackDist(x, z) - Z.track.r) < Z.track.w / 2) return 'sand';
   if (h < 1.0 && Math.hypot(x - Z.lake.x, z - Z.lake.z) < Z.lake.r + 40) return 'sand';
-  if (Math.hypot(x, z) < 20 || pathDist(x, z) < 2.2) return 'dirt';
+  if (Math.hypot(x, z) < 20 || pathDist(x, z) < 2.2 || (x * x + z * z < 6400 && laneDist(x, z) < 0)) return 'dirt';
   if (h > 62) return 'rock';
   return 'grass';
 }
@@ -685,9 +685,9 @@ function paintGround(W) {
     for (const p of PATHS) { c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(X(q[0]), X(q[1])) : c.moveTo(X(q[0]), X(q[1])))); c.stroke(); }
   }
   { const H = Z.home; c.fillStyle = '#b3a383'; c.beginPath(); c.arc(X(H.x), X(H.z + 4), S(13.5), 0, 7); c.fill(); c.fillRect(X(H.x - 17.5), X(H.z - 31), S(35), S(14)); c.fillRect(X(H.x - 3.5), X(H.z + 12), S(7), S(H.hd - 9)); }
-  let g = c.createRadialGradient(X(0), X(0), S(8), X(0), X(0), S(26));
+  let g = c.createRadialGradient(X(0), X(3), S(15), X(0), X(3), S(27));   // startbyns gårdsplan
   g.addColorStop(0, '#927651'); g.addColorStop(1, 'rgba(146,118,81,0)');
-  c.fillStyle = g; c.beginPath(); c.arc(X(0), X(0), S(26), 0, 7); c.fill();
+  c.fillStyle = g; c.beginPath(); c.arc(X(0), X(3), S(27), 0, 7); c.fill();
   c.fillStyle = 'rgba(120,170,70,0.28)';
   c.fillRect(X(P.x - P.hw), X(P.z - P.hd), S(P.hw * 2), S(P.hd * 2));
   c.fillStyle = '#d8c290';
@@ -1115,7 +1115,7 @@ function buildExtras(scene, waterMat) {
     woodStack(K, 0, 0.1, hd + 0.02, 0, 1.5, 0.95); flowerTub(K, 0.25, 0.3, -hd - 0.5, c.z & 3);
     K.build(cab); scene.add(cab);
   }
-  const farms = buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads: ROADS, vis: LITE ? [900, 120] : [1500, 210] }); ribbons(scene, [...ROADS.map(r => [r, 3.4, true]), ...HAYS.flatMap(f => [...(f.lane ? [[f.lane, 2, false]] : []), [f.lane2, 1.3, false]]), ...farms.lanes]);
+  const nearMid = l => Math.hypot(...l[0][0]) < 200, farms = buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads: ROADS, vis: LITE ? [900, 120] : [1500, 210] }); ribbons(scene, [...ROADS.map(r => [r, 3.4, true]), ...HAYS.flatMap(f => [...(f.lane ? [[f.lane, 2, false]] : []), [f.lane2, 1.3, false]]), ...farms.lanes.filter(l => !nearMid(l))]); ribbons(scene, farms.lanes.filter(nearMid), '#786450');   // startbyns grus har samma färg som de målade vägarna där
   const pole = MOB(new THREE.CylinderGeometry(0.06, 0.08, 7, 6), white, scene); pole.position.set(Z.mount.x + 6, terrainAt(Z.mount.x + 6, Z.mount.z - 4) + 3.5, Z.mount.z - 4);
   const flag = MOB(new THREE.BoxGeometry(1.8, 1.1, 0.04), new THREE.MeshLambertMaterial({ color: '#e0a92b' }), scene); flag.position.set(Z.mount.x + 6.95, pole.position.y + 2.9, Z.mount.z - 4);
   // Vattenfallet vid bäckens källa, med en grotta bakom
@@ -1168,7 +1168,7 @@ function buildExtras(scene, waterMat) {
 }
 // Ett band av grus som följer marken: stigarna mellan husen i byarna och vägarna ut till dem.
 // Vägar och stigar: grus med mjuka, ojämna kanter där gräset växer in, två hjulspår och en grön sträng i mitten på de breda.
-function roadMat() { const m = new THREE.MeshLambertMaterial({ color: '#b39c78', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), det = GROUND.det; if (!det) return m;
+function roadMat(col = '#b39c78') { const m = new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), det = GROUND.det; if (!det) return m;
   m.onBeforeCompile = s => { s.uniforms.uDet = { value: det }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRd; varying vec2 vRd; varying vec3 vRw;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vRd = aRd; vRw = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; varying vec2 vRd; varying vec3 vRw;').replace('#include <map_fragment>', `#include <map_fragment>
  vec3 r1 = texture2D(uDet, vRw.xz * 0.38).rgb, r2 = texture2D(uDet, vRw.xz * 0.071).rgb; float e = (1.0 - abs(vRd.x)) * vRd.y, wob = (r2.b - 0.5) * 0.9 + (r1.g - 0.5) * 0.5;   // e: meter in från kanten
@@ -1178,13 +1178,13 @@ function roadMat() { const m = new THREE.MeshLambertMaterial({ color: '#b39c78',
  diffuseColor.rgb *= 1.0 - 0.2 * rut * wide; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.24, 0.07) * (0.6 + 0.8 * r1.r), mid * wide * 0.75);
  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.23, 0.08) * (0.6 + 0.8 * r1.r), smoothstep(0.6, 0.15, e + wob * 0.6) * 0.8);`); };
   return m; }
-function ribbons(scene, lines) { const pos = [], idx = [], rd = [], LIFT = 0.13;
+function ribbons(scene, lines, col) { const pos = [], idx = [], rd = [], LIFT = 0.13;
   for (const [pts, wd0, clip, plain] of lines) { if (!clip) addLane(pts, wd0); const wd = wd0 + 0.7, P = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3)); for (let k = i ? 1 : 0; k <= n; k++) P.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
     let prev = -1; for (let i = 0; i < P.length; i++) { const [x, z] = P[i], a = P[Math.max(i - 1, 0)], b = P[Math.min(i + 1, P.length - 1)], dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz) || 1, nx = -dz / d * wd / 2, nz = dx / d * wd / 2;
       if (clip && Math.max(Math.abs(x), Math.abs(z)) < 975) { prev = -1; continue; }
-      const k = pos.length / 3; for (const s of [1, 0, -1]) { pos.push(x + nx * s, terrainAt(x + nx * s, z + nz * s) + LIFT, z + nz * s); rd.push(plain ? 0 : s, plain ? 1.3 : wd / 2); } if (prev >= 0) for (const q of [0, 1]) idx.push(prev + q, k + q, prev + 1 + q, prev + 1 + q, k + q, k + 1 + q); prev = k; } }
+      const k = pos.length / 3; for (const s of [1, 0, -1]) { pos.push(x + nx * s, terrainAt(x + nx * s, z + nz * s) + LIFT + (plain ? 0.03 : 0), z + nz * s); rd.push(plain ? 0 : s, plain ? 1.3 : wd / 2); } if (prev >= 0) for (const q of [0, 1]) idx.push(prev + q, k + q, prev + 1 + q, prev + 1 + q, k + q, k + 1 + q); prev = k; } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aRd', new THREE.Float32BufferAttribute(rd, 2)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, roadMat()); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
+  const m = new THREE.Mesh(g, roadMat(col)); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
 // Skyltar i världen, på spelarens språk. Texten är den svenska, eller en funktion som ger texten. Byts språket ritas alla om.
 const liveSigns = new Set();
 export function redrawSigns() { for (const draw of liveSigns) draw(); }
@@ -1452,6 +1452,7 @@ export function coverAt(x, z, o) { const h = terrainAt(x, z), r2 = x * x + z * z
   o.col = null; if (x > 2600) return o;
   if (out) { const st = Math.min(1, (Math.abs(terrainAt(x + 3, z) - h) + Math.abs(terrainAt(x, z + 3) - h)) / 3); o.col = biomeColor(x, z, h, smooth(0.22, 0.6, st)); if (st > 0.85) return o; }
   const tuft = noise(x * 0.045 + 8, z * 0.045 + 3), wide = noise(x * 0.011 + 2, z * 0.011 + 40); let s = 0.7 + 0.75 * smooth(0.45, 0.85, wide) + 0.3 * tuft, bl = bloomAt(x, z);
+  if (r2 < 6400 && (laneDist(x, z) < 0.35 || houseAt(x, z, 0.3))) return o;   // startbyns grus och hus
   if (!B || B.k < 0.02) { if (h < 1.0 || forestAt(x, z) > 0.52) bl = null; o.s = s; if (bl) { o.bloom = bl.k; o.hue = bl.hue; o.s = s + 0.35 * bl.k; } return o; }
   const l = levelAt(x, z); if ((l !== null && h < l + 0.2) || h > (B.fjall > 0.5 ? 160 : 78)) return o; if (roadDist(x, z) < 2.1 || laneDist(x, z) < 0.35) return o; { const c = landPaint(x, z, h, 0); if (c && c[3] > 0.45 && c[1] < c[0] + 8) return o; }
   if (Math.abs(x - 1338) < 14 && Math.abs(z - 14) < 14) return o;
