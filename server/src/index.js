@@ -4,10 +4,9 @@
 //  - Stats:   listan över spelare och mejlen om nya konton, se stats.js.
 //  - Lobby:   håller reda på vilken värld varje ryttare är i, så att stallkompisar kan hitta varandra.
 import { DurableObject } from 'cloudflare:workers';
-import { cleanChat } from './filter.js';
+import { cleanChat } from './filter.js';   // kopia av js/filter.js, så att servern klarar sig själv
 import { Stats, statsPage, touchPlay, prunePlay, newPlay } from './stats.js';   // mejl om nya spelare och sidan med speltid
 export { Stats };
-import { buildTalkPrompt } from './talkprompt.js';   // kopia av js/talkprompt.js: samtalet med hästen   // kopia av js/filter.js, så att servern klarar sig själv
 
 const MAX_RIDERS = 200, MAX_BYTES = 2400, MAX_PER_SEC = 12, ROUND_MS = 900e3, PICK_WINDOW = 9500;
 // Vem får veta vad: de NEAR_N närmaste ryttarna inom NEAR_R meter skickas i full takt med allt om häst och ryttare.
@@ -179,8 +178,6 @@ export class Account extends DurableObject {
       if (!NAME.test(n) || list.some(x => x.n.toLowerCase() === n.toLowerCase()) || list.length >= INV.max || list.filter(x => now - x.t < 864e5).length >= INV.day) return json({ ok: false });
       list.push({ n, t: now }); await st.put('inv', list); return json({ ok: true, name: acc.name }); }
     if (op === 'check') return json({ ok: await this.auth(req, acc) });
-    // Samtal med hästen: bara inloggade, och högst 60 frågor i timmen per konto.
-    if (op === 'talk') { if (!(await this.auth(req, acc))) return json({ ok: false }); const k = this.talk || (this.talk = { t: now, n: 0 }); if (now - k.t > 3600e3) { k.t = now; k.n = 0; } return json(++k.n > 60 ? { ok: false, limit: true } : { ok: true }); }
     // Får den här besökaren komma in i stallet? Svarar i så fall med det som syns där.
     if (op === 'access') {
       if (!acc) return json({ ok: false });
@@ -235,21 +232,6 @@ export default {
       const world = raw.replace(/[^a-z0-9-]/g, '').slice(0, 12).replace(/^h-/, '') || 'sv-1';
       const u = new URL(req.url); u.searchParams.set('world', world);
       return env.WORLD.get(env.WORLD.idFromName(world)).fetch(new Request(u, req));
-    }
-    // Hästens repliker skrivs av en språkmodell hos Cloudflare (Workers AI). Servern bygger själv hela instruktionen av
-    // korta, tvättade uppgifter från spelet, så att adressen inte kan användas till något annat än hästsamtal.
-    if (url.pathname === '/api/talk' && req.method === 'POST') {
-      let name = ''; try { name = decodeURIComponent(req.headers.get('x-name') || ''); } catch (e) { name = ''; }
-      if (!NAME.test(name)) return json({ error: 'Logga in igen.' }, 401);
-      const ok = await (await env.ACCOUNT.get(env.ACCOUNT.idFromName(name.toLowerCase())).fetch('https://a/talk', { headers: { authorization: req.headers.get('authorization') || '' } })).json().catch(() => ({}));
-      if (!ok.ok) return json({ error: ok.limit ? 'Hästen vilar rösten en stund.' : 'Logga in igen.' }, ok.limit ? 429 : 401);
-      if (!env.AI) return json({ error: 'Ingen språkmodell är kopplad.' }, 503);
-      const raw = await req.text(); if (raw.length > 6000) return json({ error: 'För långt.' }, 413);
-      let body; try { body = JSON.parse(raw); } catch (e) { return json({ error: 'Trasig fråga.' }, 400); }
-      const p = buildTalkPrompt(body);
-      try { const r = await env.AI.run(env.TALK_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages: [{ role: 'system', content: p.system }, { role: 'user', content: p.user }], max_tokens: 220, temperature: 0.8 });
-        const out = r && r.response; return json({ text: typeof out === 'string' ? out : JSON.stringify(out || '') }); }
-      catch (e) { return json({ error: 'Språkmodellen svarade inte.' }, 503); }
     }
     if (url.pathname === '/api/home') {
       let name = ''; try { name = decodeURIComponent(req.headers.get('x-name') || ''); } catch (e) { name = ''; }

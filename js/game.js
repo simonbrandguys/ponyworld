@@ -32,7 +32,7 @@ export function createGame(save, cb) {
   let care = null, careN = 0, careT0 = 0, careRev = 0; function loadCare() { care = unpack(st.care, st.clean); careN = st.clean = cleanOf(care); } loadCare();
   function syncCare() { if (st.clean > careN + 0.02) setClean(care, st.clean); careN = st.clean = cleanOf(care); }
   function tickCare(dt, moving, g, surf) { careT0 += dt; if (careT0 < 0.25) return; const d = careT0; careT0 = 0; syncCare(); if (S.mode !== 'ride' && !care.wet) return;
-    const wet = S.mode === 'ride' && (S.swim || surf === 'water'), mire = moving && inMyr(S.x, S.z) && spangDist(S.x, S.z) >= 1.6, w = care.wet;
+    const wet = S.wetF = S.mode === 'ride' && (S.swim || surf === 'water'), mire = moving && inMyr(S.x, S.z) && spangDist(S.x, S.z) >= 1.6, w = care.wet;
     grow(care, d, { gait: moving ? g : 0, surf, rain: S.cave || inStable(S.x, S.z) ? 0 : S.rain || 0, wood: S.wood, mire, depth: S.swim ? 1.35 : wet ? Math.max(0.2, depthAt(S.x, S.z, S.y)) : 0 });
     careRev += d; if (careRev > (care.wet > w || wet ? 0.7 : 4)) { careRev = 0; care.rev++; } careN = st.clean = cleanOf(care); }
   { // Startplatsen måste vara giltig, annars börjar vi vid stallet.
@@ -683,6 +683,8 @@ export function createGame(save, cb) {
       if (n < 4 && S.time - (careT.brush ?? -99) > 40) { n = 4; careT.brush = S.time; } save.cares++; st.mood = clamp(st.mood + 6 + n * 0.5, 0, 100); if (n > 0) addXp(n, n + 4); return n; },
     // Klar med att sadla på eller av. För hand ger lite band, snabbknappen inget.
     tacked(r) { if (!r.ok) return; st.tk = r.mask; st.gl = 0; if (r.mode === 'on') { girthT = 0; if (r.byHand && r.blower) st.gl = 1; } if (r.byHand && S.time - (careT[r.mode] ?? -999) > 150) { careT[r.mode] = S.time; save.cares++; st.mood = clamp(st.mood + 4, 0, 100); addXp(r.mode === 'on' ? 7 : 5, 8); } cb.saveSoon(); },
+    // Klar med att klia. Första gången man hittar stället ger mer band.
+    scratched(r) { if (!r.hit || S.time - (careT.scratch ?? -999) < 120) return; careT.scratch = S.time; save.cares++; st.mood = clamp(st.mood + 6, 0, 100); addXp(5, 8); cb.saveSoon(); },
     girthUp() { if (!S.girth) return; S.girth = false; st.gl = 0; cb.sfx('buckle'); addXp(2); say('gjordok', 'Nu sitter sadeln som den ska.', 0); cb.saveSoon(); },
     wipeTack() { st.td = 0; cb.sfx('sponge'); addXp(3); save.cares++; cb.tack(); cb.care('brush'); say('torkad', 'Sadeln och tränset är torkade och blänker igen.', 0); cb.saveSoon(); },
     syncSave() { syncCare(); st.care = pack(care); save.pos = { x: Math.round(S.x * 10) / 10, z: Math.round(S.z * 10) / 10, yaw: Math.round(S.yaw * 100) / 100 }; },

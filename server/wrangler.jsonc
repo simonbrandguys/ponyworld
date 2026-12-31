@@ -3,13 +3,10 @@
   "name": "ponyworld-server",
   "main": "src/index.js",
   "compatibility_date": "2025-04-01",
-  // Språkmodellen som skriver hästens repliker (Workers AI). Ingen nyckel behövs: den följer med kontot.
-  "ai": { "binding": "AI" },
   "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "World" }, { "name": "LOBBY", "class_name": "Lobby" }, { "name": "ACCOUNT", "class_name": "Account" }, { "name": "STATS", "class_name": "Stats" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World"] }, { "tag": "v2", "new_sqlite_classes": ["Lobby", "Account"] }, { "tag": "v3", "new_sqlite_classes": ["Stats"] }],
   // Mejl om nya spelare. Hemligheterna RESEND_API_KEY och STATS_KEY läggs in i Cloudflare, aldrig här. Se README.
   "vars": { "MAIL_TO": "contact@ponyria.com", "MAIL_FROM": "Ponyria <onboarding@resend.dev>" },
   // Förhandsversioner av andra grenar än main. Varje gren får egen, tom lagring, så riktiga konton och hästar berörs inte.
-  // Språkmodellen är inte med: då svarar servern att ingen modell är kopplad.
   "previews": { "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "World" }, { "name": "LOBBY", "class_name": "Lobby" }, { "name": "ACCOUNT", "class_name": "Account" }, { "name": "STATS", "class_name": "Stats" }] } }
 }

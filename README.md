@@ -51,9 +51,12 @@ npx serve .
 | `js/horse.js` | Hästens modell och gångarter |
 | `js/care.js` | Hästens skötsel: smuts, lera, glans, tovor och hovar, bara regler |
 | `js/groom.js` | Ryktläget: närkamera, putslåda, redskap och hovar |
+| `js/signs.js` | Hästens språk och vanor: kliställe, vila, oro, gäspning |
 | `js/tacking.js` | Sadla på och av och lägga på täcke för hand |
 | `js/tackmesh.js` | Formen på sadel, schabrak, gjord och täcke |
 | `js/rider.js` | Ryttarens modell, kläder och rörelser |
+| `js/talk.js` | Samtalet med hästen: väljer bland färdigskrivna repliker och tolkar det spelaren skriver |
+| `js/talk_xx.js` | Hästens repliker, en fil per språk. Kontrollera dem med `node tools/check_talk.mjs` |
 | `js/social.js` | Emotes, hälsningar och chatt med ordfilter |
 | `js/i18n.js` | Språk: svenska och engelska |
 | `js/data.js` | Allt som går att välja och låsa upp, samt sparningens innehåll |
