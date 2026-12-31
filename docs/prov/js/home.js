@@ -1,15 +1,16 @@
 // Stallgården: varje spelares egna stall. Samma plats i världen för alla, men det som står där inne
 // byggs upp efter den vars stall man tittar på: stallplatser, färger, inredning, hage, ridbana och hästarna som är hemma.
 import * as THREE from 'three';
-import { createSigns, natureOf } from './signs.js?v=1798734640';
-import { tr } from './i18n.js?v=1798734640';
-import { HOME, heightAt, setHomeSegs, signTexture, stallOf, JUMPS, weatherWood } from './world.js?v=1798734640';
-import { STALL } from './data.js?v=1798734640';
-import { buildHorse } from './horse.js?v=1798734640';
-import { unpack } from './care.js?v=1798734640';
-import { seedOf } from './data.js?v=1798734640';
-import { rng, clamp, angDiff } from './util.js?v=1798734640';
-import { mats, roundBale } from './build.js?v=1798734640';
+import { createSigns, natureOf } from './signs.js?v=1798735692';
+import { tr } from './i18n.js?v=1798735692';
+import { HOME, heightAt, setHomeSegs, signTexture, stallOf, JUMPS, weatherWood } from './world.js?v=1798735692';
+import { STALL } from './data.js?v=1798735692';
+import { buildHorse } from './horse.js?v=1798735692';
+import { unpack } from './care.js?v=1798735692';
+import { seedOf } from './data.js?v=1798735692';
+import { rng, clamp, angDiff } from './util.js?v=1798735692';
+import { mats, roundBale } from './build.js?v=1798735692';
+import { hair, furry, furShader } from './pals.js?v=1798735692';
 
 // Mått inne på gården, räknat från gårdens mitt. +z är söderut, mot grinden.
 // Lösa saker på gården och var de står från början (mitt på saken).
@@ -32,7 +33,7 @@ function tile(kind, rep) {
 let gLayer = 0;
 const ground = (col, w, d) => { gLayer++; return M({ color: col, map: tile('grus', [w / 3.2, d / 3.2]), polygonOffset: true, polygonOffsetFactor: -1 - gLayer, polygonOffsetUnits: -2 - gLayer * 2 }); };
 
-export function buildHome(scene) {
+export function buildHome(scene, lite) {
   let stripMat = null;
   const Y = heightAt(HOME.x, HOME.z), root = new THREE.Group(); root.position.set(HOME.x, Y, HOME.z); scene.add(root);
   const add = (geo, mat, x, y, z, parent = root) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
@@ -92,8 +93,10 @@ export function buildHome(scene) {
     // Den riktiga hundmodellen laddas vid sidan av. Den har inget skelett, så benen, svansen och huvudet rörs i shadern efter var på kroppen en punkt sitter.
     fetch('assets/dog.json').then(r => r.json()).then(j => {
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(j.p, 3)); geo.setIndex(j.i); geo.computeVertexNormals();
+      // Pälsen: längst på svans, bröst och buk, kort på nos, ben och öron.
+      hair(geo, (x, y, z) => (z > 0.4 || y < 0.16 ? 0 : 0.028 + (z < -0.42 && y > 0.3 ? 0.05 : 0) + (y < 0.6 && y > 0.4 ? 0.014 : 0) + (z > 0.16 && z < 0.34 && y > 0.45 && y < 0.72 ? 0.02 : 0)) * clamp((0.44 - z) / 0.1, 0, 1) * clamp((y - 0.14) / 0.14, 0.15, 1));
       const U = { uPh: { value: 0 }, uSw: { value: 0 }, uRun: { value: 0 }, uWag: { value: 0 }, uWagA: { value: 0.3 }, uHead: { value: 0 } }, mat = M({ color: '#ffffff' });
-      mat.onBeforeCompile = s => { Object.assign(s.uniforms, U);
+      mat.onBeforeCompile = s => { Object.assign(s.uniforms, U); furShader(s);
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uPh, uSw, uRun, uWag, uWagA, uHead; varying vec3 vOp; varying vec3 vOn;')
           .replace('#include <begin_vertex>', `vec3 transformed = vec3(position); vOp = position; vOn = normal;
   { float leg = smoothstep(0.47, 0.3, transformed.y), fr = step(-0.07, transformed.z), sd = step(0.0, transformed.x);
@@ -109,7 +112,7 @@ export function buildHome(scene) {
     c = mix(c, vec3(0.62, 0.40, 0.2), smoothstep(0.045, 0.08, abs(vOp.x)) * smoothstep(0.3, 0.2, vOp.z) * smoothstep(0.78, 0.84, vOp.y) * 0.0);
     c = mix(c, vec3(0.08, 0.06, 0.05), smoothstep(0.572, 0.59, vOp.z) * smoothstep(0.7, 0.74, vOp.y) * smoothstep(0.83, 0.79, vOp.y));   // nosen
     diffuseColor.rgb *= c; }`); };
-      const m = new THREE.Mesh(geo, mat); m.scale.setScalar(0.64); m.castShadow = true; m.frustumCulled = false; g.add(m); body.visible = false; d.U = U; d.mesh = m;
+      const m = new THREE.Mesh(furry(geo, lite ? 5 : 11, 105), mat); m.scale.setScalar(0.64); m.castShadow = true; m.frustumCulled = false; g.add(m); body.visible = false; d.U = U; d.mesh = m;
       for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), new THREE.MeshBasicMaterial({ color: '#17110c' })); e.position.set(s * EYE[0], EYE[1], EYE[2]); m.add(e); (d.eyes = d.eyes || []).push(e); }
     }).catch(() => { /* lådhunden får duga */ });
     return d; })();

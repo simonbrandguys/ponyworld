@@ -1,25 +1,22 @@
 // Fåglar: småflockar som går på marken och lyfter när man kommer nära, och rovfåglar som kretsar högt upp.
 import * as THREE from 'three';
-import { rng, clamp } from './util.js?v=1798734640';
-import { heightAt, surfaceAt, CORE as LIMIT } from './world.js?v=1798734640';
+import { rng, clamp } from './util.js?v=1798735692';
+import { heightAt, surfaceAt, CORE as LIMIT } from './world.js?v=1798735692';
+import { wildGeo, birdGeo, wingGeo, foldedWing, furMat, furry } from './pals.js?v=1798735692';
 
 const KINDS = [
-  { body: '#7a5a3c', wing: '#5a4028', s: 1 },     // sparv
-  { body: '#1c1c20', wing: '#f1f1ee', s: 1.5 },   // skata
-  { body: '#e9e7e1', wing: '#c9c7c2', s: 1.3 },   // duva
+  { id: 'sparv', rygg: '#7a5a3c', buk: '#cfc2ac', huvud: '#6b4a30', vinge: '#7d5a3a', spets: '#3d2c1e', nabb: '#3a3028', stjart: '#4a3626', s: 1 },
+  { id: 'skata', rygg: '#16161a', buk: '#f1f1ee', huvud: '#131316', vinge: '#eceae4', spets: '#16233a', nabb: '#17171a', stjart: '#17303a', lang: 0.2, s: 1.5 },
+  { id: 'duva', rygg: '#a9adb4', buk: '#b9bcc2', huvud: '#6e7f8c', vinge: '#b4b8bf', spets: '#4d5157', nabb: '#4a4442', stjart: '#5d626a', s: 1.35 },
 ];
+const HOK = { id: 'hok', rygg: '#4a3626', buk: '#c9b18e', huvud: '#5a4230', vinge: '#5e4631', spets: '#241a13', nabb: '#d9a62e', stjart: '#6d5238', s: 1 };
+const VM = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 function makeBird(kind, big) {
-  const g = new THREE.Group(), bm = new THREE.MeshLambertMaterial({ color: kind.body }), wm = new THREE.MeshLambertMaterial({ color: kind.wing, side: THREE.DoubleSide });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), bm); body.scale.set(0.06, 0.06, 0.13); g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), bm); head.position.set(0, 0.04, 0.12); g.add(head);
-  const wings = [];
-  for (const s of [-1, 1]) {
-    const p = new THREE.Group(); p.position.set(s * 0.03, 0.02, 0);
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(big ? 0.5 : 0.26, 0.13), wm); w.rotation.x = -Math.PI / 2; w.position.x = s * (big ? 0.25 : 0.13);
-    p.add(w); g.add(p); wings.push(p);
-  }
+  const g = new THREE.Group(), wings = []; g.add(new THREE.Mesh(birdGeo(kind.id, kind), VM));
+  const fold = big ? null : new THREE.Mesh(foldedWing(kind.id, kind), VM); if (fold) g.add(fold);
+  for (const s of [-1, 1]) { const p = new THREE.Group(); p.position.set(s * 0.03, 0.025, 0.01); p.add(new THREE.Mesh(wingGeo(kind.id, kind, s, big), VM)); g.add(p); wings.push(p); }
   g.scale.setScalar(kind.s * (big ? 2.6 : 1));
-  return { g, wings };
+  return { g, wings, fold };
 }
 function spot(R, near, min, max) {
   for (let i = 0; i < 40; i++) {
@@ -39,7 +36,7 @@ export function buildBirds(scene, flocks = 9) {
     }
     list.push(fl);
   }
-  for (let i = 0; i < 4; i++) { const b = makeBird({ body: '#3a2f28', wing: '#4a3c30', s: 1 }, true); b.cx = (R() - 0.5) * 900; b.cz = (R() - 0.5) * 900; b.r = 50 + R() * 60; b.h = 70 + R() * 50; b.ph = R() * 6; scene.add(b.g); soar.push(b); }
+  for (let i = 0; i < 4; i++) { const b = makeBird(HOK, true); b.cx = (R() - 0.5) * 900; b.cz = (R() - 0.5) * 900; b.r = 50 + R() * 60; b.h = 70 + R() * 50; b.ph = R() * 6; scene.add(b.g); soar.push(b); }
   let T = 0;
   return { update(dt, px, pz, speed, onFlee) {
     T += dt;
@@ -64,7 +61,7 @@ export function buildBirds(scene, flocks = 9) {
           const hop = Math.max(0, Math.sin(T * 5 + b.ph)) * 0.05, wx = fl.c.x + b.ox + Math.sin(T * 0.3 + b.ph) * 0.6, wz = fl.c.z + b.oz + Math.cos(T * 0.25 + b.ph) * 0.6;
           b.x = wx; b.z = wz; b.y = heightAt(wx, wz) + 0.07 + hop;
           b.g.rotation.set(Math.sin(T * 6 + b.ph) > 0.6 ? 0.6 : 0, b.yaw + Math.sin(T * 0.4 + b.ph), 0);
-          b.wings[0].rotation.z = 1.3; b.wings[1].rotation.z = -1.3;
+          b.fold.visible = true; b.wings[0].visible = b.wings[1].visible = false;
         } else {
           if (fl.state === 'land') {
             const tx = fl.c.x + b.ox, tz = fl.c.z + b.oz, ty = heightAt(tx, tz) + 0.07, k = Math.min(1, dt * 0.9);
@@ -74,7 +71,7 @@ export function buildBirds(scene, flocks = 9) {
           b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
           b.y = Math.max(b.y, heightAt(b.x, b.z) + 0.07);
           b.g.rotation.set(0, Math.atan2(b.vx, b.vz), 0);
-          const fp = Math.sin(T * 22 + b.ph) * 0.9; b.wings[0].rotation.z = fp; b.wings[1].rotation.z = -fp;
+          b.fold.visible = false; b.wings[0].visible = b.wings[1].visible = true; const fp = Math.sin(T * 22 + b.ph) * 0.9; b.wings[0].rotation.z = fp; b.wings[1].rotation.z = -fp;
         }
         b.g.position.set(b.x, b.y, b.z);
       }
@@ -84,34 +81,27 @@ export function buildBirds(scene, flocks = 9) {
 }
 
 // Vilda djur: rådjur och harar som springer undan, ankor på sjön och en räv som bara visar sig i skymningen.
-export function buildAnimals(scene) {
-  const R = rng(55), L = c => new THREE.MeshLambertMaterial({ color: c }), list = [], ducks = [];
-  const mk = (kind) => {
-    const g = new THREE.Group(), part = (geo, c, x, y, z, sx = 1, sy = sx, sz = sx) => { const m = new THREE.Mesh(geo, L(c)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
-    const sph = new THREE.SphereGeometry(1, 10, 8), legs = [];
-    const P = { deer: { c: '#a9774a', h: 0.85, len: 0.5, r: 0.2, leg: 0.75, sp: 11, d: 24 }, hare: { c: '#9a8468', h: 0.2, len: 0.16, r: 0.1, leg: 0.16, sp: 8.5, d: 10 }, fox: { c: '#c9632a', h: 0.34, len: 0.3, r: 0.12, leg: 0.3, sp: 9, d: 16 } }[kind];
-    part(sph, P.c, 0, P.h, 0, P.r, P.r * 1.05, P.len);
-    if (kind === 'deer') { const n = part(new THREE.CylinderGeometry(0.07, 0.1, 0.5, 7), P.c, 0, 1.2, 0.42); n.rotation.x = 0.5; part(sph, P.c, 0, 1.45, 0.6, 0.08, 0.09, 0.15); part(sph, '#f4f1ea', 0, 0.95, -0.5, 0.07); for (const s of [-1, 1]) part(new THREE.ConeGeometry(0.04, 0.14, 5), P.c, s * 0.07, 1.58, 0.52); }
-    else if (kind === 'hare') { part(sph, P.c, 0, 0.3, 0.16, 0.07); for (const s of [-1, 1]) part(sph, P.c, s * 0.03, 0.44, 0.13, 0.02, 0.09, 0.03); part(sph, '#f4f1ea', 0, 0.22, -0.17, 0.045); }
-    else { part(sph, P.c, 0, 0.46, 0.32, 0.09, 0.09, 0.12); part(new THREE.ConeGeometry(0.04, 0.12, 5), '#2a2320', 0, 0.44, 0.47).rotation.x = Math.PI / 2; for (const s of [-1, 1]) part(new THREE.ConeGeometry(0.04, 0.1, 4), P.c, s * 0.06, 0.58, 0.28); const t = part(sph, P.c, 0, 0.36, -0.42, 0.07, 0.07, 0.2); part(sph, '#f4f1ea', 0, 0.36, -0.6, 0.05); }
-    for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const lp = new THREE.Group(); lp.position.set(x * P.r * 0.6, P.h, z * P.len * 0.7); const lm = new THREE.Mesh(new THREE.CylinderGeometry(P.r * 0.22, P.r * 0.16, P.leg, 5), L(P.c)); lm.position.y = -P.leg / 2; lp.add(lm); g.add(lp); legs.push(lp); }
+export function buildAnimals(scene, lite) {
+  const R = rng(55), list = [], ducks = [], LAY = lite ? 4 : 9;
+  const mk = (kind, buck = false) => {
+    const g = new THREE.Group(), G = wildGeo(kind, buck, LAY), legs = [], P = { deer: { h: 0.85, sp: 11, d: 24 }, hare: { h: 0.2, sp: 8.5, d: 10 }, fox: { h: 0.34, sp: 9, d: 16 } }[kind], part = (geo, par) => { const m = new THREE.Mesh(geo, furMat()); m.castShadow = !lite; par.add(m); };
+    part(G.body, g); G.legs.forEach(([x, z, b], i) => { const lp = new THREE.Group(); lp.position.set(x, G.hip, z); part(b ? G.b : G.f, lp); g.add(lp); legs.push(lp); });
     scene.add(g);
     return { g, legs, P, kind, x: 0, z: 0, yaw: R() * 6, run: 0, ph: R() * 6 };
   };
   const place = (a, near, min, max) => { const s = spot(R, near, min, max); a.x = s.x; a.z = s.z; };
-  for (let i = 0; i < 6; i++) { const a = mk('deer'); place(a, i % 2 ? list[list.length - 1] : null, i % 2 ? 3 : 150, i % 2 ? 8 : LIMIT - 120); list.push(a); }
+  for (let i = 0; i < 6; i++) { const a = mk('deer', i % 2 === 0); place(a, i % 2 ? list[list.length - 1] : null, i % 2 ? 3 : 150, i % 2 ? 8 : LIMIT - 120); list.push(a); }
   for (let i = 0; i < 6; i++) { const a = mk('hare'); place(a, null, 60, LIMIT - 150); list.push(a); }
   for (let i = 0; i < 2; i++) { const a = mk('fox'); place(a, null, 120, LIMIT - 200); list.push(a); }
   for (let i = 0; i < 6; i++) {
-    const g = new THREE.Group(), b = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), L(i % 2 ? '#7a5a3c' : '#e9e7e1')); b.scale.set(0.11, 0.09, 0.19); g.add(b);
-    const h = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), L(i % 2 ? '#2f6a4a' : '#e9e7e1')); h.position.set(0, 0.13, 0.15); g.add(h);
-    const bk = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.08, 4), L('#e0a92b')); bk.rotation.x = Math.PI / 2; bk.position.set(0, 0.12, 0.24); g.add(bk);
+    const c = i % 2 ? { rygg: '#8d8a84', buk: '#cfccc4', huvud: '#1f5a3c', brost: '#5a3a28', vinge: '#9a958c', spets: '#3d3a38', nabb: '#d9b22e', stjart: '#26221f' } : { rygg: '#8a6a48', buk: '#b89a72', huvud: '#7a5c3e', vinge: '#7d5f40', spets: '#40301f', nabb: '#c8832e', stjart: '#6b5038' }, id = 'and' + i % 2;
+    const g = new THREE.Group(); g.add(new THREE.Mesh(birdGeo(id, c, true), VM), new THREE.Mesh(foldedWing(id, c, true), VM)); g.scale.setScalar(1.35);
     scene.add(g); ducks.push({ g, a: R() * 6, r: 18 + R() * 40, sp: 0.02 + R() * 0.03 });
   }
   let T = 0;
   return { update(dt, px, pz, speed, tod, lake) {
     T += dt;
-    for (const d of ducks) { const a = d.a + T * d.sp; d.g.position.set(lake.x + Math.cos(a) * d.r, 0.02 + Math.sin(T * 2 + d.a) * 0.015, lake.z + Math.sin(a) * d.r); d.g.rotation.y = -a + Math.PI; }
+    for (const d of ducks) { const a = d.a + T * d.sp; d.g.position.set(lake.x + Math.cos(a) * d.r, 0.05 + Math.sin(T * 2 + d.a) * 0.015, lake.z + Math.sin(a) * d.r); d.g.rotation.y = -a + Math.PI; }
     for (const a of list) {
       const dx = a.x - px, dz = a.z - pz, d = Math.hypot(dx, dz);
       a.g.visible = a.kind !== 'fox' || tod > 0.8;
