@@ -36,26 +36,22 @@ export function grow(c, dt, e) {
   // Leran är blöt medan den stänker och när det regnar. Sedan torkar den på några minuter.
   if (mudding || rain > 0.15) c.wet = Math.min(1, c.wet + dt / 4); else if (deep <= 0.12) c.wet = Math.max(0, c.wet - dt / 200);
 }
+// Ett drag i ryktläget. Rätt redskap är redan i handen, så varje drag gör nytta: leran släpper, dammet yr och sedan kommer glansen, lika på båda sidor.
+export function sweep(c, z, y, amt) { const out = { dust: 0, mud: 0, shine: 0, zone: zoneAt(z, y) }, R = 0.46, vy = y < 0.72 ? 0.42 : 1, F = CW * CH, zs = {};
+  for (let q = 0; q < F; q++) { if (!ON[q]) continue; const zo = ZN[q] || 0; (zs[zo] ||= [0, 0]); zs[zo][1] += 2; const d = Math.hypot(cz(q) - z, (cy(q) - y) * vy), near = d < R && !(vy < 1 && cy(q) > 0.95), k = near ? 1 - Math.exp(-amt * 0.42 * (1.15 - (d / R) * 0.7)) : 0;
+    for (const n of [q, q + F]) { if (near) { let a = c.M[n] * k; c.M[n] -= a; out.mud += a; a = c.D[n] * k; c.D[n] -= a; out.dust += a; a = c.L[n] * k; c.L[n] -= a; out.dust += a; for (const A of [c.D, c.M, c.L]) if (A[n] < 0.045) A[n] = 0; if (c.D[n] + c.M[n] + c.L[n] < 0.2) { a = Math.min(1 - c.G[n], k * 0.5); c.G[n] += a; out.shine += a; } } zs[zo][0] += c.D[n] + c.M[n] + c.L[n]; } }
+  // Är kroppsdelen nästan klar går det sista med av bara farten, så att man slipper leta efter enstaka prickar.
+  { const s = zs[out.zone]; if (s && s[0] && s[0] / s[1] < 0.32) { const k = Math.max(0, 1 - 0.45 * amt); for (let q = 0; q < F; q++) if (ZN[q] === out.zone) for (const n of [q, q + F]) for (const A of [c.D, c.M, c.L]) { A[n] *= k; if (A[n] < 0.045) A[n] = 0; } } }
+  if (c.sweat && y > 0.75 && Math.abs(z) < 0.55) { const a = c.sweat; c.sweat = Math.max(0, a - amt * 0.07); out.dust += (a - c.sweat) * 0.6; if (c.sweat < 0.06) c.sweat = 0; }
+  finishUp(c, Math.min(1, amt)); c.rev++; return out; }
+// Rätt redskap för det som sitter just här: svamp till blöt lera, skrapa till torr, rotborste till löst damm och den mjuka borsten till resten. soft: en kroppsdel där hästen är kittlig.
+export function toolFor(c, z, y, soft = '') { const zone = zoneAt(z, y); let d = 0, m = 0, l = 0, n = 0; for (let q = 0; q < CW * CH; q++) if (ON[q] && Math.hypot(cz(q) - z, cy(q) - y) < 0.24) { for (const s of [q, q + CW * CH]) { d += c.D[s]; m += c.M[s]; l += c.L[s]; n++; } } if (n) { d /= n; m /= n; l /= n; }
+  if (m > 0.06 && (c.wet > 0.35 || zone === soft)) return 'svamp'; if (zone === 'huvud' || zone === soft) return 'mjuk'; if (m > 0.045 || d > 0.16) return 'skrapa'; return l > 0.045 || d > 0.03 || (c.sweat > 0.05 && y > 0.8 && Math.abs(z) < 0.42) ? 'rotborste' : 'mjuk'; }
+// Mitt på det smutsigaste stället som är kvar. Dit glider kameran när man pausar.
+export function dirtiest(c) { let b = 0, bz = 0.2, by = 1.25; for (let q = 0; q < CW * CH; q++) { if (!ON[q]) continue; let s = 0, n = 0; for (let j = -1; j <= 1; j++) for (let i = -2; i <= 2; i++) { const k = q + j * CW + i; if (k < 0 || k >= CW * CH || !ON[k]) continue; s += c.D[k] + c.M[k] + c.L[k] + c.D[k + CW * CH] + c.M[k + CW * CH] + c.L[k + CW * CH]; n += 2; } s /= n || 1; if (cy(q) < 0.62) s *= 0.55; if (s > b) { b = s; bz = cz(q); by = cy(q); } } return b > 0.03 ? { z: bz, y: by, v: b } : null; }
+// När nästan allt är borta försvinner det sista med varje drag, och glansen lägger sig över hela hästen.
+export function finishUp(c, amt) { let s = 0; for (let i = 0; i < N; i++) if (ON[i % (CW * CH)]) s += c.D[i] + c.M[i] + c.L[i]; s /= NON; if (s < 0.15) { const k = Math.max(0, 1 - 0.4 * amt), g = s < 0.01 ? 0.06 * amt : 0; for (let i = 0; i < N; i++) { for (const A of [c.D, c.M, c.L]) { A[i] *= k; if (A[i] < 0.03) A[i] = 0; } if (g) c.G[i] = Math.min(1, c.G[i] + g); } if (g && c.sweat < 0.3) c.sweat = Math.max(0, c.sweat - 0.06 * amt); c.rev++; } return s; }
 export const TOOLS = ['skrapa', 'rotborste', 'mjuk', 'svamp', 'kam', 'hov'];
-// Ett drag med ett redskap på en punkt på kroppen. amt är hur långt draget är, cirka 1 per decimeter.
-// Skrapan lossar, rotborsten sveper bort det lösa, och den mjuka borsten ger glans. Svampen tar blöt lera och svåra fläckar.
-export function brush(c, tool, side, z, y, amt) {
-  const out = { dust: 0, mud: 0, wet: false, zone: zoneAt(z, y), dislike: false, shine: 0 }, R = tool === 'mjuk' || tool === 'rotborste' ? 0.34 : 0.28, o = side > 0 ? 0 : CW * CH; let hard = tool === 'skrapa' || tool === 'rotborste' ? 1 : 0;
-  if (hard && out.zone === 'huvud') { out.dislike = true; hard = 0.25; } else hard = 1;
-  const i0 = Math.max(0, Math.floor(((z - R - Z0) / ZL) * CW)), i1 = Math.min(CW - 1, Math.floor(((z + R - Z0) / ZL) * CW)), j0 = Math.max(0, Math.floor(((y - R) / YH) * CH)), j1 = Math.min(CH - 1, Math.floor(((y + R) / YH) * CH));
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * CW + i, d = Math.hypot(cz(q) - z, cy(q) - y); if (d > R) continue;
-    const n = q + o, k = c01(amt * hard * (1.15 - (d / R) * 0.75)); let a;
-    if (tool === 'skrapa') { const w = c.wet > 0.35 ? 0.12 : 1; if (w < 1 && c.M[n] > 0.15) out.wet = true; a = c.M[n] * c01(k * 0.42 * w + (w === 1 ? k * 0.02 : 0)); c.M[n] -= a; out.mud += a; const b = c.D[n] * k * 0.4; c.D[n] -= b; out.dust += b * 0.7; c.L[n] = Math.min(1, c.L[n] + a * 0.75 + b * 0.7); }
-    else if (tool === 'rotborste') { a = c.L[n] * k * 0.8; c.L[n] -= a; out.dust += a; if (c.wet < 0.35) { a = c.M[n] * k * 0.06; c.M[n] -= a; out.mud += a; } else if (c.M[n] > 0.3) out.wet = true; a = c.D[n] * k * (c.D[n] < 0.35 ? 0.3 : 0.08); c.D[n] -= a; out.dust += a; }
-    else if (tool === 'mjuk') { a = c.L[n] * k * 0.3; c.L[n] -= a; out.dust += a; a = c.D[n] * k * (out.zone === 'huvud' ? 0.45 : c.D[n] < 0.3 ? 0.25 : 0.05); c.D[n] -= a; if (c.D[n] + c.L[n] + c.M[n] < 0.22) { a = Math.min(1 - c.G[n], k * 0.3); c.G[n] += a; out.shine += a; } }
-    else if (tool === 'svamp') { a = c.M[n] * k * (c.wet > 0.35 ? 0.5 : 0.28); c.M[n] -= a; out.mud += a; a = c.L[n] * k * 0.3; c.L[n] -= a; a = c.D[n] * k * 0.38; c.D[n] -= a; out.dust += a * 0.3; c.G[n] *= 1 - k * 0.2; }
-    for (const A of [c.D, c.M, c.L]) if (A[n] < 0.045) A[n] = 0; }
-  if (c.sweat && y > 0.8 && Math.abs(z) < 0.42) { const a = c.sweat; c.sweat = Math.max(0, a - amt * hard * (tool === 'svamp' ? 0.06 : tool === 'mjuk' ? 0.02 : 0.04)); out.dust += (a - c.sweat) * 0.6; if (c.sweat < 0.06) c.sweat = 0; }
-  // Är kroppsdelen nästan klar går det sista med av bara farten, så att man slipper leta efter enstaka prickar på insidan av benen.
-  if (tool !== 'svamp' || c.wet > 0.35) { let sum = 0, n = 0; for (let q = 0; q < CW * CH; q++) if (ON[q] && ZN[q] === out.zone) { sum += c.D[q + o] + c.M[q + o] + c.L[q + o]; n++; }
-    if (sum && sum / n < 0.13) { const k = 1 - 0.3 * c01(amt); for (let q = 0; q < CW * CH; q++) if (ZN[q] === out.zone) for (const A of [c.D, c.M, c.L]) { A[q + o] *= k; if (A[q + o] < 0.045) A[q + o] = 0; } } }
-  c.rev++; return out;
-}
 // Hur smutsig varje del är, och vilket redskap som gör mest nytta just nu. Används till tipset och till den lysande ikonen.
 export function status(c) { const z = {}; for (const k of ZONES) z[k] = { D: 0, M: 0, L: 0, G: 0, n: 0 };
   const sides = [0, 0]; for (let i = 0; i < N; i++) { const q = i % (CW * CH); if (!ON[q]) continue; const o = z[ZN[q]]; o.D += c.D[i]; o.M += c.M[i]; o.L += c.L[i]; o.G += c.G[i]; o.n++; sides[i < CW * CH ? 0 : 1] += c.D[i] + c.M[i] + c.L[i]; }

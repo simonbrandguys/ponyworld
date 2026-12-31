@@ -678,10 +678,12 @@ export function createGame(save, cb) {
     },
     get care() { return care; }, loadCare, syncCare,
     // När man har skött om hästen för hand. Bandet växer efter hur mycket man faktiskt gjorde, och mer än med snabbknapparna.
-    cared(r) { careN = st.clean = cleanOf(care); if (r.stroke < 1.5 && r.work <= 0) return 0; let n = Math.min(25, Math.round(Math.max(0, r.gain) * 0.3 + r.work * 0.9 + (r.gain > 8 && r.shine > 0.4 ? 3 : 0)));
+    cared(r) { careN = st.clean = cleanOf(care); if (!r.quick && r.stroke < 1.5 && r.work <= 0) return 0; let n = Math.min(25, Math.round((r.quick ? 0 : Math.max(0, r.gain) * 0.3) + r.work * 0.9 + (r.gain > 8 && r.shine > 0.4 ? 3 : 0)));
       if (n < 4 && S.time - (careT.brush ?? -99) > 40) { n = 4; careT.brush = S.time; } save.cares++; st.mood = clamp(st.mood + 6 + n * 0.5, 0, 100); if (n > 0) addXp(n, n + 4); return n; },
     // Klar med att sadla på eller av. För hand ger lite band, snabbknappen inget.
     tacked(r) { if (!r.ok) return; st.tk = r.mask; st.gl = 0; if (r.mode === 'on') { girthT = 0; if (r.byHand && r.blower) st.gl = 1; } if (r.byHand && S.time - (careT[r.mode] ?? -999) > 150) { careT[r.mode] = S.time; save.cares++; st.mood = clamp(st.mood + 4, 0, 100); addXp(r.mode === 'on' ? 7 : 5, 8); } cb.saveSoon(); },
+    // Första strykningarna med handen räknas som en klapp.
+    patted() { save.cares++; st.mood = clamp(st.mood + 12, 0, 100); if (S.time - (careT.pat ?? -99) > 40) { careT.pat = S.time; addXp(4, 8); } cb.sfx('soft'); cb.care('pat'); cb.saveSoon(); },
     // Klar med att klia. Första gången man hittar stället ger mer band.
     scratched(r) { if (!r.hit || S.time - (careT.scratch ?? -999) < 120) return; careT.scratch = S.time; save.cares++; st.mood = clamp(st.mood + 6, 0, 100); addXp(5, 8); cb.saveSoon(); },
     girthUp() { if (!S.girth) return; S.girth = false; st.gl = 0; cb.sfx('buckle'); addXp(2); say('gjordok', 'Nu sitter sadeln som den ska.', 0); cb.saveSoon(); },
