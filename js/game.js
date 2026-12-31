@@ -24,7 +24,7 @@ export const fmtTime = t => { const m = Math.floor(t / 60), s = t - m * 60; retu
 export function createGame(save, cb) {
   const S = { mode: 'ride', x: save.pos.x, z: save.pos.z, y: 0, yaw: save.pos.yaw, speed: 0, gait: 0, steer: 0, jump: null, slope: 0, surface: 'grass',
     fx: 0, fz: 0, fy: 0, fyaw: 0, fspeed: 0, called: false, callT: 0, react: null, wave: -1, time: 0,
-    streak: 0, streakT: 0, charge: -1, inside: null, ret: null, ft: null, hmove: null, fj: -1, swim: false, tr: { sjo: 0, terrang: 0, fjall: 0, fjallstig: 0 }, tk: { id: null, next: 1, t: 0, faults: 0, from: 0 }, finds: collectList().filter(f => !save.found.includes(f.id)), course: { active: false, next: 1, t: 0, faults: 0 }, lap: { active: false, cp: false, t: 0 }, shoes: [], cave: 0, ring: { lit: 0, t: 0 }, prevX: save.pos.x, distAcc: 0, dayT: 0 };
+    streak: 0, streakT: 0, charge: -1, inside: null, ret: null, ft: null, hmove: null, fj: -1, goMount: null, swim: false, tr: { sjo: 0, terrang: 0, fjall: 0, fjallstig: 0 }, tk: { id: null, next: 1, t: 0, faults: 0, from: 0 }, finds: collectList().filter(f => !save.found.includes(f.id)), course: { active: false, next: 1, t: 0, faults: 0 }, lap: { active: false, cp: false, t: 0 }, shoes: [], cave: 0, ring: { lit: 0, t: 0 }, prevX: save.pos.x, distAcc: 0, dayT: 0 };
   const msgT = {}, careT = {}, st = save.stats;
   const say = (key, msg, cool = 4) => { if (S.time - (msgT[key] ?? -99) < cool) return; msgT[key] = S.time; cb.toast(msg); };
   { // Startplatsen måste vara giltig, annars börjar vi vid stallet.
@@ -295,15 +295,79 @@ export function createGame(save, cb) {
         if (g.lit === STONES.length) { if (!save.q.ring) { save.q.ring = 1; save.shoes += 10; cb.sfx('good'); addXp(6); cb.saveSoon(); say('ringok' + S.time, 'Stenarna sjunger! Du red hela varvet i rätt ordning. +10 hästskor', 0); } else say('ringigen', 'Hela varvet i rätt ordning! Du har redan fått dagens hästskor.', 5); g.done = 4; } }
       if (g.done > 0) { g.done -= dt; if (g.done <= 0) { g.lit = 0; g.t = 0; } } }
   }
+  // ---------- Gå fram till hästen och sitt upp ----------
+  // Kan den som går ta steget från (x, z) på höjden h till (X, Z)? Ger höjden där, eller null om något är i vägen.
+  let walls = SEGS;   // väggar och staket i närheten medan en väg räknas ut
+  function footStep(x, z, h, X, Z2) {
+    const dx = X - x, dz = Z2 - z, l = Math.hypot(dx, dz) || 1, p = { x: X, z: Z2 }, H = heightAt(X, Z2, h);
+    if (collide(p, 0.42, false, 0, walls) || Math.hypot(X, Z2) > LIMIT || depthAt(X, Z2, H) > 1.1) return null;
+    p.x = X; p.z = Z2; if (rails(p, h, 0.55) && Math.hypot(p.x - X, p.z - Z2) > 0.05) return null;
+    if (nearTower(X, Z2)) return Math.abs(H - h) < 0.85 ? H : null;
+    if (!deckAt(x, z, h)) { const g = cliffAt(x, z, dx / l, dz / l, h); if ((g > 1.2 || g < -1.5) && !deckAt(x + dx / l * 1.4, z + dz / l * 1.4, h)) return null; }
+    return H;
+  }
+  // Avstånd i sidled och längs med hästen, så att vägen går runt den och inte genom den.
+  const inHorse = (x, z) => { const dx = x - S.x, dz = z - S.z, s = Math.sin(S.yaw), c = Math.cos(S.yaw); return Math.abs(dx * c - dz * s) < 0.7 && Math.abs(dx * s + dz * c) < 1.5; };
+  function footLine(a, b) {
+    const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(L / 0.45)), from = inHorse(a.x, a.z); let x = a.x, z = a.z, h = a.h;
+    for (let i = 1; i <= n; i++) { const X = lerp(a.x, b.x, i / n), Z2 = lerp(a.z, b.z, i / n); if (!from && inHorse(X, Z2)) return null; h = footStep(x, z, h, X, Z2); if (h === null) return null; x = X; z = Z2; }
+    return { x, z, h };
+  }
+  // Vägen fram till hästens sida: rakt fram om det går, annars runt staket och hus. Hittas ingen väg blir svaret null.
+  function pathToHorse() {
+    const R = 140; walls = SEGS.filter(w => Math.min(w.x1, w.x2) < S.fx + R && Math.max(w.x1, w.x2) > S.fx - R && Math.min(w.z1, w.z2) < S.fz + R && Math.max(w.z1, w.z2) > S.fz - R);
+    const a = { x: S.fx, z: S.fz, h: S.fy }, c = Math.cos(S.yaw), s = Math.sin(S.yaw);
+    const goals = [1, -1].map(k => ({ x: S.x + c * 1.1 * k, z: S.z - s * 1.1 * k })).filter(g => !collide({ ...g }, 0.35)).sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z));
+    if (goals[0] && footLine(a, goals[0])) return [goals[0]];
+    const G = 0.75, key = (i, j) => i * 4096 + j, seen = new Map(), open = [], left = (x, z) => Math.max(0, Math.hypot(x - S.x, z - S.z) - 1.1);
+    const push = n => { let i = open.push(n) - 1; while (i) { const u = (i - 1) >> 1; if (open[u].f <= n.f) break; open[i] = open[u]; i = u; } open[i] = n; };
+    const pop = () => { const top = open[0], n = open.pop(); if (open.length) { let i = 0; for (;;) { let k = i * 2 + 1; if (k >= open.length) break; if (k + 1 < open.length && open[k + 1].f < open[k].f) k++; if (open[k].f >= n.f) break; open[i] = open[k]; i = k; } open[i] = n; } return top; };
+    const first = { ...a, i: 0, j: 0, g: 0, f: left(a.x, a.z), up: null }; push(first); seen.set(key(0, 0), 0);
+    const straighten = all => {
+      const out = []; let at = a;   // räta ut vägen: hoppa över punkter som det går att gå rakt förbi
+      for (let i = 0; i < all.length;) { let k = Math.min(all.length - 1, i + 24); while (k > i && !footLine(at, all[k])) k--; at = { ...all[k], h: all[k].h === undefined ? S.y : all[k].h }; out.push({ x: at.x, z: at.z }); i = k + 1; }
+      return out;
+    };
+    const trail = q => { const all = []; for (let w = q; w.up; w = w.up) all.unshift(w); return all; };
+    let close = null, cd = 2.6;   // går det inte att komma ända fram, till exempel för ett staket, räcker det att nå hästen därifrån
+    for (let n = 0; open.length && n < 20000; n++) {
+      const q = pop(); if (q.g > seen.get(key(q.i, q.j))) continue;
+      const end = goals.find(g => Math.hypot(g.x - q.x, g.z - q.z) < 1.2 && footLine(q, g));
+      if (end) return straighten([...trail(q), end]);
+      const dh = Math.hypot(q.x - S.x, q.z - S.z); if (q.up && dh < cd) { cd = dh; close = q; }
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+        if (!di && !dj) continue; const i = q.i + di, j = q.j + dj, g = q.g + G * Math.hypot(di, dj), k = key(i, j), was = seen.get(k); if (was !== undefined && was <= g) continue;
+        const x = a.x + i * G, z = a.z + j * G; if (Math.abs(x - a.x) > R - 2 || Math.abs(z - a.z) > R - 2) continue; if (inHorse(x, z) && !inHorse(q.x, q.z)) continue;
+        const h = footStep(q.x, q.z, q.h, x, z); if (h === null) continue;
+        seen.set(k, g); push({ x, z, h, i, j, g, f: g + left(x, z), up: q });
+      }
+    }
+    return close && straighten(trail(close));
+  }
+  function mountUp() { S.mode = 'ride'; S.called = false; S.react = null; S.hmove = null; S.goMount = null; S.speed = 0; S.gait = 0; }
+  const cantReach = () => { S.goMount = null; say('far', 'Gå närmare hästen, eller ropa på den.', 3); };
+  // Ett steg på väg mot hästen. Ger riktning och fart, eller null när man är framme eller har gett upp.
+  function mountWalk(dt) {
+    const m = S.goMount, near = nearHorse();
+    if (!m.pts || Math.hypot(S.x - m.hx, S.z - m.hz) > 0.6) { m.pts = pathToHorse(); m.hx = S.x; m.hz = S.z; m.i = 0; m.best = 1e9; m.still = 0; if (!m.pts) { if (near) mountUp(); else cantReach(); return null; } }
+    let p = m.pts[m.i], d = Math.hypot(p.x - S.fx, p.z - S.fz);
+    if (d < (m.i < m.pts.length - 1 ? 0.3 : 0.25)) { if (++m.i >= m.pts.length) { mountUp(); return null; } p = m.pts[m.i]; d = Math.hypot(p.x - S.fx, p.z - S.fz); m.best = 1e9; }
+    // Står man och stångar mot något räknas vägen om en gång. Hjälper inte det ger man upp.
+    if (d < m.best - 0.05) { m.best = d; m.still = 0; } else if ((m.still += dt) > 1) { if (near) { mountUp(); return null; } if (m.again) { cantReach(); return null; } m.again = true; m.pts = null; return null; }
+    return { dx: p.x - S.fx, dz: p.z - S.fz, sp: Math.hypot(S.x - S.fx, S.z - S.fz) > 7 ? 5 : 1.9 };   // långt bort springer man, nära går man
+  }
   function foot(dt, input, camYaw) {
     const len = Math.hypot(input.mx, input.my), busy = !!S.react;
+    // Styr man själv avbryts promenaden till hästen. Höll man redan i spaken när man klickade räknas det först när man har släppt.
+    if (S.goMount) { if (S.inside || S.hmove) S.goMount = null; else if (len <= 0.1) S.goMount.held = false; else if (!S.goMount.held) S.goMount = null; }
+    const go = S.goMount && !busy ? mountWalk(dt) : null; if (S.mode === 'ride') return;
     if (busy && S.ft) { const k = Math.min(1, dt * 7); S.fx = lerp(S.fx, S.ft.x, k); S.fz = lerp(S.fz, S.ft.z, k); S.fyaw += angDiff(S.fyaw, S.ft.yaw) * k; }
     // Gång och löpning: Shift på datorn, eller hur långt man drar spaken på mobilen. Inomhus springer man lugnare.
     const rk = input.runK !== undefined ? input.runK : input.run ? 1 : 0, top = S.inside ? 3.4 : 6.4;
-    const sp = len > 0.1 && !busy ? lerp(1.9, top, rk) * Math.min(1, len * 2) : 0;
+    const sp = go ? go.sp : len > 0.1 && !busy && !S.goMount ? lerp(1.9, top, rk) * Math.min(1, len * 2) : 0;
     S.fspeed = lerp(S.fspeed, sp, Math.min(1, dt * (sp > S.fspeed ? 5 : 10)));
     if (sp > 0) {
-      const s = Math.sin(camYaw), c = Math.cos(camYaw), dx = s * input.my - c * input.mx, dz = c * input.my + s * input.mx;
+      const s = Math.sin(camYaw), c = Math.cos(camYaw), dx = go ? go.dx : s * input.my - c * input.mx, dz = go ? go.dz : c * input.my + s * input.mx;
       S.fyaw += angDiff(S.fyaw, Math.atan2(dx, dz)) * Math.min(1, dt * 12);
       const p = { x: S.fx + Math.sin(S.fyaw) * S.fspeed * dt, z: S.fz + Math.cos(S.fyaw) * S.fspeed * dt };
       rails(p, S.fy, 0.55); ebbStop(p, { x: S.fx, z: S.fz }, S.fy); if (!S.inside && nearTower(p.x, p.z)) climb(p); else { const mx = p.x - S.fx, mz = p.z - S.fz, ml = Math.hypot(mx, mz); if (!S.inside && ml > 1e-5 && !deckAt(S.fx, S.fz, S.fy)) { const g = cliffAt(S.fx, S.fz, mx / ml, mz / ml, S.fy); if ((g > 1.2 || g < -1.5) && !deckAt(S.fx + mx / ml * 1.4, S.fz + mz / ml * 1.4, S.fy)) { p.x = S.fx; p.z = S.fz; } } }
@@ -475,6 +539,12 @@ export function createGame(save, cb) {
     chargeStart() { if (S.mode === 'foot') { if (S.fj < 0 && !S.react) S.fj = 0; return; } if (S.mode === 'ride' && !S.jump && S.charge < 0) S.charge = 0; },
     chargeRelease() { if (S.charge < 0) return false; const c = S.charge; S.charge = -1; return doJump(chargePower(c)); },
     jump(power = 1) { return doJump(power); },
+    // Klick på den egna hästen: ryttaren går fram till den och sitter upp.
+    goMount(held) {
+      if (S.mode !== 'foot' || S.inside || S.hmove) return false;
+      if (Math.hypot(S.fx - S.x, S.fz - S.z) > 60) { cantReach(); return false; }
+      S.called = false; S.goMount = { pts: null, held: !!held, again: false }; return true;
+    },
     action(kind) {
       if (kind === 'wave') { S.wave = 0; return true; }
       // Avbryt en pågående bana eller ett varv.
@@ -491,7 +561,7 @@ export function createGame(save, cb) {
         }
         if (S.inside) { say('noride', 'Led ut hästen ur stallet innan du sitter upp.', 3); return false; }
         if (!nearHorse()) { say('far', 'Gå närmare hästen, eller ropa på den.', 3); return false; }
-        S.mode = 'ride'; S.called = false; S.react = null; S.hmove = null; S.speed = 0; S.gait = 0;
+        mountUp();
         return true;
       }
       if (S.mode !== 'foot') return false;

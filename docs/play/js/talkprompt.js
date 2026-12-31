@@ -1,6 +1,6 @@
 // Samtal med hästen: instruktionen till språkmodellen, tolkningen av svaret och ett litet förråd av repliker som
 // används när ingen språkmodell går att nå. Filen har inga andra beroenden än ordfiltret, så att servern kan använda samma kod.
-import { cleanChat } from './filter.js?v=1798716065';
+import { cleanChat } from './filter.js?v=1798717887';
 
 const short = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f{}<>"\\`]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 // Allt som kommer utifrån kortas och tvättas innan det läggs in i instruktionen.
