@@ -93,7 +93,7 @@ function extra() { if (X) return X; const L = (c, map, s) => { const m = new THR
 // En gavelspets vars mönster följer väggen under.
 function gableGeo(hd, rise, s, y0) { const sh = new THREE.Shape(); sh.moveTo(-hd, 0); sh.lineTo(hd, 0); sh.lineTo(0, rise); sh.lineTo(-hd, 0); const g = new THREE.ShapeGeometry(sh); if (s) { const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * s, (p.getY(i) + y0) * s); } return g; }
 export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads = [], vis = [1300, 190] }) {
-  const EX = extra(), lanes = [], shown = [];
+  const EX = extra(), lanes = [], yards = [], shown = [];
   // Taket efter ort: tegel, torv, snö eller halm.
   function roof(K, st, kind, cx, wh, hd, rs, len, o = {}) { const big = kind !== 'barn' && kind !== 'hay';
     if (st === 'kust' || (st === 'hed' && big)) return gableRoof(K, cx, wh, hd, rs, len, { over: 0.55, rd: 0.42, wallZ: hd, gable: 0.5, ground: -0.4, gutter: !o.small, ...o });
@@ -198,17 +198,17 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
         const x2 = w.x1 + (w.x2 - w.x1) * (i + 1) / n, z2 = w.z1 + (w.z2 - w.z1) * (i + 1) / n, b = terrainAt(x2, z2), l = Math.hypot(x2 - x, z2 - z), t = Math.atan2(a - b, l);
         D.local((x + x2) / 2 - v.x, (a + b) / 2, (z + z2) / 2 - v.z, yaw, q => { for (const h of w.kind === 'spjal' ? [0.25, 0.62] : [0.4, 0.75, 1.1]) q.box(0.05, w.kind === 'spjal' ? 0.07 : 0.13, l, m, 0, h, 0, t); if (w.kind === 'spjal') for (let k = 0; k < 7; k++) { const s = -l / 2 + (k + 0.5) * l / 7; q.box(0.035, 0.78, 0.1, m, 0.04, 0.45 - s * Math.tan(t), s); } }); } }
     for (const h of YARDS) { if (h.vil !== v) continue; const p = h.loc(6, 5), a = terrainAt(p.x, p.z); D.local(p.x - v.x, a, p.z - v.z, h.ry, q => { q.box(2.4, 0.5, 0.8, BM.wood, 0, 0.25, 0); q.box(2.2, 0.35, 0.6, BM.f2, 0, 0.5, 0); }); }
-    if (!v.core) { let e = null; for (const r of roads) for (const q of [r[0], r[r.length - 1]]) if (!e || Math.hypot(q[0] - v.x, q[1] - v.z) < Math.hypot(e[0] - v.x, e[1] - v.z)) e = q; lanes.push([[e, [v.x, v.z]], 3.4, false]); }   // vägen går ända fram till planen
-    // Gårdsplanen: grus i ringar (startbyns är målad i marken, som vägarna dit), brunnen i mitten, bänk, kärra och flaggstång.
-    if (!v.core) for (let a = 10; a >= 0; a--) lanes.push([[...Array(49)].map((_, i) => [v.x + Math.cos(i / 48 * 6.2832) * (1.4 + a * 1.2), v.z + Math.sin(i / 48 * 6.2832) * (1.4 + a * 1.2)]), 1.5, false, a < 10]);   // bara den yttersta ringen har mjuk kant
+    if (!v.core) { let e = null; for (const r of roads) for (const q of [r[0], r[r.length - 1]]) if (!e || Math.hypot(q[0] - v.x, q[1] - v.z) < Math.hypot(e[0] - v.x, e[1] - v.z)) e = q; lanes.push([[e, [v.x, v.z]], 3.4, false, false, true]); }   // vägen går ända fram till planen
+    // Gårdsplanen: brunnen i mitten, bänk, kärra och flaggstång.
     const [wx, wz] = v.well || [0, 0]; D.local(wx, y0, wz, 0, q => { for (const s of [-1, 1]) q.box(0.16, 3.2, 0.16, BM.trim, s * 1.5 - 5, 1.4, -5);
       for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; q.box(0.62, 1.3, 0.34, BM.stone, Math.cos(a) * 0.95, 0.25, Math.sin(a) * 0.95, 0, -a + Math.PI / 2); }
       for (const s of [-1, 1]) q.box(0.12, 2.6, 0.12, BM.wood, s * 1.05, 1.0, 0); q.box(2.7, 0.12, 1.6, BM.dark, 0, 2.3, 0, 0.12); q.cyl(0.2, 0.17, 0.3, BM.wood, 0.3, 1.05, 0.9, 8);
       q.box(2.2, 0.1, 0.5, BM.woodL, 5, 0.5, 4); for (const s of [-1, 1]) q.box(0.12, 0.9, 0.45, BM.wood, 5 + s * 0.9, 0.05, 4); });
     for (const s of [0, 1]) sign(near, v.name, { loc: (a, b) => ({ x: v.x + wx + a, z: v.z + wz + b }), ry: s ? Math.PI : 0, vil: v }, y0, -5, 2.6, -5 + (s ? 0.02 : -0.02), 3);
-    if (v.core) lanes.length = n0;   // målas i marken i stället
+    // Stigarna och planen målas i ett enda lager per by (startbyns målas i marken). Bara vägen in till byn är ett vanligt vägband.
+    { const own = lanes.splice(n0); if (!v.core) { const way = own.filter(L => L[4]); lanes.push(...way); yards.push({ v, R: 14.4, lanes: own.filter(L => !L[4]) }); } }
     K.build(far); D.build(near); for (const m of far.children) m.userData.keep = true; scene.add(far, near); shown.push({ x: v.x, z: v.z, far, near }); }
-  // Stigarna in mot mitten slutar strax innanför grusplanens kant, så att deras gröna mittsträng inte ligger ovanpå planen.
+  // Stigarna in mot mitten slutar strax innanför grusplanens kant, under byns målade lager.
   for (const L of lanes) for (const v of VILLAGES) { const p = L[0], n = p.length - 1; if (n < 1 || p[n][0] !== v.x || p[n][1] !== v.z) continue; const R = 12.6; let i = n; while (i > 1 && Math.hypot(p[i - 1][0] - v.x, p[i - 1][1] - v.z) < R) i--; const [a, b] = p[i - 1], d = Math.hypot(a - v.x, b - v.z); L[0] = [...p.slice(0, i), [v.x + (a - v.x) / d * R, v.z + (b - v.z) / d * R]]; }
-  return { lanes, update(x, z) { for (const s of shown) { const d = Math.hypot(x - s.x, z - s.z); s.far.visible = d < vis[0]; s.near.visible = d < vis[1]; } } };
+  return { lanes, yards, update(x, z) { for (const s of shown) { const d = Math.hypot(x - s.x, z - s.z); s.far.visible = d < vis[0]; s.near.visible = d < vis[1]; } } };
 }
