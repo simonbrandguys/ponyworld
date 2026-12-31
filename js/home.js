@@ -196,7 +196,8 @@ export function buildHome(scene) {
     setHomeSegs(segs);
     // Hästarna som är hemma. Box 0 är den häst man rider på just nu.
     const list = view.herd.map((h, i) => ({ ...h, box: i + 1 })); if (view.activeHome) list.unshift({ ...view.active, box: 0, isActive: true });
-    list.forEach((hd, i) => { if (!pool[i]) { pool[i] = buildHorse(); scene.add(pool[i].root); } const h = pool[i]; h.root.visible = true; h.setLook({ ...hd.look, rug: hd.look.rug }, false, false); if (hd.stats) h.setCare(unpack(hd.stats.care, hd.stats.clean), (seedOf(hd.name) % 997) / 40);
+    list.forEach((hd, i) => { if (!pool[i]) { pool[i] = buildHorse(); scene.add(pool[i].root); } const h = pool[i]; h.root.visible = true; h.setLook(hd.look, hd.stats ? (hd.stats.tk || 0) & 8 : 0, false);   // hemma står hästarna osadlade, med täcke om de har fått det på sig
+      if (hd.stats) h.setCare(unpack(hd.stats.care, hd.stats.clean), (seedOf(hd.name) % 997) / 40);
       const bx = x0 + hd.box * YARD.boxW, out = hasHage && !hd.isActive;
       horses.push({ h, name: hd.name, idx: hd.isActive ? -1 : hd.box - 1, ...(([x, z]) => ({ x, z }))(out ? hageT(hg.x + (R() - 0.5) * 14, hg.z + (R() - 0.5) * 30) : rowT(bx, YARD.rowZ)), yaw: out ? R() * 6 : rowRot, out, wait: 1 + R() * 8, speed: 0, tx: 0, tz: 0, look: 0, lt: R() * 5 }); });
     api.view = view;
