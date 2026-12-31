@@ -1,9 +1,9 @@
-import { icon as svgIcon } from './icons.js?v=1798718554';
+import { icon as svgIcon } from './icons.js?v=1798720713';
 // Åtgärdshjulet: en enda rund knapp i hörnet. Håll in och dra mot ett val, eller tryck för att fälla ut valen och tryck sedan på ett.
 // Det ersätter högen av textknappar för att klappa, borsta, mata och allt annat man kan göra just där man står.
-const ICON = { pat: 'pat', gpat: 'pat', hpat: 'pat', brush: 'brush', groom: 'g_skrapa', gbrush: 'brush', feed: 'carrot', gfeed: 'carrot', wfeed: 'carrot', carrots: 'basket', hoof: 'hoof', talk2: 'talk', talk: 'say', drink: 'drink',
+const ICON = { pat: 'pat', gpat: 'pat', hpat: 'pat', brush: 'brush', groom: 'g_skrapa', scratch: 'klia', saddle: 'saddle', rug: 'rug', girth: 'saddle', wipe: 'g_svamp', gbrush: 'brush', feed: 'carrot', gfeed: 'carrot', wfeed: 'carrot', carrots: 'basket', hoof: 'hoof', talk2: 'talk', talk: 'say', drink: 'drink',
   door: 'door', home: 'home', shop: 'shop', station: 'star', call: 'call', wride: 'wild', hswap: 'swap', abort: 'x' };
-const SHORT = { pat: 'Klappa', gpat: 'Klappa', hpat: 'Klappa', brush: 'Borsta', groom: 'Rykta', gbrush: 'Borsta', feed: 'Mata', gfeed: 'Mata', wfeed: 'Morot', carrots: 'Morötter', hoof: 'Hovar', talk2: 'Prata', talk: 'Prata', drink: 'Drick',
+const SHORT = { pat: 'Klappa', gpat: 'Klappa', hpat: 'Klappa', brush: 'Borsta', groom: 'Rykta', rug: 'Täcke', scratch: 'Klia', girth: 'Gjord', wipe: 'Torka av', gbrush: 'Borsta', feed: 'Mata', gfeed: 'Mata', wfeed: 'Morot', carrots: 'Morötter', hoof: 'Hovar', talk2: 'Prata', talk: 'Prata', drink: 'Drick',
   door: 'Dörr', home: 'Stall', shop: 'Köp', station: 'Använd', call: 'Ropa', wride: 'Rid', hswap: 'Byt häst', abort: 'Avbryt' };
 export function buildWheel(host, onPick, tr = s => s) {
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
@@ -11,7 +11,7 @@ export function buildWheel(host, onPick, tr = s => s) {
   main.append(mi, ml, dot); host.replaceChildren(ring, tip, main);
   const st = { list: [], sig: '', open: false, drag: null, hi: -1, opts: [] };
   const icon = a => svgIcon(a.id === 'toggle' ? (/upp|Mount/i.test(a.label) ? 'mount' : 'dismount') : ICON[a.id] || 'point');
-  const short = a => (a.id === 'toggle' ? a.label : a.id === 'feed' ? a.label : a.id === 'wride' && /Hoppa av/.test(a.label) ? 'Hoppa av' : SHORT[a.id] ? tr(SHORT[a.id]) : a.label.split(' ').slice(0, 2).join(' '));
+  const short = a => (a.id === 'toggle' ? a.label : a.id === 'feed' ? a.label : a.id === 'saddle' ? tr(a.label) : a.id === 'wride' && /Hoppa av/.test(a.label) ? 'Hoppa av' : SHORT[a.id] ? tr(SHORT[a.id]) : a.label.split(' ').slice(0, 2).join(' '));
   function setHi(i) { if (i === st.hi) return; st.hi = i; st.opts.forEach((o, k) => o.classList.toggle('hi', k === i)); tip.textContent = i >= 0 ? st.list[i].label : ''; tip.classList.toggle('on', i >= 0); }
   function setOpen(v) { st.open = v; host.classList.toggle('open', v); document.body.classList.toggle('wheel-open', v); if (!v) setHi(-1); }
   function pick(i) { const a = st.list[i]; if (a) onPick(a.id); }

@@ -1,12 +1,13 @@
 // Stallgården: varje spelares egna stall. Samma plats i världen för alla, men det som står där inne
 // byggs upp efter den vars stall man tittar på: stallplatser, färger, inredning, hage, ridbana och hästarna som är hemma.
 import * as THREE from 'three';
-import { HOME, heightAt, setHomeSegs, signTexture, JUMPS, weatherWood } from './world.js?v=1798718554';
-import { STALL } from './data.js?v=1798718554';
-import { buildHorse } from './horse.js?v=1798718554';
-import { unpack } from './care.js?v=1798718554';
-import { seedOf } from './data.js?v=1798718554';
-import { rng, clamp, angDiff } from './util.js?v=1798718554';
+import { createSigns, natureOf } from './signs.js?v=1798720713';
+import { HOME, heightAt, setHomeSegs, signTexture, JUMPS, weatherWood } from './world.js?v=1798720713';
+import { STALL } from './data.js?v=1798720713';
+import { buildHorse } from './horse.js?v=1798720713';
+import { unpack } from './care.js?v=1798720713';
+import { seedOf } from './data.js?v=1798720713';
+import { rng, clamp, angDiff } from './util.js?v=1798720713';
 
 // Mått inne på gården, räknat från gårdens mitt. +z är söderut, mot grinden.
 // Lösa saker på gården och var de står från början (mitt på saken).
@@ -196,9 +197,10 @@ export function buildHome(scene) {
     setHomeSegs(segs);
     // Hästarna som är hemma. Box 0 är den häst man rider på just nu.
     const list = view.herd.map((h, i) => ({ ...h, box: i + 1 })); if (view.activeHome) list.unshift({ ...view.active, box: 0, isActive: true });
-    list.forEach((hd, i) => { if (!pool[i]) { pool[i] = buildHorse(); scene.add(pool[i].root); } const h = pool[i]; h.root.visible = true; h.setLook({ ...hd.look, rug: hd.look.rug }, false, false); if (hd.stats) h.setCare(unpack(hd.stats.care, hd.stats.clean), (seedOf(hd.name) % 997) / 40);
+    list.forEach((hd, i) => { if (!pool[i]) { pool[i] = buildHorse(); scene.add(pool[i].root); } const h = pool[i]; h.root.visible = true; h.setLook(hd.look, hd.stats ? (hd.stats.tk || 0) & 8 : 0, false);   // hemma står hästarna osadlade, med täcke om de har fått det på sig
+      if (hd.stats) h.setCare(unpack(hd.stats.care, hd.stats.clean), (seedOf(hd.name) % 997) / 40);
       const bx = x0 + hd.box * YARD.boxW, out = hasHage && !hd.isActive;
-      horses.push({ h, name: hd.name, idx: hd.isActive ? -1 : hd.box - 1, ...(([x, z]) => ({ x, z }))(out ? hageT(hg.x + (R() - 0.5) * 14, hg.z + (R() - 0.5) * 30) : rowT(bx, YARD.rowZ)), yaw: out ? R() * 6 : rowRot, out, wait: 1 + R() * 8, speed: 0, tx: 0, tz: 0, look: 0, lt: R() * 5 }); });
+      horses.push({ h, name: hd.name, idx: hd.isActive ? -1 : hd.box - 1, ...(([x, z]) => ({ x, z }))(out ? hageT(hg.x + (R() - 0.5) * 14, hg.z + (R() - 0.5) * 30) : rowT(bx, YARD.rowZ)), yaw: out ? R() * 6 : rowRot, out, wait: 1 + R() * 8, speed: 0, tx: 0, tz: 0, look: 0, lt: R() * 5, sg: createSigns(natureOf(hd.seed || seedOf(hd.name))) }); });
     api.view = view;
   }
   function update(dt, px, pz, T) {
@@ -212,8 +214,9 @@ export function buildHome(scene) {
       q.h.root.position.set(HOME.x + q.x, Y, HOME.z + q.z); q.h.root.rotation.y = q.yaw;
       // Hästen i boxen tittar efter den som går förbi.
       const near = Math.hypot(px - HOME.x - q.x, pz - HOME.z - q.z) < 9;
+      const graze = q.out && q.wait > 0 && q.speed < 0.1 && (q.wait % 16) > 5;   // ibland lyfter den huvudet, står och vilar eller gräver
       const look = !q.out && near ? clamp(angDiff(q.yaw, Math.atan2(px - HOME.x - q.x, pz - HOME.z - q.z)), -0.9, 0.9) : 0;
-      q.h.update(dt, { speed: q.speed, steer: 0, jump: -1, mode: q.out && q.wait > 0 && q.speed < 0.1 ? 'graze' : 'idle', react: null, slope: 0, look });
+      q.h.update(dt, { speed: q.speed, steer: 0, jump: -1, mode: graze ? 'graze' : 'idle', react: null, slope: 0, look, sign: q.sg.tick(dt, { still: q.speed < 0.1, dist: Math.hypot(px - HOME.x - q.x, pz - HOME.z - q.z), graze, carrots: 0, bond: 1 }) });
     }
     updateDog(dt, px, pz, T);
     dyn.traverse(o => { if (o.userData.flag) o.rotation.y = Math.sin(T * 1.7) * 0.18; });
