@@ -54,6 +54,7 @@ npx serve .
 | `js/groom.js` | Ryktläget: närkamera, putslåda, redskap och hovar |
 | `js/har.js` | Hästens hår och träns: man, lugg och svans av hårkort, tränset som riktiga remmar |
 | `js/narbild.js` | Närbilderna när hästen får morot, hö, dusch, nya skor eller undersöks |
+| `js/himmel.js` | Himlen och vattnet: moln med höjd, måne, stjärnor, vågor, skum och regnringar |
 | `js/signs.js` | Hästens språk och vanor: kliställe, vila, oro, gäspning |
 | `js/hand.js` | Ryttarens handske, som håller i redskap och utrustning |
 | `js/finale.js` | Avslutet när hästen är färdigryktad eller sadlad |

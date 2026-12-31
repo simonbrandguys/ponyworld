@@ -1,6 +1,8 @@
+diff --git a/js/audio.js b/js/audio.js
+index 46d5041..3654af4 100644
 --- a/js/audio.js
 +++ b/js/audio.js
-@@ -94,6 +94,11 @@
+@@ -94,6 +94,11 @@ export function sfx(name) {
    else if (name === 'soft') tone(520, 0, 0.2, 0.1);
    else if (name === 'snort') { burst(500, 0.8, 0.35, 0.3, 'lowpass'); burst(180, 2, 0.25, 0.25); }
    else if (name === 'land') burst(90, 1, 0.16, 0.9);
@@ -12,9 +14,11 @@
    else if (name === 'crunch') { for (let i = 0; i < 4; i++) after(name, () => { burst(1400, 2, 0.06, 0.5); burst(500, 2, 0.05, 0.3); }, 700 + i * 330); }
    else if (name === 'brush') { for (let i = 0; i < 6; i++) after(name, () => burst(3200, 0.8, 0.16, 0.22, 'highpass'), 300 + i * 420); }
    // Ryktlådan: borstens svep, skrapans raspande, svampen, kammen och hovkratsen.
+diff --git a/js/build.js b/js/build.js
+index 5c8c088..0efcffd 100644
 --- a/js/build.js
 +++ b/js/build.js
-@@ -33,6 +33,14 @@
+@@ -33,6 +33,14 @@ const stoneTex = () => canvasTex(256, 256, (c, W, H) => {
      for (let k = 0; k < 14; k++) { c.fillStyle = `rgba(${R() > 0.5 ? '0,0,0' : '255,255,255'},0.07)`; c.fillRect(x + 4 + R() * (w - 10), row * 64 + 4 + R() * 52, 3 + R() * 9, 2 + R() * 5); }
      x += w; } }
  });
@@ -29,7 +33,7 @@
  const brickTex = () => canvasTex(256, 256, (c, W, H) => {
    const R = rnd(33); c.fillStyle = '#b9ad9c'; c.fillRect(0, 0, W, H);
    for (let row = 0; row < 8; row++) for (let i = -1; i < 4; i++) { const x = i * 64 + (row % 2) * 32, v = R();
-@@ -76,17 +84,17 @@
+@@ -76,17 +84,17 @@ export function mats() {
      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNt;').replace('#include <map_fragment>', `#include <map_fragment>
        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.25, 0.9, 0.46) * (0.7 + 0.5 * diffuseColor.g), smoothstep(0.15, 0.7, uNt));`); };
    const glow = new THREE.MeshBasicMaterial({ color: '#ffd98a' }); glow.userData.noCast = true;
@@ -51,7 +55,7 @@
    return g;
  }
  // Samlar delar per material och slår ihop dem när huset är klart.
-@@ -98,7 +106,7 @@
+@@ -98,7 +106,7 @@ export function kit() {
        for (const a of Object.keys(geo.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') geo.deleteAttribute(a);
        _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s); if (k.M) _m.premultiply(k.M); geo.applyMatrix4(_m);
        if (!bins.has(mat)) bins.set(mat, []); bins.get(mat).push(geo); return k; },
@@ -60,7 +64,7 @@
      cyl(rt, rb, h, mat, x, y, z, seg = 10, rx, ry, rz) { const g = new THREE.CylinderGeometry(rt, rb, h, seg), s = mat.userData.uv;
        if (s) { const uv = g.attributes.uv, n = (seg + 1) * 2; for (let i = 0; i < n; i++) uv.setXY(i, uv.getX(i) * Math.PI * (rt + rb) * s, uv.getY(i) * h * s); }
        return k.add(g, mat, x, y, z, rx, ry, rz); },
-@@ -109,6 +117,17 @@
+@@ -109,6 +117,17 @@ export function kit() {
        bins.clear(); return out; } };
    return k;
  }
@@ -78,6 +82,8 @@
  // En rad pannor: tunn skiva vars ovansida visar en rad ur tegelmönstret.
  function tileRow(len, depth, flip) {
    const g = new THREE.BoxGeometry(len, 0.05, depth), uv = g.attributes.uv, rep = len / 2.4;
+diff --git a/js/farms.js b/js/farms.js
+index 4bfa4b6..dbdeff5 100644
 --- a/js/farms.js
 +++ b/js/farms.js
 @@ -2,7 +2,7 @@
@@ -89,7 +95,7 @@
  
  // Putsplatsen och butiken framför stallet i startbyn.
  export const PUTS = { x: -14.5, z: -14.8 }, BUTIK = { x: 3.2, z: -15.6 };
-@@ -154,7 +154,7 @@
+@@ -154,7 +154,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
          if (c.trade === 'hay') {   // foderladan: hög port, loftlucka med hissbom och höbalar innanför
            port(K, 0, 0.42, f, F, 4.0, 3.5, wall); for (const s of [-1, 1]) for (const x of [4.2, 7]) W(s * x, 2.9, 1.0, 0.9, {}); back(4, 2.9, 1.0, 0.9);
            for (const e of [-1, 1]) { doorAt(K, e * (hw + 0.012), wh - 0.3, 0, e * Math.PI / 2, 1.9, 2.1, wall, { ledge: BM.trim }); K.box(1.6, 0.2, 0.2, BM.wood, e * (hw + 0.8), wh + 2.6, 0); K.box(0.04, 0.9, 0.04, BM.iron, e * (hw + 1.45), wh + 2.1, 0); }
@@ -98,7 +104,7 @@
          if (c.trade === 'wash') {   // tvättstallet: en stallänga med halvdörrar och en öppen spolplats
            doorAt(K, 0, 0.42, f, F, 1.35, 2.25, BM.door); for (const x of [-9, -6.4, -3.6, 3.6, 6.4, 9]) halfDoor(K, x, f, F, BM.door); for (const x of [-2, 2]) W(x, 2.1, 0.8, 1.1, {}); back(7, 2.3, 1.0, 0.8); ends(2.2); cupola(K, 0, wh + rs - 0.1, st); for (const e of [-1, 1]) windowAt(K, e * (hw + 0.012), wh + 0.9, 0, e * Math.PI / 2, 0.9, 0.9, {});
            for (const x of [-7.7, 7.7]) D.box(0.5, 0.45, 0.35, BM.iron, x, 1.05, -hd - 0.2); }
-@@ -164,8 +164,8 @@
+@@ -164,8 +164,8 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
        // Bindbommen framför huset: här ställer sig hästen när man använder huset, så att man ser var det händer.
        if (c.trade !== 'tack') D.local(c.hitch.x - v.x, terrainAt(c.hitch.x, c.hitch.z), c.hitch.z - v.z, c.ry, q => { for (const s of [-1, 1]) q.box(0.16, 1.3, 0.16, BM.wood, s * 1.5, 0.55, 0); q.box(3.3, 0.14, 0.14, BM.wood, 0, 1.15, 0);
          if (c.trade === 'farrier') { q.box(0.5, 0.55, 0.5, BM.wood, 2.4, 0.27, 0.3); q.box(0.75, 0.22, 0.3, BM.iron, 2.4, 0.66, 0.3); }   // städ på en stubbe
@@ -109,7 +115,7 @@
          if (c.trade === 'vet') { q.box(0.7, 0.5, 0.45, BM.f3, 2.4, 0.25, 0.3); q.box(0.3, 0.08, 0.1, BM.f4, 2.4, 0.52, 0.07); q.box(0.1, 0.08, 0.3, BM.f4, 2.4, 0.52, 0.07); } });   // väska med rött kors
        lanes.push([[[c.door.x, c.door.z], [v.x + (c.door.x - v.x) * 0.3, v.z + (c.door.z - v.z) * 0.3], [v.x, v.z]], 2.6, false]); if (c.trade !== 'tack') { const a = c.loc(-1.5, -hd - 3.6), b = c.loc(6.5, -hd - 3.6); lanes.push([[[a.x, a.z], [b.x, b.z]], 4.2, false]); } }
      for (const c of BARNS) { if (c.vil !== v) continue; const { hw, hd, wh } = c, big = c.kind === 'barn', rs = big ? rise('barn') : 1.8, y = floor(c, hw, hd), f = -hd - 0.012;
-@@ -174,7 +174,7 @@
+@@ -174,7 +174,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
            port(K, 0, 0.42, f, F, 4.6, 3.9, wall); for (const s of [-1, 1]) { for (const x of [5, 8.2, 11.4]) halfDoor(K, s * x, f, F, wall); for (const x of [6.6, 9.8, 13.6]) windowAt(K, s * x, 2.6, f, F, 0.9, 0.9, {}); lanternAt(D, s * 2.9, 3.4, f, F);
              port(K, s * (hw + 0.012), 0.42, 0, s * Math.PI / 2, 3.4, 3.4, wall); for (const z of [-4.2, 4.2]) windowAt(K, s * (hw + 0.012), 2.5, z, s * Math.PI / 2, 1.1, 1.0, {}); doorAt(K, s * (hw + 0.012), wh + 0.3, 0, s * Math.PI / 2, 1.9, 2.0, wall, { ledge: BM.trim }); K.box(1.7, 0.22, 0.22, BM.wood, s * (hw + 0.85), wh + 3.0, 0); K.box(0.04, 0.8, 0.04, BM.iron, s * (hw + 1.55), wh + 2.5, 0); cupola(K, s * 7, wh + rs - 0.1, st); }
            for (const x of row(8, hw - 2)) windowAt(K, x, 2.6, hd + 0.012, 0, 1.0, 0.9, {}); vaneAt(K, 7, wh + rs + 1.7, 0);
@@ -118,9 +124,11 @@
            { const a = 13.6, g = T(c, a, -hd - 1.6) - y; D.box(2.4, 0.5, 1.1, BM.stone, a, g + 0.28, -hd - 0.8); D.box(2.1, 0.04, 0.8, BM.glass, a, g + 0.54, -hd - 0.8); D.box(0.12, 1.2, 0.12, BM.iron, a - 0.9, g + 0.8, -hd - 0.3); } }   // vattenho
          else { doorAt(K, 0, 0.42, f, F, 1.2, 2.0, BM.door); for (const e of [-1, 1]) windowAt(K, e * (hw + 0.012), 1.8, 0, e * Math.PI / 2, 0.7, 0.7, {}); if (c.i) woodStack(D, 0, 0.1, hd + 0.05, 0, 3.6, 1.6); else { D.cyl(0.42, 0.36, 0.9, BM.wood, 2.2, 0.35, -hd - 0.6, 10); D.box(0.9, 0.7, 0.7, BM.woodL, -2.0, 0.3, -hd - 0.6, 0, 0.2); } } });
        if (big && v.core) { sign(near, 'Stallet', c, y, 0, 4.4, -hd - 0.75, 4.4); inn(c, y, () => { for (const s of [-1, 1]) D.box(0.08, 0.08, 0.8, BM.iron, s * 1.9, 4.5, -hd - 0.36); });
+diff --git a/js/game.js b/js/game.js
+index 26d86ad..026833f 100644
 --- a/js/game.js
 +++ b/js/game.js
-@@ -611,10 +611,10 @@
+@@ -611,10 +611,10 @@ export function createGame(save, cb) {
            say('vgo' + S.time, `${save.horseName} går fram till bommen vid huset. ${stn.name} börjar när hästen står där.`, 0); sendHorseV = then => real(stn, () => { save.shoes -= cost; then(); }); }
          else sendHorseV = null;
          if (stn.id === 'groom') return sendHorse(stn, () => cb.groom());
@@ -135,7 +143,7 @@
        }
        if (kind === 'hoof') {
          if (!atStable(S.x, S.z) || !nearHorse() || S.react || S.hmove) return false;
-@@ -647,7 +647,7 @@
+@@ -647,7 +647,7 @@ export function createGame(save, cb) {
        if (!['pat', 'feed', 'brush'].includes(kind) || S.react) return false;
        if (!nearHorse()) { say('far', 'Gå närmare hästen, eller ropa på den.', 3); return false; }
        if (kind === 'feed' && save.carrots < 1) { say('nocar', 'Morötterna är slut. Hämta fler vid höbalarna utanför stallet.', 3); cb.sfx('no'); return false; }
@@ -144,7 +152,7 @@
        {
          // Ryttaren ställer sig på rätt plats: framför mulen, vid halsen eller vid sidan.
          const f = { x: Math.sin(S.yaw), z: Math.cos(S.yaw) }, l = { x: Math.cos(S.yaw), z: -Math.sin(S.yaw) };
-@@ -660,7 +660,7 @@
+@@ -660,7 +660,7 @@ export function createGame(save, cb) {
        if (kind === 'feed') { save.carrots--; st.energy = clamp(st.energy + 28, 0, 100); st.mood = clamp(st.mood + 6, 0, 100); }
        if (kind === 'brush') { st.clean = clamp(st.clean + 40, 0, 100); st.mood = clamp(st.mood + 8, 0, 100); }
        if (S.time - (careT[kind] ?? -99) > 40) { careT[kind] = S.time; addXp(4, 8); }
@@ -153,9 +161,11 @@
        return true;
      },
      update(dt, input, camYaw) {
+diff --git a/js/groom.js b/js/groom.js
+index eb66143..74debd0 100644
 --- a/js/groom.js
 +++ b/js/groom.js
-@@ -22,7 +22,7 @@
+@@ -22,7 +22,7 @@ export function createGroom(o) {
    // Hästens yta räknas ut i den ställning den står i just nu och läggs i ett vanligt nät. Det går mycket fortare att träffa än modellen med skelett.
    let hitMesh = null;
    function bake() { const m = horse.skin; if (!m) return false; horse.root.updateMatrixWorld(true); const P = m.geometry.attributes.position;
@@ -164,7 +174,7 @@
      m.skeleton.update(); const A = hitMesh.geometry.attributes.position; for (let i = 0; i < P.count; i++) { m.getVertexPosition(i, v1); A.setXYZ(i, v1.x, v1.y, v1.z); }
      hitMesh.matrixWorld.copy(m.matrixWorld); hitMesh.geometry.computeBoundingSphere(); G.bakeT = 0.4; return true; }
    function aim(x, y) { const r = canvas.getBoundingClientRect(); ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); }
-@@ -84,15 +84,16 @@
+@@ -84,15 +84,16 @@ export function createGroom(o) {
        for (let r = 0; r < NR; r++) for (let a = 0; a < NA; a++) { const p = r * NA + a, q = r * NA + ((a + 1) % NA), p1 = p + NA, q1 = q + NA; I2.push(p, p1, q1, p, q1, q); }
        const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); ge.setAttribute('color', new THREE.Float32BufferAttribute(C2, 3)); ge.setIndex(I2); ge.computeVertexNormals(); const q = new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, emissive: '#7a6248', emissiveIntensity: 0.1 })); q.receiveShadow = true; root.add(q); }
      // Skon: fasade kanter, en spårad rand och sömmar.
@@ -183,7 +193,7 @@
    // Lägger ut så mycket lera i hoven som hästen har samlat på sig.
    function fillSole(i) { const s = sole(i), c = o.care(); if (!s) return; const n = Math.round(clamp(c.hoof[i], 0, 1) * 6); s.n = n; s.amount = c.hoof[i]; s.clods.forEach((q, k) => { q.on = q.stone ? !!(c.stone & (1 << i)) : k < n; q.hp = q.stone ? 0.04 : 0.018; q.m.visible = q.on; }); }
    function legAt(h) { return h.y < 0.98 && !h.hair ? (h.z > 0 ? 0 : 2) + (h.x > 0 ? 0 : 1) : -1; }
-@@ -182,7 +183,7 @@
+@@ -182,7 +183,7 @@ export function createGroom(o) {
      quick() { if (!G.on || G.scr || G.nextT > 0) return; const c = o.care(); if (G.hoof >= 0) { G.hoof = -1; } setClean(c, 100); c.sweat = 0; for (let i = 0; i < c.G.length; i++) c.G[i] = Math.max(c.G[i], 0.5); c.rev++; G.quick = true; G.all = true; api.end(); },
      key(k) { if (!G.on) return false; if (k === 'escape' || k === 'u' || k === 'enter' || k === ' ' || k === (G.scr ? 'f' : 'b')) { if (G.hoof >= 0 && k === 'escape') dropHoof(); else api.end(); return true; } if (G.scr && k !== 'q' && k !== 'e') return true; if (k >= '1' && k <= '3') { pickTool(TABS[+k - 1], true); return true; } if (k === 'q' || k === 'e' || k === 'arrowleft' || k === 'arrowright') { if (G.hoof >= 0) dropHoof(); setSide(-G.side); return true; } return true; },
      update(dt) { G.t += dt; G.sndT -= dt; if (G.scr) { G.lipT -= dt; G.warmT -= dt; if (!(G.warmT > 0) || G.warm < G.itch) G.itch = Math.max(0, G.itch - dt * (G.warmT > 0 ? 0.5 : 0.28)); } updateParts(dt); for (let i = fly.length - 1; i >= 0; i--) { const f = fly[i]; f.t += dt; f.v.y -= 6 * dt; f.f.position.addScaledVector(f.v, dt); f.f.rotation.x += f.r * dt; const y = o.ground() + 0.012; if (f.f.position.y < y) { f.f.position.y = y; f.v.set(0, 0, 0); f.r = 0; } if (f.t > 6) { scene.remove(f.f); fly.splice(i, 1); } }
@@ -192,7 +202,7 @@
        G.bakeT -= dt; if (G.hoof < 0 && G.bakeT <= 0 && (G.ptr || G.hover)) bake(); if (G.ptr && G.path.length) flushPath(); else if (!G.ptr && G.hover && G.k > 0.9) { const [x, y] = G.hover; if (G.hoof >= 0) scrape(x, y); else { const h = hitAt(x, y); if (h) place(h); else hand.visible = false; } }
        // Bilden glider mot stället man borstar, så att man når hela hästen utan att flytta kameran själv.
        if (G.ptr && G.ptr.brush && G.at && G.hoof < 0 && !G.scr) { const m = o.aspect() < 1 ? 1.15 : 0.6; G.fz = lerp(G.fz, clamp(G.at.z * (o.aspect() < 1 ? 1 : 0.75), -1.05, 1.35), Math.min(1, dt * m)); G.fy = lerp(G.fy, clamp(G.at.y, 0.55, 1.6), Math.min(1, dt * 0.6)); }
-@@ -199,6 +200,7 @@
+@@ -199,6 +200,7 @@ export function createGroom(o) {
        // Vilar fingret glider kameran till det ställe som är smutsigast.
        G.idle = G.ptr ? 0 : (G.idle || 0) + dt; if ((G.idle > 0.8 || (G.ptr && G.ptr.brush && G.t - (G.hitD || 0) > 0.7)) && G.t > 1.6 && G.tab === 'borste' && !G.scr && G.need && G.hoof < 0) { const k = Math.min(1, dt * 1.9); G.fz = lerp(G.fz, clamp(G.need.z * (o.aspect() < 1 ? 1 : 0.6), -0.9, 1.1), k); G.fy = lerp(G.fy, clamp(G.need.y + 0.1, 0.72, 1.45), k); } },
      // Kameran läggs ovanpå spelets egen, med mjuk övergång in och ut.
@@ -200,9 +210,11 @@
      camera(S, tgtNow, clampTo) { if (G.k <= 0) return; const e = G.k * G.k * (3 - 2 * G.k), dt = o.dt(); G.yaw = lerp(G.yaw, G.yawT, Math.min(1, dt * 5)); const s = G.hoof >= 0 && G.hoofT > 0.15 ? soles[G.hoof] : null; G.hk = lerp(G.hk || 0, s ? 1 : 0, Math.min(1, dt * 5));
        const tall = o.aspect() < 1, dist = (tall ? 3.0 : 2.75) * G.zoom, a = S.yaw + G.yaw, cp = Math.cos(G.pitch); tgt.set(S.x + Math.sin(S.yaw) * G.fz, S.y + G.fy - (tall ? 0.12 : 0.08), S.z + Math.cos(S.yaw) * G.fz); want.set(tgt.x + Math.sin(a) * dist * cp, tgt.y + 0.12 + Math.sin(G.pitch) * dist, tgt.z + Math.cos(a) * dist * cp);
        if (s) G.hs = s; if (G.hk > 0.01 && G.hs) { const r = G.hs.root; r.updateWorldMatrix(true, false); v1.set(0, 0, 1).transformDirection(r.matrixWorld); v2.setFromMatrixPosition(r.matrixWorld); const d = tall ? 0.56 : 0.41; v3.copy(v2).addScaledVector(v1, d); v3.y += 0.1; tgt.lerp(v2, G.hk); want.lerp(v3, G.hk); }
+diff --git a/js/hand.js b/js/hand.js
+index ef7cd78..f053fb6 100644
 --- a/js/hand.js
 +++ b/js/hand.js
-@@ -20,9 +20,10 @@
+@@ -20,9 +20,10 @@ function mesh(f, lo, hi, s) { const n = [0, 1, 2].map(i => Math.ceil((hi[i] - lo
    for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const v = V[id(i, j, k)] < 0; for (let ax = 0; ax < 3; ax++) { const d = [0, 0, 0]; d[ax] = 1; if (v === V[id(i + d[0], j + d[1], k + d[2])] < 0) continue; const u = [0, 0, 0], w = [0, 0, 0]; u[(ax + 1) % 3] = 1; w[(ax + 2) % 3] = 1; const a = N[id(i, j, k)], b = N[id(i - u[0], j - u[1], k - u[2])], c = N[id(i - u[0] - w[0], j - u[1] - w[1], k - u[2] - w[2])], e = N[id(i - w[0], j - w[1], k - w[2])]; if (a < 0 || b < 0 || c < 0 || e < 0) continue; if (v) I.push(a, b, c, a, c, e); else I.push(a, c, b, a, e, c); } }
    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; }
  const cache = {};
@@ -217,9 +229,11 @@
 +    g.setAttribute('color', new THREE.BufferAttribute(C, 4)); cache[key] = g; }
 +  const m = new THREE.Mesh(cache[key], new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.62, emissive: tone ? '#4f7a9a' : '#7a5a40', emissiveIntensity: 0.07 })); m.castShadow = true; return m;
  }
+diff --git a/js/home.js b/js/home.js
+index 39738ea..49e9a56 100644
 --- a/js/home.js
 +++ b/js/home.js
-@@ -9,6 +9,7 @@
+@@ -9,6 +9,7 @@ import { buildHorse } from './horse.js';
  import { unpack } from './care.js';
  import { seedOf } from './data.js';
  import { rng, clamp, angDiff } from './util.js';
@@ -227,7 +241,7 @@
  
  // Mått inne på gården, räknat från gårdens mitt. +z är söderut, mot grinden.
  // Lösa saker på gården och var de står från början (mitt på saken).
-@@ -178,7 +179,7 @@
+@@ -178,7 +179,7 @@ export function buildHome(scene) {
        for (let k = 0; k < 9; k++) { const x = -3.6 + k * 0.9, f = add(new THREE.ConeGeometry(0.2, 0.42, 3), new THREE.MeshBasicMaterial({ color: cols[k % 5], side: THREE.DoubleSide }), x, 3.95, HOME.hd, D); f.rotation.x = Math.PI; f.scale.z = 0.12; } }
      if (on('ho')) { const G = slot('ho'); add(new THREE.BoxGeometry(2.4, 0.7, 1), M({ color: '#7d8388' }), -11, 0.35, -8, G).castShadow = true; add(new THREE.BoxGeometry(2.1, 0.06, 0.74), M({ color: '#5aa0d0' }), -11, 0.68, -8, G); }
      if (on('bank')) { const G = slot('bank'); add(new THREE.BoxGeometry(2.2, 0.1, 0.5), wood, 11, 0.5, -21.5, G); add(new THREE.BoxGeometry(2.2, 0.5, 0.08), wood, 11, 0.85, -21.75, G); for (const s of [-0.95, 0.95]) add(new THREE.BoxGeometry(0.1, 0.5, 0.45), wood, 11 + s, 0.25, -21.5, G); }
@@ -236,6 +250,8 @@
      if (on('flagga')) { const G = slot('flagga'); add(new THREE.CylinderGeometry(0.06, 0.09, 8, 8), white, 9, 4, 22, G); add(new THREE.SphereGeometry(0.13, 8, 6), M({ color: '#e0a92b' }), 9, 8.05, 22, G); const fl = add(new THREE.PlaneGeometry(2, 1.2), new THREE.MeshBasicMaterial({ color: colOf('wall', hm.wall), side: THREE.DoubleSide }), 10.05, 7.3, 22, G); fl.userData.flag = true; add(new THREE.PlaneGeometry(2, 0.28), new THREE.MeshBasicMaterial({ color: '#fff3c4', side: THREE.DoubleSide }), 10.05, 7.3, 22.01, G); }
      // Egna staketdelar: fyra meter långa, ställs ut en och en så att man kan bygga hagar i vilken form man vill.
      (Array.isArray(hm.items) ? hm.items : []).forEach((it, i) => { if (it.k !== 'staket') return; const o = new THREE.Group(), c = Math.cos(it.r), s = Math.sin(it.r); o.position.set(it.x, 0, it.z); o.rotation.y = it.r; D.add(o); movers['i' + i] = { o, item: i };
+diff --git a/js/horse.js b/js/horse.js
+index 053d477..344feda 100644
 --- a/js/horse.js
 +++ b/js/horse.js
 @@ -1,6 +1,7 @@
@@ -246,7 +262,7 @@
  import { CW, CH, paint } from './care.js';
  import { backlit } from './fx.js';
  import { tackGeos, TK } from './tackmesh.js';
-@@ -58,8 +59,9 @@
+@@ -58,8 +59,9 @@ export function loadHorseModel() {
            return { p: a.c.clone().applyMatrix4(headInv), q: hq.clone().multiply(q), r: a.r }; });
        }
      }
@@ -257,7 +273,7 @@
    })().catch(e => { console.warn('Hästmodellen kunde inte läsas in, den enkla hästen används.', e && e.message); return null; });
    return horseP;
  }
-@@ -75,7 +77,7 @@
+@@ -75,7 +77,7 @@ function horseMaterial(detail) {
    const m = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.02 });
    const U = { uCoat: { value: new THREE.Color() }, uMane: { value: new THREE.Color() }, uPatCol: { value: new THREE.Color() }, uPat: { value: 0 }, uLegs: { value: 0 }, uBlaze: { value: 0 },
      uWrap: { value: new THREE.Vector4(1, 1, 1, 0) }, uBridle: { value: new THREE.Vector4(0.1, 0.05, 0.03, 0) }, uDirt: { value: 0 }, uFx: { value: new THREE.Vector2(0, 0) }, uDet: { value: detail || null }, uHasDet: { value: detail ? 1 : 0 }, uHT: HAIR_T, uFlow: { value: 0 }, uLips: { value: new THREE.Vector4(0, 0, 0, 0) }, uShine: { value: -9 },
@@ -266,7 +282,7 @@
    m.userData.U = U;
    m.onBeforeCompile = sh => {
      Object.assign(sh.uniforms, U);
-@@ -93,7 +95,7 @@
+@@ -93,7 +95,7 @@ vRest = position; vRN = normal; vPart = part; vDuv = uv;
   if (part < 0.5 && position.z > 1.4) { float mu = (position.z - 1.22) * 0.731 - (position.y - 1.87) * 0.682, mw = (position.z - 1.22) * 0.682 + (position.y - 1.87) * 0.731, ld = mw - 0.06 - (mu - 0.33) * 0.55;
    float lo = smoothstep(0.006, -0.006, ld), a = lo * smoothstep(0.24, 0.43, mu), b = lo * smoothstep(0.36, 0.43, mu), c = (1.0 - lo) * smoothstep(0.35, 0.43, mu) * smoothstep(0.2, 0.12, mw);
    vec3 ax = vec3(0.0, -0.682, 0.731), up = vec3(0.0, 0.731, 0.682); transformed += ax * (c * uLips.x * 0.05 - a * uLips.w * 0.02) + up * (-c * uLips.x * 0.03 - b * uLips.z * 0.026 - a * uLips.w * 0.06 + c * uLips.w * 0.012); transformed.x += c * uLips.y * 0.024; }`);
@@ -275,7 +291,7 @@
        .replace('#include <map_fragment>', `
          vec3 p = vRest, cl = uCoat;
          if (uPat > 4.5) cl = mix(cl, vec3(1.0), smoothstep(0.8, 0.84, vn3(p * 24.0)));
-@@ -110,7 +112,7 @@
+@@ -110,7 +112,7 @@ vRest = position; vRN = normal; vPart = part; vDuv = uv;
          vec3 hp = p - vec3(0.0, 1.87, 1.22); float ht = dot(hp, vec3(0.0, -0.682, 0.731)), hu = dot(hp, vec3(0.0, 0.731, 0.682));
          if (p.z > 1.15 && p.y > 1.4) {
            float face = step(0.25, dot(normalize(vRN), vec3(0.0, 0.731, 0.682)));
@@ -284,7 +300,7 @@
            else if (uBlaze > 0.5) cl = mix(cl, vec3(0.94, 0.92, 0.88), face * smoothstep(0.05, 0.035, length(vec2(p.x, (ht - 0.1) * 0.8))));
          }
          if (uHasDet > 0.5) {
-@@ -164,14 +166,21 @@
+@@ -164,14 +166,21 @@ vRest = position; vRN = normal; vPart = part; vDuv = uv;
            cl = mix(cl, cl * cl * 0.35 + cl * 0.86, cGloss * 0.7);   // välryktad päls är lite djupare i färgen
          } else if (prt > 1.5 && prt < 2.5) { float hf = p.x > 0.0 ? (p.z > 0.0 ? uHoof.x : uHoof.z) : (p.z > 0.0 ? uHoof.y : uHoof.w);
            cMud = smoothstep(1.0 - hf * 0.9, 1.15 - hf * 0.9, vn3(p * 26.0) * 0.8 + smoothstep(0.12, 0.0, p.y) * 0.35) * step(0.02, hf); cl = mix(cl, mix(vec3(0.23, 0.15, 0.078), vec3(0.055, 0.034, 0.018), uWet), cMud); }
@@ -309,7 +325,7 @@
    lash: new THREE.TorusGeometry(1.02, 0.17, 5, 12, Math.PI * 0.95).rotateZ(0.05), ring: new THREE.TorusGeometry(0.021, 0.004, 6, 14) };
  let _bg = null, _bm = null;
  // Den runda skuggfläcken under hästen används bara när riktiga skuggor är avstängda.
-@@ -298,7 +307,8 @@
+@@ -298,7 +307,8 @@ export function buildHorse() {
    const hp = add(g.ring, M.bridle, bridle, 0, 0.03, 0.01, 0.105, 0.135, 0.135); hp.rotation.x = Math.PI / 2;
    add(g.box, M.bridle, bridle, 0, 0.06, -0.125, 0.2, 0.022, 0.012);
    for (const s of [-1, 1]) add(g.box, M.bridle, bridle, s * 0.086, 0.2, 0.02, 0.012, 0.34, 0.022);
@@ -319,7 +335,7 @@
    reins.forEach(r => (r.castShadow = false));
    const seat = grp(body, 0, 1.75, -0.05);
    M.rug = std({ roughness: 0.95, side: THREE.DoubleSide, vertexColors: true });
-@@ -322,12 +332,15 @@
+@@ -322,12 +332,15 @@ export function buildHorse() {
      const bitRings = [];
      if (MD.eyes) {
        for (const e of MD.eyes) { const eg = new THREE.Group(); eg.position.copy(e.p); eg.quaternion.copy(e.q); bones.head.add(eg); const r = Math.max(0.016, Math.min(0.03, e.r));
@@ -338,7 +354,7 @@
      if (lookNow) api.setLook(lookNow.l, lookNow.t, lookNow.h);
    }
    // Löv och strån som fastnar i man och svans. De sitter på skelettet och följer med håret. En i taget faller ur när man reder.
-@@ -358,6 +371,9 @@
+@@ -358,6 +371,9 @@ export function buildHorse() {
      // Stå-animationen sänker huvudet för att beta. Det får bara fria hästar göra, inte en häst med ryttare.
      const graze = st.mode === 'graze';
      R.act.idle.time = graze ? S.t % R.MD.clips.idle.duration : 0.12 + 0.1 * lerp(Math.sin(S.t * 0.9), -1, st.sign ? st.sign.rest : 0);
@@ -348,7 +364,7 @@
      R.act.walk.time = S.ph * R.MD.clips.walk.duration; R.act.run.time = (jm ? 0.12 : S.ph) * R.MD.clips.run.duration;
      R.mixer.update(0);
      // Hoppet: frambenen viks upp, bakbenen skjuter ifrån och sträcks sedan bakåt.
-@@ -367,7 +383,7 @@
+@@ -367,7 +383,7 @@ export function buildHorse() {
        rx('thigh' + sd, ht * 0.45 - smooth(0, 0.2, jt) * smooth(0.45, 0.25, jt) * 0.45); rx('hind_foot' + sd, -ht * 0.9);
      }
      // Hals och huvud följer samma hållning som förut: beta, äta, bli klappad.
@@ -357,7 +373,7 @@
      let earBack = 0, earFwd = 0, shake = 0, toss = 0, lift = Math.min(0.5, sp * 0.045); const sg = st.sign || NOSIGN;
      if (st.calm) { earBack += 0.22 * st.calm; }
      if (emo.t < 1) {
-@@ -423,28 +439,29 @@
+@@ -423,28 +439,29 @@ export function buildHorse() {
        tail.scale.setScalar(l.maneStyle === 'lang' ? 1 : 0.86);
        if (rig) for (const br of rig.bitRings) br.visible = has(TK.bridle);
        tack.visible = !rug.visible; padM.visible = has(TK.pad); saddle.visible = has(TK.saddle); girth.visible = has(TK.girth); stirDown.visible = riderHands; stirUp.visible = !riderHands; bridle.visible = has(TK.bridle); reins.forEach(r => (r.visible = has(TK.bridle) && riderHands));
@@ -391,7 +407,7 @@
      // Den egna hästens skötsel, ruta för ruta (c från care.js). Bilden målas bara om när något har ändrats.
      setCare(c, seed = 0) { S.care = c; S.careSeed = seed; const T = S.careTex || (S.careTex = (() => { const t = new THREE.DataTexture(new Uint8Array(CW * 2 * CH * 4), CW * 2, CH); t.magFilter = t.minFilter = THREE.LinearFilter; return t; })());
        if (S.careRev !== c.rev || S.careFor !== c) { S.careRev = c.rev; S.careFor = c; paint(c, T.image.data); T.needsUpdate = true; }
-@@ -483,7 +500,7 @@
+@@ -483,7 +500,7 @@ let rear = 0;
        if (st.mode === 'graze') { nx = 2.2 + Math.sin(S.t * 3) * 0.03; hx = 0.45; }
        const r = st.react;
        if (r) {
@@ -400,7 +416,7 @@
          if (r.kind === 'pat') { nx -= e * (0.1 + 0.08 * Math.sin(S.t * 7)); hx += e * 0.15; }
          else if (r.kind === 'feed') { nx += e * 0.5; hx -= e * 0.2 + (r.t > 0.3 ? e * 0.09 * Math.sin(S.t * 13) : 0); }
          else if (r.kind === 'brush' || r.kind === 'hoof') { nx += e * 0.28; tailSw += e * 0.35; }
-@@ -506,9 +523,11 @@
+@@ -506,9 +523,11 @@ let rear = 0;
            const s = i ? -1 : 1;
            if (rig) { v1.copy(rig.MD.bits[i]); rig.bones.head.localToWorld(v1); body.worldToLocal(v1); }
            else { v1.set(s * 0.07, 0.4, 0.04); head.localToWorld(v1); body.worldToLocal(v1); }
@@ -415,9 +431,57 @@
          });
        }
      } };
+diff --git a/js/lifeview.js b/js/lifeview.js
+index c45d048..151110d 100644
+--- a/js/lifeview.js
++++ b/js/lifeview.js
+@@ -3,7 +3,7 @@ import * as THREE from 'three';
+ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+ import { kit, mats } from './build.js';
+ import { clamp, lerp, smooth, rng, noise } from './util.js';
+-import { heightAt, terrainAt, HOUSES, SNOW, SEAWIND } from './world.js';
++import { heightAt, terrainAt, HOUSES, SNOW, SEAWIND, WET, RAIN } from './world.js';
+ import { MARKET, STALLS, FOLD, GULLS } from './life.js';
+ 
+ const C = c => new THREE.Color(c);
+@@ -137,13 +137,21 @@ export function buildLife(scene, o) {
+   // ---------- Vädret ----------
+   // Snö och regn ligger i en låda som viks runt kameran. Allt räknas på grafikkortet, så kostnaden är en ritning vardera.
+   const U = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uA: { value: 0 }, uPx: { value: 1 }, uW: { value: new THREE.Vector2(0.5, 0.1) }, uL: { value: 1 } }, UR = { uT: U.uT, uCam: U.uCam, uA: { value: 0 }, uL: U.uL };
+-  const NS = touch ? 1500 : 4200, NR = touch ? 700 : 2000;
++  const NS = touch ? 1500 : 4200, NR = touch ? 1100 : 5200;
+   const pts = (n, k) => { const p = new Float32Array(n * k * 3), r = new Float32Array(n * k), e = new Float32Array(n * k); for (let i = 0; i < n; i++) { const a = [Math.random(), Math.random(), Math.random()], q = Math.random(); for (let j = 0; j < k; j++) { p.set(a, (i * k + j) * 3); r[i * k + j] = q; e[i * k + j] = j; } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aR', new THREE.BufferAttribute(r, 1)); g.setAttribute('aE', new THREE.BufferAttribute(e, 1)); return g; };
+   const snow = new THREE.Points(pts(NS, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: U, vertexShader: `attribute float aR, aE; uniform float uT, uA, uPx; uniform vec3 uCam; uniform vec2 uW; varying float vA;
+ void main(){ vec3 B = vec3(34.0, 20.0, 34.0), p = position * B; p.y -= uT * (1.1 + aR * 0.9); p.xz += uW * uT * (0.8 + aR * 0.5) + vec2(sin(uT * 0.9 + aR * 50.0), cos(uT * 0.7 + aR * 31.0)) * 0.5; p = uCam + mod(p - uCam, B) - 0.5 * B; vec4 mv = viewMatrix * vec4(p, 1.0); float d = -mv.z;
+   vA = step(aR, uA * 1.05) * smoothstep(0.4, 1.6, d) * (1.0 - smoothstep(12.0, 17.0, length(p.xz - uCam.xz))); gl_PointSize = clamp(uPx * (0.045 + 0.05 * fract(aR * 7.0)) / max(0.6, d), 1.4, 16.0); gl_Position = projectionMatrix * mv; }`, fragmentShader: 'varying float vA; uniform float uL; void main(){ float d = length(gl_PointCoord - 0.5); if (d > 0.5 || vA < 0.01) discard; gl_FragColor = vec4(vec3(0.95, 0.97, 1.0) * uL, vA * smoothstep(0.5, 0.2, d) * 0.92);\n#include <colorspace_fragment>\n}' }));
+   const rain = new THREE.LineSegments(pts(NR, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: UR, vertexShader: `attribute float aR, aE; uniform float uT, uA; uniform vec3 uCam; varying float vA;
+-void main(){ vec3 B = vec3(26.0, 16.0, 26.0), p = position * B; p.y -= uT * (15.0 + aR * 5.0); p.x += uT * 2.2; p = uCam + mod(p - uCam, B) - 0.5 * B; p.y += aE * 0.55; p.x -= aE * 0.07; vA = step(aR, uA) * (0.3 + 0.4 * aE) * (1.0 - smoothstep(9.0, 13.0, length(p.xz - uCam.xz))); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`, fragmentShader: 'varying float vA; uniform float uL; void main(){ if (vA < 0.01) discard; gl_FragColor = vec4(vec3(0.72, 0.79, 0.88) * uL, vA);\n#include <colorspace_fragment>\n}' }));
++void main(){ vec3 B = vec3(26.0, 16.0, 26.0), p = position * B; p.y -= uT * (15.0 + aR * 5.0); p.x += uT * 2.2; p = uCam + mod(p - uCam, B) - 0.5 * B; float ln = 0.35 + 0.55 * fract(aR * 13.0); p.y += aE * ln; p.x -= aE * ln * 0.125; vA = step(aR, uA) * (0.05 + 0.3 * aE * (0.5 + 0.5 * fract(aR * 29.0))) * (1.0 - smoothstep(9.0, 13.0, length(p.xz - uCam.xz))) * smoothstep(0.7, 2.2, length(p - uCam)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`, fragmentShader: 'varying float vA; uniform float uL; void main(){ if (vA < 0.01) discard; gl_FragColor = vec4(vec3(0.72, 0.79, 0.88) * uL, vA);\n#include <colorspace_fragment>\n}' }));
++  // Stänket där dropparna slår i marken: en ring som växer och en liten krona som hoppar upp.
++  const NP = touch ? 70 : 220, sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1, -0.6, 0, 0, 0.6, 0, 0, 0.6, 1.2, 0, -0.6, 1.2, 0], 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 2, 1, 2, 1, 3, 0, 3], 2)); sg.setIndex([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7]);
++  const spA = new THREE.InstancedBufferAttribute(new Float32Array(NP), 1), sp = new THREE.InstancedMesh(sg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { uL: U.uL }, vertexShader: 'attribute float aT; varying vec2 vU; varying float vT; void main(){ vU = uv; vT = aT; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }',
++    fragmentShader: 'varying vec2 vU; varying float vT; uniform float uL; void main(){ if (vT < 0.0 || vT >= 1.0) discard; float a; if (vU.y < 1.5) { float r = length(vU - 0.5) * 2.0; a = smoothstep(0.16, 0.0, abs(r - 0.15 - 0.75 * vT)) * (1.0 - vT) * 0.55; } else { vec2 p = vec2(vU.x - 0.5, vU.y - 2.0); a = 0.0; for (int i = 0; i < 5; i++) { float k = float(i) - 2.0; vec2 q = vec2(k * 0.17 * vT, (1.5 - abs(k) * 0.22) * vT * (1.0 - vT) * 1.9); a += smoothstep(0.055, 0.015, length((p - q) * vec2(1.0, 0.9))); } a = min(a, 1.0) * 0.8 * (1.0 - vT * vT); } if (a < 0.01) discard; gl_FragColor = vec4(vec3(0.82, 0.88, 0.95) * uL, a);\n#include <colorspace_fragment>\n}' }), NP);
++  sg.setAttribute('aT', spA); sp.frustumCulled = false; sp.renderOrder = 7; sp.visible = false; scene.add(sp); for (let i = 0; i < NP; i++) spA.array[i] = -Math.random();
++  function splash(dt, k, cam) { sp.visible = k > 0.02; if (!sp.visible) return; const a = spA.array; let moved = false;
++    for (let i = 0; i < NP; i++) { a[i] += dt * 3.2; if (a[i] < 1) continue; if (i > NP * k) { a[i] = -0.5; continue; } a[i] = -Math.random() * 0.25; moved = true; const an = Math.random() * 6.283, d = 1.2 + 13 * Math.sqrt(Math.random()) * Math.sqrt(Math.random()), x = cam.x + Math.cos(an) * d, z = cam.z + Math.sin(an) * d, s = 0.05 + Math.random() * 0.05; _o.position.set(x, heightAt(x, z, cam.y) + 0.1, z); _o.rotation.set(0, Math.atan2(-Math.cos(an), -Math.sin(an)), 0); _o.scale.setScalar(s); _o.updateMatrix(); sp.setMatrixAt(i, _o.matrix); }
++    spA.needsUpdate = true; if (moved) sp.instanceMatrix.needsUpdate = true; }
+   for (const m of [snow, rain]) { m.frustumCulled = false; m.renderOrder = 7; m.visible = false; scene.add(m); }
+   // Regnmolnet på avstånd: mörka tussar och en slöja av regn under.
+   const cloud = (() => { const g = new THREE.Group(), cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'), Q = rng(77); for (let i = 0; i < 26; i++) { const a = Q() * 6.28, r = Math.sqrt(Q()) * 34, x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r * 0.7, s = 12 + Q() * 16, q = c.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, 'rgba(255,255,255,.34)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(0, 0, 128, 128); }
+@@ -164,6 +172,8 @@ void main(){ vec3 B = vec3(26.0, 16.0, 26.0), p = position * B; p.y -= uT * (15.
+       herd.reed.visible = P.z > 1000;
+       SNOW.value = W.cover; SEAWIND.value += ((W.gust || 0) - SEAWIND.value) * Math.min(1, dt * 0.8);
+       U.uA.value = inside ? 0 : W.snow; snow.visible = U.uA.value > 0.01; UR.uA.value = inside ? 0 : W.rain; rain.visible = UR.uA.value > 0.01;
++      // Marken blir våt på en halv minut och torkar sakta upp efteråt.
++      RAIN.value = W.rain; WET.value = clamp(WET.value + (W.rain > 0.15 ? dt / 25 * W.rain : -dt / 90), 0, 1); splash(dt, inside ? 0 : W.rain, cam);
+       const c = W.cell, cd = c ? Math.hypot(c.x - P.x, c.z - P.z) : 1e9, cv = c && cd < 1500 && P.x > 500; cloud.g.visible = !!cv; if (cv) { cloud.g.position.set(c.x, terrainAt(clamp(c.x, -2400, 2400), c.z), c.z); const a = c.k * smooth(1500, 1000, cd) * (1 - 0.75 * smooth(220, 90, cd)); for (const m of cloud.ms) { m.opacity = a * 0.95; m.color.set('#5d6773').multiplyScalar(0.3 + 0.7 * li); } cloud.sh.material.uniforms.uA.value = a; }
+       // Båge: skuren har dragit förbi åt öster, solen är uppe och det regnar inte här.
+       { const u = bow.material.uniforms.uA, past = c && W.w.hed > 0.4 && c.x > P.x + 120 && cd < 900 && W.rain < 0.2 && !inside ? smooth(0.35, 0.7, li) * 0.5 * c.k : 0; u.value += (past - u.value) * Math.min(1, dt * 0.5); bow.visible = u.value > 0.01; if (bow.visible && c) { const a = Math.atan2(c.x - P.x, c.z - P.z); bow.position.set(P.x + Math.sin(a) * 520, heightAt(P.x, P.z) - 12, P.z + Math.cos(a) * 520); bow.rotation.y = a; } }
+diff --git a/js/main.js b/js/main.js
+index 5a7a870..9d98a93 100644
 --- a/js/main.js
 +++ b/js/main.js
-@@ -10,6 +10,7 @@
+@@ -10,6 +10,7 @@ import { GRASS_CLR } from './grass.js';
  import { createGroom } from './groom.js';
  import { createTacking } from './tacking.js';
  import { createFinale } from './finale.js';
@@ -425,7 +489,16 @@
  import { createSigns, natureOf } from './signs.js';
  import { unpack, pack, setClean } from './care.js';
  import { buildRider, HIP } from './rider.js';
-@@ -237,9 +238,9 @@
+@@ -81,7 +82,7 @@ import { buildPost } from './post.js';
+ import { SUNV } from './fx.js';
+ import { BUILD } from './config.js';
+ import { buildWeather } from './weather.js';
+-import { forestAt, riverAt, JUMPS, surfaceAt } from './world.js';
++import { WET, forestAt, riverAt, JUMPS, surfaceAt } from './world.js';
+ import { bloomAt } from './wild.js';
+ import { LINKS } from './spots.js';
+ import { TRACKS, SKOG, STRAND, WILDJUMPS, CUTS } from './tracks.js';
+@@ -237,9 +238,9 @@ q.renderer = renderer;
  const world = buildWorld(scene, q), interiors = buildInteriors(scene), birds = buildBirds(scene, touch ? 6 : 10), animals = buildAnimals(scene);
  const horse = buildHorse(), rider = buildRider(), riderHolder = new THREE.Group();
  world.lantern.position.set(0.42, 1.32, 0.42); horse.root.add(world.lantern);   // lyktan på sadeln, tänds i grottorna
@@ -437,7 +510,7 @@
  const nearOn = () => !!((ryk && ryk.on) || (sad && sad.on) || (fin && fin.on));
  // Vad hästen har på sig. Till häst är den alltid sadlad. I butiken och utrustningsmenyn visas det man tittar på.
  function tackMask() { if (!game || game.S.mode === 'ride') return 55; const show = document.body.classList.contains('boxing') || (menuOpen && (curTab === 'horse' || curTab === 'tack' || curTab === 'shop')); return show ? (catSel.horse === 'rug' && save.look.rug !== 'inget' ? 8 : 55) : save.stats.tk ?? 55; }
-@@ -597,7 +598,7 @@
+@@ -597,7 +598,7 @@ function updateVillagers(dt) { if (!game) return; const S = game.S, px = S.mode
    for (const V of villagers) { const on = Math.hypot(px - V.v.x, pz - V.v.z) < 230; if (!on) { if (V.g.visible) V.g.visible = V.tag.visible = false; continue; } let sp = 0;
      // En person långt bort är bara några bildpunkter hög: då ritas den inte, och skuggan bara när man är nära.
      { const d = Math.hypot(px - V.x, pz - V.z), vis = d < 85, sh = d < 32; if (V.g.visible !== vis) V.g.visible = V.tag.visible = vis; if (V.sh !== sh) { V.sh = sh; V.g.traverse(o => { if (!o.isMesh) return; if (o.userData.cs === undefined) o.userData.cs = o.castShadow; o.castShadow = sh && o.userData.cs; }); } }
@@ -446,7 +519,15 @@
      if (st) { // gå fram till hästens sida och arbeta medan hästen blir omskött
        const t = V.h.loc(4.2 - 1.3, -V.h.hd - 2.2), dx = t.x - V.x, dz = t.z - V.z, d = Math.hypot(dx, dz);
        if (d > 0.3) { sp = 1.9; V.yaw += angDiff(V.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 7); V.x += (dx / d) * sp * dt; V.z += (dz / d) * sp * dt; V.act = null; }
-@@ -974,6 +975,10 @@
+@@ -623,6 +624,7 @@ function updateLife(dt, px, pz, wx, indoors) { const ms = lifeMs(), S = playing
+   tracksView.update(dt, lifeP.x, lifeP.z, game && game.S.tk.id === 'skog' ? game.S.tk.next : 0, getLang());
+   life.bow = lifeView.update(dt, life, lifeP, W, camera.position, renderer.domElement.height, Math.min(1, world.sun.intensity / 3), indoors);
+   if (!S || S.inside) return;
++  if (!(S.react && S.react.nb)) { const w = WET.value * 0.7; if (Math.abs(w - (life.wetH || 0)) > 0.02 || (w === 0 && life.wetH)) horse.soak(life.wetH = w, 0); }   // pälsen blir blöt i regnet
+   { const d = Math.hypot(px - LIGHT.x, pz - LIGHT.z), n = Math.floor(ms / 40e3); if (n !== hornAt) { hornAt = n; if (wx.haze > 0.4 && d < 900) horn(1 - d / 900); } }
+   { const d = Math.hypot(px - MARKET.x, pz - MARKET.z), n = Math.floor(ms / 230); if (n !== beatAt) { beatAt = n; if (life.open && d < 130) tuneBeat(n, smooth(130, 15, d) * 0.9); } }
+   if ((critT -= dt) < 0) { critT = 3 + Math.random() * 6; const pick = [['mas', life.mas], ['far', life.far], ['sal', life.sal]][Math.floor(Math.random() * 3)]; let d = 1e9; for (const a of pick[1]) if (a.live) d = Math.min(d, Math.hypot(a.x - px, a.z - pz)); if (d < 70) critter(pick[0], 1 - d / 75); }
+@@ -974,6 +976,10 @@ ryk = createGroom({ scene, nature: () => mySigns().N, foundSpot() { const f = !s
  const bondPart = x => { const l = bondLevel(x), a = bondNext(l - 1); return { l, k: clamp((x - a) / (bondNext(l) - a), 0, 1) }; };
  function nearDone(title, x0, side = 1, shine = true) { if (title) { const a = bondPart(x0), b = bondPart(save.bondXp); fin.play({ title, xp: Math.round(save.bondXp - x0), b0: a.k, b1: b.k, up: b.l > a.l, side, shine }); } else { $('#hud').classList.remove('hide'); hudT = 0; } }
  fin = createFinale({ horse, sfx, camera, aspect: () => vw / vh, spark(z) { _tv.set(0.3, 1.05 + Math.random() * 0.45, z); ryk.spark(horse.body.localToWorld(_tv)); }, done() { $('#hud').classList.remove('hide'); hudT = 0; } });
@@ -457,7 +538,7 @@
  function rykClamp(w) { const S = game.S; houseCam(w, cam.tgt); w.y = Math.max(w.y, heightAt(w.x, w.z, S.y) + 0.22); }
  // Sadla på och av, och lägga på och ta av täcket.
  const blower = () => seedOf(save.horseName + ':' + (save.hid || 0)) % 3 === 0;   // en häst av tre blåser upp sig när gjorden spänns
-@@ -985,7 +990,7 @@
+@@ -985,7 +991,7 @@ function tackBegin(mode) { const S = game.S; if (!closeReady()) return; closeTal
  function groomBegin(tab) { const S = game.S; if (nearOn() || S.mode !== 'foot' || S.inside || S.hmove || S.react || photo || wildS.ride || !game.nearHorse() || !horse.skin) return; closeTalk(); drinkS.t = 0; S.called = false; S.speed = 0; if (document.pointerLockElement) document.exitPointerLock();
    const left = (S.fx - S.x) * Math.cos(S.yaw) - (S.fz - S.z) * Math.sin(S.yaw) >= 0; game.syncCare(); if (ryk.begin(left ? 1 : -1, false, tab)) { stripTack(); $('#hud').classList.add('hide'); wheel.close(); sfx('gtool'); } }
  const cb = { toast, groom() { groomBegin(); }, tack() { dress(); }, spook() { horse.emote('alert', 3); horse.scared = 1; camShake = 0.9; auto = null; }, skillUp() { horse.emote('proud', 2.4); camKick = 0.4; }, sfx(n) { sfx(n); if (n === 'boost') camKick = 0.5; if (n === 'whistle') setTimeout(() => sfx('whinny'), 750); if (n === 'snort') { horse.emote('annoyed', 1.6); camShake = 0.5; } }, shoes: showShoes, pick(s) { fades.delete(s.id); startFade(s, true); pickId = s.id; pickStamp = Date.now(); lastPick = { id: s.id, v: s.v }; if (s.v >= 5) spawnFx('brush'); }, saveSoon() { saveSoonT = 1.2; }, points: pop, knock(id) { world.knock(id); horse.emote('annoyed', 1.5); camShake = 1; },
@@ -466,7 +547,7 @@
    jumped() { sfx('hop'); },
    find(id) { world.hideFind(id); },
    bell(k) { bell(k); world.ringBell(); },
-@@ -1901,7 +1906,7 @@
+@@ -1901,7 +1907,7 @@ function tick(dt) {
      const G = mySigns(), still = S.speed < 0.15 && !S.hmove && !S.jump; if (horse.scared) { G.scare(horse.scared); horse.scared = 0; }
      sign = G.tick(dt, { still, ridden: ride, slow: S.speed < 3.5, dist: ride ? 0 : S.inside ? 60 : Math.hypot(S.fx - S.x, S.fz - S.z), carrots: save.carrots, bond: bondLevel(save.bondXp), wet: S.wetF, busy: !!S.react || nearOn(), graze: drinkS.t > 0, lip: ryk.itch, side: ryk.hside, worry: !ride && !S.inside && (tod > 0.93 || tod < 0.04) && Math.hypot(S.fx - S.x, S.fz - S.z) > 18 && !atStable(S.x, S.z) ? 0.7 : 0 });
    }
@@ -475,7 +556,7 @@
    if (!ride && !wildS.ride) { riderHolder.position.set(S.fx, S.fy + HIP, S.fz); riderHolder.rotation.y = S.fyaw; }
    if (!ride && S.fj >= 0) rider.root.rotation.x = -Math.sin(Math.PI * S.fj) * 0.25; else rider.root.rotation.x = 0;
    rider.update(dt, { mounted: ride || !!wildS.ride, speed: S.fspeed, gait: (wildS.ride ? wildS.ride.h : horse).state.gTo, stride: (wildS.ride ? wildS.ride.h : horse).state.ph, action: S.react, wave: S.wave, jump: S.jump ? S.jump.t : -1, emote: myEmote });
-@@ -1954,7 +1959,7 @@
+@@ -1954,7 +1960,7 @@ function tick(dt) {
    // Kameran lutar sig lite in i svängen och gungar med i hästens steg.
    if (playing && ride && !menuOpen) { leanS = lerp(leanS, clamp(S.steer * Math.min(S.speed, 9) * 0.0032, -0.028, 0.028), Math.min(1, dt * 1.6)); camera.rotateZ(leanS); camera.position.y += horse.body.position.y * 0.6; }
    // Närbild över axeln när man klappar, matar eller borstar.
@@ -484,7 +565,7 @@
    if (care) {
      const k = S.react.kind, a = k === 'feed' ? 1.65 : k === 'pat' ? 0.85 : 0, fy = k === 'feed' ? 1.5 : k === 'pat' ? 1.65 : 1.35;
      const tx = S.x + Math.sin(S.yaw) * a, tz = S.z + Math.cos(S.yaw) * a, dx = tx - S.fx, dz = tz - S.fz, dl = Math.hypot(dx, dz) || 1;
-@@ -1970,9 +1975,9 @@
+@@ -1970,9 +1976,9 @@ function tick(dt) {
        camera.position.lerp(want, e); cam.tgt.lerp(want.set(mx, my - 0.05, mz), e); camera.lookAt(cam.tgt); }
      if (talkS.open && talkS.el) { camera.updateMatrixWorld(); const hp = horse.eyePos(_tv); hp.y += 0.4; hp.project(camera); const bx = clamp((hp.x * 0.5 + 0.5) * vw, 170, vw - 170), by = clamp((-hp.y * 0.5 + 0.5) * vh, 150, vh - 200);
        talkS.el.box.style.left = bx.toFixed(0) + 'px'; talkS.el.box.style.top = (hp.z < 1 ? by : vh * 0.3).toFixed(0) + 'px'; } }
@@ -497,9 +578,18 @@
    if (pov) {
      const lp = 0.24 - cam.pitch, cy = Math.cos(lp);
      camera.position.set(px + Math.sin(ride ? S.yaw : cam.yaw) * 0.12, py + (ride ? 2.62 + horse.body.position.y : 1.58), pz + Math.cos(ride ? S.yaw : cam.yaw) * 0.12);
+@@ -2137,5 +2143,5 @@ async function boot(hotData) {
+   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot((hot && hot.data) || {});
+ }
+ // För test: stega spelet utan att vänta på riktiga bildrutor.
+-window.__pw = { swapHorse, nature: () => mySigns().N, get signs() { return mySigns(); }, get sad() { return sad; }, get ryk() { return ryk; }, tracksView, life, lifeView, lifeClock, get wHere() { return wHere; }, lifeLib: { HERDS, SKY, MARKET, areaNow: areaSky, weatherHere, FOLD, FLOCK, STALLS, boatAt, BOATS, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD, marketWeek }, openMenu, act, actionList, villagers, scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
++window.__pw = { swapHorse, nature: () => mySigns().N, get signs() { return mySigns(); }, get sad() { return sad; }, get ryk() { return ryk; }, tracksView, life, lifeView, lifeClock, get wHere() { return wHere; }, lifeLib: { WET, HERDS, SKY, MARKET, areaNow: areaSky, weatherHere, FOLD, FLOCK, STALLS, boatAt, BOATS, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD, marketWeek }, openMenu, act, actionList, villagers, scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
+   RB, rainbowAt, lightFx, rare: () => npcs.filter(n => n.rare), stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = todTest = v; } };
+diff --git a/js/rider.js b/js/rider.js
+index 1de2b86..6800e9e 100644
 --- a/js/rider.js
 +++ b/js/rider.js
-@@ -192,19 +192,22 @@
+@@ -192,19 +192,22 @@ export function buildRider() {
    }
    loadRiderModels().then(m => { MD = m; attach(); });
    const drive = (name, D) => { const b = rig.bones[name], r = rig.b.rest[name]; if (b) b.quaternion.copy(r.q).multiply(r.Wi).multiply(D).multiply(r.W); };
@@ -523,7 +613,7 @@
      setLook(l) {
        M.skin.color.set(colorOf('skin', l.skin)); M.top.color.set(colorOf('top', l.top)); M.pants.color.set(colorOf('pants', l.pants));
        M.boots.color.set(colorOf('boots', l.boots)); M.helmet.color.set(colorOf('helmet', l.helmet)); M.hair.color.set(colorOf('hair', l.hair));
-@@ -215,11 +218,12 @@
+@@ -215,11 +218,12 @@ export function buildRider() {
      update(dt, st) {
        const k = Math.min(1, dt * 12), T = performance.now() / 1000;
        let waveArm = st.wave >= 0 ? Math.sin(Math.PI * clamp(st.wave, 0, 1)) : 0;
@@ -537,9 +627,11 @@
          for (const l of legs) { set(l.th, -0.78 + jm * 0.15, 0, l.s * 0.62, k); set(l.sh, 1.05 + jm * 0.2, 0, -l.s * 0.5, k); }
        } else {
          const sp = st.speed || 0;
+diff --git a/js/wildview.js b/js/wildview.js
+index 9558972..a886f3f 100644
 --- a/js/wildview.js
 +++ b/js/wildview.js
-@@ -39,7 +39,7 @@
+@@ -39,7 +39,7 @@ export function buildWild(scene, W) {
    up.push(pieces(scene, wallPiece(false), wallPiece(true), mat, W.WALLP.map(piece), lite ? 38 : 75, lite ? 330 : 700, !lite));
    up.push(pieces(scene, polePiece(false), polePiece(true), matF, W.FENCEP.map(piece), lite ? 38 : 75, lite ? 330 : 600, !lite));
    // Höladorna: grånat timmer med glesa väggar och hö i luckan, och hässjor med hö på tork.
@@ -548,6 +640,8 @@
    for (const f of W.HAYS) { const g = new THREE.Group(), K = kit(), b = f.barn, p = f.at(b.u, b.v), y0 = terrainAt(p[0], p[1]), hw = b.hw, hd = b.hd, H = 2.5, RISE = 1.6; g.position.set(p[0], y0, p[1]); g.rotation.y = f.ry;
      for (const s of [-1, 1]) for (const t of [-1, 1]) K.box(0.7, 1.7, 0.7, M.stone, s * (hw - 0.3), -0.45, t * (hd - 0.3));
      K.box(hw * 2 - 0.12, H, hd * 2 - 0.12, M.dark, 0, 0.4 + H / 2, 0);
+diff --git a/js/world.js b/js/world.js
+index 9b5ccbf..e2939fd 100644
 --- a/js/world.js
 +++ b/js/world.js
 @@ -1,6 +1,6 @@
@@ -558,7 +652,116 @@
  import { tr, getLang } from './i18n.js';
  import { buildGrass, GRASS_CLR } from './grass.js';
  import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js';
-@@ -1208,9 +1208,9 @@
+@@ -10,6 +10,7 @@ import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint,
+ import { SKOG, WILDJUMPS } from './tracks.js';
+ const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
+ import { buildLand } from './landview.js';
++import { buildSky, waterMat } from './himmel.js';
+ import { SPOTS } from './spots.js';
+ import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js';
+ import { buildWild } from './wildview.js';
+@@ -745,12 +746,12 @@ function buildTerrain(q) {
+     mat.onBeforeCompile = s => {
+       s.uniforms.uDet = { value: det }; s.uniforms.uCl = WIND; Object.assign(s.uniforms, SHADE);
+       // Snön: den ligger i fjällen ovanför byn när det har snöat. Samma formel finns i snowMask i life.js.
+-      s.uniforms.uSnow = SNOW; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnw = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
++      s.uniforms.uSnow = SNOW; s.uniforms.uWet = WET; s.uniforms.uWetH = WU.uHor; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnw = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
+       s.fragmentShader = s.fragmentShader
+         .replace('#include <alphatest_fragment>', `if ( uSnow > 0.004 && vSnw.z < -800.0 ) { float sr = length( vSnw.xz ), sm = max( smoothstep( 1430.0, 1560.0, -vSnw.z ), smoothstep( 36.0, 58.0, vSnw.y ) ) * smoothstep( 0.55, 0.8, -vSnw.z / sr ) * smoothstep( 830.0, 980.0, sr );
+   float sn = texture2D( uDet, vMapUv * 61.0 ).b * 0.6 + texture2D( uDet, vMapUv * 9.0 ).b * 0.4, sk = smoothstep( 0.0, 0.35, sm * uSnow * 1.35 - sn * 0.6 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.47, 0.53, 0.63 ) * ( 0.84 + 0.3 * sn ), sk * 0.95 ); }
+ #include <alphatest_fragment>`)
+-        .replace('void main() {', 'uniform sampler2D uDet; uniform float uCl, uSnow; varying vec3 vSnw; vec3 gBump;\n' + SHADE_GLSL(OUT, LITE) + '\nvoid main() {')
++        .replace('void main() {', 'uniform sampler2D uDet; uniform float uCl, uSnow, uWet; uniform vec3 uWetH; varying vec3 vSnw; vec3 gBump; float gPud;\n' + SHADE_GLSL(OUT, LITE) + '\nvoid main() {')
+         .replace('#include <map_fragment>', `#include <map_fragment>
+  // Vad är det för mark här? Grönt är gräs, resten är jord, grus och sand. Varje sort får sitt eget mönster och sin egen relief.
+  float grassy = smoothstep(0.015, 0.09, diffuseColor.g - max(diffuseColor.r, diffuseColor.b) * 0.96);
+@@ -780,7 +781,11 @@ ${LITE ? ' gBump = vec3(0.0);   // på svagare enheter hoppas reliefen över, de
+  diffuseColor.rgb = mix(diffuseColor.rgb, forna, cano * 0.8);
+  diffuseColor.rgb *= 1.0 + 0.7 * cano;
+  diffuseColor.rgb *= mix(1.0, 0.55 + 0.45 * jl, (1.0 - grassy) * smoothstep(70.0, 15.0, gDist));   // vägar och stigar får korn och småsten
+- diffuseColor.rgb *= treeShade(vSnw.xz, gDist);`)
++ diffuseColor.rgb *= treeShade(vSnw.xz, gDist);
++ // Regnet gör marken mörk och lägger pölar i stigarnas sänkor. Pölarna speglar himlen.
++ gPud = 0.0; if (uWet > 0.01) { gPud = smoothstep(0.57, 0.64, texture2D( uDet, vMapUv * 143.0 ).b * 0.7 + (1.0 - hS) * 0.3 + (uWet - 1.0) * 0.12) * (1.0 - smoothstep(0.2, 0.7, grassy)) * smoothstep(0.35, 0.9, uWet) * smoothstep(0.985, 0.998, normalize(vNormal * mat3(viewMatrix)).y) * smoothstep(1.3, 1.7, diffuseColor.r / max(diffuseColor.b, 0.01)); gBump *= 1.0 - gPud; diffuseColor.rgb *= mix(1.0, mix(0.55, 0.8, grassy), uWet) * (1.0 - 0.45 * gPud); }`)
++        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
++ if (uWet > 0.01) { float wf = pow(1.0 - max(dot(normalize(vViewPosition), normal), 0.0), 4.0); totalEmissiveRadiance += uWetH * (gPud * (0.12 + 0.75 * wf) + (1.0 - grassy) * 0.12 * wf * uWet); }`)
+         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(gBump, 0.0)).xyz);');
+     };
+   }
+@@ -1030,15 +1035,16 @@ function buildJumps(scene) {
+ // Bäcken som ett band av vatten, bron över den, kvarnen och stugan på fjället.
+ function buildExtras(scene, waterMat) {
+   for (const [SRC, hwid] of [[RS, 4.8], [RS2, 3.4]]) {
+-  const pos = [], idx = [];
++  const pos = [], idx = [], dep = [], U5 = [-1, -0.6, 0, 0.6, 1];
+   SRC.forEach((p, i) => {
+     const a = SRC[Math.max(0, i - 1)], b = SRC[Math.min(SRC.length - 1, i + 1)], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
+-    pos.push(p.x + nx * hwid, p.bed - 0.05, p.z + nz * hwid, p.x - nx * hwid, p.bed - 0.05, p.z - nz * hwid);
+-    if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
++    // Djupet i varje punkt ger en mjuk strandkant. Där ån rinner ut tonar den bort, så att sjöns yta tar över.
++    for (const u of U5) { const x = p.x + nx * hwid * u, z = p.z + nz * hwid * u, y = p.bed - 0.05, in_ = Math.hypot(x - Z.lake.x, z - Z.lake.z) < Z.lake.r + 30 && terrainAt(x, z) < WATER_Y - 0.02 && y < WATER_Y + 0.4; pos.push(x, y, z); dep.push(in_ ? -0.6 : Math.min(y - terrainAt(x, z), (1 - Math.abs(u)) * 1.4 - 0.03)); }
++    if (i) for (let j = 0; j < 4; j++) { const k = i * 5 + j; idx.push(k - 5, k, k - 4, k - 4, k, k + 1); }
+   });
+   const rg = new THREE.BufferGeometry();
+-  rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setIndex(idx); rg.computeVertexNormals();
+-  const rm = waterMaterial(1); rm.side = THREE.DoubleSide;
++  rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute('aDepth', new THREE.Float32BufferAttribute(dep, 1)); rg.setIndex(idx); rg.computeVertexNormals();
++  const rm = waterMaterial(0); rm.side = THREE.DoubleSide;
+   { const rmesh = new THREE.Mesh(rg, rm); scene.add(rmesh); MIRRORS.push({ river: true, mat: rm, mesh: rmesh }); }
+   }
+   const wood = new THREE.MeshLambertMaterial({ color: '#7a5634' }), B = BRIDGE;
+@@ -1149,16 +1155,19 @@ function buildExtras(scene, waterMat) {
+ // Ett band av grus som följer marken: stigarna mellan husen i byarna och vägarna ut till dem.
+ // Vägar och stigar: grus med mjuka, ojämna kanter där gräset växer in, två hjulspår och en grön sträng i mitten på de breda.
+ function roadMat() { const m = new THREE.MeshLambertMaterial({ color: '#b39c78', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), det = GROUND.det; if (!det) return m;
+-  m.onBeforeCompile = s => { s.uniforms.uDet = { value: det }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRd; varying vec2 vRd; varying vec3 vRw;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vRd = aRd; vRw = position;');
+-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; varying vec2 vRd; varying vec3 vRw;').replace('#include <map_fragment>', `#include <map_fragment>
++  m.onBeforeCompile = s => { s.uniforms.uDet = { value: det }; s.uniforms.uWet = WET; s.uniforms.uWetH = WU.uHor; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRd; varying vec2 vRd; varying vec3 vRw;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vRd = aRd; vRw = position;').replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 mq = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 - min( 0.4, 0.17 / max( 0.5, -mvPosition.z ) + 0.004 ) ), 1.0 ); gl_Position.z = mq.z / mq.w * gl_Position.w; }');
++    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; uniform float uWet; uniform vec3 uWetH; float gWet = 0.0; varying vec2 vRd; varying vec3 vRw;').replace('#include <map_fragment>', `#include <map_fragment>
+  vec3 r1 = texture2D(uDet, vRw.xz * 0.38).rgb, r2 = texture2D(uDet, vRw.xz * 0.071).rgb; float e = (1.0 - abs(vRd.x)) * vRd.y, wob = (r2.b - 0.5) * 0.9 + (r1.g - 0.5) * 0.5;   // e: meter in från kanten
+  if (e + wob * 0.55 < 0.16) discard;
+  diffuseColor.rgb *= 0.66 + 0.62 * r1.g; diffuseColor.rgb *= 0.86 + 0.28 * r2.b;
+  float wide = smoothstep(1.4, 1.65, vRd.y), off = abs(vRd.x) * vRd.y, rut = smoothstep(0.42, 0.12, abs(off - 0.78)), mid = smoothstep(0.42, 0.1, off + wob * 0.35);
+  diffuseColor.rgb *= 1.0 - 0.2 * rut * wide; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.24, 0.07) * (0.6 + 0.8 * r1.r), mid * wide * 0.75);
+- diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.23, 0.08) * (0.6 + 0.8 * r1.r), smoothstep(0.6, 0.15, e + wob * 0.6) * 0.8);`); };
++ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.23, 0.08) * (0.6 + 0.8 * r1.r), smoothstep(0.6, 0.15, e + wob * 0.6) * 0.8);
++ if (uWet > 0.01) { float pd = smoothstep(0.52, 0.6, r2.b * 0.75 + (1.0 - r1.g) * 0.25) * smoothstep(0.3, 0.9, uWet); diffuseColor.rgb *= mix(1.0, 0.52, uWet) * (1.0 - 0.4 * pd); gWet = pd; }`)
++      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
++ if (uWet > 0.01) { float wf = pow(1.0 - max(dot(normalize(vViewPosition), normal), 0.0), 4.0); totalEmissiveRadiance += uWetH * uWet * (gWet * (0.12 + 0.75 * wf) + 0.12 * wf); }`); };
+   return m; }
+-function ribbons(scene, lines) { const pos = [], idx = [], rd = [], LIFT = 0.13;
++function ribbons(scene, lines) { const pos = [], idx = [], rd = [], LIFT = 0.075;
+   let ln = 0; for (const [pts, wd0, clip, plain] of lines) { const up = clip ? 0 : (ln++ % 6) * 0.008; if (!clip) addLane(pts, wd0); const wd = wd0 + 0.7, P = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3)); for (let k = i ? 1 : 0; k <= n; k++) P.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
+     let prev = -1; for (let i = 0; i < P.length; i++) { const [x, z] = P[i], a = P[Math.max(i - 1, 0)], b = P[Math.min(i + 1, P.length - 1)], dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz) || 1, nx = -dz / d * wd / 2, nz = dx / d * wd / 2;
+       if (clip && Math.max(Math.abs(x), Math.abs(z)) < 975) { prev = -1; continue; }
+@@ -1166,11 +1175,14 @@ function ribbons(scene, lines) { const pos = [], idx = [], rd = [], LIFT = 0.13;
+   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aRd', new THREE.Float32BufferAttribute(rd, 2)); g.setIndex(idx); g.computeVertexNormals();
+   const m = new THREE.Mesh(g, roadMat()); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
+ function yardMat(map) { const m = new THREE.MeshLambertMaterial({ map, color: '#b39c78', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), det = GROUND.det; if (!det) return m;
+-  m.onBeforeCompile = s => { s.uniforms.uDet = { value: det }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRw;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vRw = position;');
+-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; varying vec3 vRw;').replace('#include <map_fragment>', `
++  m.onBeforeCompile = s => { s.uniforms.uDet = { value: det }; s.uniforms.uWet = WET; s.uniforms.uWetH = WU.uHor; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRw;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vRw = position;').replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 mq = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 - min( 0.4, 0.17 / max( 0.5, -mvPosition.z ) + 0.004 ) ), 1.0 ); gl_Position.z = mq.z / mq.w * gl_Position.w; }');
++    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; uniform float uWet; uniform vec3 uWetH; float gWet = 0.0; varying vec3 vRw;').replace('#include <map_fragment>', `
+  vec3 r1 = texture2D(uDet, vRw.xz * 0.38).rgb, r2 = texture2D(uDet, vRw.xz * 0.071).rgb; float k = texture2D(map, vMapUv).r + ((r2.b - 0.5) * 0.7 + (r1.g - 0.5) * 0.5) * 0.55;
+  float ed = smoothstep(0.3, 0.62, k); if (ed < 0.01) discard;
+- diffuseColor.rgb *= (0.66 + 0.62 * r1.g) * (0.86 + 0.28 * r2.b); diffuseColor.rgb = mix(vec3(0.2, 0.23, 0.08) * (0.6 + 0.8 * r1.r), diffuseColor.rgb, smoothstep(0.4, 0.85, k)); diffuseColor.a *= ed;`); };
++ diffuseColor.rgb *= (0.66 + 0.62 * r1.g) * (0.86 + 0.28 * r2.b); diffuseColor.rgb = mix(vec3(0.2, 0.23, 0.08) * (0.6 + 0.8 * r1.r), diffuseColor.rgb, smoothstep(0.4, 0.85, k)); diffuseColor.a *= ed;
++ if (uWet > 0.01) { float pd = smoothstep(0.52, 0.6, r2.b * 0.75 + (1.0 - r1.g) * 0.25) * smoothstep(0.3, 0.9, uWet); diffuseColor.rgb *= mix(1.0, 0.52, uWet) * (1.0 - 0.4 * pd); gWet = pd; }`)
++      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
++ if (uWet > 0.01) { float wf = pow(1.0 - max(dot(normalize(vViewPosition), normal), 0.0), 4.0); totalEmissiveRadiance += uWetH * uWet * (gWet * (0.12 + 0.75 * wf) + 0.12 * wf); }`); };
+   return m; }
+ // Byarnas gårdsplan och stigar: allt målas i en gemensam mask och läggs som ett enda lager på marken, så att inget överlappar eller flimrar.
+ function paintYard(scene, { v, R, lanes }) {
+@@ -1183,7 +1195,7 @@ function paintYard(scene, { v, R, lanes }) {
+     for (const [p, w] of lanes) { c.lineWidth = (w + ex) * S; c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(X(q[0]), Y(q[1])) : c.moveTo(X(q[0]), Y(q[1])))); c.stroke(); }
+     c.beginPath(); c.arc(X(v.x), Y(v.z), (R + ex / 2) * S, 0, 7); c.fill(); }
+   const img = c.getImageData(0, 0, N, N).data, G = Math.ceil(half * 2 / 2.5), st = half * 2 / G, pos = [], uv = [], idx = [], id = new Map();
+-  const vert = (i, j) => { const q = i * 1000 + j; if (!id.has(q)) { const x = v.x - half + i * st, z = v.z - half + j * st; id.set(q, pos.length / 3); pos.push(x, terrainAt(x, z) + 0.15, z); uv.push(i / G, j / G); } return id.get(q); };
++  const vert = (i, j) => { const q = i * 1000 + j; if (!id.has(q)) { const x = v.x - half + i * st, z = v.z - half + j * st; id.set(q, pos.length / 3); pos.push(x, terrainAt(x, z) + 0.085, z); uv.push(i / G, j / G); } return id.get(q); };
+   const used = (i, j) => { const a = Math.max(0, Math.floor(i * N / G) - 1), b = Math.min(N - 1, Math.ceil((i + 1) * N / G) + 1), e = Math.max(0, Math.floor(j * N / G) - 1), f = Math.min(N - 1, Math.ceil((j + 1) * N / G) + 1); for (let y = e; y <= f; y += 2) for (let x = a; x <= b; x += 2) if (img[(y * N + x) * 4]) return true; return false; };
+   for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) if (used(i, j)) { const a = vert(i, j), b = vert(i + 1, j), d = vert(i, j + 1), e = vert(i + 1, j + 1); idx.push(a, d, b, b, d, e); }
+   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+@@ -1208,9 +1220,9 @@ export function signTexture(text, { h = 128, size = 76, line = 10, upper = false
  export const stallOf = name => (getLang() === 'sv' ? name + (/[sxz]$/i.test(name) ? '' : 's') + ' stall' : tr(`Stallet hos ${name}`));
  function buildFeed(scene) {
    const y = Z.stable.h;
@@ -570,3 +773,135 @@
      h.rotation.z = Math.PI / 2; h.rotation.y = rot; h.position.set(Z.feed.x + dx, y + dy, Z.feed.z + dz); h.castShadow = true;
    }
    const crate = MOB(new THREE.BoxGeometry(0.8, 0.5, 0.6), new THREE.MeshLambertMaterial({ color: '#8a5a30' }), scene);
+@@ -1236,38 +1248,10 @@ const WIND = { value: 0 };
+ const IMP_WAIT = [];   // trädbilder som väntar på att trädens egna bilder ska läsas in   // tiden som driver vinden i löven
+ // Vatten som speglar himlen: färgen blandas mellan djupet och himlen beroende på vinkeln man ser det ur,
+ // små vågor rör ytan, solen glittrar och kanten mot stranden tonas ut.
+-export const SNOW = { value: 0 }, SEAWIND = { value: 0 };   // snön på marken och blåsten till havs
+-const WU = { uWind: SEAWIND, uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 }, uFog: { value: new THREE.Color('#a9c6e6') }, uReflTex: { value: null }, uReflVP: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } };
++export const SNOW = { value: 0 }, SEAWIND = { value: 0 }, WET = { value: 0 }, RAIN = { value: 0 };   // snön på marken och blåsten till havs
++const WU = { uWind: SEAWIND, uRain: RAIN, uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 }, uFog: { value: new THREE.Color('#a9c6e6') }, uReflTex: { value: null }, uReflVP: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } };
+ const MIRRORS = [];   // allt vatten som kan spegla: sjön, dammarna och ån
+-function waterMaterial(flat, mirror) {
+-  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...WU, uFlat: { value: flat }, uDy: { value: 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uMirror: { value: mirror ? 1 : 0 } },
+-    vertexShader: 'attribute float aDepth; uniform float uFlat, uDy; varying vec3 vWp; varying float vDepth; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; vDepth = uFlat > 0.5 ? 1.2 : aDepth + uDy; gl_Position = projectionMatrix * viewMatrix * w; }',
+-    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol; uniform vec4 uTint; uniform float uTime, uReflOn, uMirror, uWind; uniform sampler2D uReflTex; uniform mat4 uReflVP; varying vec3 vWp; varying float vDepth;
+-float wh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+-float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1.0, 0.0)), f.x), mix(wh(i + vec2(0.0, 1.0)), wh(i + vec2(1.0, 1.0)), f.x), f.y); }
+-void main(){
+-  if (vDepth < 0.0) discard;
+-  vec3 V = normalize(cameraPosition - vWp); vec2 p = vWp.xz * 0.9; float t = uTime;
+-  vec2 g = vec2(wn(p + vec2(t * 0.5, 0.0)) - wn(p + vec2(-t * 0.4, 3.0)), wn(p.yx * 1.4 + vec2(0.0, t * 0.6)) - wn(p.yx * 1.4 + vec2(5.0, -t * 0.35)));
+-  g += 0.5 * vec2(wn(p * 3.1 + vec2(t, 2.0)) - 0.5, wn(p.yx * 3.3 - vec2(4.0, t)) - 0.5);
+-  float ws = uWind * smoothstep(1200.0, 1400.0, vWp.z), swell = 0.0;
+-  if (ws > 0.01) { float q1 = vWp.z * 0.24 + vWp.x * 0.05 + 2.6 * wn(vWp.xz * 0.035) - t * 1.5; swell = cos(q1) * ws; g.y += swell * 2.4; g += (vec2(wn(p * 0.45 + t * 0.9), wn(p.yx * 0.5 - t * 0.8)) - 0.5) * ws * 2.6; }
+-  vec3 N = normalize(vec3(g.x * 0.11, 1.0, g.y * 0.11));
+-  float fres = 0.05 + 0.95 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
+-  vec3 R = reflect(-V, N); float h = max(R.y, 0.0);
+-  vec3 sky = mix(uHor, uTop, 1.0 - exp(-h * 3.4));
+-  if (uReflOn * uMirror > 0.5) { vec4 rc = uReflVP * vec4(vWp + vec3(N.x, 0.0, N.z) * 2.2, 1.0); vec2 ru = rc.xy / rc.w * 0.5 + 0.5; if (rc.w > 0.0 && ru.x > 0.0 && ru.x < 1.0 && ru.y > 0.0 && ru.y < 1.0) sky = mix(sky, texture2D(uReflTex, ru).rgb, 0.9); }   // spegelbilden av världen
+-  vec3 deep = mix(vec3(0.16, 0.36, 0.34), vec3(0.03, 0.14, 0.2), smoothstep(0.0, 2.6, vDepth)); deep = mix(deep, uTint.rgb, uTint.a);
+-  float sr = max(dot(R, uSun), 0.0);
+-  vec3 col = mix(deep, sky, fres) + uSunCol * (pow(sr, 180.0) * 1.4 + pow(sr, 28.0) * 0.22 * step(0.55, wn(p * 6.0 + t * 1.5)));   // solgata med glitter
+-  col = mix(col, vec3(0.92), smoothstep(0.22, 0.03, vDepth) * 0.3 * (0.6 + 0.4 * sin(vDepth * 46.0 - t * 2.0)));
+-  if (ws > 0.01) col = mix(col, vec3(0.88, 0.92, 0.94) * (0.35 + 0.65 * uHor.b), smoothstep(0.62, 0.95, sin(vWp.z * 0.24 + vWp.x * 0.05 + 2.6 * wn(vWp.xz * 0.035) - t * 1.5) * 0.6 + wn(vWp.xz * vec2(0.5, 1.4) + t * 0.3) * 0.62) * ws * 0.75);   // vita kammar på vågorna
+-  col = mix(col, uHor, smoothstep(250.0, 1300.0, length(cameraPosition - vWp)) * 0.8);
+-  gl_FragColor = vec4(col, smoothstep(0.0, 0.3, vDepth) * mix(0.74, 0.98, fres));
+-#include <tonemapping_fragment>
+-#include <colorspace_fragment>
+-}` });
+-}
++const waterMaterial = (flat, mirror) => waterMat(WU, flat, mirror, LITE);
+ const APPLES = [];   // äpplena ritas bara på nära håll
+ // Platser att upptäcka: Hästskoporten på en kulle och Äppellunden med röda äpplen.
+ function buildLandmarks(scene) {
+@@ -1363,51 +1347,6 @@ void main(){
+ 
+ // Himlen ritas helt i en shader: en mjuk övergång från horisont till zenit, sol med dis runt, och moln
+ // som byggs av brus, driver långsamt och får ljus från solens håll.
+-function buildSky(scene, detail) {
+-  const mat = new THREE.ShaderMaterial({
+-    side: THREE.BackSide, depthWrite: false, fog: false, defines: { OCT: detail ? 5 : 3 },
+-    uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
+-      uLit: { value: new THREE.Color() }, uDark: { value: new THREE.Color() }, uTime: { value: 0 }, uCover: { value: 0.5 }, uNight: { value: 0 } },
+-    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+-    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol, uLit, uDark; uniform float uTime, uCover, uNight; varying vec3 vDir;
+-float hash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+-float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+-float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < OCT; i++){ s += a * vnoise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; } return s; }
+-void main(){
+-  vec3 d = normalize(vDir); float h = max(d.y, 0.0), s = max(dot(d, uSun), 0.0);
+-  vec3 c = mix(uHor, uTop, 1.0 - exp(-h * 3.4));
+-  c = mix(c, uHor * 1.04, exp(-h * 14.0) * 0.6);                          // dis vid horisonten
+-  c += uSunCol * (pow(s, 900.0) * 3.0 + pow(s, 60.0) * 0.28 + pow(s, 6.0) * 0.16);
+-  float starA = 0.0;
+-  if (uNight > 0.01 && d.y > 0.0) {   // stjärnor, och ibland ett stjärnfall
+-    vec2 su = d.xz / (d.y + 0.35) * 150.0, cell = floor(su); float hs = hash(cell);
+-    starA = step(0.985, hs) * smoothstep(0.45, 0.1, length(fract(su) - 0.5)) * (0.6 + 0.4 * sin(uTime * 2.0 + hs * 90.0)) * smoothstep(0.03, 0.3, d.y);
+-    float ft = fract(uTime / 27.0), fk = floor(uTime / 27.0); vec2 fa = vec2(hash(vec2(fk, 1.0)) - 0.5, hash(vec2(fk, 7.0)) - 0.5) * 1.6, sv = d.xz / (d.y + 0.35);
+-    if (ft < 0.035) { float q = ft / 0.035; for (int i = 0; i < 6; i++) { vec2 sp = fa + vec2(0.9, 0.35) * (q - float(i) * 0.02); starA += smoothstep(0.022, 0.0, length(sv - sp)) * (1.0 - float(i) * 0.15) * 1.6; } }
+-  }
+-  if (d.y > 0.0) {
+-    vec2 uv = d.xz / (d.y + 0.14) * 0.9 + uTime * vec2(0.008, 0.003);
+-    float n = fbm(uv) + 0.22 * fbm(uv * 3.7 - uTime * 0.006) - 0.11;
+-    float cov = smoothstep(uCover, uCover + 0.2, n);
+-    float n2 = fbm(uv + normalize(uSun.xz + vec2(1e-4)) * 0.16);
+-    float lit = clamp(0.62 + (n - n2) * 2.6, 0.0, 1.0) * (1.0 - 0.35 * smoothstep(uCover + 0.1, uCover + 0.45, n));
+-    vec3 cc = mix(uDark, uLit, lit) + uSunCol * pow(s, 5.0) * 0.22;
+-    cc += uSunCol * cov * (1.0 - cov) * pow(s, 3.0) * 1.5;                // molnens kanter lyser upp mot solen
+-    cc = mix(uHor, cc, smoothstep(0.0, 0.22, d.y));                        // molnen bleknar bort mot horisonten
+-    c = mix(c, cc, cov * smoothstep(0.015, 0.1, d.y) * 0.94);
+-    starA *= 1.0 - cov;
+-  }
+-  c += vec3(0.9, 0.93, 1.0) * starA * uNight;
+-  gl_FragColor = vec4(c, 1.0);
+-#include <colorspace_fragment>
+-}`,
+-  });
+-  const sky = new THREE.Mesh(new THREE.SphereGeometry(1900, 32, 20), mat);
+-  sky.renderOrder = -10; sky.frustumCulled = false;
+-  scene.add(sky);
+-  return { sky, mat };
+-}
+ function buildTufts(scene, count, dense) {
+   if (!count) return null;
+   const v = [], R = rng(3);
+@@ -1531,7 +1470,7 @@ export function buildWorld(scene, q) {
+   treeShadeMap([[TREES, t => 2.8 * t.s], [EDGE_TREES, (t, i) => (t.sp ? 2.4 : 2.9) * t.s], [BIOME_TREES, t => (t.sp ? 2.4 : 2.9) * t.s]].map(([l, f], i) => [LITE && i ? l.filter((t, k) => k % 2 === 0) : l, f]), OUT, LITE ? 1024 : q.shadow >= 4096 ? 4096 : 2048);
+   loadModels(scene, treeBase, treeChunks, treeFields, q);
+   const wild = buildWild(scene, { terrainAt, lite: LITE, FENCEP, WALLP, HAYS, dist: q.treeDist }); buildFences(scene); buildFeed(scene); buildReeds(scene); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
+-  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 2048), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { fancy: q.shadow >= 4096, petals: q.shadow >= 2048, map: GROUND.map, det: GROUND.det, cover: coverAt, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], bl: q.blade, ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
++  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 4096 ? 2 : q.shadow >= 2048 ? 1 : 0), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { fancy: q.shadow >= 4096, petals: q.shadow >= 2048, map: GROUND.map, det: GROUND.det, cover: coverAt, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], bl: q.blade, ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
+   const hemi = new THREE.HemisphereLight('#a9c8ff', '#8f8a5a', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
+   scene.add(hemi, sun, sun.target);
+   if (q.shadow) {
+@@ -1614,9 +1553,8 @@ export function buildWorld(scene, q) {
+       // Natten: en kort stund mellan skymning och gryning med månljus, stjärnor och mörkblå himmel.
+       const night = clamp(smooth(0.955, 0.985, tod) + smooth(0.035, 0.008, tod), 0, 1);
+       if (night > 0) {
+-        sun.color.lerp(_c.set('#9db4ff'), night); sun.intensity *= 1 - 0.6 * night; hemi.color.lerp(_c.set('#5570b8'), night); hemi.intensity = lerp(hemi.intensity, 1.25, night);
++        sun.color.lerp(_c.set('#9db4ff'), night); sun.intensity *= 1 - 0.48 * night; hemi.color.lerp(_c.set('#5570b8'), night); hemi.intensity = lerp(hemi.intensity, 2.2, night);
+         u.uTop.value.lerp(_c.set('#040817'), night); u.uHor.value.lerp(_c.set('#1a2748'), night); u.uSunCol.value.lerp(_c.set('#cfdcff'), night);
+-        u.uLit.value.lerp(_c.set('#3b4668'), night); u.uDark.value.lerp(_c.set('#141a30'), night);
+       }
+       u.uNight.value = night; NIGHT.value = night;
+       if (IMP_WAIT.length) for (let k = IMP_WAIT.length - 1; k >= 0; k--) if (IMP_WAIT[k]()) IMP_WAIT.splice(k, 1); WIND.value += dt;
+@@ -1625,7 +1563,8 @@ export function buildWorld(scene, q) {
+       // Morgondimma som lättar under förmiddagen.
+       { const mist = smooth(0.15, 0.03, tod); scene.fog.near = lerp(170, 25, mist); scene.fog.far = lerp(q.fog, 230, mist); { const cy = camPos.y, up = Math.max(smooth(32, 130, cy), 0.55 * smooth(7, 13, cy - terrainAt(camPos.x, camPos.z))) * (1 - mist); scene.fog.near *= 1 + 1.9 * up; scene.fog.far *= 1 + (LITE ? 0.5 : 1.0) * up; }   // uppe på höjden är luften klarare och sikten längre
+         const my = land.myr(focus.x, focus.z); if (my > 0) { scene.fog.near = lerp(scene.fog.near, 18, my); scene.fog.far = Math.min(scene.fog.far, lerp(scene.fog.far, lerp(260, 150, mist), my)); } }
+-      C('#ffffff', '#ffd9b0', warm, u.uLit.value); C('#9fb2cc', '#b98f8c', warm, u.uDark.value);
++      C('#ffffff', '#ffd9b0', warm, u.uLit.value); C('#8fa6c6', '#a5868f', warm, u.uDark.value);
++      if (night > 0) { u.uLit.value.lerp(_c.set('#4a5880'), night); u.uDark.value.lerp(_c.set('#10162a'), night); }   // molnen i månljus
+       u.uTime.value += dt;
+       // Vädret: moln som kommer och går, och ibland ett mjukt dis som lägger sig över landskapet och ger djup.
+       { const cv = wx.cover, over = smooth(0.55, 0.95, cv), hz = wx.haze || 0;
+@@ -1635,6 +1574,7 @@ export function buildWorld(scene, q) {
+         u.uLit.value.lerp(_c.set('#d3d8de').multiplyScalar(1 - 0.7 * night), over * 0.5); u.uDark.value.lerp(_c.set('#7b8490').multiplyScalar(1 - 0.7 * night), over * 0.45); u.uSunCol.value.multiplyScalar(1 - 0.6 * over);
+         // Diset: ljust och lite varmt i solen, tätare ju längre bort man tittar.
+         u.uHor.value.lerp(_c.copy(u.uSunCol.value).lerp(_c2.set('#e8eef2'), 0.75).multiplyScalar(1 - 0.8 * night), hz * 0.55); u.uTop.value.lerp(u.uHor.value, hz * 0.3);
++        { const rn = RAIN.value; if (rn > 0.01) { sun.intensity *= 1 - 0.45 * rn; hemi.intensity *= 1 - 0.14 * rn; for (const k of ['uTop', 'uHor', 'uLit', 'uDark']) u[k].value.multiplyScalar(1 - 0.3 * rn); } }   // mörkare och mulnare i regnet
+         scene.fog.color.lerp(u.uHor.value, Math.max(over * 0.8, hz)); scene.fog.near = lerp(scene.fog.near, 12, hz * 0.9); scene.fog.far = lerp(scene.fog.far, 520, hz * 0.85);
+         { const v = wx.veil || 0; if (v > 0.001) { scene.fog.near = lerp(scene.fog.near, 5, v); scene.fog.far = lerp(scene.fog.far, wx.veilFar, v); } }
+         WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSunCol.value.copy(u.uSunCol.value); }

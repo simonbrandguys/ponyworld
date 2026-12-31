@@ -1,10 +1,10 @@
 // Det som syns av livet i områdena: djuren, vagnen, båtarna, marknaden och vädret. Reglerna finns i life.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { kit, mats } from './build.js?v=1798733415';
-import { clamp, lerp, smooth, rng, noise } from './util.js?v=1798733415';
-import { heightAt, terrainAt, HOUSES, SNOW, SEAWIND } from './world.js?v=1798733415';
-import { MARKET, STALLS, FOLD, GULLS } from './life.js?v=1798733415';
+import { kit, mats } from './build.js?v=1798734640';
+import { clamp, lerp, smooth, rng, noise } from './util.js?v=1798734640';
+import { heightAt, terrainAt, HOUSES, SNOW, SEAWIND, WET, RAIN } from './world.js?v=1798734640';
+import { MARKET, STALLS, FOLD, GULLS } from './life.js?v=1798734640';
 
 const C = c => new THREE.Color(c);
 // ---------- Kroppar ----------
@@ -137,13 +137,21 @@ export function buildLife(scene, o) {
   // ---------- Vädret ----------
   // Snö och regn ligger i en låda som viks runt kameran. Allt räknas på grafikkortet, så kostnaden är en ritning vardera.
   const U = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uA: { value: 0 }, uPx: { value: 1 }, uW: { value: new THREE.Vector2(0.5, 0.1) }, uL: { value: 1 } }, UR = { uT: U.uT, uCam: U.uCam, uA: { value: 0 }, uL: U.uL };
-  const NS = touch ? 1500 : 4200, NR = touch ? 700 : 2000;
+  const NS = touch ? 1500 : 4200, NR = touch ? 1100 : 5200;
   const pts = (n, k) => { const p = new Float32Array(n * k * 3), r = new Float32Array(n * k), e = new Float32Array(n * k); for (let i = 0; i < n; i++) { const a = [Math.random(), Math.random(), Math.random()], q = Math.random(); for (let j = 0; j < k; j++) { p.set(a, (i * k + j) * 3); r[i * k + j] = q; e[i * k + j] = j; } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aR', new THREE.BufferAttribute(r, 1)); g.setAttribute('aE', new THREE.BufferAttribute(e, 1)); return g; };
   const snow = new THREE.Points(pts(NS, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: U, vertexShader: `attribute float aR, aE; uniform float uT, uA, uPx; uniform vec3 uCam; uniform vec2 uW; varying float vA;
 void main(){ vec3 B = vec3(34.0, 20.0, 34.0), p = position * B; p.y -= uT * (1.1 + aR * 0.9); p.xz += uW * uT * (0.8 + aR * 0.5) + vec2(sin(uT * 0.9 + aR * 50.0), cos(uT * 0.7 + aR * 31.0)) * 0.5; p = uCam + mod(p - uCam, B) - 0.5 * B; vec4 mv = viewMatrix * vec4(p, 1.0); float d = -mv.z;
   vA = step(aR, uA * 1.05) * smoothstep(0.4, 1.6, d) * (1.0 - smoothstep(12.0, 17.0, length(p.xz - uCam.xz))); gl_PointSize = clamp(uPx * (0.045 + 0.05 * fract(aR * 7.0)) / max(0.6, d), 1.4, 16.0); gl_Position = projectionMatrix * mv; }`, fragmentShader: 'varying float vA; uniform float uL; void main(){ float d = length(gl_PointCoord - 0.5); if (d > 0.5 || vA < 0.01) discard; gl_FragColor = vec4(vec3(0.95, 0.97, 1.0) * uL, vA * smoothstep(0.5, 0.2, d) * 0.92);\n#include <colorspace_fragment>\n}' }));
   const rain = new THREE.LineSegments(pts(NR, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: UR, vertexShader: `attribute float aR, aE; uniform float uT, uA; uniform vec3 uCam; varying float vA;
-void main(){ vec3 B = vec3(26.0, 16.0, 26.0), p = position * B; p.y -= uT * (15.0 + aR * 5.0); p.x += uT * 2.2; p = uCam + mod(p - uCam, B) - 0.5 * B; p.y += aE * 0.55; p.x -= aE * 0.07; vA = step(aR, uA) * (0.3 + 0.4 * aE) * (1.0 - smoothstep(9.0, 13.0, length(p.xz - uCam.xz))); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`, fragmentShader: 'varying float vA; uniform float uL; void main(){ if (vA < 0.01) discard; gl_FragColor = vec4(vec3(0.72, 0.79, 0.88) * uL, vA);\n#include <colorspace_fragment>\n}' }));
+void main(){ vec3 B = vec3(26.0, 16.0, 26.0), p = position * B; p.y -= uT * (15.0 + aR * 5.0); p.x += uT * 2.2; p = uCam + mod(p - uCam, B) - 0.5 * B; float ln = 0.35 + 0.55 * fract(aR * 13.0); p.y += aE * ln; p.x -= aE * ln * 0.125; vA = step(aR, uA) * (0.05 + 0.3 * aE * (0.5 + 0.5 * fract(aR * 29.0))) * (1.0 - smoothstep(9.0, 13.0, length(p.xz - uCam.xz))) * smoothstep(0.7, 2.2, length(p - uCam)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`, fragmentShader: 'varying float vA; uniform float uL; void main(){ if (vA < 0.01) discard; gl_FragColor = vec4(vec3(0.72, 0.79, 0.88) * uL, vA);\n#include <colorspace_fragment>\n}' }));
+  // Stänket där dropparna slår i marken: en ring som växer och en liten krona som hoppar upp.
+  const NP = touch ? 70 : 220, sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1, -0.6, 0, 0, 0.6, 0, 0, 0.6, 1.2, 0, -0.6, 1.2, 0], 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 2, 1, 2, 1, 3, 0, 3], 2)); sg.setIndex([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7]);
+  const spA = new THREE.InstancedBufferAttribute(new Float32Array(NP), 1), sp = new THREE.InstancedMesh(sg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { uL: U.uL }, vertexShader: 'attribute float aT; varying vec2 vU; varying float vT; void main(){ vU = uv; vT = aT; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec2 vU; varying float vT; uniform float uL; void main(){ if (vT < 0.0 || vT >= 1.0) discard; float a; if (vU.y < 1.5) { float r = length(vU - 0.5) * 2.0; a = smoothstep(0.16, 0.0, abs(r - 0.15 - 0.75 * vT)) * (1.0 - vT) * 0.55; } else { vec2 p = vec2(vU.x - 0.5, vU.y - 2.0); a = 0.0; for (int i = 0; i < 5; i++) { float k = float(i) - 2.0; vec2 q = vec2(k * 0.17 * vT, (1.5 - abs(k) * 0.22) * vT * (1.0 - vT) * 1.9); a += smoothstep(0.055, 0.015, length((p - q) * vec2(1.0, 0.9))); } a = min(a, 1.0) * 0.8 * (1.0 - vT * vT); } if (a < 0.01) discard; gl_FragColor = vec4(vec3(0.82, 0.88, 0.95) * uL, a);\n#include <colorspace_fragment>\n}' }), NP);
+  sg.setAttribute('aT', spA); sp.frustumCulled = false; sp.renderOrder = 7; sp.visible = false; scene.add(sp); for (let i = 0; i < NP; i++) spA.array[i] = -Math.random();
+  function splash(dt, k, cam) { sp.visible = k > 0.02; if (!sp.visible) return; const a = spA.array; let moved = false;
+    for (let i = 0; i < NP; i++) { a[i] += dt * 3.2; if (a[i] < 1) continue; if (i > NP * k) { a[i] = -0.5; continue; } a[i] = -Math.random() * 0.25; moved = true; const an = Math.random() * 6.283, d = 1.2 + 13 * Math.sqrt(Math.random()) * Math.sqrt(Math.random()), x = cam.x + Math.cos(an) * d, z = cam.z + Math.sin(an) * d, s = 0.05 + Math.random() * 0.05; _o.position.set(x, heightAt(x, z, cam.y) + 0.1, z); _o.rotation.set(0, Math.atan2(-Math.cos(an), -Math.sin(an)), 0); _o.scale.setScalar(s); _o.updateMatrix(); sp.setMatrixAt(i, _o.matrix); }
+    spA.needsUpdate = true; if (moved) sp.instanceMatrix.needsUpdate = true; }
   for (const m of [snow, rain]) { m.frustumCulled = false; m.renderOrder = 7; m.visible = false; scene.add(m); }
   // Regnmolnet på avstånd: mörka tussar och en slöja av regn under.
   const cloud = (() => { const g = new THREE.Group(), cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'), Q = rng(77); for (let i = 0; i < 26; i++) { const a = Q() * 6.28, r = Math.sqrt(Q()) * 34, x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r * 0.7, s = 12 + Q() * 16, q = c.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, 'rgba(255,255,255,.34)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(0, 0, 128, 128); }
@@ -164,6 +172,8 @@ void main(){ vec3 B = vec3(26.0, 16.0, 26.0), p = position * B; p.y -= uT * (15.
       herd.reed.visible = P.z > 1000;
       SNOW.value = W.cover; SEAWIND.value += ((W.gust || 0) - SEAWIND.value) * Math.min(1, dt * 0.8);
       U.uA.value = inside ? 0 : W.snow; snow.visible = U.uA.value > 0.01; UR.uA.value = inside ? 0 : W.rain; rain.visible = UR.uA.value > 0.01;
+      // Marken blir våt på en halv minut och torkar sakta upp efteråt.
+      RAIN.value = W.rain; WET.value = clamp(WET.value + (W.rain > 0.15 ? dt / 25 * W.rain : -dt / 90), 0, 1); splash(dt, inside ? 0 : W.rain, cam);
       const c = W.cell, cd = c ? Math.hypot(c.x - P.x, c.z - P.z) : 1e9, cv = c && cd < 1500 && P.x > 500; cloud.g.visible = !!cv; if (cv) { cloud.g.position.set(c.x, terrainAt(clamp(c.x, -2400, 2400), c.z), c.z); const a = c.k * smooth(1500, 1000, cd) * (1 - 0.75 * smooth(220, 90, cd)); for (const m of cloud.ms) { m.opacity = a * 0.95; m.color.set('#5d6773').multiplyScalar(0.3 + 0.7 * li); } cloud.sh.material.uniforms.uA.value = a; }
       // Båge: skuren har dragit förbi åt öster, solen är uppe och det regnar inte här.
       { const u = bow.material.uniforms.uA, past = c && W.w.hed > 0.4 && c.x > P.x + 120 && cd < 900 && W.rain < 0.2 && !inside ? smooth(0.35, 0.7, li) * 0.5 * c.k : 0; u.value += (past - u.value) * Math.min(1, dt * 0.5); bow.visible = u.value > 0.01; if (bow.visible && c) { const a = Math.atan2(c.x - P.x, c.z - P.z); bow.position.set(P.x + Math.sin(a) * 520, heightAt(P.x, P.z) - 12, P.z + Math.cos(a) * 520); bow.rotation.y = a; } }
