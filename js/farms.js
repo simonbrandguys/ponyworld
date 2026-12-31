@@ -27,14 +27,14 @@ const LAY = {
   hed: { tack: [40.5, 3.5, 1.521], farrier: [-24.5, 23, -0.05], vet: [-17.5, -24.5, -1.621], hay: [-5.5, 40, -0.05], wash: [25.5, 27.5, 1.521], barn: [17.5, -36, 3.092], gate: [45.1, -24.9, 1.521], bod1: [39, 25.5, -1.621], bod2: [-33, -15.5, -1.621], hage: [10.5, -59, -1.621] },
 };
 const place = (v, [dx, dz, ry]) => { const cs = Math.cos(ry), sn = Math.sin(ry), x = v.x + dx, z = v.z + dz; return { vil: v, x, z, ry, loc: (lx, lz) => ({ x: x + lx * cs + lz * sn, z: z - lx * sn + lz * cs }) }; };
-LAY.mitt = { tack: [18, 33, 0.35], farrier: [40, -38, 2.5], vet: [20, -52, 3.142], hay: [-19, 32, -0.35], wash: [43, 6, 1.571], barn: [-40.5, 7.5, -1.571], bod1: [33, 26, 0.75], bod2: [-34.8, -33, 1.571], hage: [-8, -52.5, 3.142] };
+LAY.mitt = { tack: [18, 33, 0.35], farrier: [40, -38, 2.5], vet: [20, -52, 3.142], hay: [-19, 32, -0.35], wash: [43, 6, 1.571], barn: [-40.5, 7.5, -1.571], bod1: [33, 26, 0.75] };
 export const HOUSES = [], VSTATIONS = [], BARNS = [], YARDS = [];
 for (const v of ALLVIL) { const L = LAY[v.id];
   TRADES.forEach(([trade, name], i) => { const h = { id: v.id + i, i, style: v.style || v.id, trade, name, col: v.cols[i], ...place(v, L[trade]) }; [h.hw, h.hd, h.wh] = SIZE[trade];
     h.door = h.loc(0, -h.hd - (trade === 'tack' ? PORCH : 0) - 1.6); h.hitch = h.loc(4.2, -h.hd - 4.6); HOUSES.push(h);
     VSTATIONS.push({ id: trade, name, vil: v.id, house: h, p: h.door, h: { ...h.loc(4.2, -h.hd - 3.4), yaw: h.ry + Math.PI / 2 } }); });
-  for (const k of ['barn', 'bod1', 'bod2']) { const b = { kind: k, style: v.style || v.id, col: v.barn, i: k === 'bod2' ? 1 : 0, ...place(v, L[k]) }; [b.hw, b.hd, b.wh] = SIZE[k]; BARNS.push(b); }
-  YARDS.push({ hw: 11, hd: 8, ...place(v, L.hage) }); }
+  for (const k of ['barn', 'bod1', 'bod2']) { if (!L[k]) continue; const b = { kind: k, style: v.style || v.id, col: v.barn, i: k === 'bod2' ? 1 : 0, ...place(v, L[k]) }; [b.hw, b.hd, b.wh] = SIZE[k]; BARNS.push(b); }
+  if (L.hage) YARDS.push({ hw: 11, hd: 8, ...place(v, L.hage) }); }
 // Varje by har också ett stall som går att köpa: en grind mot gårdsplanen och en lång stallänga bakom.
 export const STALLHUS = { z: 12.4, hw: 13.5, hd: 5.2, wh: 3.8 };
 export const SGATES = VILLAGES.map(v => { const g = { id: v.id, name: v.name, ...place(v, LAY[v.id].gate) }; g.spot = { ...g.loc(0, -4.5), yaw: g.ry + Math.PI }; return g; });

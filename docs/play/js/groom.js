@@ -1,9 +1,9 @@
 // Ryktläget: kameran går nära, putslådan öppnas och man drar redskapet över hästen med fingret eller musen.
 // Reglerna för smuts och redskap finns i care.js. Här finns kameran, redskapen i handen, hovarna, dammet och knapparna.
 import * as THREE from 'three';
-import { brush, status, cleanOf, zoneAt, TOOLS } from './care.js?v=1798720824';
-import { icon } from './icons.js?v=1798720824';
-import { clamp, lerp, rng } from './util.js?v=1798720824';
+import { brush, status, cleanOf, zoneAt, TOOLS } from './care.js?v=1798721225';
+import { icon } from './icons.js?v=1798721225';
+import { clamp, lerp, rng } from './util.js?v=1798721225';
 
 const NAMES = { skrapa: 'Skrapa', rotborste: 'Rotborste', mjuk: 'Mjuk borste', svamp: 'Svamp', kam: 'Mankam', hov: 'Hovkrats' };
 const TIPS = { skrapa: 'Dra skrapan i små cirklar. Den lossar smutsen.', rotborste: 'Svep bort det lösa dammet med rotborsten, medhårs mot svansen.', mjuk: 'Den mjuka borsten ger glans. Använd den på huvudet också.',
