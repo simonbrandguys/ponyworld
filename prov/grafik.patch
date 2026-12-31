@@ -14,11 +14,121 @@ index 46d5041..3654af4 100644
    else if (name === 'crunch') { for (let i = 0; i < 4; i++) after(name, () => { burst(1400, 2, 0.06, 0.5); burst(500, 2, 0.05, 0.3); }, 700 + i * 330); }
    else if (name === 'brush') { for (let i = 0; i < 6; i++) after(name, () => burst(3200, 0.8, 0.16, 0.22, 'highpass'), 300 + i * 420); }
    // Ryktlådan: borstens svep, skrapans raspande, svampen, kammen och hovkratsen.
+diff --git a/js/birds.js b/js/birds.js
+index 1ec776e..3415ce4 100644
+--- a/js/birds.js
++++ b/js/birds.js
+@@ -2,24 +2,21 @@
+ import * as THREE from 'three';
+ import { rng, clamp } from './util.js';
+ import { heightAt, surfaceAt, CORE as LIMIT } from './world.js';
++import { wildGeo, birdGeo, wingGeo, foldedWing, furMat, furry } from './pals.js';
+ 
+ const KINDS = [
+-  { body: '#7a5a3c', wing: '#5a4028', s: 1 },     // sparv
+-  { body: '#1c1c20', wing: '#f1f1ee', s: 1.5 },   // skata
+-  { body: '#e9e7e1', wing: '#c9c7c2', s: 1.3 },   // duva
++  { id: 'sparv', rygg: '#7a5a3c', buk: '#cfc2ac', huvud: '#6b4a30', vinge: '#7d5a3a', spets: '#3d2c1e', nabb: '#3a3028', stjart: '#4a3626', s: 1 },
++  { id: 'skata', rygg: '#16161a', buk: '#f1f1ee', huvud: '#131316', vinge: '#eceae4', spets: '#16233a', nabb: '#17171a', stjart: '#17303a', lang: 0.2, s: 1.5 },
++  { id: 'duva', rygg: '#a9adb4', buk: '#b9bcc2', huvud: '#6e7f8c', vinge: '#b4b8bf', spets: '#4d5157', nabb: '#4a4442', stjart: '#5d626a', s: 1.35 },
+ ];
++const HOK = { id: 'hok', rygg: '#4a3626', buk: '#c9b18e', huvud: '#5a4230', vinge: '#5e4631', spets: '#241a13', nabb: '#d9a62e', stjart: '#6d5238', s: 1 };
++const VM = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+ function makeBird(kind, big) {
+-  const g = new THREE.Group(), bm = new THREE.MeshLambertMaterial({ color: kind.body }), wm = new THREE.MeshLambertMaterial({ color: kind.wing, side: THREE.DoubleSide });
+-  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), bm); body.scale.set(0.06, 0.06, 0.13); g.add(body);
+-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), bm); head.position.set(0, 0.04, 0.12); g.add(head);
+-  const wings = [];
+-  for (const s of [-1, 1]) {
+-    const p = new THREE.Group(); p.position.set(s * 0.03, 0.02, 0);
+-    const w = new THREE.Mesh(new THREE.PlaneGeometry(big ? 0.5 : 0.26, 0.13), wm); w.rotation.x = -Math.PI / 2; w.position.x = s * (big ? 0.25 : 0.13);
+-    p.add(w); g.add(p); wings.push(p);
+-  }
++  const g = new THREE.Group(), wings = []; g.add(new THREE.Mesh(birdGeo(kind.id, kind), VM));
++  const fold = big ? null : new THREE.Mesh(foldedWing(kind.id, kind), VM); if (fold) g.add(fold);
++  for (const s of [-1, 1]) { const p = new THREE.Group(); p.position.set(s * 0.03, 0.025, 0.01); p.add(new THREE.Mesh(wingGeo(kind.id, kind, s, big), VM)); g.add(p); wings.push(p); }
+   g.scale.setScalar(kind.s * (big ? 2.6 : 1));
+-  return { g, wings };
++  return { g, wings, fold };
+ }
+ function spot(R, near, min, max) {
+   for (let i = 0; i < 40; i++) {
+@@ -39,7 +36,7 @@ export function buildBirds(scene, flocks = 9) {
+     }
+     list.push(fl);
+   }
+-  for (let i = 0; i < 4; i++) { const b = makeBird({ body: '#3a2f28', wing: '#4a3c30', s: 1 }, true); b.cx = (R() - 0.5) * 900; b.cz = (R() - 0.5) * 900; b.r = 50 + R() * 60; b.h = 70 + R() * 50; b.ph = R() * 6; scene.add(b.g); soar.push(b); }
++  for (let i = 0; i < 4; i++) { const b = makeBird(HOK, true); b.cx = (R() - 0.5) * 900; b.cz = (R() - 0.5) * 900; b.r = 50 + R() * 60; b.h = 70 + R() * 50; b.ph = R() * 6; scene.add(b.g); soar.push(b); }
+   let T = 0;
+   return { update(dt, px, pz, speed, onFlee) {
+     T += dt;
+@@ -64,7 +61,7 @@ export function buildBirds(scene, flocks = 9) {
+           const hop = Math.max(0, Math.sin(T * 5 + b.ph)) * 0.05, wx = fl.c.x + b.ox + Math.sin(T * 0.3 + b.ph) * 0.6, wz = fl.c.z + b.oz + Math.cos(T * 0.25 + b.ph) * 0.6;
+           b.x = wx; b.z = wz; b.y = heightAt(wx, wz) + 0.07 + hop;
+           b.g.rotation.set(Math.sin(T * 6 + b.ph) > 0.6 ? 0.6 : 0, b.yaw + Math.sin(T * 0.4 + b.ph), 0);
+-          b.wings[0].rotation.z = 1.3; b.wings[1].rotation.z = -1.3;
++          b.fold.visible = true; b.wings[0].visible = b.wings[1].visible = false;
+         } else {
+           if (fl.state === 'land') {
+             const tx = fl.c.x + b.ox, tz = fl.c.z + b.oz, ty = heightAt(tx, tz) + 0.07, k = Math.min(1, dt * 0.9);
+@@ -74,7 +71,7 @@ export function buildBirds(scene, flocks = 9) {
+           b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+           b.y = Math.max(b.y, heightAt(b.x, b.z) + 0.07);
+           b.g.rotation.set(0, Math.atan2(b.vx, b.vz), 0);
+-          const fp = Math.sin(T * 22 + b.ph) * 0.9; b.wings[0].rotation.z = fp; b.wings[1].rotation.z = -fp;
++          b.fold.visible = false; b.wings[0].visible = b.wings[1].visible = true; const fp = Math.sin(T * 22 + b.ph) * 0.9; b.wings[0].rotation.z = fp; b.wings[1].rotation.z = -fp;
+         }
+         b.g.position.set(b.x, b.y, b.z);
+       }
+@@ -84,34 +81,27 @@ export function buildBirds(scene, flocks = 9) {
+ }
+ 
+ // Vilda djur: rådjur och harar som springer undan, ankor på sjön och en räv som bara visar sig i skymningen.
+-export function buildAnimals(scene) {
+-  const R = rng(55), L = c => new THREE.MeshLambertMaterial({ color: c }), list = [], ducks = [];
+-  const mk = (kind) => {
+-    const g = new THREE.Group(), part = (geo, c, x, y, z, sx = 1, sy = sx, sz = sx) => { const m = new THREE.Mesh(geo, L(c)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
+-    const sph = new THREE.SphereGeometry(1, 10, 8), legs = [];
+-    const P = { deer: { c: '#a9774a', h: 0.85, len: 0.5, r: 0.2, leg: 0.75, sp: 11, d: 24 }, hare: { c: '#9a8468', h: 0.2, len: 0.16, r: 0.1, leg: 0.16, sp: 8.5, d: 10 }, fox: { c: '#c9632a', h: 0.34, len: 0.3, r: 0.12, leg: 0.3, sp: 9, d: 16 } }[kind];
+-    part(sph, P.c, 0, P.h, 0, P.r, P.r * 1.05, P.len);
+-    if (kind === 'deer') { const n = part(new THREE.CylinderGeometry(0.07, 0.1, 0.5, 7), P.c, 0, 1.2, 0.42); n.rotation.x = 0.5; part(sph, P.c, 0, 1.45, 0.6, 0.08, 0.09, 0.15); part(sph, '#f4f1ea', 0, 0.95, -0.5, 0.07); for (const s of [-1, 1]) part(new THREE.ConeGeometry(0.04, 0.14, 5), P.c, s * 0.07, 1.58, 0.52); }
+-    else if (kind === 'hare') { part(sph, P.c, 0, 0.3, 0.16, 0.07); for (const s of [-1, 1]) part(sph, P.c, s * 0.03, 0.44, 0.13, 0.02, 0.09, 0.03); part(sph, '#f4f1ea', 0, 0.22, -0.17, 0.045); }
+-    else { part(sph, P.c, 0, 0.46, 0.32, 0.09, 0.09, 0.12); part(new THREE.ConeGeometry(0.04, 0.12, 5), '#2a2320', 0, 0.44, 0.47).rotation.x = Math.PI / 2; for (const s of [-1, 1]) part(new THREE.ConeGeometry(0.04, 0.1, 4), P.c, s * 0.06, 0.58, 0.28); const t = part(sph, P.c, 0, 0.36, -0.42, 0.07, 0.07, 0.2); part(sph, '#f4f1ea', 0, 0.36, -0.6, 0.05); }
+-    for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const lp = new THREE.Group(); lp.position.set(x * P.r * 0.6, P.h, z * P.len * 0.7); const lm = new THREE.Mesh(new THREE.CylinderGeometry(P.r * 0.22, P.r * 0.16, P.leg, 5), L(P.c)); lm.position.y = -P.leg / 2; lp.add(lm); g.add(lp); legs.push(lp); }
++export function buildAnimals(scene, lite) {
++  const R = rng(55), list = [], ducks = [], LAY = lite ? 4 : 9;
++  const mk = (kind, buck = false) => {
++    const g = new THREE.Group(), G = wildGeo(kind, buck, LAY), legs = [], P = { deer: { h: 0.85, sp: 11, d: 24 }, hare: { h: 0.2, sp: 8.5, d: 10 }, fox: { h: 0.34, sp: 9, d: 16 } }[kind], part = (geo, par) => { const m = new THREE.Mesh(geo, furMat()); m.castShadow = !lite; par.add(m); };
++    part(G.body, g); G.legs.forEach(([x, z, b], i) => { const lp = new THREE.Group(); lp.position.set(x, G.hip, z); part(b ? G.b : G.f, lp); g.add(lp); legs.push(lp); });
+     scene.add(g);
+     return { g, legs, P, kind, x: 0, z: 0, yaw: R() * 6, run: 0, ph: R() * 6 };
+   };
+   const place = (a, near, min, max) => { const s = spot(R, near, min, max); a.x = s.x; a.z = s.z; };
+-  for (let i = 0; i < 6; i++) { const a = mk('deer'); place(a, i % 2 ? list[list.length - 1] : null, i % 2 ? 3 : 150, i % 2 ? 8 : LIMIT - 120); list.push(a); }
++  for (let i = 0; i < 6; i++) { const a = mk('deer', i % 2 === 0); place(a, i % 2 ? list[list.length - 1] : null, i % 2 ? 3 : 150, i % 2 ? 8 : LIMIT - 120); list.push(a); }
+   for (let i = 0; i < 6; i++) { const a = mk('hare'); place(a, null, 60, LIMIT - 150); list.push(a); }
+   for (let i = 0; i < 2; i++) { const a = mk('fox'); place(a, null, 120, LIMIT - 200); list.push(a); }
+   for (let i = 0; i < 6; i++) {
+-    const g = new THREE.Group(), b = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), L(i % 2 ? '#7a5a3c' : '#e9e7e1')); b.scale.set(0.11, 0.09, 0.19); g.add(b);
+-    const h = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), L(i % 2 ? '#2f6a4a' : '#e9e7e1')); h.position.set(0, 0.13, 0.15); g.add(h);
+-    const bk = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.08, 4), L('#e0a92b')); bk.rotation.x = Math.PI / 2; bk.position.set(0, 0.12, 0.24); g.add(bk);
++    const c = i % 2 ? { rygg: '#8d8a84', buk: '#cfccc4', huvud: '#1f5a3c', brost: '#5a3a28', vinge: '#9a958c', spets: '#3d3a38', nabb: '#d9b22e', stjart: '#26221f' } : { rygg: '#8a6a48', buk: '#b89a72', huvud: '#7a5c3e', vinge: '#7d5f40', spets: '#40301f', nabb: '#c8832e', stjart: '#6b5038' }, id = 'and' + i % 2;
++    const g = new THREE.Group(); g.add(new THREE.Mesh(birdGeo(id, c, true), VM), new THREE.Mesh(foldedWing(id, c, true), VM)); g.scale.setScalar(1.35);
+     scene.add(g); ducks.push({ g, a: R() * 6, r: 18 + R() * 40, sp: 0.02 + R() * 0.03 });
+   }
+   let T = 0;
+   return { update(dt, px, pz, speed, tod, lake) {
+     T += dt;
+-    for (const d of ducks) { const a = d.a + T * d.sp; d.g.position.set(lake.x + Math.cos(a) * d.r, 0.02 + Math.sin(T * 2 + d.a) * 0.015, lake.z + Math.sin(a) * d.r); d.g.rotation.y = -a + Math.PI; }
++    for (const d of ducks) { const a = d.a + T * d.sp; d.g.position.set(lake.x + Math.cos(a) * d.r, 0.05 + Math.sin(T * 2 + d.a) * 0.015, lake.z + Math.sin(a) * d.r); d.g.rotation.y = -a + Math.PI; }
+     for (const a of list) {
+       const dx = a.x - px, dz = a.z - pz, d = Math.hypot(dx, dz);
+       a.g.visible = a.kind !== 'fox' || tod > 0.8;
 diff --git a/js/build.js b/js/build.js
-index 5c8c088..0efcffd 100644
+index 5c8c088..43ad895 100644
 --- a/js/build.js
 +++ b/js/build.js
-@@ -33,6 +33,14 @@ const stoneTex = () => canvasTex(256, 256, (c, W, H) => {
+@@ -33,17 +33,19 @@ const stoneTex = () => canvasTex(256, 256, (c, W, H) => {
      for (let k = 0; k < 14; k++) { c.fillStyle = `rgba(${R() > 0.5 ? '0,0,0' : '255,255,255'},0.07)`; c.fillRect(x + 4 + R() * (w - 10), row * 64 + 4 + R() * 52, 3 + R() * 9, 2 + R() * 5); }
      x += w; } }
  });
@@ -33,15 +143,64 @@ index 5c8c088..0efcffd 100644
  const brickTex = () => canvasTex(256, 256, (c, W, H) => {
    const R = rnd(33); c.fillStyle = '#b9ad9c'; c.fillRect(0, 0, W, H);
    for (let row = 0; row < 8; row++) for (let i = -1; i < 4; i++) { const x = i * 64 + (row % 2) * 32, v = R();
-@@ -76,17 +84,17 @@ export function mats() {
-     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNt;').replace('#include <map_fragment>', `#include <map_fragment>
-       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.25, 0.9, 0.46) * (0.7 + 0.5 * diffuseColor.g), smoothstep(0.15, 0.7, uNt));`); };
+     c.fillStyle = `rgb(${132 + v * 44 | 0},${62 + v * 22 | 0},${46 + v * 16 | 0})`; c.fillRect(x + 2, row * 32 + 2, 60, 28); c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(x + 2, row * 32 + 25, 60, 5); }
+ });
+-// Glaset: himlen som speglar sig, en ljusstrimma och gardiner i överkanten.
+-const glassTex = () => canvasTex(64, 64, (c, W, H) => {
+-  const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#9ec3df'); g.addColorStop(0.45, '#4f7696'); g.addColorStop(1, '#263d52'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+-  c.fillStyle = 'rgba(255,255,255,0.3)'; c.beginPath(); c.moveTo(8, 0); c.lineTo(24, 0); c.lineTo(4, 64); c.lineTo(0, 64); c.lineTo(0, 30); c.fill();
+-  c.fillStyle = 'rgba(245,240,228,0.5)'; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(10, 20, 0, 34); c.fill(); c.beginPath(); c.moveTo(64, 0); c.quadraticCurveTo(54, 20, 64, 34); c.fill();
+-});
+ const NOISE = `varying vec3 vWw;
+ float wwh(float n){ return fract(sin(n * 91.345) * 47453.5); }
+ float wn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = wwh(i.x + i.y * 57.0), b = wwh(i.x + 1.0 + i.y * 57.0), c = wwh(i.x + (i.y + 1.0) * 57.0), d = wwh(i.x + 1.0 + (i.y + 1.0) * 57.0); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }`;
+@@ -63,6 +65,31 @@ export function panelWood(mat, base = 0, plank = 0.2, around = 0) {   // around:
+ }
+ let M = null;
+ // Materialen delas av alla hus.
++// Rum bakom fönster och halvdörrar. Väggen är platt, men för varje bildpunkt räknas ut var blicken skulle träffa inne i rummet,
++// så att man ser golv, väggar och bakvägg förskjutas när man rör sig. stall: box med halm och brädväggar. Annars ett rum med gardiner, bakom blankt glas.
++function roomMat(stall) { const m = new THREE.MeshBasicMaterial({ color: '#ffffff' }); m.defines = { USE_UV: '' }; m.customProgramCacheKey = () => 'rum' + stall; m.userData.noCast = true;
++  m.onBeforeCompile = s => { s.uniforms.uNt = NIGHT; worldPos(s);
++    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWn = mat3(modelMatrix) * normal;');
++    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNt; varying vec3 vWn;\n' + NOISE).replace('#include <map_fragment>', `
++      vec3 N = normalize(vWn), T = normalize(cross(vec3(0.0, 1.0, 0.0), N + vec3(0.0, 0.0, 1e-4))), V = normalize(vWw - cameraPosition); float nt = smoothstep(0.15, 0.7, uNt);
++      vec2 sz = ${stall ? 'vec2(1.5, 2.5)' : 'vec2(1.05, 1.3)'}; vec3 o = vec3((vUv - 0.5) * sz, 0.0), d = vec3(dot(V, T), V.y, max(0.02, -dot(V, N))), hs = ${stall ? 'vec3(1.6, 1.35, 3.0)' : 'vec3(1.5, 1.25, 2.6)'};
++      vec2 tw = abs((sign(d.xy) * hs.xy - o.xy) / (abs(d.xy) + 1e-4));  float tb = hs.z / d.z, t = min(tb, min(tw.x, tw.y)); vec3 p = o + d * t; float id = floor(dot(vWw, vec3(0.5))) ;
++      vec3 col; float dep = p.z / hs.z;
++${stall ? `      if (t == tw.y) { float st = wn2(vec2(p.x * 9.0 + p.z * 3.0, p.z * 34.0 + p.x * 11.0)); col = d.y < 0.0 ? vec3(0.62, 0.47, 0.2) * (0.45 + 0.8 * st) : vec3(0.1, 0.065, 0.04); }
++      else { float bx = p.y * 5.2, g = smoothstep(0.0, 0.09, fract(bx)) * (0.75 + 0.4 * wwh(floor(bx) + 7.0)); col = vec3(0.36, 0.22, 0.12) * g * (0.75 + 0.5 * wn2(vec2((t == tb ? p.x : p.z) * 1.6, p.y * 26.0))); if (t == tb) { vec2 q = p.xy - vec2(0.55, 0.3); if (max(abs(q.x), abs(q.y)) < 0.32) col = (min(abs(q.x), abs(q.y)) < 0.025 ? vec3(0.4, 0.36, 0.3) : mix(vec3(0.85, 0.95, 1.05), vec3(0.03, 0.05, 0.12), nt)) * 1.5; } }
++      vec3 day = vec3(1.0, 0.95, 0.86) * mix(0.75, 0.1, smoothstep(0.0, 0.85, dep)), lamp = vec3(1.0, 0.68, 0.34) * (0.35 + 0.9 * exp(-length(p - vec3(-0.6, 0.9, 1.6)) * 1.1));
++      diffuseColor.rgb = col * mix(day * (0.8 + 0.25 * p.y), lamp, nt);` : `      if (t == tw.y) col = d.y < 0.0 ? vec3(0.34, 0.2, 0.11) * (0.8 + 0.3 * wwh(floor(p.x * 7.0))) : vec3(0.5, 0.48, 0.44);
++      else { float hue = wwh(floor(vWw.x * 0.11) + floor(vWw.z * 0.13) * 7.0); col = mix(vec3(0.42, 0.36, 0.25), vec3(0.24, 0.32, 0.3), step(0.5, hue)) * (0.92 + 0.1 * step(0.5, fract((t == tb ? p.x : p.z) * 6.0))); if (p.y < -0.55) col = vec3(0.45, 0.43, 0.38); if (t == tb) { vec2 q = abs(p.xy - vec2(-0.3 + hue * 0.7, 0.15)); if (q.x < 0.36 && q.y < 0.27) col = max(q.x - 0.3, q.y - 0.21) > 0.0 ? vec3(0.3, 0.2, 0.08) : vec3(0.3, 0.42, 0.36); } }
++      vec3 day = vec3(1.0, 0.96, 0.88) * mix(0.62, 0.16, smoothstep(0.0, 0.8, dep)), lamp = vec3(1.7, 1.12, 0.56) * (0.55 + 0.8 * exp(-length(p - vec3(0.3, 0.8, 1.3)) * 0.9));
++      col *= mix(day, lamp, nt);
++      // Vita gardiner strax innanför glaset, uppknutna åt sidorna.
++      vec2 c = o.xy + d.xy / d.z * 0.09; float cx = abs(c.x) / sz.x * 2.0, ch = c.y / sz.y + 0.5, cw = 0.42 + 0.5 * pow(clamp(ch * 1.15 - 0.15, 0.0, 1.0), 2.2) + 0.1 * smoothstep(0.35, 0.0, ch); 
++      float cur = smoothstep(1.0 - cw * 0.62, 1.0 - cw * 0.62 + 0.03, cx), fo = 0.78 + 0.22 * sin(c.x * 78.0 + ch * 3.0);
++      col = mix(col, vec3(0.93, 0.9, 0.84) * fo * mix(vec3(0.62, 0.66, 0.7), vec3(1.25, 0.86, 0.5), nt), max(cur, smoothstep(0.86, 0.89, ch)) * 0.94);
++      // Glaset speglar himmel, moln och en mörk trädlinje.
++      vec3 R = reflect(V, N); float fr = 0.09 + 0.91 * pow(1.0 - d.z, 4.0), sk = smoothstep(-0.02, 0.05, R.y - 0.05 - 0.07 * wn2(vec2(atan(R.x, R.z) * 9.0, 1.0))); vec3 sky = mix(vec3(0.62, 0.78, 0.95), vec3(0.2, 0.42, 0.78), clamp(R.y * 1.6, 0.0, 1.0)); sky = mix(sky, vec3(1.0), smoothstep(0.5, 0.75, wn2(R.xz / (abs(R.y) + 0.25) * 2.2 + 5.0)) * 0.75);
++      diffuseColor.rgb = mix(col, mix(vec3(0.09, 0.14, 0.07), sky, sk) * (1.0 - 0.93 * nt), clamp(fr + 0.13, 0.0, 1.0));`}`); };
++  return m; }
+ export function mats() {
+   if (M) return M;
+   const L = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o }), uv = (m, s) => { m.userData.uv = s; return m; };
+@@ -71,22 +98,19 @@ export function mats() {
+     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE).replace('#include <map_fragment>', `#include <map_fragment>
+       float rw = wn2(vWw.xz * 0.45), rf = wn2(vWw.xz * 2.3 + 4.0), rm = smoothstep(0.5, 0.85, wn2(vWw.xz * 0.3 + 9.0)) * smoothstep(0.35, 0.75, rf) * 0.42;
+       diffuseColor.rgb *= (0.8 + 0.28 * rw) * (0.9 + 0.2 * rf); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.17, 0.08), rm);`); };
+-  const glass = new THREE.MeshBasicMaterial({ map: glassTex() }); glass.userData.noCast = true;
+-  glass.onBeforeCompile = s => { s.uniforms.uNt = NIGHT;
+-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNt;').replace('#include <map_fragment>', `#include <map_fragment>
+-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.25, 0.9, 0.46) * (0.7 + 0.5 * diffuseColor.g), smoothstep(0.15, 0.7, uNt));`); };
++  const glass = roomMat(false);
    const glow = new THREE.MeshBasicMaterial({ color: '#ffd98a' }); glow.userData.noCast = true;
 -  const walls = new Map();
 +  const walls = new Map(), gt = grainTex(), W = (c, o = {}) => { const m = uv(L(c, { map: gt, ...o }), 1 / 1.3); m.userData.grain = true; return m; };
    M = { trim: L('#f3efe6'), iron: L('#2b2a2c'), roof, under: L('#4a3a2c'), stone: uv(L('#ffffff', { map: stoneTex() }), 1 / 1.7), brick: uv(L('#ffffff', { map: brickTex() }), 1 / 1.1), glass, glow,
 -    wood: L('#7a5634'), door: L('#2f4a3a'), dark: L('#3a2f2a'), woodL: L('#b08a5c'), leaf: L('#3f8a3a'), f1: L('#e58fb0'), f2: L('#f2c230'), f3: L('#f4f1ea'), f4: L('#c93a2e'), cloth: L('#e6dfcf', { side: THREE.DoubleSide }), shingle: L('#77706a', { map: tileTex() }),
-+    wood: W('#8f6640'), door: W('#38573f'), dark: L('#3a2f2a'), woodL: W('#c79c69'), hay: uv(L('#ffffff', { map: hayTex() }), 1 / 1.1), twine: L('#c8553a'), steel: new THREE.MeshStandardMaterial({ color: '#a4abb0', roughness: 0.38, metalness: 0.75 }), water: new THREE.MeshStandardMaterial({ color: '#2b3f45', roughness: 0.05 }), leaf: L('#3f8a3a'), f1: L('#e58fb0'), f2: L('#f2c230'), f3: L('#f4f1ea'), f4: L('#c93a2e'), cloth: L('#e6dfcf', { side: THREE.DoubleSide }), shingle: L('#77706a', { map: tileTex() }),
++    wood: W('#8f6640'), door: W('#38573f'), dark: L('#3a2f2a'), box: roomMat(true), woodL: W('#c79c69'), hay: uv(L('#ffffff', { map: hayTex() }), 1 / 1.1), twine: L('#c8553a'), steel: new THREE.MeshStandardMaterial({ color: '#a4abb0', roughness: 0.38, metalness: 0.75 }), water: new THREE.MeshStandardMaterial({ color: '#2b3f45', roughness: 0.05 }), leaf: L('#3f8a3a'), f1: L('#e58fb0'), f2: L('#f2c230'), f3: L('#f4f1ea'), f4: L('#c93a2e'), cloth: L('#e6dfcf', { side: THREE.DoubleSide }), shingle: L('#77706a', { map: tileTex() }),
      wall(col, base = 0, flat = false, around = 0) { const key = col + '|' + base + '|' + flat + '|' + around; if (!walls.has(key)) walls.set(key, panelWood(L(col, flat ? { side: THREE.DoubleSide } : {}), base, 0.2, around)); return walls.get(key); } };
    return M;
  }
@@ -55,7 +214,7 @@ index 5c8c088..0efcffd 100644
    return g;
  }
  // Samlar delar per material och slår ihop dem när huset är klart.
-@@ -98,7 +106,7 @@ export function kit() {
+@@ -98,7 +122,7 @@ export function kit() {
        for (const a of Object.keys(geo.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') geo.deleteAttribute(a);
        _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s); if (k.M) _m.premultiply(k.M); geo.applyMatrix4(_m);
        if (!bins.has(mat)) bins.set(mat, []); bins.get(mat).push(geo); return k; },
@@ -64,7 +223,7 @@ index 5c8c088..0efcffd 100644
      cyl(rt, rb, h, mat, x, y, z, seg = 10, rx, ry, rz) { const g = new THREE.CylinderGeometry(rt, rb, h, seg), s = mat.userData.uv;
        if (s) { const uv = g.attributes.uv, n = (seg + 1) * 2; for (let i = 0; i < n; i++) uv.setXY(i, uv.getX(i) * Math.PI * (rt + rb) * s, uv.getY(i) * h * s); }
        return k.add(g, mat, x, y, z, rx, ry, rz); },
-@@ -109,6 +117,17 @@ export function kit() {
+@@ -109,6 +133,17 @@ export function kit() {
        bins.clear(); return out; } };
    return k;
  }
@@ -82,8 +241,47 @@ index 5c8c088..0efcffd 100644
  // En rad pannor: tunn skiva vars ovansida visar en rad ur tegelmönstret.
  function tileRow(len, depth, flip) {
    const g = new THREE.BoxGeometry(len, 0.05, depth), uv = g.attributes.uv, rep = len / 2.4;
+@@ -155,7 +190,7 @@ export function windowAt(k, x, y, z, ry, w, h, o = {}) {
+       q.box(sw, h + 0.06, 0.04, o.shutters, sx, 0, 0.02); for (const yy of [-0.3, 0.3]) q.box(sw - 0.06, 0.08, 0.03, m.trim, sx, yy * h, 0.05); }
+     if (o.flowers) { q.box(w + 0.2, 0.22, 0.3, m.wood, 0, -h / 2 - 0.22, 0.2);
+       const nf = Math.round(w / 0.17); for (let i = 0; i < nf; i++) { const fx = -w / 2 + 0.06 + (i * (w - 0.12)) / (nf - 1), up = (i * 7) % 3 * 0.05;
+-        q.add(new THREE.SphereGeometry(0.11, 6, 4), m.leaf, fx, -h / 2 - 0.08, 0.2 + ((i * 3) % 2) * 0.06); q.add(new THREE.SphereGeometry(0.075, 6, 4), [m.f1, m.f2, m.f3, m.f4][(i * 5 + (o.seed || 0)) % 4], fx, -h / 2 + 0.02 + up, 0.24); } }
++        leaves(q, fx, -h / 2 - 0.13, 0.2 + ((i * 3) % 2) * 0.06, 0.15, 8); flower(q, [m.f1, m.f2, m.f3, m.f4][(i * 5 + (o.seed || 0)) % 4], fx, -h / 2 + 0.02 + up, 0.24, 0.075, i); flower(q, [m.f1, m.f3][(i + (o.seed || 0)) % 2], fx + 0.05, -h / 2 - 0.03 + up * 0.5, 0.33, 0.055, i + 9); } }
+   }, o.rx || 0);
+ }
+ // Runt fönster i gaveln.
+@@ -193,11 +228,28 @@ export function woodStack(k, x, y, z, ry, w, h) {
+   k.local(x, y, z, ry, q => { for (const s of [-1, 1]) q.box(0.08, h + 0.2, 0.08, m.wood, s * (w / 2 + 0.05), (h + 0.2) / 2, 0.2);
+     for (let yy = 0.09; yy < h; yy += 0.17) for (let xx = -w / 2 + 0.1 + (Math.round(yy * 10) % 2) * 0.08; xx < w / 2 - 0.05; xx += 0.18) q.cyl(0.075 + R() * 0.02, 0.085, 0.42, R() > 0.5 ? m.woodL : m.wood, xx, yy, 0.21 + R() * 0.03, 6, Math.PI / 2); });
+ }
++// En blomma med fem kronblad och öga, och en bladtuva med spetsiga blad.
++export function flower(k, mat, x, y, z, s = 0.08, seed = 0) { const m = mats(), P = [], N = [], R = rnd(((x * 977 + y * 313 + z * 571 + seed * 37) | 0) + 9), rx = -0.95 + R() * 0.7, ry = R() * 6.28;
++  for (let i = 0; i < 5; i++) { const a = i * 1.2566, c = Math.cos(a), n = Math.sin(a), q = (u, v, h) => { P.push((c * u - n * v) * s, (n * u + c * v) * s, h * s); N.push(-(c * u - n * v) * 0.35, -(n * u + c * v) * 0.35, 0.9); }; q(0.1, 0, 0); q(0.72, -0.42, 0.22); q(1.06, 0, 0.12); q(0.1, 0, 0); q(1.06, 0, 0.12); q(0.72, 0.42, 0.22); }
++  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); mat.side = THREE.DoubleSide;
++  k.add(g, mat, x, y, z, rx, ry); const e = new THREE.SphereGeometry(s * 0.24, 6, 4); k.add(e, mat === m.f2 ? m.f4 : m.f2, x + Math.sin(ry) * s * 0.1, y + s * 0.12, z + Math.cos(ry) * s * 0.1); }
++export function leaves(k, x, y, z, r = 0.12, n = 9) { const m = mats(), P = [], N = [], R = rnd(((x * 733 + y * 191 + z * 449) | 0) + 5); m.leaf.side = THREE.DoubleSide;
++  for (let i = 0; i < n; i++) { const a = R() * 6.28, up = 0.25 + R() * 0.9, c = Math.cos(a), s = Math.sin(a), l = r * (0.8 + R() * 0.6), w = l * 0.3, H = Math.sin(up) * l, O = Math.cos(up) * l; const v = (u, b, h) => { P.push(c * O * u - s * w * b, H * h, s * O * u + c * w * b); N.push(c * 0.4, 0.9, s * 0.4); }; v(0.05, 0, 0); v(0.6, 1, 0.62); v(1.15, 0, 0.8); v(0.05, 0, 0); v(1.15, 0, 0.8); v(0.6, -1, 0.62); }
++  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); k.add(g, m.leaf, x, y, z); }
+ // Tunna med blommor.
+ export function flowerTub(k, x, y, z, seed = 0) {
+   const m = mats(); k.cyl(0.3, 0.25, 0.42, m.wood, x, y + 0.21, z, 10); for (const yy of [0.1, 0.33]) k.add(new THREE.TorusGeometry(0.29, 0.015, 4, 12), m.iron, x, y + yy, z, Math.PI / 2);
+-  for (let i = 0; i < 7; i++) { const a = i * 0.9 + seed, r = i ? 0.17 : 0; k.add(new THREE.SphereGeometry(0.13, 6, 4), m.leaf, x + Math.cos(a) * r, y + 0.46, z + Math.sin(a) * r); k.add(new THREE.SphereGeometry(0.085, 6, 4), [m.f1, m.f2, m.f3, m.f4][(i + seed) % 4], x + Math.cos(a) * r * 1.1, y + 0.58 + (i % 2) * 0.05, z + Math.sin(a) * r * 1.1); }
++  k.add(new THREE.CircleGeometry(0.28, 12), m.under, x, y + 0.4, z, -Math.PI / 2);
++  for (let i = 0; i < 12; i++) { const a = i * 2.4 + seed, r = Math.sqrt(i / 12) * 0.27, fx = x + Math.cos(a) * r, fz = z + Math.sin(a) * r; leaves(k, fx, y + 0.38, fz, 0.2, 8); flower(k, [m.f1, m.f2, m.f3, m.f4][(i * 3 + seed) % 4], fx * 1.0 + Math.cos(a) * 0.03, y + 0.6 - r * 0.45 + (i % 3) * 0.04, fz + Math.sin(a) * 0.03, 0.08, i); }
+ }
++// Brunnen: tre varv huggen sten, vindspel med rep och hink, och ett litet tegeltak på stolpar.
++export function wellAt(k, x, y, z, ry = 0) { const m = mats(), R = rnd(77);
++  k.local(x, y, z, ry, q => { for (let c = 0; c < 4; c++) for (let i = 0; i < 13; i++) { const a = (i + (c % 2) * 0.5) / 13 * 6.2832, w = 0.47 + R() * 0.03, r = 0.98 + (R() - 0.5) * 0.035, g = new THREE.BoxGeometry(w, 0.262, 0.32, 2, 2, 1), p = g.attributes.position, u = g.attributes.uv; for (let j = 0; j < p.count; j++) { const X = p.getX(j), Y = p.getY(j), Z = p.getZ(j), e = Math.max(Math.abs(X) / w, Math.abs(Y) / 0.262) > 0.49 && Z > 0; p.setZ(j, Z - (e ? 0.035 : 0) - X * X * 0.5); u.setXY(j, 0.03 + (X / w + 0.5) * 0.1 + ((i * 7 + c * 3) % 9) * 0.1, 0.04 + (Y / 0.262 + 0.5) * 0.15 + (c % 4) * 0.25); } g.computeVertexNormals(); q.add(g, m.stone, Math.sin(a) * r, -0.12 + c * 0.27, Math.cos(a) * r, 0, a); }
++    q.add(new THREE.RingGeometry(0.8, 1.17, 40), m.stone, 0, 0.955, 0, -Math.PI / 2); q.add(new THREE.CylinderGeometry(1.17, 1.17, 0.09, 40, 1, true), m.stone, 0, 0.91, 0); q.add(new THREE.CylinderGeometry(0.8, 0.8, 1.2, 24, 1, true).scale(-1, 1, 1), m.dark, 0, 0.35, 0); q.add(new THREE.CircleGeometry(0.8, 24), m.water, 0, 0.15, 0, -Math.PI / 2);
++    for (const s of [-1, 1]) { q.box(0.15, 2.2, 0.15, m.wood, s * 1.0, 1.55, 0); for (const t of [-1, 1]) q.box(0.08, 0.62, 0.08, m.wood, s * 1.0, 2.35, t * 0.24, t * 0.75); q.box(0.12, 0.12, 1.3, m.wood, s * 1.0, 2.6, 0); }
++    q.cyl(0.1, 0.1, 1.85, m.woodL, 0, 1.75, 0, 14, 0, 0, Math.PI / 2); for (let i = 0; i < 9; i++) q.add(new THREE.TorusGeometry(0.112, 0.017, 5, 14), m.cloth, -0.17 + i * 0.034, 1.75, 0, 0, Math.PI / 2);
++    q.box(0.04, 0.34, 0.05, m.iron, 1.13, 1.88, 0); q.cyl(0.022, 0.022, 0.24, m.wood, 1.24, 2.03, 0, 8, 0, 0, Math.PI / 2); q.cyl(0.014, 0.014, 0.55, m.cloth, 0.02, 1.47, 0.11, 6);
++    bucket(q, 0.02, 0.86, 0.11, 0.17, 0.28); gableRoof(q, 0, 2.6, 0.62, 0.5, 2.5, { over: 0.22, rd: 0.24, gutter: false }); }); }
+ // Bänk i trä.
+ export function benchAt(k, x, y, z, ry) {
+   const m = mats(); k.local(x, y, z, ry, q => { for (const dz of [0.08, 0.24, 0.4]) q.box(1.7, 0.04, 0.13, m.woodL, 0, 0.46, dz); for (const dy of [0.72, 0.9]) q.box(1.7, 0.12, 0.035, m.woodL, 0, dy, 0.02);
 diff --git a/js/farms.js b/js/farms.js
-index 4bfa4b6..dbdeff5 100644
+index 4bfa4b6..c427042 100644
 --- a/js/farms.js
 +++ b/js/farms.js
 @@ -2,7 +2,7 @@
@@ -91,10 +289,19 @@ index 4bfa4b6..dbdeff5 100644
  // Lägena är framtagna med en sökning som håller husen borta från vägar, vagnens spår, uträknade stigar, hinder och hästskornas platser.
  import * as THREE from 'three';
 -import { kit, gableRoof, leanRoof, windowAt, roundWindow, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, benchAt, vaneAt } from './build.js';
-+import { kit, gableRoof, leanRoof, windowAt, roundWindow, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, benchAt, vaneAt, bale, bucket } from './build.js';
++import { kit, gableRoof, leanRoof, windowAt, roundWindow, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, benchAt, wellAt, vaneAt, bale, bucket } from './build.js';
  
  // Putsplatsen och butiken framför stallet i startbyn.
  export const PUTS = { x: -14.5, z: -14.8 }, BUTIK = { x: 3.2, z: -15.6 };
+@@ -119,7 +119,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
+   // Stor dubbelport med vita brädor.
+   const port = (K, x, y, z, ry, w, h, mat) => { for (const s of [-1, 1]) K.local(x, y, z, ry, q => doorAt(q, s * w / 4, 0, 0, 0, w / 2 - 0.03, h, mat, { ledge: BM.trim, casing: false })); K.local(x, y, z, ry, q => { for (const s of [-1, 1]) q.box(0.2, h + 0.1, 0.13, BM.trim, s * (w / 2 + 0.1), h / 2, 0.03); q.box(w + 0.6, 0.24, 0.16, BM.trim, 0, h + 0.14, 0.04); q.box(w + 0.5, 0.5, 1.5, BM.stone, 0, -0.27, 0.7, 0.07); }); };
+   // Halvdörr till en box: nederdörren stängd, överdörren öppen.
+-  const halfDoor = (K, x, z, ry, mat) => K.local(x, 0, z, ry, q => { q.box(1.5, 2.5, 0.05, BM.dark, 0, 1.65, 0); doorAt(q, 0, 0.42, 0.03, 0, 1.46, 1.25, mat, { ledge: BM.trim, casing: false }); for (const s of [-1, 1]) q.box(0.13, 2.6, 0.1, BM.trim, s * 0.8, 1.7, 0.03); q.box(1.8, 0.15, 0.12, BM.trim, 0, 3.0, 0.03); for (const s of [-1, 1]) q.box(0.05, 1.15, 0.66, mat, s * 0.98, 2.35, 0.27, 0, s * 0.95); });
++  const halfDoor = (K, x, z, ry, mat) => K.local(x, 0, z, ry, q => { q.box(1.5, 2.5, 0.05, BM.box, 0, 1.65, 0); doorAt(q, 0, 0.42, 0.03, 0, 1.46, 1.25, mat, { ledge: BM.trim, casing: false }); for (const s of [-1, 1]) q.box(0.13, 2.6, 0.1, BM.trim, s * 0.8, 1.7, 0.03); q.box(1.8, 0.15, 0.12, BM.trim, 0, 3.0, 0.03); for (const s of [-1, 1]) q.box(0.05, 1.15, 0.66, mat, s * 0.98, 2.35, 0.27, 0, s * 0.95); });
+   // Takryttare med luftspjäll på nocken.
+   const cupola = (K, x, y, st) => { K.box(1.2, 1.5, 1.2, BM.trim, x, y + 0.35, 0); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { K.box(0.85, 0.07, 0.06, BM.dark, x, y + 0.45 + i * 0.16, s * 0.61); K.box(0.06, 0.07, 0.85, BM.dark, x + s * 0.61, y + 0.45 + i * 0.16, 0); } K.add(new THREE.ConeGeometry(1.15, 0.95, 4), st === 'fjall' ? EX.snow : BM.dark, x, y + 1.55, 0, 0, Math.PI / 4); };
+   const row = (n, w) => Array.from({ length: n }, (_, i) => (n < 2 ? 0 : -w + (i * 2 * w) / (n - 1)));
 @@ -154,7 +154,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
          if (c.trade === 'hay') {   // foderladan: hög port, loftlucka med hissbom och höbalar innanför
            port(K, 0, 0.42, f, F, 4.0, 3.5, wall); for (const s of [-1, 1]) for (const x of [4.2, 7]) W(s * x, 2.9, 1.0, 0.9, {}); back(4, 2.9, 1.0, 0.9);
@@ -124,6 +331,16 @@ index 4bfa4b6..dbdeff5 100644
            { const a = 13.6, g = T(c, a, -hd - 1.6) - y; D.box(2.4, 0.5, 1.1, BM.stone, a, g + 0.28, -hd - 0.8); D.box(2.1, 0.04, 0.8, BM.glass, a, g + 0.54, -hd - 0.8); D.box(0.12, 1.2, 0.12, BM.iron, a - 0.9, g + 0.8, -hd - 0.3); } }   // vattenho
          else { doorAt(K, 0, 0.42, f, F, 1.2, 2.0, BM.door); for (const e of [-1, 1]) windowAt(K, e * (hw + 0.012), 1.8, 0, e * Math.PI / 2, 0.7, 0.7, {}); if (c.i) woodStack(D, 0, 0.1, hd + 0.05, 0, 3.6, 1.6); else { D.cyl(0.42, 0.36, 0.9, BM.wood, 2.2, 0.35, -hd - 0.6, 10); D.box(0.9, 0.7, 0.7, BM.woodL, -2.0, 0.3, -hd - 0.6, 0, 0.2); } } });
        if (big && v.core) { sign(near, 'Stallet', c, y, 0, 4.4, -hd - 0.75, 4.4); inn(c, y, () => { for (const s of [-1, 1]) D.box(0.08, 0.08, 0.8, BM.iron, s * 1.9, 4.5, -hd - 0.36); });
+@@ -201,8 +201,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
+     if (!v.core) { let e = null; for (const r of roads) for (const q of [r[0], r[r.length - 1]]) if (!e || Math.hypot(q[0] - v.x, q[1] - v.z) < Math.hypot(e[0] - v.x, e[1] - v.z)) e = q; lanes.push([[e, [v.x, v.z]], 3.4, false, false, true]); }   // vägen går ända fram till planen
+     // Gårdsplanen: brunnen i mitten, bänk, kärra och flaggstång.
+     const [wx, wz] = v.well || [0, 0]; D.local(wx, y0, wz, 0, q => { for (const s of [-1, 1]) q.box(0.16, 3.2, 0.16, BM.trim, s * 1.5 - 5, 1.4, -5);
+-      for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; q.box(0.62, 1.3, 0.34, BM.stone, Math.cos(a) * 0.95, 0.25, Math.sin(a) * 0.95, 0, -a + Math.PI / 2); }
+-      for (const s of [-1, 1]) q.box(0.12, 2.6, 0.12, BM.wood, s * 1.05, 1.0, 0); q.box(2.7, 0.12, 1.6, BM.dark, 0, 2.3, 0, 0.12); q.cyl(0.2, 0.17, 0.3, BM.wood, 0.3, 1.05, 0.9, 8);
++      wellAt(q, 0, 0, 0, 0.35);
+       q.box(2.2, 0.1, 0.5, BM.woodL, 5, 0.5, 4); for (const s of [-1, 1]) q.box(0.12, 0.9, 0.45, BM.wood, 5 + s * 0.9, 0.05, 4); });
+     for (const s of [0, 1]) sign(near, v.name, { loc: (a, b) => ({ x: v.x + wx + a, z: v.z + wz + b }), ry: s ? Math.PI : 0, vil: v }, y0, -5, 2.6, -5 + (s ? 0.02 : -0.02), 3);
+     // Stigarna och planen målas i ett enda lager per by (startbyns målas i marken). Bara vägen in till byn är ett vanligt vägband.
 diff --git a/js/game.js b/js/game.js
 index 26d86ad..026833f 100644
 --- a/js/game.js
@@ -230,18 +447,49 @@ index ef7cd78..f053fb6 100644
 +  const m = new THREE.Mesh(cache[key], new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.62, emissive: tone ? '#4f7a9a' : '#7a5a40', emissiveIntensity: 0.07 })); m.castShadow = true; return m;
  }
 diff --git a/js/home.js b/js/home.js
-index 39738ea..49e9a56 100644
+index 39738ea..8982ef0 100644
 --- a/js/home.js
 +++ b/js/home.js
-@@ -9,6 +9,7 @@ import { buildHorse } from './horse.js';
+@@ -9,6 +9,8 @@ import { buildHorse } from './horse.js';
  import { unpack } from './care.js';
  import { seedOf } from './data.js';
  import { rng, clamp, angDiff } from './util.js';
 +import { mats, roundBale } from './build.js';
++import { hair, furry, furShader } from './pals.js';
  
  // Mått inne på gården, räknat från gårdens mitt. +z är söderut, mot grinden.
  // Lösa saker på gården och var de står från början (mitt på saken).
-@@ -178,7 +179,7 @@ export function buildHome(scene) {
+@@ -31,7 +33,7 @@ function tile(kind, rep) {
+ let gLayer = 0;
+ const ground = (col, w, d) => { gLayer++; return M({ color: col, map: tile('grus', [w / 3.2, d / 3.2]), polygonOffset: true, polygonOffsetFactor: -1 - gLayer, polygonOffsetUnits: -2 - gLayer * 2 }); };
+ 
+-export function buildHome(scene) {
++export function buildHome(scene, lite) {
+   let stripMat = null;
+   const Y = heightAt(HOME.x, HOME.z), root = new THREE.Group(); root.position.set(HOME.x, Y, HOME.z); scene.add(root);
+   const add = (geo, mat, x, y, z, parent = root) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+@@ -91,8 +93,10 @@ export function buildHome(scene) {
+     // Den riktiga hundmodellen laddas vid sidan av. Den har inget skelett, så benen, svansen och huvudet rörs i shadern efter var på kroppen en punkt sitter.
+     fetch('assets/dog.json').then(r => r.json()).then(j => {
+       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(j.p, 3)); geo.setIndex(j.i); geo.computeVertexNormals();
++      // Pälsen: längst på svans, bröst och buk, kort på nos, ben och öron.
++      hair(geo, (x, y, z) => (z > 0.4 || y < 0.16 ? 0 : 0.028 + (z < -0.42 && y > 0.3 ? 0.05 : 0) + (y < 0.6 && y > 0.4 ? 0.014 : 0) + (z > 0.16 && z < 0.34 && y > 0.45 && y < 0.72 ? 0.02 : 0)) * clamp((0.44 - z) / 0.1, 0, 1) * clamp((y - 0.14) / 0.14, 0.15, 1));
+       const U = { uPh: { value: 0 }, uSw: { value: 0 }, uRun: { value: 0 }, uWag: { value: 0 }, uWagA: { value: 0.3 }, uHead: { value: 0 } }, mat = M({ color: '#ffffff' });
+-      mat.onBeforeCompile = s => { Object.assign(s.uniforms, U);
++      mat.onBeforeCompile = s => { Object.assign(s.uniforms, U); furShader(s);
+         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uPh, uSw, uRun, uWag, uWagA, uHead; varying vec3 vOp; varying vec3 vOn;')
+           .replace('#include <begin_vertex>', `vec3 transformed = vec3(position); vOp = position; vOn = normal;
+   { float leg = smoothstep(0.47, 0.3, transformed.y), fr = step(-0.07, transformed.z), sd = step(0.0, transformed.x);
+@@ -108,7 +112,7 @@ export function buildHome(scene) {
+     c = mix(c, vec3(0.62, 0.40, 0.2), smoothstep(0.045, 0.08, abs(vOp.x)) * smoothstep(0.3, 0.2, vOp.z) * smoothstep(0.78, 0.84, vOp.y) * 0.0);
+     c = mix(c, vec3(0.08, 0.06, 0.05), smoothstep(0.572, 0.59, vOp.z) * smoothstep(0.7, 0.74, vOp.y) * smoothstep(0.83, 0.79, vOp.y));   // nosen
+     diffuseColor.rgb *= c; }`); };
+-      const m = new THREE.Mesh(geo, mat); m.scale.setScalar(0.64); m.castShadow = true; m.frustumCulled = false; g.add(m); body.visible = false; d.U = U; d.mesh = m;
++      const m = new THREE.Mesh(furry(geo, lite ? 5 : 11, 105), mat); m.scale.setScalar(0.64); m.castShadow = true; m.frustumCulled = false; g.add(m); body.visible = false; d.U = U; d.mesh = m;
+       for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), new THREE.MeshBasicMaterial({ color: '#17110c' })); e.position.set(s * EYE[0], EYE[1], EYE[2]); m.add(e); (d.eyes = d.eyes || []).push(e); }
+     }).catch(() => { /* lådhunden får duga */ });
+     return d; })();
+@@ -178,7 +182,7 @@ export function buildHome(scene) {
        for (let k = 0; k < 9; k++) { const x = -3.6 + k * 0.9, f = add(new THREE.ConeGeometry(0.2, 0.42, 3), new THREE.MeshBasicMaterial({ color: cols[k % 5], side: THREE.DoubleSide }), x, 3.95, HOME.hd, D); f.rotation.x = Math.PI; f.scale.z = 0.12; } }
      if (on('ho')) { const G = slot('ho'); add(new THREE.BoxGeometry(2.4, 0.7, 1), M({ color: '#7d8388' }), -11, 0.35, -8, G).castShadow = true; add(new THREE.BoxGeometry(2.1, 0.06, 0.74), M({ color: '#5aa0d0' }), -11, 0.68, -8, G); }
      if (on('bank')) { const G = slot('bank'); add(new THREE.BoxGeometry(2.2, 0.1, 0.5), wood, 11, 0.5, -21.5, G); add(new THREE.BoxGeometry(2.2, 0.5, 0.08), wood, 11, 0.85, -21.75, G); for (const s of [-0.95, 0.95]) add(new THREE.BoxGeometry(0.1, 0.5, 0.45), wood, 11 + s, 0.25, -21.5, G); }
@@ -432,11 +680,14 @@ index 053d477..344feda 100644
        }
      } };
 diff --git a/js/lifeview.js b/js/lifeview.js
-index c45d048..151110d 100644
+index c45d048..c64ed90 100644
 --- a/js/lifeview.js
 +++ b/js/lifeview.js
-@@ -3,7 +3,7 @@ import * as THREE from 'three';
- import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+@@ -1,63 +1,48 @@
+ // Det som syns av livet i områdena: djuren, vagnen, båtarna, marknaden och vädret. Reglerna finns i life.js.
+ import * as THREE from 'three';
+-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
++import { loft, tint, ball, tube, cone, eyes, join, ear, leg as leg0, hair, furry, furMat } from './pals.js';
  import { kit, mats } from './build.js';
  import { clamp, lerp, smooth, rng, noise } from './util.js';
 -import { heightAt, terrainAt, HOUSES, SNOW, SEAWIND } from './world.js';
@@ -444,7 +695,87 @@ index c45d048..151110d 100644
  import { MARKET, STALLS, FOLD, GULLS } from './life.js';
  
  const C = c => new THREE.Color(c);
-@@ -137,13 +137,21 @@ export function buildLife(scene, o) {
+-// ---------- Kroppar ----------
+-// En kropp som dras fram genom ringar: [z, y, halv bredd, halv höjd]. col(z, vinkel 0 = upp, y) ger färgen i varje punkt.
+-function loft(rings, seg, col) {
+-  const pos = [], cl = [], idx = [], c = new THREE.Color();
+-  rings.forEach(([z, y, rx, ry, x = 0], j) => { for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, px = Math.sin(a) * rx + x, py = y + Math.cos(a) * ry; pos.push(px, py, z); c.set(col(z, Math.abs(a > Math.PI ? Math.PI * 2 - a : a) / Math.PI, py, a)); cl.push(c.r, c.g, c.b); if (j && i) { const n = seg + 1, q = j * n + i; idx.push(q, q - n - 1, q - 1, q, q - n, q - n - 1); } } });
+-  for (const e of [0, rings.length - 1]) { const [z, y, , , x = 0] = rings[e], k = pos.length / 3, b = e * (seg + 1); pos.push(x, y, z); c.set(col(z, 0.5, y, 0)); cl.push(c.r, c.g, c.b); for (let i = 0; i < seg; i++) e ? idx.push(k, b + i, b + i + 1) : idx.push(k, b + i + 1, b + i); }
+-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+-}
+-const tint = (g, col) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), c = C(col); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); if (!g.index) g.setIndex([...Array(n).keys()]); return g; };
+-const ball = (col, x, y, z, sx, sy = sx, sz = sx, d = 8) => { const g = new THREE.SphereGeometry(1, d, Math.max(5, d - 2)); g.scale(sx, sy, sz); g.translate(x, y, z); return tint(g, col); };
+-const tube = (col, pts, r, n = 8, k = 5) => { const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), n, r, k); return tint(g, col); };
+-const cone = (col, x, y, z, r, h, rx = 0, rz = 0, n = 5) => { const g = new THREE.ConeGeometry(r, h, n); g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z); return tint(g, col); };
+-const eyes = (x, y, z, r = 0.022) => [-1, 1].map(s => ball('#120d0a', s * x, y, z, r, r, r, 5));
+-const join = l => mergeGeometries(l, false);
+-// Ett ben med fäste i origo: lår, skenben och klöv.
+-const leg = (len, r0, r1, c0, c1, hoof) => join([loft([[0, 0, 0, 0], [0.001, 0, r0, r0 * 1.25], [len * 0.45, 0, r1 * 1.25, r1 * 1.3], [len * 0.52, 0.004, r1 * 1.35, r1 * 1.4], [len * 0.9, 0, r1, r1], [len * 0.93, 0, r1 * 1.25, r1 * 1.3]], 6, z => (z < len * 0.42 ? c0 : c1)), loft([[len * 0.93, 0, r1 * 1.3, r1 * 1.5], [len, 0.01, r1 * 1.45, r1 * 1.7]], 6, () => hoof)].map(g => g.rotateX(Math.PI / 2)));
+-
+-const SPEC = {
++const leg = (len, r0, r1, c0, c1, hoof, f = 0.014) => leg0(len, r0, r1, c0, c1, hoof, 0, f);
++export const SPEC = {
+   // Renen: låg och lång, ljus man, vit bakdel och stora svepande horn.
+   ren: { hip: 0.72, legs: [[0.13, 0.4], [-0.13, 0.4], [0.13, -0.42], [-0.13, -0.42]], neck: [0, 0.98, 0.52], down: 1.15,
+-    body: () => join([loft([[-0.66, 0.92, 0.05, 0.07], [-0.6, 0.9, 0.17, 0.2], [-0.42, 0.89, 0.23, 0.26], [-0.1, 0.85, 0.25, 0.27], [0.2, 0.86, 0.23, 0.28], [0.42, 0.9, 0.2, 0.27], [0.56, 0.95, 0.14, 0.2], [0.62, 0.98, 0.1, 0.13]], 10, (z, a) => (z < -0.55 ? '#efe9dc' : z > 0.4 ? '#cfc6b4' : a > 0.78 ? '#d8cfbd' : a > 0.5 ? '#6e5c4a' : '#7d6a56')), ball('#efe9dc', 0, 0.98, -0.68, 0.05, 0.09, 0.05, 6)]),
+-    head: () => join([loft([[-0.06, -0.02, 0.12, 0.19], [0.1, 0.04, 0.11, 0.17], [0.27, 0.1, 0.09, 0.13], [0.36, 0.13, 0.09, 0.11], [0.5, 0.09, 0.075, 0.09], [0.64, 0.04, 0.055, 0.06], [0.69, 0.03, 0.035, 0.04]], 8, (z, a) => (z < 0.3 ? (a > 0.55 ? '#efe8da' : '#c9bfac') : z > 0.6 ? '#e8e0d2' : '#5f4f40')), loft([[0.12, -0.1, 0.03, 0.02], [0.16, -0.24, 0.015, 0.02]], 5, () => '#efe8da'), ...eyes(0.075, 0.15, 0.42), ...[-1, 1].map(s => cone('#6e5c4a', s * 0.12, 0.2, 0.3, 0.035, 0.13, 0, s * -1.1)),
++    body: () => join([loft([[-0.66, 0.92, 0.05, 0.07], [-0.6, 0.9, 0.17, 0.2], [-0.42, 0.89, 0.23, 0.26], [-0.1, 0.85, 0.25, 0.27], [0.2, 0.86, 0.23, 0.28], [0.42, 0.9, 0.2, 0.27], [0.56, 0.95, 0.14, 0.2], [0.62, 0.98, 0.1, 0.13]], 10, (z, a) => (z < -0.55 ? '#efe9dc' : z > 0.4 ? '#cfc6b4' : a > 0.78 ? '#d8cfbd' : a > 0.5 ? '#6e5c4a' : '#7d6a56'), (x, y, z) => (z > 0.35 ? 0.045 : 0.026)), ball('#efe9dc', 0, 0.98, -0.68, 0.05, 0.09, 0.05, 9, 0.03)]),
++    head: () => join([loft([[-0.06, -0.02, 0.12, 0.19], [0.1, 0.04, 0.11, 0.17], [0.27, 0.1, 0.09, 0.13], [0.36, 0.13, 0.09, 0.11], [0.5, 0.09, 0.075, 0.09], [0.64, 0.04, 0.055, 0.06], [0.69, 0.03, 0.035, 0.04]], 8, (z, a) => (z < 0.3 ? (a > 0.55 ? '#efe8da' : '#c9bfac') : z > 0.6 ? '#e8e0d2' : '#5f4f40'), (x, y, z) => (z < 0.3 ? 0.045 : z < 0.55 ? 0.012 : 0)), loft([[0.12, -0.1, 0.03, 0.02], [0.16, -0.24, 0.015, 0.02]], 5, () => '#efe8da', 0.04), ...eyes(0.075, 0.15, 0.42), ...[-1, 1].map(s => ear(s * 0.07, 0.17, 0.3, 0.15, 0.04, -0.2, s * -1.1, '#6e5c4a', '#cfc2ac')),
+       ...[-1, 1].flatMap(s => [tube('#a08a6a', [[s * 0.05, 0.22, 0.32], [s * 0.14, 0.42, 0.16], [s * 0.3, 0.66, 0.1], [s * 0.33, 0.9, 0.28], [s * 0.24, 1.04, 0.44]], 0.021, 10), tube('#a08a6a', [[s * 0.06, 0.26, 0.31], [s * 0.1, 0.32, 0.5], [s * 0.04, 0.38, 0.62]], 0.016, 5), tube('#a08a6a', [[s * 0.33, 0.86, 0.24], [s * 0.4, 1.0, 0.12]], 0.015, 3), tube('#a08a6a', [[s * 0.32, 0.96, 0.34], [s * 0.36, 1.1, 0.3]], 0.014, 3), tube('#a08a6a', [[s * 0.16, 0.46, 0.15], [s * 0.2, 0.54, 0.0]], 0.014, 3)])]),
+     leg: () => leg(0.72, 0.085, 0.035, '#6e5c4a', '#4d4035', '#1d1916') },
+   // Älgen: hög bog, långa ljusa ben, tung mule med skägg och skovelhorn.
+   alg: { hip: 1.16, legs: [[0.2, 0.58], [-0.2, 0.58], [0.18, -0.62], [-0.18, -0.62]], neck: [0, 1.72, 0.78], down: 0.8,
+-    body: () => join([loft([[-0.98, 1.42, 0.06, 0.1], [-0.9, 1.4, 0.22, 0.28], [-0.62, 1.4, 0.32, 0.38], [-0.15, 1.38, 0.36, 0.41], [0.25, 1.46, 0.35, 0.47], [0.52, 1.56, 0.31, 0.5], [0.74, 1.62, 0.23, 0.38], [0.88, 1.66, 0.16, 0.24]], 11, (z, a) => (a > 0.8 ? '#6a5442' : a < 0.25 ? '#4d3a2c' : '#5c4635')), ball('#3a2b20', 0, 1.42, -1.0, 0.05, 0.09, 0.05, 6)]),
+-    head: () => join([loft([[-0.1, 0.0, 0.17, 0.27], [0.12, 0.03, 0.16, 0.23], [0.34, 0.08, 0.13, 0.17], [0.5, 0.07, 0.12, 0.15], [0.72, 0.0, 0.1, 0.125], [0.9, -0.08, 0.115, 0.14], [1.02, -0.14, 0.11, 0.12], [1.08, -0.17, 0.07, 0.07]], 9, z => (z < 0.3 ? '#3f2f23' : z > 0.85 ? '#5a4636' : '#4a3829')), loft([[0.28, -0.14, 0.04, 0.05], [0.32, -0.34, 0.035, 0.05], [0.34, -0.46, 0.012, 0.03]], 6, () => '#32251b'), ...eyes(0.115, 0.13, 0.5, 0.028), ...[-1, 1].map(s => cone('#4a3829', s * 0.2, 0.2, 0.28, 0.06, 0.26, -0.2, s * -1.15)),
++    body: () => join([loft([[-0.98, 1.42, 0.06, 0.1], [-0.9, 1.4, 0.22, 0.28], [-0.62, 1.4, 0.32, 0.38], [-0.15, 1.38, 0.36, 0.41], [0.25, 1.46, 0.35, 0.47], [0.52, 1.56, 0.31, 0.5], [0.74, 1.62, 0.23, 0.38], [0.88, 1.66, 0.16, 0.24]], 11, (z, a) => (a > 0.8 ? '#6a5442' : a < 0.25 ? '#4d3a2c' : '#5c4635'), (x, y, z) => (z > 0.3 && y > 1.7 ? 0.06 : 0.032)), ball('#3a2b20', 0, 1.42, -1.0, 0.05, 0.09, 0.05, 9, 0.03)]),
++    head: () => join([loft([[-0.1, 0.0, 0.17, 0.27], [0.12, 0.03, 0.16, 0.23], [0.34, 0.08, 0.13, 0.17], [0.5, 0.07, 0.12, 0.15], [0.72, 0.0, 0.1, 0.125], [0.9, -0.08, 0.115, 0.14], [1.02, -0.14, 0.11, 0.12], [1.08, -0.17, 0.07, 0.07]], 9, z => (z < 0.3 ? '#3f2f23' : z > 0.85 ? '#5a4636' : '#4a3829'), (x, y, z) => (z < 0.3 ? 0.035 : z < 0.75 ? 0.014 : 0)), loft([[0.28, -0.14, 0.04, 0.05], [0.32, -0.34, 0.035, 0.05], [0.34, -0.46, 0.012, 0.03]], 6, () => '#32251b', 0.035), ...eyes(0.115, 0.13, 0.5, 0.028), ...[-1, 1].map(s => ear(s * 0.11, 0.17, 0.28, 0.27, 0.06, -0.2, s * -1.0, '#4a3829', '#8d7660')),
+       ...[-1, 1].flatMap(s => { const palm = new THREE.SphereGeometry(1, 9, 6); palm.scale(0.3, 0.05, 0.24); palm.rotateZ(s * 0.5); palm.translate(s * 0.62, 0.42, 0.18); return [tube('#8a7354', [[s * 0.08, 0.22, 0.34], [s * 0.24, 0.26, 0.3], [s * 0.42, 0.32, 0.22]], 0.035, 5, 6), tint(palm, '#9a8260'), ...[[0.9, 0.62, 0.02], [0.93, 0.66, 0.2], [0.84, 0.62, 0.38], [0.62, 0.5, 0.5], [0.44, 0.42, 0.52]].map(p => tube('#a68e6b', [[s * lerp(0.62, p[0], 0.55), lerp(0.42, p[1], 0.5), lerp(0.18, p[2], 0.6)], [s * p[0], p[1], p[2]]], 0.026, 2, 5))]; })]),
+     leg: () => leg(1.16, 0.135, 0.05, '#463426', '#a99a86', '#1d1916') },
+   // Fåret: en rund ullboll på korta svarta ben, svart ansikte och hängande öron.
+   far: { hip: 0.38, legs: [[0.12, 0.2], [-0.12, 0.2], [0.12, -0.22], [-0.12, -0.22]], neck: [0, 0.68, 0.34], down: 1.2,
+-    body: () => { const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position, c = [], a = C('#f1ebdd'), b = C('#c9bfa9'), q = new THREE.Color(); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 0.93 + 0.17 * noise(x * 3.7 + 9, y * 3.7 + z * 4.3 + 5); p.setXYZ(i, x * 0.29 * n, 0.6 + y * 0.27 * n, z * 0.44 * n); q.copy(b).lerp(a, clamp(0.5 + y * 0.6, 0, 1) * clamp(n * 1.1 - 0.15, 0, 1)); c.push(q.r, q.g, q.b); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.deleteAttribute('uv'); g.computeVertexNormals(); return tint2(g); },
+-    head: () => join([ball('#eee7d8', 0, 0.09, 0.02, 0.125, 0.12, 0.13, 8), loft([[0.0, 0.03, 0.09, 0.1], [0.1, 0.02, 0.085, 0.095], [0.2, -0.03, 0.065, 0.075], [0.3, -0.09, 0.045, 0.05], [0.33, -0.11, 0.025, 0.03]], 8, () => '#2a2422'), ...eyes(0.072, 0.04, 0.14, 0.017), ...[-1, 1].map(s => ball('#2a2422', s * 0.14, 0.02, 0.05, 0.075, 0.025, 0.04, 6))]),
+-    leg: () => leg(0.38, 0.045, 0.024, '#2a2422', '#2a2422', '#15110f') } };
+-const tint2 = g => { if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); return g; };
++    body: () => { const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position, c = [], a = C('#f1ebdd'), b = C('#c9bfa9'), q = new THREE.Color(); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 0.93 + 0.17 * noise(x * 3.7 + 9, y * 3.7 + z * 4.3 + 5); p.setXYZ(i, x * 0.29 * n, 0.6 + y * 0.27 * n, z * 0.44 * n); q.copy(b).lerp(a, clamp(0.5 + y * 0.6, 0, 1) * clamp(n * 1.1 - 0.15, 0, 1)); c.push(q.r, q.g, q.b); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.deleteAttribute('uv'); if (!g.index) g.setIndex([...Array(p.count).keys()]); g.computeVertexNormals(); return hair(round(g), 0.055); },
++    head: () => join([ball('#eee7d8', 0, 0.09, 0.02, 0.115, 0.11, 0.12, 9, 0.035), loft([[0.0, 0.03, 0.09, 0.1], [0.1, 0.02, 0.085, 0.095], [0.2, -0.03, 0.065, 0.075], [0.3, -0.09, 0.045, 0.05], [0.33, -0.11, 0.025, 0.03]], 8, () => '#2a2422'), ...eyes(0.072, 0.04, 0.14, 0.017), ...[-1, 1].map(s => ear(s * 0.075, 0.055, 0.07, 0.12, 0.035, -0.1, s * -1.75, '#2a2422', '#6b5148'))]),
++    leg: () => leg(0.38, 0.045, 0.024, '#2a2422', '#2a2422', '#15110f', 0.004) } };
++// Ytan är en kula utan delade hörn: normalerna räknas ur formen, så att ullen ser mjuk ut i stället för kantig.
++const round = g => { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / 0.084, y = (p.getY(i) - 0.6) / 0.073, z = p.getZ(i) / 0.194, l = Math.hypot(x, y, z) || 1; n.setXYZ(i, x / l, y / l, z / l); } return g; };
+ // Sälen: en slät torped med fenor, prickar och lyft huvud.
+-const sealGeo = () => { const c = (z, a, y, t) => (noise(z * 9 + 4, t * 3.1 + 7) > 0.6 && a < 0.62 ? '#4b4f52' : a > 0.66 ? '#c9c6bb' : '#868a89'); return join([loft([[-0.86, 0.1, 0.05, 0.03], [-0.72, 0.12, 0.1, 0.08], [-0.45, 0.19, 0.2, 0.17], [-0.05, 0.25, 0.29, 0.25], [0.3, 0.29, 0.27, 0.26], [0.52, 0.37, 0.19, 0.21], [0.66, 0.46, 0.15, 0.16], [0.78, 0.52, 0.135, 0.135], [0.9, 0.51, 0.1, 0.095], [0.97, 0.49, 0.06, 0.05]], 11, c), ...eyes(0.085, 0.565, 0.85, 0.026), ball('#1c1a1a', 0, 0.51, 0.975, 0.03, 0.022, 0.02, 6), ...[-1, 1].flatMap(s => [ball('#6b6f70', s * 0.32, 0.07, 0.2, 0.17, 0.028, 0.085, 7), ball('#6b6f70', s * 0.09, 0.09, -0.98, 0.06, 0.022, 0.17, 7)])]); };
++export const sealGeo = () => { const c = (z, a, y, t) => (noise(z * 9 + 4, t * 3.1 + 7) > 0.6 && a < 0.62 ? '#4b4f52' : a > 0.66 ? '#c9c6bb' : '#868a89'); return join([loft([[-0.86, 0.1, 0.05, 0.03], [-0.72, 0.12, 0.1, 0.08], [-0.45, 0.19, 0.2, 0.17], [-0.05, 0.25, 0.29, 0.25], [0.3, 0.29, 0.27, 0.26], [0.52, 0.37, 0.19, 0.21], [0.66, 0.46, 0.15, 0.16], [0.78, 0.52, 0.135, 0.135], [0.9, 0.51, 0.1, 0.095], [0.97, 0.49, 0.06, 0.05]], 14, c, 0.007), ...eyes(0.085, 0.565, 0.85, 0.026), ball('#1c1a1a', 0, 0.51, 0.975, 0.03, 0.022, 0.02, 6), ...[-1, 1].flatMap(s => [ball('#6b6f70', s * 0.32, 0.07, 0.2, 0.17, 0.028, 0.085, 7), ball('#6b6f70', s * 0.09, 0.09, -0.98, 0.06, 0.022, 0.17, 7)])]); };
+ const gullBody = () => join([loft([[-0.27, 0.13, 0.03, 0.012], [-0.17, 0.13, 0.05, 0.035], [-0.03, 0.13, 0.075, 0.07], [0.09, 0.145, 0.065, 0.065], [0.16, 0.185, 0.042, 0.046], [0.215, 0.21, 0.042, 0.042], [0.255, 0.205, 0.02, 0.022]], 8, (z, a) => (z < -0.2 ? '#22262a' : a < 0.4 && z < 0.08 ? '#a9b2b9' : '#f6f6f2')), cone('#e8a92b', 0, 0.2, 0.29, 0.016, 0.085, Math.PI / 2), ...eyes(0.034, 0.222, 0.22, 0.009), ...[-1, 1].map(s => tube('#e0a08a', [[s * 0.03, 0.08, 0], [s * 0.03, 0, 0.01]], 0.007, 1, 4))]);
+ // En vinge med knä, fäste i origo, ut längs +x.
+ const gullWing = () => { const v = [[0, 0, 0.07], [0, 0, -0.075], [0.27, 0.05, 0.085], [0.27, 0.05, -0.06], [0.62, 0, -0.05]], t = [[0, 1, 2], [2, 1, 3], [2, 3, 4]], pos = [], col = [], a = C('#a9b2b9'), b = C('#24282c'); for (const f of t) for (const i of f) { pos.push(...v[i]); const c = i === 4 ? b : a; col.push(c.r, c.g, c.b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g; };
+ 
+ export function buildLife(scene, o) {
+   const { lite, touch, buildHorse, buildRider, baseLook, HIP } = o, BM = mats(), R = rng(8123), shade = !!o.shadow, _o = new THREE.Object3D(), _p = new THREE.Matrix4(), _q = new THREE.Matrix4(), _w = new THREE.Vector3();
+-  const skinM = new THREE.MeshLambertMaterial({ vertexColors: true }), wingM = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
++  const skinM = furMat(), FL = lite ? 4 : touch ? 6 : 10, wingM = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+   const inst = (g, m, n) => { const i = new THREE.InstancedMesh(g, m, n); i.frustumCulled = false; i.castShadow = shade; i.count = 0; i.visible = false; scene.add(i); return i; };
+   const near = touch ? 200 : 240;
+   // ---------- Djuren: tre ritningar per art, hur många de än är ----------
+   const herd = {}; for (const [k, n] of [['ren', 9], ['alg', 3], ['far', 14]]) { const s = SPEC[k]; herd[k] = { s, n, made: false, st: Array.from({ length: n }, () => ({ ph: R() * 6, down: 0, k: k === 'far' ? 0.94 + R() * 0.14 : 0.92 + R() * 0.16 })) }; }
+   function drawHerd(k, list, dt) { const H = herd[k], s = H.s; let c = 0; const any = list.some(a => a.live); if (!any) { if (H.made) H.body.visible = H.head.visible = H.leg.visible = false; return; }
+-    if (!H.made) { H.made = true; H.body = inst(s.body(), skinM, H.n); H.head = inst(s.head(), skinM, H.n); H.leg = inst(s.leg(), skinM, H.n * 4); }
++    if (!H.made) { H.made = true; H.body = inst(furry(s.body(), FL, k === 'far' ? 42 : 110), skinM, H.n); H.head = inst(furry(s.head(), FL, k === 'far' ? 55 : 130), skinM, H.n); H.leg = inst(furry(s.leg(), FL, 150), skinM, H.n * 4); }
+     for (const a of list) { if (!a.live) continue; const q = H.st[a.i]; const y = heightAt(a.x, a.z), sl = Math.atan2(heightAt(a.x + Math.sin(a.yaw) * 0.6, a.z + Math.cos(a.yaw) * 0.6) - heightAt(a.x - Math.sin(a.yaw) * 0.6, a.z - Math.cos(a.yaw) * 0.6), 1.2), sp = a.speed || 0, run = smooth(3, 6, sp);
+       q.ph += dt * (sp / (s.hip * 1.25)) * lerp(2.9, 2.0, run); const bob = Math.abs(Math.sin(q.ph)) * s.hip * lerp(0.03, 0.16, run) * Math.min(1, sp);
+       const eat = a.graze && Math.sin(T * 0.17 + a.i * 2.3) > -0.45 ? 1 : 0; q.down += (eat - q.down) * Math.min(1, dt * 1.6);
+@@ -71,9 +56,9 @@ export function buildLife(scene, o) {
+   { const hs = HOUSES.filter(q => q.vil.id === 'kust'); const free = GULLS.filter(g => !g.ring && !g.p); free.forEach((g, i) => { const b = hs[[0, 2, 4, 1][i % 4]]; g.p = [b.x, b.z, 'tak', null, b]; }); }
+   const roofY = b => { if (b.ridge === undefined) { b.ridge = heightAt(b.x, b.z) + 5; const ray = new THREE.Raycaster(new THREE.Vector3(b.x, heightAt(b.x, b.z) + 20, b.z), new THREE.Vector3(0, -1, 0)); let best = -99; scene.traverse(m => { if (!m.isMesh || m.isInstancedMesh || !m.visible || m.isSkinnedMesh) return; const bs = m.geometry.boundingSphere || (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere); if (bs.radius > 40) return; m.updateWorldMatrix(true, false); if (_w.copy(bs.center).applyMatrix4(m.matrixWorld).sub(ray.ray.origin).setY(0).length() > bs.radius + 1) return; for (const q of ray.intersectObject(m, false)) best = Math.max(best, q.point.y); }); if (best > 0) b.ridge = best; } return b.ridge; };
+   function drawSmall(L, P) {
+-    if (L.sal.some(a => a.live)) { if (!seal) seal = inst(sealGeo(), skinM, 6); let c = 0; for (const a of L.sal) { if (!a.live) continue; const wob = a.u > 0 && a.u < 1 && !a.swim ? Math.sin(T * 11 + a.i) * 0.09 : 0; if (a.swim && a.hide > 0 && Math.sin(T * 0.45 + a.i * 2) < -0.35 && a.u >= 1) continue;   // dyker då och då
++    if (L.sal.some(a => a.live)) { if (!seal) seal = inst(furry(sealGeo(), Math.min(5, FL), 220), skinM, 6); let c = 0; for (const a of L.sal) { if (!a.live) continue; const wob = a.u > 0 && a.u < 1 && !a.swim ? Math.sin(T * 11 + a.i) * 0.09 : 0; if (a.swim && a.hide > 0 && Math.sin(T * 0.45 + a.i * 2) < -0.35 && a.u >= 1) continue;   // dyker då och då
+           _o.position.set(a.x, a.y + (a.swim ? Math.sin(T * 1.6 + a.i) * 0.04 : 0.0) - 0.02, a.z); _o.rotation.set(a.swim ? -0.35 : wob - 0.04, a.yaw + (a.swim && a.u >= 1 ? Math.sin(T * 0.3 + a.i) * 1.4 : 0), a.swim ? 0 : a.i % 3 === 1 ? 0.25 : 0, 'YXZ'); _o.scale.setScalar(0.95 + (a.i % 3) * 0.12); _o.updateMatrix(); seal.setMatrixAt(c++, _o.matrix); } seal.count = c; seal.visible = c > 0; seal.instanceMatrix.needsUpdate = true; } else if (seal) seal.visible = false;
+-    if (L.mas.some(a => a.live)) { if (!gull) gull = { b: inst(gullBody(), skinM, 12), w: inst(gullWing(), wingM, 24) }; let c = 0;
++    if (L.mas.some(a => a.live)) { if (!gull) gull = { b: inst(furry(gullBody(), 1, 100), skinM, 12), w: inst(gullWing(), wingM, 24) }; let c = 0;
+       for (const a of L.mas) { if (!a.live) continue; if (a.g.p && a.g.p[4] && a.g.p[3] == null) a.g.p[3] = roofY(a.g.p[4]);
+         const s = 1.35, fl = a.fly ? 1 : 0, glide = Math.sin(T * 0.6 + a.i * 2) > 0.1, f = fl ? (glide && a.g.ring ? 0.12 + Math.sin(T * 1.3 + a.i) * 0.06 : Math.sin(T * 9 + a.i) * 0.55) : 0;
+         _o.position.set(a.x, a.y, a.z); _o.rotation.set(0, a.yaw, -(a.bank || 0) * fl, 'YXZ'); _o.scale.setScalar(s); _o.updateMatrix(); _p.copy(_o.matrix); gull.b.setMatrixAt(c, _p);
+@@ -137,13 +122,21 @@ export function buildLife(scene, o) {
    // ---------- Vädret ----------
    // Snö och regn ligger i en låda som viks runt kameran. Allt räknas på grafikkortet, så kostnaden är en ritning vardera.
    const U = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uA: { value: 0 }, uPx: { value: 1 }, uW: { value: new THREE.Vector2(0.5, 0.1) }, uL: { value: 1 } }, UR = { uT: U.uT, uCam: U.uCam, uA: { value: 0 }, uL: U.uL };
@@ -468,7 +799,7 @@ index c45d048..151110d 100644
    for (const m of [snow, rain]) { m.frustumCulled = false; m.renderOrder = 7; m.visible = false; scene.add(m); }
    // Regnmolnet på avstånd: mörka tussar och en slöja av regn under.
    const cloud = (() => { const g = new THREE.Group(), cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'), Q = rng(77); for (let i = 0; i < 26; i++) { const a = Q() * 6.28, r = Math.sqrt(Q()) * 34, x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r * 0.7, s = 12 + Q() * 16, q = c.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, 'rgba(255,255,255,.34)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(0, 0, 128, 128); }
-@@ -164,6 +172,8 @@ void main(){ vec3 B = vec3(26.0, 16.0, 26.0), p = position * B; p.y -= uT * (15.
+@@ -164,6 +157,8 @@ void main(){ vec3 B = vec3(26.0, 16.0, 26.0), p = position * B; p.y -= uT * (15.
        herd.reed.visible = P.z > 1000;
        SNOW.value = W.cover; SEAWIND.value += ((W.gust || 0) - SEAWIND.value) * Math.min(1, dt * 0.8);
        U.uA.value = inside ? 0 : W.snow; snow.visible = U.uA.value > 0.01; UR.uA.value = inside ? 0 : W.rain; rain.visible = UR.uA.value > 0.01;
@@ -478,7 +809,7 @@ index c45d048..151110d 100644
        // Båge: skuren har dragit förbi åt öster, solen är uppe och det regnar inte här.
        { const u = bow.material.uniforms.uA, past = c && W.w.hed > 0.4 && c.x > P.x + 120 && cd < 900 && W.rain < 0.2 && !inside ? smooth(0.35, 0.7, li) * 0.5 * c.k : 0; u.value += (past - u.value) * Math.min(1, dt * 0.5); bow.visible = u.value > 0.01; if (bow.visible && c) { const a = Math.atan2(c.x - P.x, c.z - P.z); bow.position.set(P.x + Math.sin(a) * 520, heightAt(P.x, P.z) - 12, P.z + Math.cos(a) * 520); bow.rotation.y = a; } }
 diff --git a/js/main.js b/js/main.js
-index 5a7a870..9d98a93 100644
+index 5a7a870..618b0d8 100644
 --- a/js/main.js
 +++ b/js/main.js
 @@ -10,6 +10,7 @@ import { GRASS_CLR } from './grass.js';
@@ -498,8 +829,12 @@ index 5a7a870..9d98a93 100644
  import { bloomAt } from './wild.js';
  import { LINKS } from './spots.js';
  import { TRACKS, SKOG, STRAND, WILDJUMPS, CUTS } from './tracks.js';
-@@ -237,9 +238,9 @@ q.renderer = renderer;
- const world = buildWorld(scene, q), interiors = buildInteriors(scene), birds = buildBirds(scene, touch ? 6 : 10), animals = buildAnimals(scene);
+@@ -234,12 +235,12 @@ const weather = buildWeather(scene, touch ? 500 : 1100);
+ let wHere = null;   // vädret där spelaren är just nu
+ HORSE_OPT.blob = !q.shadow;
+ q.renderer = renderer;
+-const world = buildWorld(scene, q), interiors = buildInteriors(scene), birds = buildBirds(scene, touch ? 6 : 10), animals = buildAnimals(scene);
++const world = buildWorld(scene, q), interiors = buildInteriors(scene), birds = buildBirds(scene, touch ? 6 : 10), animals = buildAnimals(scene, !!q.lite);
  const horse = buildHorse(), rider = buildRider(), riderHolder = new THREE.Group();
  world.lantern.position.set(0.42, 1.32, 0.42); horse.root.add(world.lantern);   // lyktan på sadeln, tänds i grottorna
 -riderHolder.add(rider.root); scene.add(horse.root); horse.seat.add(riderHolder);
@@ -527,6 +862,15 @@ index 5a7a870..9d98a93 100644
    { const d = Math.hypot(px - LIGHT.x, pz - LIGHT.z), n = Math.floor(ms / 40e3); if (n !== hornAt) { hornAt = n; if (wx.haze > 0.4 && d < 900) horn(1 - d / 900); } }
    { const d = Math.hypot(px - MARKET.x, pz - MARKET.z), n = Math.floor(ms / 230); if (n !== beatAt) { beatAt = n; if (life.open && d < 130) tuneBeat(n, smooth(130, 15, d) * 0.9); } }
    if ((critT -= dt) < 0) { critT = 3 + Math.random() * 6; const pick = [['mas', life.mas], ['far', life.far], ['sal', life.sal]][Math.floor(Math.random() * 3)]; let d = 1e9; for (const a of pick[1]) if (a.live) d = Math.min(d, Math.hypot(a.x - px, a.z - pz)); if (d < 70) critter(pick[0], 1 - d / 75); }
+@@ -763,7 +765,7 @@ function updateBoxFx(dt, T) {
+ // ---------- Ditt stall ----------
+ // Stallgården ligger på samma plats för alla, men innanför grinden är man i sitt eget stall.
+ // Där syns bara de som är i samma stall. På spelets egen server är det dessutom en egen värld som servern vaktar.
+-const home = buildHome(scene);
++const home = buildHome(scene, !!q.lite);
+ const homeS = { in: false, owner: '', visit: null, ask: 0 };
+ const ownView = () => ({ name: save.username, own: true, home: save.home, herd: save.herd.slice(0, Math.max(0, save.home.slots - 1)).map(h => ({ ...h, seed: natSeed(h.id, h.born) })), active: { name: save.horseName, look: save.look }, activeHome: false, ros: rosettes(save) });
+ const refreshHome = () => home.apply(homeS.visit || ownView());
 @@ -974,6 +976,10 @@ ryk = createGroom({ scene, nature: () => mySigns().N, foundSpot() { const f = !s
  const bondPart = x => { const l = bondLevel(x), a = bondNext(l - 1); return { l, k: clamp((x - a) / (bondNext(l) - a), 0, 1) }; };
  function nearDone(title, x0, side = 1, shine = true) { if (title) { const a = bondPart(x0), b = bondPart(save.bondXp); fin.play({ title, xp: Math.round(save.bondXp - x0), b0: a.k, b1: b.k, up: b.l > a.l, side, shine }); } else { $('#hud').classList.remove('hide'); hudT = 0; } }
@@ -586,10 +930,144 @@ index 5a7a870..9d98a93 100644
 +window.__pw = { swapHorse, nature: () => mySigns().N, get signs() { return mySigns(); }, get sad() { return sad; }, get ryk() { return ryk; }, tracksView, life, lifeView, lifeClock, get wHere() { return wHere; }, lifeLib: { WET, HERDS, SKY, MARKET, areaNow: areaSky, weatherHere, FOLD, FLOCK, STALLS, boatAt, BOATS, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD, marketWeek }, openMenu, act, actionList, villagers, scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
    RB, rainbowAt, lightFx, rare: () => npcs.filter(n => n.rare), stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = todTest = v; } };
 diff --git a/js/rider.js b/js/rider.js
-index 1de2b86..6800e9e 100644
+index 1de2b86..6f27cb2 100644
 --- a/js/rider.js
 +++ b/js/rider.js
-@@ -192,19 +192,22 @@ export function buildRider() {
+@@ -13,14 +13,46 @@ uniform vec4 uReg; uniform vec2 uFit;
+ float regionOf(vec3 p){
+   if (abs(p.x) > uReg.w) return 4.0;
+   if (uFit.x > 0.5 && abs(p.x) > uFit.y && p.y > uReg.y) return 0.0;   // herrmodellen: pikétröja med kort ärm
+-  if (p.y > uReg.x + 0.05 || (p.y > uReg.x - 0.012 && length(p.xz - vec2(0.0, -0.03)) < 0.078)) return 0.0;
++  if (p.y > uReg.x + 0.05 || (p.y > uReg.x - 0.012 && length(p.xz - vec2(0.0, -0.03)) < 0.078) || (p.y > uReg.x + 0.012 && p.z > 0.035)) return 0.0;   // sista ledet är hakan
+   if (p.y > uReg.y) return 1.0;
+   if (p.y > uReg.z) return 2.0;
+   return 3.0;
+ }`;
+-function bodyMaterial(skinTex, reg, tube, fit) {
++// Tygets veck, sömmar och dragkedja som en höjd i meter. Ljuset räknas ur hur höjden ändras, så att kläderna inte ser släta ut.
++// uJ: armbågens x, knäts y och fotledens y i viloläget.
++const CLOTH = `
++uniform vec3 uJ;
++float ridge(float a){ a = 0.5 + 0.5 * sin(a); return a * a * (1.6 - 0.6 * a); }
++float line(float d, float w){ float f = fwidth(d) * 0.8; float k = w / max(w, f); w = max(w, f); return k * smoothstep(w, w * 0.3, abs(d)); }
++float clothH(vec3 p, float rg){
++  float ax = abs(p.x), s = sign(p.x), h = 0.0;
++  if (rg > 0.5 && rg < 1.5) {
++    float sh = uReg.x - 0.055, an = atan(p.z + 0.03, p.y - sh), arm = smoothstep(0.15, 0.2, ax);
++    // Ärmen: täta veck i armbågen, glesare upp mot axeln och lite tyg som samlas vid handleden.
++    float el = exp(-pow((ax - uJ.x) / 0.05, 2.0)), wr = exp(-pow((ax - uReg.w + 0.055) / 0.035, 2.0)), up = exp(-pow((ax - 0.2) / 0.07, 2.0));
++    h += arm * (el * 0.0062 * ridge(ax * 98.0 + 2.2 * sin(an * 1.0 + 0.6) + 0.7 * sin(an * 3.0)) + wr * 0.003 * ridge(ax * 150.0 + 1.6 * sin(an * 2.0 + 1.0)) + 0.0022 * ridge(ax * 74.0 + an * 1.4 + 1.5 * sin(ax * 23.0)));
++    h += up * 0.0045 * ridge((p.y - sh) * 92.0 + s * p.x * 66.0 + 0.8 * sin(p.z * 40.0));
++    // Bålen: diagonala veck från armhålan och mjuka vågor ner mot midjan.
++    float bo = 1.0 - arm, lo = smoothstep(uReg.y + 0.2, uReg.y + 0.03, p.y);
++    h += bo * (lo * 0.0055 * ridge(p.y * 105.0 + 1.9 * sin(p.x * 17.0 + p.z * 9.0) + 1.1 * sin(p.x * 41.0 - p.z * 23.0)) + 0.0035 * smoothstep(0.03, 0.13, ax) * ridge(p.y * 48.0 + ax * 62.0 + 0.9 * sin(p.z * 30.0)));
++    h -= 0.0005 * line(ax - 0.163, 0.003);                                                    // axelsöm
++    h -= 0.0004 * line(p.y - (uReg.x - 0.115) - 0.012 * cos(p.x * 14.0), 0.0025) * bo;          // ok över bröst och rygg
++    if (uFit.x < 0.5) { h -= 0.0022 * line(p.y - uReg.y - 0.03, 0.003); if (p.z > 0.0) h += 0.0022 * line(p.x, 0.007) - 0.0015 * line(ax - 0.0095, 0.002) + 0.0008 * line(p.x, 0.0035) * step(0.5, fract(p.y * 230.0)); h -= 0.0014 * line(ax - uReg.w + 0.03, 0.0025); if (p.y < uReg.y + 0.03 || ax > uReg.w - 0.03) h += 0.0009 * sin((ax > uReg.w - 0.03 ? an * 34.0 : atan(p.x, p.z) * 90.0)); }   // dragkedja och resår
++  } else if (rg > 1.5 && rg < 2.5) {
++    float an = atan(p.z, ax - 0.1), kn = exp(-pow((p.y - uJ.y - 0.01) / 0.055, 2.0)), gr = exp(-pow((p.y - uReg.y + 0.09) / 0.06, 2.0));
++    h += kn * 0.0034 * ridge(p.y * 205.0 + 1.8 * sin(an + 0.7) + 0.6 * sin(an * 3.0)) + gr * 0.0042 * ridge((p.y - uReg.y) * 88.0 + ax * 74.0 + sin(an * 2.0)) + 0.0014 * ridge(p.y * 52.0 + an * 1.7);
++    h -= 0.0015 * line(ax - (0.085 + 0.045 * smoothstep(uReg.z, uReg.y, p.y)), 0.0025) * step(abs(p.z), 0.05);
++  } else if (rg > 2.5 && rg < 3.5) {
++    float an = atan(p.z, ax - 0.11), kl = exp(-pow((p.y - uJ.z - 0.03) / 0.035, 2.0));
++    h += kl * 0.0042 * ridge(p.y * 185.0 + 1.6 * sin(an * 1.0 + 1.3)) + 0.0008 * ridge(p.y * 60.0 + an * 2.0);
++    h -= 0.0016 * line(p.z + 0.055 + 0.02 * smoothstep(0.1, 0.4, p.y), 0.0022) * step(0.05, p.y);
++    h += 0.003 * smoothstep(0.03, 0.026, p.y) + 0.002 * smoothstep(uReg.z - 0.026, uReg.z - 0.022, p.y);
++  } else if (rg > 3.5) h -= 0.0012 * line(ax - uReg.w - 0.03, 0.002) + 0.0009 * line(ax - uReg.w - 0.075, 0.002);
++  return h;
++}`;
++function bodyMaterial(skinTex, reg, tube, fit, jo) {
+   const m = new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.8 });
+-  const U = { uReg: { value: reg }, uTube: { value: tube }, uFit: { value: fit || new THREE.Vector2(0, 9) }, uSkin: { value: new THREE.Color(1, 1, 1) }, uTop: { value: new THREE.Color() }, uPants: { value: new THREE.Color() }, uBoots: { value: new THREE.Color() }, uGlove: { value: new THREE.Color('#2a2422') } };
++  const U = { uReg: { value: reg }, uTube: { value: tube }, uFit: { value: fit || new THREE.Vector2(0, 9) }, uSkin: { value: new THREE.Color(1, 1, 1) }, uTop: { value: new THREE.Color() }, uPants: { value: new THREE.Color() }, uBoots: { value: new THREE.Color() }, uGlove: { value: new THREE.Color('#2a2422') }, uJ: { value: jo || new THREE.Vector3(0.42, 0.5, 0.09) } };
+   m.userData.U = U;
+   m.onBeforeCompile = sh => {
+     Object.assign(sh.uniforms, U);
+@@ -38,7 +70,7 @@ function bodyMaterial(skinTex, reg, tube, fit) {
+         float fw = smoothstep(0.045, 0.07, position.z) * (1.0 - smoothstep(0.075, 0.1, position.y));
+         vec2 fc = vec2(sign(position.x) * 0.113, 0.045), fn = normalize(position.xz - fc + vec2(1e-5, 0.0));
+         objectNormal = normalize(mix(objectNormal, normalize(vec3(fn.x, 0.9, fn.y)), fw));`)
+-      .replace('#include <begin_vertex>', `vec3 transformed = position + normal * (rg < 0.5 ? 0.0 : rg < 1.5 ? 0.011 * (1.0 - tw) : rg < 2.5 ? (uFit.x > 0.5 ? 0.011 : 0.004) : rg < 3.5 ? 0.012 : 0.004);   // herrmodellen har rakare, ledigare byxor
++      .replace('#include <begin_vertex>', `vec3 transformed = position + normal * (rg < 0.5 ? 0.0 : rg < 1.5 ? (uFit.x > 0.5 ? 0.011 : 0.013 + 0.007 * smoothstep(0.2, 0.3, abs(position.x)) * smoothstep(uReg.w, uReg.w - 0.06, abs(position.x))) * (1.0 - tw) : rg < 2.5 ? (uFit.x > 0.5 ? 0.011 : 0.004) : rg < 3.5 ? 0.012 : 0.004);   // herrmodellen har rakare, ledigare byxor
+         transformed.xz = mix(transformed.xz, vec2(0.0, -0.008) + td / sqrt(dot(td * td, 1.0 / (tr2 * tr2))), tw);
+         if (fw > 0.0) {
+           vec2 fd = position.xz - fc + vec2(1e-5, 0.0);
+@@ -47,9 +79,9 @@ function bodyMaterial(skinTex, reg, tube, fit) {
+           transformed.y = mix(transformed.y, clamp(transformed.y, 0.0, 0.05 + 0.03 * smoothstep(0.15, 0.05, position.z)), fw);
+         }
+         vRest = position;`);
+-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform vec3 uSkin, uTop, uPants, uBoots, uGlove;' + REGION)
++    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform vec3 uSkin, uTop, uPants, uBoots, uGlove;' + REGION + CLOTH)
+       .replace('#include <map_fragment>', `#include <map_fragment>
+-        float rg = regionOf(vRest);
++        float rg = regionOf(vRest), clH = 0.0;
+         vec3 cl = rg < 0.5 ? diffuseColor.rgb * uSkin : rg < 1.5 ? uTop : rg < 2.5 ? uPants : rg < 3.5 ? uBoots : uGlove;
+         if (rg > 0.5 && rg < 1.5) {
+           if (uFit.x < 0.5 && (vRest.y < uReg.y + 0.03 || abs(vRest.x) > uReg.w - 0.03)) cl *= 0.8;          // mudd i midja och ärmslut
+@@ -66,7 +98,20 @@ function bodyMaterial(skinTex, reg, tube, fit) {
+         }
+         if (rg > 3.5 && abs(vRest.x) < uReg.w + 0.02) cl *= 0.7;                                // handskens kant
+         if (rg > 2.5 && rg < 3.5 && (vRest.y < 0.028 || vRest.y > uReg.z - 0.018)) cl *= 0.55; // sula och stövelkant
++        if (rg > 0.5) {
++          cl = min(cl, vec3(0.66, 0.655, 0.64));   // rent vitt tyg finns inte, och ljusare än så syns inga veck
++          float wx = rg < 1.5 ? 1.0 : 0.0; vec3 q = vRest * (rg < 1.5 ? 1500.0 : 2100.0); float wv = sin(q.x) * sin(q.y) * sin(q.z + q.x * 0.5), nk = smoothstep(1.6, 0.5, length(vViewPosition));
++          if (rg < 2.5) cl *= 1.0 + 0.09 * wv * nk;
++          if (uFit.x < 0.5 && rg < 1.5 && vRest.z > 0.0) { if (abs(vRest.x) < 0.0042 && vRest.y < uReg.x) cl = vec3(0.5, 0.51, 0.53); vec2 lg = vec2(vRest.x - 0.068, vRest.y - uReg.x + 0.165); float lr = length(lg * vec2(1.12, 1.0)); if (abs(lr - 0.0125) < 0.0034 && lg.y > -0.0085) cl = dot(cl, vec3(0.33)) > 0.35 ? vec3(0.12, 0.16, 0.3) : vec3(0.82, 0.7, 0.42); }   // dragkedja och en broderad hästsko
++          if (rg > 1.5 && rg < 2.5) { float inn = smoothstep(0.1, 0.08, abs(vRest.x)) * smoothstep(0.03, 0.0, vRest.z - 0.02); cl *= 1.0 - 0.16 * inn; }   // skinnförstärkning på insidan
++          if (rg < 1.5) cl *= 1.0 - 0.3 * max(line(abs(vRest.x) - 0.163, 0.0022), line(vRest.y - (uReg.x - 0.115) - 0.012 * cos(vRest.x * 14.0), 0.002) * step(abs(vRest.x), 0.163));
++          clH = clothH(vRest, rg); cl *= 0.8 + 0.2 * smoothstep(-0.001, 0.0045, clH);
++        } else { float fz = smoothstep(0.05, 0.1, vRest.z) * step(uReg.x + 0.05, vRest.y); cl *= mix(vec3(1.0), vec3(1.04, 0.985, 0.96), fz); }
+         diffuseColor.rgb = cl;`)
++      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
++        if (rg > 0.5) { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1); vec2 dh = vec2(dFdx(clH), dFdy(clH)); dh *= smoothstep(9.0, 3.0, length(vViewPosition)) * step(fwidth(clH), 0.006); normal = normalize(abs(dt) * normal - sign(dt) * (dh.x * r1 + dh.y * r2)); }`)
++      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
++        { float rim = pow(1.0 - max(dot(normalize(vViewPosition), normal), 0.0), 3.0); if (rg > 0.5 && rg < 2.5) totalEmissiveRadiance += diffuseColor.rgb * rim * 0.12; if (rg < 0.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(0.16, 0.05, 0.03) * (0.35 + rim); }`)
+       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (rg > 2.5 && rg < 3.5) roughnessFactor = 0.38;');
+   };
+   return m;
+@@ -93,7 +138,7 @@ export function loadRiderModels() {
+       const tube = new THREE.Vector3(ta, tb, pos('neck_01').y - (male ? 0.215 : 0.165));
+       const reg = new THREE.Vector4(pos('neck_01').y + 0.012, pos('pelvis').y + (male ? -0.045 : 0.012), male ? pos('foot_l').y + 0.11 : pos('calf_l').y - 0.055, pos('hand_l').x - 0.012);
+       const elbow = sc.getObjectByName('lowerarm_l'), fit = new THREE.Vector2(male ? 1 : 0, male ? (elbow ? elbow.getWorldPosition(new THREE.Vector3()).x - 0.035 : pos('hand_l').x * 0.55) : 9);
+-      return { scene: sc, rest, reg, tube, fit, skin, avg: new THREE.Color(avg), head: pos('Head'), headInv: sc.getObjectByName('Head').matrixWorld.clone().invert(),
++      return { scene: sc, rest, reg, tube, fit, jo: new THREE.Vector3(elbow ? elbow.getWorldPosition(new THREE.Vector3()).x : 0.42, pos('calf_l').y, pos('foot_l').y), skin, avg: new THREE.Color(avg), head: pos('Head'), headInv: sc.getObjectByName('Head').matrixWorld.clone().invert(),
+         handInv: { 1: sc.getObjectByName('hand_l').matrixWorld.clone().invert(), '-1': sc.getObjectByName('hand_r').matrixWorld.clone().invert() }, handPos: pos('hand_l') };
+     };
+     const hair = (g, home) => { let geo = null; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh && !geo) { geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); geo.computeVertexNormals(); } }); return { geo, home }; };
+@@ -115,6 +160,9 @@ function geos() {
+     uarm: cyl(0.046, 0.04, 0.28), larm: cyl(0.04, 0.034, 0.26), thigh: cyl(0.078, 0.06, 0.42), shin: cyl(0.056, 0.046, 0.4), tail: cyl(0.035, 0.02, 0.26) };
+   return G;
+ }
++let VG = null;
++function visorGeo() { if (VG) return VG; const p = [], ix = [], N = 18; for (let i = 0; i <= N; i++) { const a = -1.05 + 2.1 * i / N, s = Math.sin(a), c = Math.cos(a), k = Math.pow(Math.max(0, Math.cos(a * 1.42)), 0.7); for (const [q, y] of [[0, 0.004], [1, -0.004], [1, -0.009], [0, -0.004]]) p.push(s * (0.111 + 0.014 * k * q), y - 0.012 * q * s * s, c * (0.133 + 0.052 * k * q)); if (i) { const b = i * 4; for (let j = 0; j < 4; j++) { const m = (j + 1) % 4; ix.push(b - 4 + j, b + m, b + j, b - 4 + j, b - 4 + m, b + m); } } }
++  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); const n = g.toNonIndexed(); n.computeVertexNormals(); return VG = n; }
+ export const HIP = 0.9; // höfternas höjd över marken när ryttaren står
+ 
+ export function buildRider() {
+@@ -167,14 +215,19 @@ export function buildRider() {
+       if (rig) root.remove(rig.obj);
+       const b = MD.B[kind], obj = cloneSkinned(b.scene); obj.scale.setScalar(SCALE); obj.position.y = FEET; root.add(obj);
+       const bones = {}; obj.traverse(o => { if (o.isBone) bones[o.name] = o; });
+-      const bm = bodyMaterial(b.skin, b.reg, b.tube, b.fit), eyeMat = new THREE.MeshStandardMaterial({ map: MD.eye, roughness: 0.4 });
++      const bm = bodyMaterial(b.skin, b.reg, b.tube, b.fit, b.jo), eyeMat = new THREE.MeshStandardMaterial({ map: MD.eye, roughness: 0.4 });
+       let big = 0, bodyMesh = null; obj.traverse(o => { if (o.isSkinnedMesh) { o.frustumCulled = false; o.castShadow = true; const n = o.geometry.attributes.position.count; if (n > big) { big = n; bodyMesh = o; } } });
+       obj.traverse(o => { if (o.isSkinnedMesh) o.material = o === bodyMesh ? bm : o.geometry.attributes.position.count === 556 ? eyeMat : browMat; });
+       // Hjälm och hår följer huvudet, det ryttaren håller följer handen.
+       const headH = new THREE.Group(); b.headInv.decompose(headH.position, headH.quaternion, headH.scale); bones.Head.add(headH);
+       const hy = b.head.y, hz = b.head.z;
+-      const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.54), helmMat); shell.scale.set(0.109, 0.104, 0.132); shell.position.set(0, hy + 0.142, hz + 0.004); shell.rotation.x = -0.16; shell.castShadow = true;
+-      const visor = new THREE.Mesh(g.box, helmMat); visor.scale.set(0.125, 0.01, 0.05); visor.position.set(0, hy + 0.158, hz + 0.135); visor.rotation.x = 0.2;
++      const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.54), helmMat); shell.scale.set(0.113, 0.107, 0.137); shell.position.set(0, hy + 0.142, hz + 0.004); shell.rotation.x = -0.16; shell.castShadow = true;
++      // Skärmen är en böjd skiva som följer hjälmens framkant. Runt kanten går en list, över hjässan en matt strimma med luftspringor, och under hakan en rem med spänne.
++      const visor = new THREE.Mesh(visorGeo(), helmMat);  visor.position.set(0, hy + 0.152, hz + 0.012); visor.rotation.x = 0.13; visor.castShadow = true;
++      const darkM = mat({ color: '#17181b', roughness: 0.75, side: THREE.DoubleSide }), rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 6, 36), darkM); rim.rotation.x = Math.PI / 2 - 0.16; rim.scale.set(0.1125, 0.136, 0.11); rim.position.set(0, hy + 0.131, hz + 0.005);
++      const band = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 18, Math.PI / 2 - 0.2, 0.4, 0, Math.PI), darkM); band.scale.set(0.1105, 0.1335, 0.1055); band.geometry.rotateX(-Math.PI / 2); band.scale.set(0.1142, 0.1083, 0.1384); band.position.copy(shell.position); band.rotation.x = -0.16;
++      const strap = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.093, 0.135, 0.0], [-0.083, 0.07, 0.022], [-0.052, 0.0, 0.052], [0, -0.024, 0.066], [0.052, 0.0, 0.052], [0.083, 0.07, 0.022], [0.093, 0.135, 0.0]].map(([x, y, z]) => new THREE.Vector3(x, y, z))), 24, 0.0045, 4), darkM); strap.position.set(0, hy, hz); strap.scale.set(1, 1, 1);
++      headH.add(rim, band, strap);
+       const hairMesh = new THREE.Mesh(g.box, hairMat); hairMesh.castShadow = true;
+       headH.add(shell, visor, hairMesh);
+       const handH = new THREE.Group(); b.handInv[1].decompose(handH.position, handH.quaternion, handH.scale); bones.hand_l.add(handH);
+@@ -192,19 +245,22 @@ export function buildRider() {
    }
    loadRiderModels().then(m => { MD = m; attach(); });
    const drive = (name, D) => { const b = rig.bones[name], r = rig.b.rest[name]; if (b) b.quaternion.copy(r.q).multiply(r.Wi).multiply(D).multiply(r.W); };
@@ -613,7 +1091,7 @@ index 1de2b86..6800e9e 100644
      setLook(l) {
        M.skin.color.set(colorOf('skin', l.skin)); M.top.color.set(colorOf('top', l.top)); M.pants.color.set(colorOf('pants', l.pants));
        M.boots.color.set(colorOf('boots', l.boots)); M.helmet.color.set(colorOf('helmet', l.helmet)); M.hair.color.set(colorOf('hair', l.hair));
-@@ -215,11 +218,12 @@ export function buildRider() {
+@@ -215,11 +271,12 @@ export function buildRider() {
      update(dt, st) {
        const k = Math.min(1, dt * 12), T = performance.now() / 1000;
        let waveArm = st.wave >= 0 ? Math.sin(Math.PI * clamp(st.wave, 0, 1)) : 0;
