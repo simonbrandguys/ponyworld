@@ -8,7 +8,7 @@ FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="p
 ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 6 3.5z"/></svg>'
 T = {
  'sv': dict(home='index.html', other='en/index.html', otherName='English', play='Spela nu', playSub='Spela Ponyria gratis',
-  title='Ponyria – gratis hästspel online i 3D', desc='Rid fritt i en öppen värld, hoppa hinder, sköt om din häst och träffa andra ryttare. Gratis i webbläsaren på mobil och dator, utan nedladdning.',
+  title='Ponyria – Din egen häst. En hel värld att upptäcka.', desc='Gratis hästspel online i 3D. Rid fritt i en öppen värld, hoppa hinder, sköt om din häst och träffa andra ryttare. Ingen nedladdning.',
   h1='Din häst. Din värld.', sub='Ett hästspel i 3D som du spelar direkt i webbläsaren. Rid vart du vill, träna din häst, bygg ditt stall och rid tillsammans med dina vänner.',
   facts=['Gratis att spela', 'Ingen nedladdning', 'Mobil och dator', 'Från 10 år'],
   rows=[('jump','Rid, trava, galoppera och hoppa','Håll in hoppknappen och släpp i rätt ögonblick. Ett perfekt hopp ger mest poäng, och flera felfria i rad ger ännu mer. Det finns hinderbana, travbana, terränghinder och staket att flyga över.'),
@@ -43,7 +43,7 @@ T = {
      ('h2','Galopp'),('p','Galoppen är tretaktig med ett svävmoment efter de tre stegen. Den känns som en gungande rörelse. En samlad galopp går i ungefär 20 kilometer i timmen, och en häst som sträcker ut kan gå betydligt fortare.'),
      ('h2','Prova gångarterna själv'),('p','I Ponyria byter du gångart när du vill. Hästen behöver trav eller galopp för att hoppa, och blir trött om den får galoppera för länge utan vila.'),('play','')])]),
  'en': dict(home='index.html', other='../index.html', otherName='Svenska', play='Play now', playSub='Play Ponyria for free',
-  title='Ponyria – free online horse game in 3D', desc='Ride freely in an open world, jump fences, care for your horse and meet other riders. Free in your browser on mobile and desktop, no download.',
+  title='Ponyria – Your own horse. A whole world to explore.', desc='Free online horse game in 3D. Ride freely in an open world, jump fences, care for your horse and play with friends. No download needed.',
   h1='Your horse. Your world.', sub='A 3D horse game you play right in your browser. Ride wherever you like, train your horse, build your stable and ride with your friends.',
   facts=['Free to play', 'No download', 'Mobile and desktop', 'Ages 10+'],
   rows=[('jump','Walk, trot, canter and jump','Hold the jump button and let go at the right moment. A perfect jump scores the most, and several clear jumps in a row score even more. There is a jumping course, a track, cross-country fences and paddock rails to fly over.'),
@@ -97,7 +97,7 @@ def head(L, title, desc, path, slot):
     def url(l): return f'{SITE}/{D(l)}' + ('' if not slot else pageOf(l, slot)[0])
     ls = [l for l in T if not slot or pageOf(l, slot)]
     alt = ''.join(f'<link rel="alternate" hreflang="{l}" href="{url(l)}">' for l in ls) + f'<link rel="alternate" hreflang="x-default" href="{url("en")}">'
-    return f'<!DOCTYPE html>\n<html lang="{L}"><head><script>{SEEN}{AUTO if not path else ''}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{SITE}/{path}">{alt}<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:image" content="{SITE}/img/hero.jpg"><meta name="theme-color" content="#04321D"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{FONTS}<link rel="stylesheet" href="/css/site.css?v={CSSV}">'
+    return f'<!DOCTYPE html>\n<html lang="{L}"><head><script>{SEEN}{AUTO if not path else ''}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{SITE}/{path}">{alt}<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:site_name" content="Ponyria"><meta property="og:image" content="{SITE}/img/hero.jpg"><meta name="theme-color" content="#04321D"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{FONTS}<link rel="stylesheet" href="/css/site.css?v={CSSV}">'
 # Språkväljaren: en liten lista i sidhuvudet (så att åtta språk får plats även på mobilen) och alla namn utskrivna i sidfoten.
 def langs(L, short):
     if not short: return ''.join(f'<a href="/{D(l)}" hreflang="{l}" lang="{l}" onclick="pwL(\'{l}\')">{NAMES[l]}</a>' for l in T if l != L)
@@ -123,11 +123,13 @@ urls = []
 for L, t in T.items():
     d = D(L); os.makedirs(OUT + '/' + d, exist_ok=True); home = '/' + d
     ld = {'@context': 'https://schema.org', '@type': 'VideoGame', 'name': 'Ponyria', 'url': f'{SITE}/{d}', 'description': t['desc'], 'genre': ['Horse game', 'Simulation'], 'gamePlatform': ['Web browser', 'Mobile', 'Desktop'], 'applicationCategory': 'Game', 'operatingSystem': 'Any', 'isAccessibleForFree': True, 'inLanguage': list(T), 'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'SEK'}, 'image': f'{SITE}/img/hero.jpg'}
+    # Google läser sajtens namn härifrån, på startsidan i roten.
+    site = '' if d else '<script type="application/ld+json">' + json.dumps({'@context': 'https://schema.org', '@type': 'WebSite', 'name': 'Ponyria', 'alternateName': 'ponyria.com', 'url': f'{SITE}/'}) + '</script>'
     fq = {'@context': 'https://schema.org', '@type': 'FAQPage', 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in t['faq']]}
     rows = ''.join(f'<div class="row"><div class="pic"><img src="/img/{im}.jpg" alt="{e(h)}" width="1400" height="788" loading="lazy"></div><div><h2>{e(h)}</h2><p>{e(p)}</p></div></div>' for im, h, p in t['rows'])
     shoes = ''.join(f'<div class="shoe" style="--c:{c}"><i></i><b>{v}</b><span>{e(n)}</span></div>' for v, n, c in t['shoes'])
     faq = ''.join(f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in t['faq'])
-    page = head(L, t['title'], t['desc'], d, None) + f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script><script type="application/ld+json">{json.dumps(fq, ensure_ascii=False)}</script></head><body>' \
+    page = head(L, t['title'], t['desc'], d, None) + site + f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script><script type="application/ld+json">{json.dumps(fq, ensure_ascii=False)}</script></head><body>' \
       + f'<div class="sub"><div class="top">{logo(home)}<nav class="langs"><a class="hide-s" href="{home}{t["pages"][0][0]}">{e(t["pages"][0][1])}</a>{langs(L, True)}</nav></div></div><header class="hero"><video autoplay muted loop playsinline preload="metadata" poster="/img/hero.jpg" width="1280" height="720" aria-hidden="true"><source src="/img/hero.mp4" type="video/mp4"></video><div class="in"><h1>{e(t["h1"])}</h1>{playBtn(t)}</div></header>' \
       + f'<main><section><div class="wrap rows">{rows}</div></section><section style="padding-top:0"><div class="wrap"><h2 class="sec">{e(t["shoesH"])}</h2><p class="lead">{e(t["shoesP"])}</p><div class="shoes">{shoes}</div></div></section>' \
       + f'<section class="band"><div class="wrap"><h2>{e(t["bandH"])}</h2>{playBtn(t)}</div></section><section style="padding-bottom:0"><div class="wrap"><nav class="more" aria-label="{e(t["fGames"])}">{"".join(f'<a href="{home}{p[0]}">{e(p[1])}</a>' for p in t["pages"])}</nav></div></section><section><div class="wrap"><h2 class="sec">{e(t["faqH"])}</h2><div class="faq">{faq}</div><span class="note">{e(t["pilot"])}</span></div></section></main>' + footer(L, t)
