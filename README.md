@@ -17,6 +17,7 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
 - Tolv gyllene hästskor som göms på nya platser varje dag och låser upp utrustning
 - Band till hästen som växer utan tak
 - Konto med unikt användarnamn där allt sparas
+- Hem-knappen: flyttar spelaren och hästen direkt till det egna stallet, var i världen de än är
 - Samridning: andra som har spelet öppet samtidigt syns i världen
 
 ## Köra spelet lokalt
