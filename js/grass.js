@@ -20,6 +20,8 @@ function groundWindow(cover) {
     tA.needsUpdate = tC.needsUpdate = true; } };
 }
 
+// Runt hästen hålls gräset kort i ryktläget, så att benen och hovarna syns: x, z och radie.
+export const GRASS_CLR = { value: new THREE.Vector3(0, 0, 0) };
 function layer(scene, o, count, S, blades, bw, bh, spread) {
   const R = o.rng, v = [], tip = [], cen = [], side = [];
   for (let b = 0; b < blades; b++) { const a = R() * 6.28, r = R() * spread, x = Math.cos(a) * r, z = Math.sin(a) * r, h = bh * (0.65 + R() * 0.7), ca = R() * 3.14, wx = Math.cos(ca) * bw, wz = Math.sin(ca) * bw, lx = (R() - 0.5) * h * 0.5, lz = (R() - 0.5) * h * 0.5;
@@ -30,11 +32,11 @@ function layer(scene, o, count, S, blades, bw, bh, spread) {
   geo.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4)); geo.instanceCount = count;
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   const cut = o.fancy || (o.petals && bw < 0.05);   // utskurna kronblad: överallt på hög nivå, bara nära på mellannivå, eftersom det kostar på mobil
-  const U = { uS: { value: S }, uCam: o.uCam, uP: o.uP, uT: o.uT, uH: { value: o.win.tA }, uGo: { value: o.win.tC }, uG: { value: o.map }, uFw: { value: (bw < 0.05 ? 0.075 : 0.1) * (cut ? 1.5 : 1) }, uDetG: { value: o.det }, uNo: o.uNo, uPonds: { value: o.ponds }, uGW: { value: new THREE.Vector3(o.size, WC, o.waterY) } };
+  const U = { uS: { value: S }, uCam: o.uCam, uP: o.uP, uT: o.uT, uH: { value: o.win.tA }, uGo: { value: o.win.tC }, uG: { value: o.map }, uFw: { value: (bw < 0.05 ? 0.075 : 0.1) * (cut ? 1.5 : 1) }, uClr: GRASS_CLR, uDetG: { value: o.det }, uNo: o.uNo, uPonds: { value: o.ponds }, uGW: { value: new THREE.Vector3(o.size, WC, o.waterY) } };
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, SHADE);
     s.vertexShader = s.vertexShader.replace('void main() {', `attribute vec4 aOff, aCen; attribute float aTip, aSide;
-uniform float uS, uT, uFw; uniform vec3 uCam, uP, uGW; uniform vec4 uNo[2]; uniform vec3 uPonds[2]; uniform highp sampler2D uH; uniform sampler2D uG, uGo;
+uniform float uS, uT, uFw; uniform vec3 uCam, uP, uGW, uClr; uniform vec4 uNo[2]; uniform vec3 uPonds[2]; uniform highp sampler2D uH; uniform sampler2D uG, uGo;
 varying vec3 vGc, vFl, vSh; varying float vTip, vGust; varying vec2 vGuv, vFq; vec3 gPos, gNrm;
 ${SHADE_GLSL(5200, false)}
 void grassCalc(){
@@ -58,6 +60,7 @@ void grassCalc(){
   for (int k = 0; k < 2; k++) if (length(w - uPonds[k].xy) < uPonds[k].z) sc = 0.0;   // inget gräs i dammarna
   for (int k = 0; k < 2; k++) if (uNo[k].z > 0.0 && abs(w.x - uNo[k].x) < uNo[k].z && abs(w.y - uNo[k].y) < uNo[k].w) sc = 0.0;   // inget gräs inne i hus eller på ridbanan
   float cr = cos(aOff.z), sr = sin(aOff.z); vec3 p = vec3(position.x * cr - position.z * sr, position.y, position.x * sr + position.z * cr) * sc;
+  tall *= mix(0.3, 1.0, smoothstep(uClr.z * 0.7, uClr.z + 0.01, length(w - uClr.xy)));   // kort gräs runt hästen medan man ryktar
   // En del av stråna blommar: då blir strået en liten blomma som vaggar strax ovanför gräset.
   vFl = vec3(-1.0); vFq = vec2(0.0); float pick = fract(aCen.w + aOff.w * 7.13);
   if (cv.b > 0.02 && pick < cv.b * 0.42) { vec2 q = aCen.xy; vec3 bl = vec3(q.x * cr - q.y * sr, aCen.z * 1.06, q.x * sr + q.y * cr) * sc;

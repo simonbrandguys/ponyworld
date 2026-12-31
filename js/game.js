@@ -7,6 +7,7 @@ import { NIGHT } from './build.js';
 import { dynHit } from './life.js';
 import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js';
 import { STRAND, SKOG, trackAway } from './tracks.js';
+import { unpack, pack, cleanOf, setClean, grow } from './care.js';
 import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
@@ -27,6 +28,13 @@ export function createGame(save, cb) {
     streak: 0, streakT: 0, charge: -1, inside: null, ret: null, ft: null, hmove: null, fj: -1, swim: false, tr: { sjo: 0, terrang: 0, fjall: 0, fjallstig: 0 }, tk: { id: null, next: 1, t: 0, faults: 0, from: 0 }, finds: collectList().filter(f => !save.found.includes(f.id)), course: { active: false, next: 1, t: 0, faults: 0 }, lap: { active: false, cp: false, t: 0 }, shoes: [], cave: 0, ring: { lit: 0, t: 0 }, prevX: save.pos.x, distAcc: 0, dayT: 0 };
   const msgT = {}, careT = {}, st = save.stats;
   const say = (key, msg, cool = 4) => { if (S.time - (msgT[key] ?? -99) < cool) return; msgT[key] = S.time; cb.toast(msg); };
+  // Hästens skötsel, ruta för ruta. st.clean är bara summan av den, och höjs den någon annanstans (borsten, duschen, en vän) blir hela hästen renare.
+  let care = null, careN = 0, careT0 = 0, careRev = 0; function loadCare() { care = unpack(st.care, st.clean); careN = st.clean = cleanOf(care); } loadCare();
+  function syncCare() { if (st.clean > careN + 0.02) setClean(care, st.clean); careN = st.clean = cleanOf(care); }
+  function tickCare(dt, moving, g, surf) { careT0 += dt; if (careT0 < 0.25) return; const d = careT0; careT0 = 0; syncCare(); if (S.mode !== 'ride' && !care.wet) return;
+    const wet = S.mode === 'ride' && (S.swim || surf === 'water'), mire = moving && inMyr(S.x, S.z) && spangDist(S.x, S.z) >= 1.6, w = care.wet;
+    grow(care, d, { gait: moving ? g : 0, surf, rain: S.cave || inStable(S.x, S.z) ? 0 : S.rain || 0, wood: S.wood, mire, depth: S.swim ? 1.35 : wet ? Math.max(0.2, depthAt(S.x, S.z, S.y)) : 0 });
+    careRev += d; if (careRev > (care.wet > w || wet ? 0.7 : 4)) { careRev = 0; care.rev++; } careN = st.clean = cleanOf(care); }
   { // Startplatsen måste vara giltig, annars börjar vi vid stallet.
     const p = { x: S.x, z: S.z }, glow = (x, z) => Math.hypot(x - VOLC.x, z - VOLC.z) < VOLC.rim + 6;
     if (!(Math.hypot(S.x, S.z) < LIMIT - 5) || depthAt(S.x, S.z, heightAt(S.x, S.z)) > 0.5 || glow(S.x, S.z) || collide(p, 0.8)) {
@@ -66,6 +74,7 @@ export function createGame(save, cb) {
   const nearStation = () => (S.mode !== 'foot' || S.inside ? null : inStable(S.fx, S.fz) ? STATIONS.find(s => Math.hypot(S.fx - s.p.x, S.fz - s.p.z) < 2.4) || null : VSTATIONS.find(s => Math.hypot(S.fx - s.p.x, S.fz - s.p.z) < 2.8) || null);
   // Hästen går själv till en station i stallet, och sedan händer det som hör till stationen.
   function sendHorse(st, then) { if (Math.hypot(S.x - S.fx, S.z - S.fz) > 45) { say('nohorse', 'Din häst är för långt bort. Ropa på den eller rid in i stallet.', 3); return false; } S.hmove = { ...st.h, then }; S.react = null; return true; }
+  function pickHooves() { syncCare(); care.hoof.fill(0); care.stone = 0; care.rev++; careN = st.clean = cleanOf(care); }
   const VCOST = { wash: 1, hay: 1, farrier: 2, vet: 2 }; let sendHorseV = null;
   const nearShop = () => S.mode === 'foot' && !S.inside && Math.hypot(S.fx - ROOMS[0].shop.x, S.fz - ROOMS[0].shop.z) < 2.4;
   const nearNpc = () => (S.mode === 'foot' && !S.inside ? NPCS.find(n => Math.hypot(S.fx - n.x, S.fz - n.z) < 2.8) || null : null);
@@ -402,7 +411,7 @@ export function createGame(save, cb) {
     st.energy = clamp(st.energy + [0.45, 0.12, -0.07, -0.36][g] * (g >= 2 ? (1 - 0.035 * (lv('kond') - 1)) * (1.12 - 0.04 * tl('kond')) : 1) * dt, 0, 100);
     st.mood = clamp(st.mood - 0.012 * dt, 0, 100);
     const surf = S.mode === 'ride' ? S.surface : 'grass';
-    st.clean = clamp(st.clean + (surf === 'water' ? 1.5 : moving ? (surf === 'dirt' ? -0.07 : -0.03) : 0) * dt, 0, 100);
+    tickCare(dt, moving, g, surf);
   }
   function pickups() {
     if (S.inside) return;
@@ -523,9 +532,9 @@ export function createGame(save, cb) {
           const real = sendHorse, d0 = Math.hypot(S.x - stn.h.x, S.z - stn.h.z); if (d0 > 45) return real(stn, null);
           say('vgo' + S.time, `${save.horseName} går fram till bommen vid huset. ${stn.name} börjar när hästen står där.`, 0); sendHorseV = then => real(stn, () => { save.shoes -= cost; then(); }); }
         else sendHorseV = null;
-        if (stn.id === 'groom') return sendHorse(stn, null);
+        if (stn.id === 'groom') return sendHorse(stn, () => cb.groom());
         if (stn.id === 'wash') return (sendHorseV || (t => sendHorse(stn, t)))(() => { S.react = { kind: 'wash', t: 0, dur: 4.5 }; st.clean = 100; st.mood = clamp(st.mood + 6, 0, 100); save.cares++; addXp(3, 8); cb.sfx('wash'); cb.care('wash'); cb.saveSoon(); say('washed', `${save.horseName} är nyduschad och skinande ren.`, 0); });
-        if (stn.id === 'farrier') return (sendHorseV || (t => sendHorse(stn, t)))(() => { S.react = { kind: 'hoof', t: 0, dur: 4 }; st.clean = clamp(st.clean + 10, 0, 100); st.mood = clamp(st.mood + 5, 0, 100); save.cares++; addXp(4); cb.sfx('anvil'); cb.care('brush'); cb.saveSoon(); say('farr', `Hovslagaren har verkat och sett över ${save.horseName}s hovar.`, 0); });
+        if (stn.id === 'farrier') return (sendHorseV || (t => sendHorse(stn, t)))(() => { S.react = { kind: 'hoof', t: 0, dur: 4 }; pickHooves(); st.mood = clamp(st.mood + 5, 0, 100); save.cares++; addXp(4); cb.sfx('anvil'); cb.care('brush'); cb.saveSoon(); say('farr', `Hovslagaren har verkat och sett över ${save.horseName}s hovar.`, 0); });
         if (stn.id === 'vet') return (sendHorseV || (t => sendHorse(stn, t)))(() => { S.react = { kind: 'pat', t: 0, dur: 3.5 }; st.energy = 100; st.mood = clamp(st.mood + 8, 0, 100); save.cares++; addXp(3, 8); cb.sfx('good'); cb.care('pat'); cb.saveSoon(); say('vet', `Veterinären: ${save.horseName} är frisk och pigg.`, 0); });
         if (stn.id === 'hay') return (sendHorseV || (t => sendHorse(stn, t)))(() => { S.react = { kind: 'hay', t: 0, dur: 4 }; st.energy = 100; st.mood = clamp(st.mood + 4, 0, 100); cb.sfx('crunch'); cb.care('feed'); cb.saveSoon(); say('hay', `${save.horseName} äter hö och får tillbaka all energi.`, 0); });
       }
@@ -535,7 +544,7 @@ export function createGame(save, cb) {
         S.react = { kind: 'hoof', t: 0, dur: 3.2 };
         const f = { x: Math.sin(S.yaw), z: Math.cos(S.yaw) }, l = { x: Math.cos(S.yaw), z: -Math.sin(S.yaw) }, x = S.x + f.x * 0.5 + l.x * 0.8, z = S.z + f.z * 0.5 + l.z * 0.8;
         S.ft = { x, z, yaw: Math.atan2(S.x + f.x * 0.4 - x, S.z + f.z * 0.4 - z) };
-        st.clean = clamp(st.clean + 15, 0, 100); st.mood = clamp(st.mood + 5, 0, 100);
+        pickHooves(); st.mood = clamp(st.mood + 5, 0, 100);
         if (S.time - (careT.hoof ?? -99) > 40) { careT.hoof = S.time; addXp(5, 8); }
         cb.sfx('brush'); cb.care('brush'); cb.saveSoon();
         return true;
@@ -590,6 +599,10 @@ export function createGame(save, cb) {
       S.dayT += dt;
       if (S.dayT > 30) { S.dayT = 0; if (save.day !== Math.floor(Date.now() / 900e3)) { refreshShoes(); say('newshoes', 'Nya hästskor har dykt upp ute i världen.', 60); } }
     },
-    syncSave() { save.pos = { x: Math.round(S.x * 10) / 10, z: Math.round(S.z * 10) / 10, yaw: Math.round(S.yaw * 100) / 100 }; },
+    get care() { return care; }, loadCare, syncCare,
+    // När man har skött om hästen för hand. Bandet växer efter hur mycket man faktiskt gjorde, och mer än med snabbknapparna.
+    cared(r) { careN = st.clean = cleanOf(care); if (r.stroke < 1.5 && r.work <= 0) return 0; let n = Math.min(25, Math.round(Math.max(0, r.gain) * 0.3 + r.work * 0.9 + (r.gain > 8 && r.shine > 0.4 ? 3 : 0)));
+      if (n < 4 && S.time - (careT.brush ?? -99) > 40) { n = 4; careT.brush = S.time; } save.cares++; st.mood = clamp(st.mood + 6 + n * 0.5, 0, 100); if (n > 0) addXp(n, n + 4); return n; },
+    syncSave() { syncCare(); st.care = pack(care); save.pos = { x: Math.round(S.x * 10) / 10, z: Math.round(S.z * 10) / 10, yaw: Math.round(S.yaw * 100) / 100 }; },
   };
 }
