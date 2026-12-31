@@ -1,10 +1,10 @@
 // Det som syns av livet i områdena: djuren, vagnen, båtarna, marknaden och vädret. Reglerna finns i life.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { kit, mats } from './build.js?v=1798729607';
-import { clamp, lerp, smooth, rng, noise } from './util.js?v=1798729607';
-import { heightAt, terrainAt, HOUSES, SNOW, SEAWIND } from './world.js?v=1798729607';
-import { MARKET, STALLS, FOLD, GULLS } from './life.js?v=1798729607';
+import { kit, mats } from './build.js?v=1798729715';
+import { clamp, lerp, smooth, rng, noise } from './util.js?v=1798729715';
+import { heightAt, terrainAt, HOUSES, SNOW, SEAWIND } from './world.js?v=1798729715';
+import { MARKET, STALLS, FOLD, GULLS } from './life.js?v=1798729715';
 
 const C = c => new THREE.Color(c);
 // ---------- Kroppar ----------

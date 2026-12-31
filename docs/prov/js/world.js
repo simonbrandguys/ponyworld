@@ -1,23 +1,23 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798729607';
-import { tr, getLang } from './i18n.js?v=1798729607';
-import { buildGrass, GRASS_CLR } from './grass.js?v=1798729607';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798729607';
-import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798729607';
-import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798729607';
-import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798729607';
-import { SKOG, WILDJUMPS } from './tracks.js?v=1798729607';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798729715';
+import { tr, getLang } from './i18n.js?v=1798729715';
+import { buildGrass, GRASS_CLR } from './grass.js?v=1798729715';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798729715';
+import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798729715';
+import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798729715';
+import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798729715';
+import { SKOG, WILDJUMPS } from './tracks.js?v=1798729715';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
-import { buildLand } from './landview.js?v=1798729607';
-import { SPOTS } from './spots.js?v=1798729607';
-import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798729607';
-import { buildWild } from './wildview.js?v=1798729607';
-import { loadTrees, treeField, nearFade } from './trad.js?v=1798729607';
-import { buildSites } from './sitesview.js?v=1798729607';
-import { rampAt } from './land.js?v=1798729607';
-import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798729607';
-import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798729607';
+import { buildLand } from './landview.js?v=1798729715';
+import { SPOTS } from './spots.js?v=1798729715';
+import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798729715';
+import { buildWild } from './wildview.js?v=1798729715';
+import { loadTrees, treeField, nearFade } from './trad.js?v=1798729715';
+import { buildSites } from './sitesview.js?v=1798729715';
+import { rampAt } from './land.js?v=1798729715';
+import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798729715';
+import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798729715';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
@@ -879,7 +879,7 @@ const APPLE_S = 1.05;
 function hangApples(pos) {
   const R = rng(12), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), out = [];
   for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); if (y > 1.2 && y < 3.6 && Math.hypot(x, z) > 1.1) out.push(i); }
-  for (const { o, list } of APPLES) { list.forEach((t, i) => { for (let k = 0; k < 12; k++) { v.fromBufferAttribute(pos, out[(R() * out.length) | 0]).multiplyScalar(0.88 * t.s * APPLE_S).applyAxisAngle(up, t.rot); m.makeScale(0.6, 0.6, 0.6).setPosition(t.x + v.x, t.h - 0.2 + v.y, t.z + v.z); o.setMatrixAt(i * 12 + k, m); } }); o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); }
+  for (const { o, list } of APPLES) { list.forEach((t, i) => { for (let k = 0; k < 12; k++) { v.fromBufferAttribute(pos, out[(R() * out.length) | 0]).multiplyScalar(0.93 * t.s * APPLE_S).applyAxisAngle(up, t.rot); m.makeScale(0.6, 0.6, 0.6).setPosition(t.x + v.x, t.h - 0.2 + v.y, t.z + v.z); o.setMatrixAt(i * 12 + k, m); } }); o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); }
 }
 async function loadModels(scene, base, chunks, fields, q) {
   if (typeof document === 'undefined' || typeof fetch === 'undefined') return;
@@ -934,7 +934,7 @@ async function loadModels(scene, base, chunks, fields, q) {
     const kinds = (list, far, apple = []) => { const sp = [], bi = [], ek = apple.map(t => ({ ...t, s: t.s * APPLE_S, h: t.h - 0.1 })), as = []; list.forEach((t, i) => { if (t.sp) sp.push({ ...t, s: t.s * 1.75, h: t.h - 0.2 }); else if (i % 3 === 0) bi.push({ ...t, s: t.s * 2.05, h: t.h - 0.15 }); else if (i % 3 === 1) ek.push({ ...t, s: t.s * 2.45, h: t.h - 0.2 }); else as.push({ ...t, s: t.s * 2.3, h: t.h - 0.2 }); });
       plant('gran', sp, far, spruceCol); plant('bjork', bi, far, birchCol); plant('ek', ek, far, green); plant('ask', as, far, green); };
     kinds(base.list.concat(BIOME_TREES.filter((t, i) => !LITE || i % 2 === 0)), fd, ORCHARD); kinds(EDGE_TREES.filter((t, i) => !t.pine && (!LITE || i % 2 === 0)), 6000);
-    base.leafMesh.visible = false; base.trunkMesh.visible = false; for (const m of SIMPLE_APPLE) m.visible = false; hangApples(T.ek.levels[1].leaf.attributes.position);
+    base.leafMesh.visible = false; base.trunkMesh.visible = false; for (const m of SIMPLE_APPLE) m.visible = false; hangApples(T.ek.levels[0].leaf.attributes.position);
     fields.push(treeField(scene, T.buske, BUSHES.concat(FERNS.filter((f, i) => i % 6 === 1)).map(b => ({ ...b, s: b.s * 1.15, h: b.h - 0.05 })), LITE ? [22, 90] : lod[0] > 30 ? [18, 60, 240] : [14, 50, 180], green, LITE ? 0 : 30));
     const flower = await model('Flower_1_Clump');
     scatter(flower, FLOWERS, 150, 0, false);
