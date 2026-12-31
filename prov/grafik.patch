@@ -1,8 +1,6 @@
-diff --git a/js/audio.js b/js/audio.js
-index 96aeace..da4fe69 100644
 --- a/js/audio.js
 +++ b/js/audio.js
-@@ -94,6 +94,11 @@ export function sfx(name) {
+@@ -94,6 +94,11 @@
    else if (name === 'soft') tone(520, 0, 0.2, 0.1);
    else if (name === 'snort') { burst(500, 0.8, 0.35, 0.3, 'lowpass'); burst(180, 2, 0.25, 0.25); }
    else if (name === 'land') burst(90, 1, 0.16, 0.9);
@@ -14,11 +12,9 @@ index 96aeace..da4fe69 100644
    else if (name === 'crunch') { for (let i = 0; i < 4; i++) after(name, () => { burst(1400, 2, 0.06, 0.5); burst(500, 2, 0.05, 0.3); }, 700 + i * 330); }
    else if (name === 'brush') { for (let i = 0; i < 6; i++) after(name, () => burst(3200, 0.8, 0.16, 0.22, 'highpass'), 300 + i * 420); }
    // Ryktlådan: borstens svep, skrapans raspande, svampen, kammen och hovkratsen.
-diff --git a/js/build.js b/js/build.js
-index 5c8c088..0efcffd 100644
 --- a/js/build.js
 +++ b/js/build.js
-@@ -33,6 +33,14 @@ const stoneTex = () => canvasTex(256, 256, (c, W, H) => {
+@@ -33,6 +33,14 @@
      for (let k = 0; k < 14; k++) { c.fillStyle = `rgba(${R() > 0.5 ? '0,0,0' : '255,255,255'},0.07)`; c.fillRect(x + 4 + R() * (w - 10), row * 64 + 4 + R() * 52, 3 + R() * 9, 2 + R() * 5); }
      x += w; } }
  });
@@ -33,7 +29,7 @@ index 5c8c088..0efcffd 100644
  const brickTex = () => canvasTex(256, 256, (c, W, H) => {
    const R = rnd(33); c.fillStyle = '#b9ad9c'; c.fillRect(0, 0, W, H);
    for (let row = 0; row < 8; row++) for (let i = -1; i < 4; i++) { const x = i * 64 + (row % 2) * 32, v = R();
-@@ -76,17 +84,17 @@ export function mats() {
+@@ -76,17 +84,17 @@
      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNt;').replace('#include <map_fragment>', `#include <map_fragment>
        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.25, 0.9, 0.46) * (0.7 + 0.5 * diffuseColor.g), smoothstep(0.15, 0.7, uNt));`); };
    const glow = new THREE.MeshBasicMaterial({ color: '#ffd98a' }); glow.userData.noCast = true;
@@ -55,7 +51,7 @@ index 5c8c088..0efcffd 100644
    return g;
  }
  // Samlar delar per material och slår ihop dem när huset är klart.
-@@ -98,7 +106,7 @@ export function kit() {
+@@ -98,7 +106,7 @@
        for (const a of Object.keys(geo.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') geo.deleteAttribute(a);
        _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s); if (k.M) _m.premultiply(k.M); geo.applyMatrix4(_m);
        if (!bins.has(mat)) bins.set(mat, []); bins.get(mat).push(geo); return k; },
@@ -64,7 +60,7 @@ index 5c8c088..0efcffd 100644
      cyl(rt, rb, h, mat, x, y, z, seg = 10, rx, ry, rz) { const g = new THREE.CylinderGeometry(rt, rb, h, seg), s = mat.userData.uv;
        if (s) { const uv = g.attributes.uv, n = (seg + 1) * 2; for (let i = 0; i < n; i++) uv.setXY(i, uv.getX(i) * Math.PI * (rt + rb) * s, uv.getY(i) * h * s); }
        return k.add(g, mat, x, y, z, rx, ry, rz); },
-@@ -109,6 +117,17 @@ export function kit() {
+@@ -109,6 +117,17 @@
        bins.clear(); return out; } };
    return k;
  }
@@ -82,8 +78,6 @@ index 5c8c088..0efcffd 100644
  // En rad pannor: tunn skiva vars ovansida visar en rad ur tegelmönstret.
  function tileRow(len, depth, flip) {
    const g = new THREE.BoxGeometry(len, 0.05, depth), uv = g.attributes.uv, rep = len / 2.4;
-diff --git a/js/farms.js b/js/farms.js
-index 4bfa4b6..dbdeff5 100644
 --- a/js/farms.js
 +++ b/js/farms.js
 @@ -2,7 +2,7 @@
@@ -95,7 +89,7 @@ index 4bfa4b6..dbdeff5 100644
  
  // Putsplatsen och butiken framför stallet i startbyn.
  export const PUTS = { x: -14.5, z: -14.8 }, BUTIK = { x: 3.2, z: -15.6 };
-@@ -154,7 +154,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
+@@ -154,7 +154,7 @@
          if (c.trade === 'hay') {   // foderladan: hög port, loftlucka med hissbom och höbalar innanför
            port(K, 0, 0.42, f, F, 4.0, 3.5, wall); for (const s of [-1, 1]) for (const x of [4.2, 7]) W(s * x, 2.9, 1.0, 0.9, {}); back(4, 2.9, 1.0, 0.9);
            for (const e of [-1, 1]) { doorAt(K, e * (hw + 0.012), wh - 0.3, 0, e * Math.PI / 2, 1.9, 2.1, wall, { ledge: BM.trim }); K.box(1.6, 0.2, 0.2, BM.wood, e * (hw + 0.8), wh + 2.6, 0); K.box(0.04, 0.9, 0.04, BM.iron, e * (hw + 1.45), wh + 2.1, 0); }
@@ -104,7 +98,7 @@ index 4bfa4b6..dbdeff5 100644
          if (c.trade === 'wash') {   // tvättstallet: en stallänga med halvdörrar och en öppen spolplats
            doorAt(K, 0, 0.42, f, F, 1.35, 2.25, BM.door); for (const x of [-9, -6.4, -3.6, 3.6, 6.4, 9]) halfDoor(K, x, f, F, BM.door); for (const x of [-2, 2]) W(x, 2.1, 0.8, 1.1, {}); back(7, 2.3, 1.0, 0.8); ends(2.2); cupola(K, 0, wh + rs - 0.1, st); for (const e of [-1, 1]) windowAt(K, e * (hw + 0.012), wh + 0.9, 0, e * Math.PI / 2, 0.9, 0.9, {});
            for (const x of [-7.7, 7.7]) D.box(0.5, 0.45, 0.35, BM.iron, x, 1.05, -hd - 0.2); }
-@@ -164,8 +164,8 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
+@@ -164,8 +164,8 @@
        // Bindbommen framför huset: här ställer sig hästen när man använder huset, så att man ser var det händer.
        if (c.trade !== 'tack') D.local(c.hitch.x - v.x, terrainAt(c.hitch.x, c.hitch.z), c.hitch.z - v.z, c.ry, q => { for (const s of [-1, 1]) q.box(0.16, 1.3, 0.16, BM.wood, s * 1.5, 0.55, 0); q.box(3.3, 0.14, 0.14, BM.wood, 0, 1.15, 0);
          if (c.trade === 'farrier') { q.box(0.5, 0.55, 0.5, BM.wood, 2.4, 0.27, 0.3); q.box(0.75, 0.22, 0.3, BM.iron, 2.4, 0.66, 0.3); }   // städ på en stubbe
@@ -115,7 +109,7 @@ index 4bfa4b6..dbdeff5 100644
          if (c.trade === 'vet') { q.box(0.7, 0.5, 0.45, BM.f3, 2.4, 0.25, 0.3); q.box(0.3, 0.08, 0.1, BM.f4, 2.4, 0.52, 0.07); q.box(0.1, 0.08, 0.3, BM.f4, 2.4, 0.52, 0.07); } });   // väska med rött kors
        lanes.push([[[c.door.x, c.door.z], [v.x + (c.door.x - v.x) * 0.3, v.z + (c.door.z - v.z) * 0.3], [v.x, v.z]], 2.6, false]); if (c.trade !== 'tack') { const a = c.loc(-1.5, -hd - 3.6), b = c.loc(6.5, -hd - 3.6); lanes.push([[[a.x, a.z], [b.x, b.z]], 4.2, false]); } }
      for (const c of BARNS) { if (c.vil !== v) continue; const { hw, hd, wh } = c, big = c.kind === 'barn', rs = big ? rise('barn') : 1.8, y = floor(c, hw, hd), f = -hd - 0.012;
-@@ -174,7 +174,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
+@@ -174,7 +174,7 @@
            port(K, 0, 0.42, f, F, 4.6, 3.9, wall); for (const s of [-1, 1]) { for (const x of [5, 8.2, 11.4]) halfDoor(K, s * x, f, F, wall); for (const x of [6.6, 9.8, 13.6]) windowAt(K, s * x, 2.6, f, F, 0.9, 0.9, {}); lanternAt(D, s * 2.9, 3.4, f, F);
              port(K, s * (hw + 0.012), 0.42, 0, s * Math.PI / 2, 3.4, 3.4, wall); for (const z of [-4.2, 4.2]) windowAt(K, s * (hw + 0.012), 2.5, z, s * Math.PI / 2, 1.1, 1.0, {}); doorAt(K, s * (hw + 0.012), wh + 0.3, 0, s * Math.PI / 2, 1.9, 2.0, wall, { ledge: BM.trim }); K.box(1.7, 0.22, 0.22, BM.wood, s * (hw + 0.85), wh + 3.0, 0); K.box(0.04, 0.8, 0.04, BM.iron, s * (hw + 1.55), wh + 2.5, 0); cupola(K, s * 7, wh + rs - 0.1, st); }
            for (const x of row(8, hw - 2)) windowAt(K, x, 2.6, hd + 0.012, 0, 1.0, 0.9, {}); vaneAt(K, 7, wh + rs + 1.7, 0);
@@ -124,11 +118,9 @@ index 4bfa4b6..dbdeff5 100644
            { const a = 13.6, g = T(c, a, -hd - 1.6) - y; D.box(2.4, 0.5, 1.1, BM.stone, a, g + 0.28, -hd - 0.8); D.box(2.1, 0.04, 0.8, BM.glass, a, g + 0.54, -hd - 0.8); D.box(0.12, 1.2, 0.12, BM.iron, a - 0.9, g + 0.8, -hd - 0.3); } }   // vattenho
          else { doorAt(K, 0, 0.42, f, F, 1.2, 2.0, BM.door); for (const e of [-1, 1]) windowAt(K, e * (hw + 0.012), 1.8, 0, e * Math.PI / 2, 0.7, 0.7, {}); if (c.i) woodStack(D, 0, 0.1, hd + 0.05, 0, 3.6, 1.6); else { D.cyl(0.42, 0.36, 0.9, BM.wood, 2.2, 0.35, -hd - 0.6, 10); D.box(0.9, 0.7, 0.7, BM.woodL, -2.0, 0.3, -hd - 0.6, 0, 0.2); } } });
        if (big && v.core) { sign(near, 'Stallet', c, y, 0, 4.4, -hd - 0.75, 4.4); inn(c, y, () => { for (const s of [-1, 1]) D.box(0.08, 0.08, 0.8, BM.iron, s * 1.9, 4.5, -hd - 0.36); });
-diff --git a/js/game.js b/js/game.js
-index 26d86ad..026833f 100644
 --- a/js/game.js
 +++ b/js/game.js
-@@ -611,10 +611,10 @@ export function createGame(save, cb) {
+@@ -611,10 +611,10 @@
            say('vgo' + S.time, `${save.horseName} går fram till bommen vid huset. ${stn.name} börjar när hästen står där.`, 0); sendHorseV = then => real(stn, () => { save.shoes -= cost; then(); }); }
          else sendHorseV = null;
          if (stn.id === 'groom') return sendHorse(stn, () => cb.groom());
@@ -143,7 +135,7 @@ index 26d86ad..026833f 100644
        }
        if (kind === 'hoof') {
          if (!atStable(S.x, S.z) || !nearHorse() || S.react || S.hmove) return false;
-@@ -647,7 +647,7 @@ export function createGame(save, cb) {
+@@ -647,7 +647,7 @@
        if (!['pat', 'feed', 'brush'].includes(kind) || S.react) return false;
        if (!nearHorse()) { say('far', 'Gå närmare hästen, eller ropa på den.', 3); return false; }
        if (kind === 'feed' && save.carrots < 1) { say('nocar', 'Morötterna är slut. Hämta fler vid höbalarna utanför stallet.', 3); cb.sfx('no'); return false; }
@@ -152,7 +144,7 @@ index 26d86ad..026833f 100644
        {
          // Ryttaren ställer sig på rätt plats: framför mulen, vid halsen eller vid sidan.
          const f = { x: Math.sin(S.yaw), z: Math.cos(S.yaw) }, l = { x: Math.cos(S.yaw), z: -Math.sin(S.yaw) };
-@@ -660,7 +660,7 @@ export function createGame(save, cb) {
+@@ -660,7 +660,7 @@
        if (kind === 'feed') { save.carrots--; st.energy = clamp(st.energy + 28, 0, 100); st.mood = clamp(st.mood + 6, 0, 100); }
        if (kind === 'brush') { st.clean = clamp(st.clean + 40, 0, 100); st.mood = clamp(st.mood + 8, 0, 100); }
        if (S.time - (careT[kind] ?? -99) > 40) { careT[kind] = S.time; addXp(4, 8); }
@@ -161,11 +153,9 @@ index 26d86ad..026833f 100644
        return true;
      },
      update(dt, input, camYaw) {
-diff --git a/js/groom.js b/js/groom.js
-index eb66143..74debd0 100644
 --- a/js/groom.js
 +++ b/js/groom.js
-@@ -22,7 +22,7 @@ export function createGroom(o) {
+@@ -22,7 +22,7 @@
    // Hästens yta räknas ut i den ställning den står i just nu och läggs i ett vanligt nät. Det går mycket fortare att träffa än modellen med skelett.
    let hitMesh = null;
    function bake() { const m = horse.skin; if (!m) return false; horse.root.updateMatrixWorld(true); const P = m.geometry.attributes.position;
@@ -174,7 +164,7 @@ index eb66143..74debd0 100644
      m.skeleton.update(); const A = hitMesh.geometry.attributes.position; for (let i = 0; i < P.count; i++) { m.getVertexPosition(i, v1); A.setXYZ(i, v1.x, v1.y, v1.z); }
      hitMesh.matrixWorld.copy(m.matrixWorld); hitMesh.geometry.computeBoundingSphere(); G.bakeT = 0.4; return true; }
    function aim(x, y) { const r = canvas.getBoundingClientRect(); ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); }
-@@ -84,15 +84,16 @@ export function createGroom(o) {
+@@ -84,15 +84,16 @@
        for (let r = 0; r < NR; r++) for (let a = 0; a < NA; a++) { const p = r * NA + a, q = r * NA + ((a + 1) % NA), p1 = p + NA, q1 = q + NA; I2.push(p, p1, q1, p, q1, q); }
        const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); ge.setAttribute('color', new THREE.Float32BufferAttribute(C2, 3)); ge.setIndex(I2); ge.computeVertexNormals(); const q = new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, emissive: '#7a6248', emissiveIntensity: 0.1 })); q.receiveShadow = true; root.add(q); }
      // Skon: fasade kanter, en spårad rand och sömmar.
@@ -193,7 +183,7 @@ index eb66143..74debd0 100644
    // Lägger ut så mycket lera i hoven som hästen har samlat på sig.
    function fillSole(i) { const s = sole(i), c = o.care(); if (!s) return; const n = Math.round(clamp(c.hoof[i], 0, 1) * 6); s.n = n; s.amount = c.hoof[i]; s.clods.forEach((q, k) => { q.on = q.stone ? !!(c.stone & (1 << i)) : k < n; q.hp = q.stone ? 0.04 : 0.018; q.m.visible = q.on; }); }
    function legAt(h) { return h.y < 0.98 && !h.hair ? (h.z > 0 ? 0 : 2) + (h.x > 0 ? 0 : 1) : -1; }
-@@ -182,7 +183,7 @@ export function createGroom(o) {
+@@ -182,7 +183,7 @@
      quick() { if (!G.on || G.scr || G.nextT > 0) return; const c = o.care(); if (G.hoof >= 0) { G.hoof = -1; } setClean(c, 100); c.sweat = 0; for (let i = 0; i < c.G.length; i++) c.G[i] = Math.max(c.G[i], 0.5); c.rev++; G.quick = true; G.all = true; api.end(); },
      key(k) { if (!G.on) return false; if (k === 'escape' || k === 'u' || k === 'enter' || k === ' ' || k === (G.scr ? 'f' : 'b')) { if (G.hoof >= 0 && k === 'escape') dropHoof(); else api.end(); return true; } if (G.scr && k !== 'q' && k !== 'e') return true; if (k >= '1' && k <= '3') { pickTool(TABS[+k - 1], true); return true; } if (k === 'q' || k === 'e' || k === 'arrowleft' || k === 'arrowright') { if (G.hoof >= 0) dropHoof(); setSide(-G.side); return true; } return true; },
      update(dt) { G.t += dt; G.sndT -= dt; if (G.scr) { G.lipT -= dt; G.warmT -= dt; if (!(G.warmT > 0) || G.warm < G.itch) G.itch = Math.max(0, G.itch - dt * (G.warmT > 0 ? 0.5 : 0.28)); } updateParts(dt); for (let i = fly.length - 1; i >= 0; i--) { const f = fly[i]; f.t += dt; f.v.y -= 6 * dt; f.f.position.addScaledVector(f.v, dt); f.f.rotation.x += f.r * dt; const y = o.ground() + 0.012; if (f.f.position.y < y) { f.f.position.y = y; f.v.set(0, 0, 0); f.r = 0; } if (f.t > 6) { scene.remove(f.f); fly.splice(i, 1); } }
@@ -202,7 +192,7 @@ index eb66143..74debd0 100644
        G.bakeT -= dt; if (G.hoof < 0 && G.bakeT <= 0 && (G.ptr || G.hover)) bake(); if (G.ptr && G.path.length) flushPath(); else if (!G.ptr && G.hover && G.k > 0.9) { const [x, y] = G.hover; if (G.hoof >= 0) scrape(x, y); else { const h = hitAt(x, y); if (h) place(h); else hand.visible = false; } }
        // Bilden glider mot stället man borstar, så att man når hela hästen utan att flytta kameran själv.
        if (G.ptr && G.ptr.brush && G.at && G.hoof < 0 && !G.scr) { const m = o.aspect() < 1 ? 1.15 : 0.6; G.fz = lerp(G.fz, clamp(G.at.z * (o.aspect() < 1 ? 1 : 0.75), -1.05, 1.35), Math.min(1, dt * m)); G.fy = lerp(G.fy, clamp(G.at.y, 0.55, 1.6), Math.min(1, dt * 0.6)); }
-@@ -199,6 +200,7 @@ export function createGroom(o) {
+@@ -199,6 +200,7 @@
        // Vilar fingret glider kameran till det ställe som är smutsigast.
        G.idle = G.ptr ? 0 : (G.idle || 0) + dt; if ((G.idle > 0.8 || (G.ptr && G.ptr.brush && G.t - (G.hitD || 0) > 0.7)) && G.t > 1.6 && G.tab === 'borste' && !G.scr && G.need && G.hoof < 0) { const k = Math.min(1, dt * 1.9); G.fz = lerp(G.fz, clamp(G.need.z * (o.aspect() < 1 ? 1 : 0.6), -0.9, 1.1), k); G.fy = lerp(G.fy, clamp(G.need.y + 0.1, 0.72, 1.45), k); } },
      // Kameran läggs ovanpå spelets egen, med mjuk övergång in och ut.
@@ -210,11 +200,9 @@ index eb66143..74debd0 100644
      camera(S, tgtNow, clampTo) { if (G.k <= 0) return; const e = G.k * G.k * (3 - 2 * G.k), dt = o.dt(); G.yaw = lerp(G.yaw, G.yawT, Math.min(1, dt * 5)); const s = G.hoof >= 0 && G.hoofT > 0.15 ? soles[G.hoof] : null; G.hk = lerp(G.hk || 0, s ? 1 : 0, Math.min(1, dt * 5));
        const tall = o.aspect() < 1, dist = (tall ? 3.0 : 2.75) * G.zoom, a = S.yaw + G.yaw, cp = Math.cos(G.pitch); tgt.set(S.x + Math.sin(S.yaw) * G.fz, S.y + G.fy - (tall ? 0.12 : 0.08), S.z + Math.cos(S.yaw) * G.fz); want.set(tgt.x + Math.sin(a) * dist * cp, tgt.y + 0.12 + Math.sin(G.pitch) * dist, tgt.z + Math.cos(a) * dist * cp);
        if (s) G.hs = s; if (G.hk > 0.01 && G.hs) { const r = G.hs.root; r.updateWorldMatrix(true, false); v1.set(0, 0, 1).transformDirection(r.matrixWorld); v2.setFromMatrixPosition(r.matrixWorld); const d = tall ? 0.56 : 0.41; v3.copy(v2).addScaledVector(v1, d); v3.y += 0.1; tgt.lerp(v2, G.hk); want.lerp(v3, G.hk); }
-diff --git a/js/hand.js b/js/hand.js
-index ef7cd78..f053fb6 100644
 --- a/js/hand.js
 +++ b/js/hand.js
-@@ -20,9 +20,10 @@ function mesh(f, lo, hi, s) { const n = [0, 1, 2].map(i => Math.ceil((hi[i] - lo
+@@ -20,9 +20,10 @@
    for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const v = V[id(i, j, k)] < 0; for (let ax = 0; ax < 3; ax++) { const d = [0, 0, 0]; d[ax] = 1; if (v === V[id(i + d[0], j + d[1], k + d[2])] < 0) continue; const u = [0, 0, 0], w = [0, 0, 0]; u[(ax + 1) % 3] = 1; w[(ax + 2) % 3] = 1; const a = N[id(i, j, k)], b = N[id(i - u[0], j - u[1], k - u[2])], c = N[id(i - u[0] - w[0], j - u[1] - w[1], k - u[2] - w[2])], e = N[id(i - w[0], j - w[1], k - w[2])]; if (a < 0 || b < 0 || c < 0 || e < 0) continue; if (v) I.push(a, b, c, a, c, e); else I.push(a, c, b, a, e, c); } }
    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; }
  const cache = {};
@@ -229,11 +217,9 @@ index ef7cd78..f053fb6 100644
 +    g.setAttribute('color', new THREE.BufferAttribute(C, 4)); cache[key] = g; }
 +  const m = new THREE.Mesh(cache[key], new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.62, emissive: tone ? '#4f7a9a' : '#7a5a40', emissiveIntensity: 0.07 })); m.castShadow = true; return m;
  }
-diff --git a/js/home.js b/js/home.js
-index 39738ea..49e9a56 100644
 --- a/js/home.js
 +++ b/js/home.js
-@@ -9,6 +9,7 @@ import { buildHorse } from './horse.js';
+@@ -9,6 +9,7 @@
  import { unpack } from './care.js';
  import { seedOf } from './data.js';
  import { rng, clamp, angDiff } from './util.js';
@@ -241,7 +227,7 @@ index 39738ea..49e9a56 100644
  
  // Mått inne på gården, räknat från gårdens mitt. +z är söderut, mot grinden.
  // Lösa saker på gården och var de står från början (mitt på saken).
-@@ -178,7 +179,7 @@ export function buildHome(scene) {
+@@ -178,7 +179,7 @@
        for (let k = 0; k < 9; k++) { const x = -3.6 + k * 0.9, f = add(new THREE.ConeGeometry(0.2, 0.42, 3), new THREE.MeshBasicMaterial({ color: cols[k % 5], side: THREE.DoubleSide }), x, 3.95, HOME.hd, D); f.rotation.x = Math.PI; f.scale.z = 0.12; } }
      if (on('ho')) { const G = slot('ho'); add(new THREE.BoxGeometry(2.4, 0.7, 1), M({ color: '#7d8388' }), -11, 0.35, -8, G).castShadow = true; add(new THREE.BoxGeometry(2.1, 0.06, 0.74), M({ color: '#5aa0d0' }), -11, 0.68, -8, G); }
      if (on('bank')) { const G = slot('bank'); add(new THREE.BoxGeometry(2.2, 0.1, 0.5), wood, 11, 0.5, -21.5, G); add(new THREE.BoxGeometry(2.2, 0.5, 0.08), wood, 11, 0.85, -21.75, G); for (const s of [-0.95, 0.95]) add(new THREE.BoxGeometry(0.1, 0.5, 0.45), wood, 11 + s, 0.25, -21.5, G); }
@@ -250,8 +236,6 @@ index 39738ea..49e9a56 100644
      if (on('flagga')) { const G = slot('flagga'); add(new THREE.CylinderGeometry(0.06, 0.09, 8, 8), white, 9, 4, 22, G); add(new THREE.SphereGeometry(0.13, 8, 6), M({ color: '#e0a92b' }), 9, 8.05, 22, G); const fl = add(new THREE.PlaneGeometry(2, 1.2), new THREE.MeshBasicMaterial({ color: colOf('wall', hm.wall), side: THREE.DoubleSide }), 10.05, 7.3, 22, G); fl.userData.flag = true; add(new THREE.PlaneGeometry(2, 0.28), new THREE.MeshBasicMaterial({ color: '#fff3c4', side: THREE.DoubleSide }), 10.05, 7.3, 22.01, G); }
      // Egna staketdelar: fyra meter långa, ställs ut en och en så att man kan bygga hagar i vilken form man vill.
      (Array.isArray(hm.items) ? hm.items : []).forEach((it, i) => { if (it.k !== 'staket') return; const o = new THREE.Group(), c = Math.cos(it.r), s = Math.sin(it.r); o.position.set(it.x, 0, it.z); o.rotation.y = it.r; D.add(o); movers['i' + i] = { o, item: i };
-diff --git a/js/horse.js b/js/horse.js
-index 053d477..344feda 100644
 --- a/js/horse.js
 +++ b/js/horse.js
 @@ -1,6 +1,7 @@
@@ -262,7 +246,7 @@ index 053d477..344feda 100644
  import { CW, CH, paint } from './care.js';
  import { backlit } from './fx.js';
  import { tackGeos, TK } from './tackmesh.js';
-@@ -58,8 +59,9 @@ export function loadHorseModel() {
+@@ -58,8 +59,9 @@
            return { p: a.c.clone().applyMatrix4(headInv), q: hq.clone().multiply(q), r: a.r }; });
        }
      }
@@ -273,7 +257,7 @@ index 053d477..344feda 100644
    })().catch(e => { console.warn('Hästmodellen kunde inte läsas in, den enkla hästen används.', e && e.message); return null; });
    return horseP;
  }
-@@ -75,7 +77,7 @@ function horseMaterial(detail) {
+@@ -75,7 +77,7 @@
    const m = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.02 });
    const U = { uCoat: { value: new THREE.Color() }, uMane: { value: new THREE.Color() }, uPatCol: { value: new THREE.Color() }, uPat: { value: 0 }, uLegs: { value: 0 }, uBlaze: { value: 0 },
      uWrap: { value: new THREE.Vector4(1, 1, 1, 0) }, uBridle: { value: new THREE.Vector4(0.1, 0.05, 0.03, 0) }, uDirt: { value: 0 }, uFx: { value: new THREE.Vector2(0, 0) }, uDet: { value: detail || null }, uHasDet: { value: detail ? 1 : 0 }, uHT: HAIR_T, uFlow: { value: 0 }, uLips: { value: new THREE.Vector4(0, 0, 0, 0) }, uShine: { value: -9 },
@@ -282,7 +266,7 @@ index 053d477..344feda 100644
    m.userData.U = U;
    m.onBeforeCompile = sh => {
      Object.assign(sh.uniforms, U);
-@@ -93,7 +95,7 @@ vRest = position; vRN = normal; vPart = part; vDuv = uv;
+@@ -93,7 +95,7 @@
   if (part < 0.5 && position.z > 1.4) { float mu = (position.z - 1.22) * 0.731 - (position.y - 1.87) * 0.682, mw = (position.z - 1.22) * 0.682 + (position.y - 1.87) * 0.731, ld = mw - 0.06 - (mu - 0.33) * 0.55;
    float lo = smoothstep(0.006, -0.006, ld), a = lo * smoothstep(0.24, 0.43, mu), b = lo * smoothstep(0.36, 0.43, mu), c = (1.0 - lo) * smoothstep(0.35, 0.43, mu) * smoothstep(0.2, 0.12, mw);
    vec3 ax = vec3(0.0, -0.682, 0.731), up = vec3(0.0, 0.731, 0.682); transformed += ax * (c * uLips.x * 0.05 - a * uLips.w * 0.02) + up * (-c * uLips.x * 0.03 - b * uLips.z * 0.026 - a * uLips.w * 0.06 + c * uLips.w * 0.012); transformed.x += c * uLips.y * 0.024; }`);
@@ -291,7 +275,7 @@ index 053d477..344feda 100644
        .replace('#include <map_fragment>', `
          vec3 p = vRest, cl = uCoat;
          if (uPat > 4.5) cl = mix(cl, vec3(1.0), smoothstep(0.8, 0.84, vn3(p * 24.0)));
-@@ -110,7 +112,7 @@ vRest = position; vRN = normal; vPart = part; vDuv = uv;
+@@ -110,7 +112,7 @@
          vec3 hp = p - vec3(0.0, 1.87, 1.22); float ht = dot(hp, vec3(0.0, -0.682, 0.731)), hu = dot(hp, vec3(0.0, 0.731, 0.682));
          if (p.z > 1.15 && p.y > 1.4) {
            float face = step(0.25, dot(normalize(vRN), vec3(0.0, 0.731, 0.682)));
@@ -300,7 +284,7 @@ index 053d477..344feda 100644
            else if (uBlaze > 0.5) cl = mix(cl, vec3(0.94, 0.92, 0.88), face * smoothstep(0.05, 0.035, length(vec2(p.x, (ht - 0.1) * 0.8))));
          }
          if (uHasDet > 0.5) {
-@@ -164,14 +166,21 @@ vRest = position; vRN = normal; vPart = part; vDuv = uv;
+@@ -164,14 +166,21 @@
            cl = mix(cl, cl * cl * 0.35 + cl * 0.86, cGloss * 0.7);   // välryktad päls är lite djupare i färgen
          } else if (prt > 1.5 && prt < 2.5) { float hf = p.x > 0.0 ? (p.z > 0.0 ? uHoof.x : uHoof.z) : (p.z > 0.0 ? uHoof.y : uHoof.w);
            cMud = smoothstep(1.0 - hf * 0.9, 1.15 - hf * 0.9, vn3(p * 26.0) * 0.8 + smoothstep(0.12, 0.0, p.y) * 0.35) * step(0.02, hf); cl = mix(cl, mix(vec3(0.23, 0.15, 0.078), vec3(0.055, 0.034, 0.018), uWet), cMud); }
@@ -325,7 +309,7 @@ index 053d477..344feda 100644
    lash: new THREE.TorusGeometry(1.02, 0.17, 5, 12, Math.PI * 0.95).rotateZ(0.05), ring: new THREE.TorusGeometry(0.021, 0.004, 6, 14) };
  let _bg = null, _bm = null;
  // Den runda skuggfläcken under hästen används bara när riktiga skuggor är avstängda.
-@@ -298,7 +307,8 @@ export function buildHorse() {
+@@ -298,7 +307,8 @@
    const hp = add(g.ring, M.bridle, bridle, 0, 0.03, 0.01, 0.105, 0.135, 0.135); hp.rotation.x = Math.PI / 2;
    add(g.box, M.bridle, bridle, 0, 0.06, -0.125, 0.2, 0.022, 0.012);
    for (const s of [-1, 1]) add(g.box, M.bridle, bridle, s * 0.086, 0.2, 0.02, 0.012, 0.34, 0.022);
@@ -335,7 +319,7 @@ index 053d477..344feda 100644
    reins.forEach(r => (r.castShadow = false));
    const seat = grp(body, 0, 1.75, -0.05);
    M.rug = std({ roughness: 0.95, side: THREE.DoubleSide, vertexColors: true });
-@@ -322,12 +332,15 @@ export function buildHorse() {
+@@ -322,12 +332,15 @@
      const bitRings = [];
      if (MD.eyes) {
        for (const e of MD.eyes) { const eg = new THREE.Group(); eg.position.copy(e.p); eg.quaternion.copy(e.q); bones.head.add(eg); const r = Math.max(0.016, Math.min(0.03, e.r));
@@ -354,7 +338,7 @@ index 053d477..344feda 100644
      if (lookNow) api.setLook(lookNow.l, lookNow.t, lookNow.h);
    }
    // Löv och strån som fastnar i man och svans. De sitter på skelettet och följer med håret. En i taget faller ur när man reder.
-@@ -358,6 +371,9 @@ export function buildHorse() {
+@@ -358,6 +371,9 @@
      // Stå-animationen sänker huvudet för att beta. Det får bara fria hästar göra, inte en häst med ryttare.
      const graze = st.mode === 'graze';
      R.act.idle.time = graze ? S.t % R.MD.clips.idle.duration : 0.12 + 0.1 * lerp(Math.sin(S.t * 0.9), -1, st.sign ? st.sign.rest : 0);
@@ -364,7 +348,7 @@ index 053d477..344feda 100644
      R.act.walk.time = S.ph * R.MD.clips.walk.duration; R.act.run.time = (jm ? 0.12 : S.ph) * R.MD.clips.run.duration;
      R.mixer.update(0);
      // Hoppet: frambenen viks upp, bakbenen skjuter ifrån och sträcks sedan bakåt.
-@@ -367,7 +383,7 @@ export function buildHorse() {
+@@ -367,7 +383,7 @@
        rx('thigh' + sd, ht * 0.45 - smooth(0, 0.2, jt) * smooth(0.45, 0.25, jt) * 0.45); rx('hind_foot' + sd, -ht * 0.9);
      }
      // Hals och huvud följer samma hållning som förut: beta, äta, bli klappad.
@@ -373,7 +357,7 @@ index 053d477..344feda 100644
      let earBack = 0, earFwd = 0, shake = 0, toss = 0, lift = Math.min(0.5, sp * 0.045); const sg = st.sign || NOSIGN;
      if (st.calm) { earBack += 0.22 * st.calm; }
      if (emo.t < 1) {
-@@ -423,28 +439,29 @@ export function buildHorse() {
+@@ -423,28 +439,29 @@
        tail.scale.setScalar(l.maneStyle === 'lang' ? 1 : 0.86);
        if (rig) for (const br of rig.bitRings) br.visible = has(TK.bridle);
        tack.visible = !rug.visible; padM.visible = has(TK.pad); saddle.visible = has(TK.saddle); girth.visible = has(TK.girth); stirDown.visible = riderHands; stirUp.visible = !riderHands; bridle.visible = has(TK.bridle); reins.forEach(r => (r.visible = has(TK.bridle) && riderHands));
@@ -407,7 +391,7 @@ index 053d477..344feda 100644
      // Den egna hästens skötsel, ruta för ruta (c från care.js). Bilden målas bara om när något har ändrats.
      setCare(c, seed = 0) { S.care = c; S.careSeed = seed; const T = S.careTex || (S.careTex = (() => { const t = new THREE.DataTexture(new Uint8Array(CW * 2 * CH * 4), CW * 2, CH); t.magFilter = t.minFilter = THREE.LinearFilter; return t; })());
        if (S.careRev !== c.rev || S.careFor !== c) { S.careRev = c.rev; S.careFor = c; paint(c, T.image.data); T.needsUpdate = true; }
-@@ -483,7 +500,7 @@ let rear = 0;
+@@ -483,7 +500,7 @@
        if (st.mode === 'graze') { nx = 2.2 + Math.sin(S.t * 3) * 0.03; hx = 0.45; }
        const r = st.react;
        if (r) {
@@ -416,7 +400,7 @@ index 053d477..344feda 100644
          if (r.kind === 'pat') { nx -= e * (0.1 + 0.08 * Math.sin(S.t * 7)); hx += e * 0.15; }
          else if (r.kind === 'feed') { nx += e * 0.5; hx -= e * 0.2 + (r.t > 0.3 ? e * 0.09 * Math.sin(S.t * 13) : 0); }
          else if (r.kind === 'brush' || r.kind === 'hoof') { nx += e * 0.28; tailSw += e * 0.35; }
-@@ -506,9 +523,11 @@ let rear = 0;
+@@ -506,9 +523,11 @@
            const s = i ? -1 : 1;
            if (rig) { v1.copy(rig.MD.bits[i]); rig.bones.head.localToWorld(v1); body.worldToLocal(v1); }
            else { v1.set(s * 0.07, 0.4, 0.04); head.localToWorld(v1); body.worldToLocal(v1); }
@@ -431,11 +415,9 @@ index 053d477..344feda 100644
          });
        }
      } };
-diff --git a/js/main.js b/js/main.js
-index 5a7a870..51dd00b 100644
 --- a/js/main.js
 +++ b/js/main.js
-@@ -10,6 +10,7 @@ import { GRASS_CLR } from './grass.js';
+@@ -10,6 +10,7 @@
  import { createGroom } from './groom.js';
  import { createTacking } from './tacking.js';
  import { createFinale } from './finale.js';
@@ -443,7 +425,7 @@ index 5a7a870..51dd00b 100644
  import { createSigns, natureOf } from './signs.js';
  import { unpack, pack, setClean } from './care.js';
  import { buildRider, HIP } from './rider.js';
-@@ -237,9 +238,9 @@ q.renderer = renderer;
+@@ -237,9 +238,9 @@
  const world = buildWorld(scene, q), interiors = buildInteriors(scene), birds = buildBirds(scene, touch ? 6 : 10), animals = buildAnimals(scene);
  const horse = buildHorse(), rider = buildRider(), riderHolder = new THREE.Group();
  world.lantern.position.set(0.42, 1.32, 0.42); horse.root.add(world.lantern);   // lyktan på sadeln, tänds i grottorna
@@ -455,7 +437,7 @@ index 5a7a870..51dd00b 100644
  const nearOn = () => !!((ryk && ryk.on) || (sad && sad.on) || (fin && fin.on));
  // Vad hästen har på sig. Till häst är den alltid sadlad. I butiken och utrustningsmenyn visas det man tittar på.
  function tackMask() { if (!game || game.S.mode === 'ride') return 55; const show = document.body.classList.contains('boxing') || (menuOpen && (curTab === 'horse' || curTab === 'tack' || curTab === 'shop')); return show ? (catSel.horse === 'rug' && save.look.rug !== 'inget' ? 8 : 55) : save.stats.tk ?? 55; }
-@@ -597,7 +598,7 @@ function updateVillagers(dt) { if (!game) return; const S = game.S, px = S.mode
+@@ -597,7 +598,7 @@
    for (const V of villagers) { const on = Math.hypot(px - V.v.x, pz - V.v.z) < 230; if (!on) { if (V.g.visible) V.g.visible = V.tag.visible = false; continue; } let sp = 0;
      // En person långt bort är bara några bildpunkter hög: då ritas den inte, och skuggan bara när man är nära.
      { const d = Math.hypot(px - V.x, pz - V.z), vis = d < 85, sh = d < 32; if (V.g.visible !== vis) V.g.visible = V.tag.visible = vis; if (V.sh !== sh) { V.sh = sh; V.g.traverse(o => { if (!o.isMesh) return; if (o.userData.cs === undefined) o.userData.cs = o.castShadow; o.castShadow = sh && o.userData.cs; }); } }
@@ -464,7 +446,7 @@ index 5a7a870..51dd00b 100644
      if (st) { // gå fram till hästens sida och arbeta medan hästen blir omskött
        const t = V.h.loc(4.2 - 1.3, -V.h.hd - 2.2), dx = t.x - V.x, dz = t.z - V.z, d = Math.hypot(dx, dz);
        if (d > 0.3) { sp = 1.9; V.yaw += angDiff(V.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 7); V.x += (dx / d) * sp * dt; V.z += (dz / d) * sp * dt; V.act = null; }
-@@ -974,6 +975,10 @@ ryk = createGroom({ scene, nature: () => mySigns().N, foundSpot() { const f = !s
+@@ -974,6 +975,10 @@
  const bondPart = x => { const l = bondLevel(x), a = bondNext(l - 1); return { l, k: clamp((x - a) / (bondNext(l) - a), 0, 1) }; };
  function nearDone(title, x0, side = 1, shine = true) { if (title) { const a = bondPart(x0), b = bondPart(save.bondXp); fin.play({ title, xp: Math.round(save.bondXp - x0), b0: a.k, b1: b.k, up: b.l > a.l, side, shine }); } else { $('#hud').classList.remove('hide'); hudT = 0; } }
  fin = createFinale({ horse, sfx, camera, aspect: () => vw / vh, spark(z) { _tv.set(0.3, 1.05 + Math.random() * 0.45, z); ryk.spark(horse.body.localToWorld(_tv)); }, done() { $('#hud').classList.remove('hide'); hudT = 0; } });
@@ -475,7 +457,7 @@ index 5a7a870..51dd00b 100644
  function rykClamp(w) { const S = game.S; houseCam(w, cam.tgt); w.y = Math.max(w.y, heightAt(w.x, w.z, S.y) + 0.22); }
  // Sadla på och av, och lägga på och ta av täcket.
  const blower = () => seedOf(save.horseName + ':' + (save.hid || 0)) % 3 === 0;   // en häst av tre blåser upp sig när gjorden spänns
-@@ -985,7 +990,7 @@ function tackBegin(mode) { const S = game.S; if (!closeReady()) return; closeTal
+@@ -985,7 +990,7 @@
  function groomBegin(tab) { const S = game.S; if (nearOn() || S.mode !== 'foot' || S.inside || S.hmove || S.react || photo || wildS.ride || !game.nearHorse() || !horse.skin) return; closeTalk(); drinkS.t = 0; S.called = false; S.speed = 0; if (document.pointerLockElement) document.exitPointerLock();
    const left = (S.fx - S.x) * Math.cos(S.yaw) - (S.fz - S.z) * Math.sin(S.yaw) >= 0; game.syncCare(); if (ryk.begin(left ? 1 : -1, false, tab)) { stripTack(); $('#hud').classList.add('hide'); wheel.close(); sfx('gtool'); } }
  const cb = { toast, groom() { groomBegin(); }, tack() { dress(); }, spook() { horse.emote('alert', 3); horse.scared = 1; camShake = 0.9; auto = null; }, skillUp() { horse.emote('proud', 2.4); camKick = 0.4; }, sfx(n) { sfx(n); if (n === 'boost') camKick = 0.5; if (n === 'whistle') setTimeout(() => sfx('whinny'), 750); if (n === 'snort') { horse.emote('annoyed', 1.6); camShake = 0.5; } }, shoes: showShoes, pick(s) { fades.delete(s.id); startFade(s, true); pickId = s.id; pickStamp = Date.now(); lastPick = { id: s.id, v: s.v }; if (s.v >= 5) spawnFx('brush'); }, saveSoon() { saveSoonT = 1.2; }, points: pop, knock(id) { world.knock(id); horse.emote('annoyed', 1.5); camShake = 1; },
@@ -484,7 +466,7 @@ index 5a7a870..51dd00b 100644
    jumped() { sfx('hop'); },
    find(id) { world.hideFind(id); },
    bell(k) { bell(k); world.ringBell(); },
-@@ -1901,7 +1906,7 @@ function tick(dt) {
+@@ -1901,7 +1906,7 @@
      const G = mySigns(), still = S.speed < 0.15 && !S.hmove && !S.jump; if (horse.scared) { G.scare(horse.scared); horse.scared = 0; }
      sign = G.tick(dt, { still, ridden: ride, slow: S.speed < 3.5, dist: ride ? 0 : S.inside ? 60 : Math.hypot(S.fx - S.x, S.fz - S.z), carrots: save.carrots, bond: bondLevel(save.bondXp), wet: S.wetF, busy: !!S.react || nearOn(), graze: drinkS.t > 0, lip: ryk.itch, side: ryk.hside, worry: !ride && !S.inside && (tod > 0.93 || tod < 0.04) && Math.hypot(S.fx - S.x, S.fz - S.z) > 18 && !atStable(S.x, S.z) ? 0.7 : 0 });
    }
@@ -493,7 +475,7 @@ index 5a7a870..51dd00b 100644
    if (!ride && !wildS.ride) { riderHolder.position.set(S.fx, S.fy + HIP, S.fz); riderHolder.rotation.y = S.fyaw; }
    if (!ride && S.fj >= 0) rider.root.rotation.x = -Math.sin(Math.PI * S.fj) * 0.25; else rider.root.rotation.x = 0;
    rider.update(dt, { mounted: ride || !!wildS.ride, speed: S.fspeed, gait: (wildS.ride ? wildS.ride.h : horse).state.gTo, stride: (wildS.ride ? wildS.ride.h : horse).state.ph, action: S.react, wave: S.wave, jump: S.jump ? S.jump.t : -1, emote: myEmote });
-@@ -1954,7 +1959,7 @@ function tick(dt) {
+@@ -1954,7 +1959,7 @@
    // Kameran lutar sig lite in i svängen och gungar med i hästens steg.
    if (playing && ride && !menuOpen) { leanS = lerp(leanS, clamp(S.steer * Math.min(S.speed, 9) * 0.0032, -0.028, 0.028), Math.min(1, dt * 1.6)); camera.rotateZ(leanS); camera.position.y += horse.body.position.y * 0.6; }
    // Närbild över axeln när man klappar, matar eller borstar.
@@ -502,7 +484,7 @@ index 5a7a870..51dd00b 100644
    if (care) {
      const k = S.react.kind, a = k === 'feed' ? 1.65 : k === 'pat' ? 0.85 : 0, fy = k === 'feed' ? 1.5 : k === 'pat' ? 1.65 : 1.35;
      const tx = S.x + Math.sin(S.yaw) * a, tz = S.z + Math.cos(S.yaw) * a, dx = tx - S.fx, dz = tz - S.fz, dl = Math.hypot(dx, dz) || 1;
-@@ -1970,9 +1975,9 @@ function tick(dt) {
+@@ -1970,9 +1975,9 @@
        camera.position.lerp(want, e); cam.tgt.lerp(want.set(mx, my - 0.05, mz), e); camera.lookAt(cam.tgt); }
      if (talkS.open && talkS.el) { camera.updateMatrixWorld(); const hp = horse.eyePos(_tv); hp.y += 0.4; hp.project(camera); const bx = clamp((hp.x * 0.5 + 0.5) * vw, 170, vw - 170), by = clamp((-hp.y * 0.5 + 0.5) * vh, 150, vh - 200);
        talkS.el.box.style.left = bx.toFixed(0) + 'px'; talkS.el.box.style.top = (hp.z < 1 ? by : vh * 0.3).toFixed(0) + 'px'; } }
@@ -515,11 +497,9 @@ index 5a7a870..51dd00b 100644
    if (pov) {
      const lp = 0.24 - cam.pitch, cy = Math.cos(lp);
      camera.position.set(px + Math.sin(ride ? S.yaw : cam.yaw) * 0.12, py + (ride ? 2.62 + horse.body.position.y : 1.58), pz + Math.cos(ride ? S.yaw : cam.yaw) * 0.12);
-diff --git a/js/rider.js b/js/rider.js
-index 1de2b86..6800e9e 100644
 --- a/js/rider.js
 +++ b/js/rider.js
-@@ -192,19 +192,22 @@ export function buildRider() {
+@@ -192,19 +192,22 @@
    }
    loadRiderModels().then(m => { MD = m; attach(); });
    const drive = (name, D) => { const b = rig.bones[name], r = rig.b.rest[name]; if (b) b.quaternion.copy(r.q).multiply(r.Wi).multiply(D).multiply(r.W); };
@@ -543,7 +523,7 @@ index 1de2b86..6800e9e 100644
      setLook(l) {
        M.skin.color.set(colorOf('skin', l.skin)); M.top.color.set(colorOf('top', l.top)); M.pants.color.set(colorOf('pants', l.pants));
        M.boots.color.set(colorOf('boots', l.boots)); M.helmet.color.set(colorOf('helmet', l.helmet)); M.hair.color.set(colorOf('hair', l.hair));
-@@ -215,11 +218,12 @@ export function buildRider() {
+@@ -215,11 +218,12 @@
      update(dt, st) {
        const k = Math.min(1, dt * 12), T = performance.now() / 1000;
        let waveArm = st.wave >= 0 ? Math.sin(Math.PI * clamp(st.wave, 0, 1)) : 0;
@@ -557,11 +537,9 @@ index 1de2b86..6800e9e 100644
          for (const l of legs) { set(l.th, -0.78 + jm * 0.15, 0, l.s * 0.62, k); set(l.sh, 1.05 + jm * 0.2, 0, -l.s * 0.5, k); }
        } else {
          const sp = st.speed || 0;
-diff --git a/js/wildview.js b/js/wildview.js
-index 9558972..a886f3f 100644
 --- a/js/wildview.js
 +++ b/js/wildview.js
-@@ -39,7 +39,7 @@ export function buildWild(scene, W) {
+@@ -39,7 +39,7 @@
    up.push(pieces(scene, wallPiece(false), wallPiece(true), mat, W.WALLP.map(piece), lite ? 38 : 75, lite ? 330 : 700, !lite));
    up.push(pieces(scene, polePiece(false), polePiece(true), matF, W.FENCEP.map(piece), lite ? 38 : 75, lite ? 330 : 600, !lite));
    // Höladorna: grånat timmer med glesa väggar och hö i luckan, och hässjor med hö på tork.
@@ -570,8 +548,6 @@ index 9558972..a886f3f 100644
    for (const f of W.HAYS) { const g = new THREE.Group(), K = kit(), b = f.barn, p = f.at(b.u, b.v), y0 = terrainAt(p[0], p[1]), hw = b.hw, hd = b.hd, H = 2.5, RISE = 1.6; g.position.set(p[0], y0, p[1]); g.rotation.y = f.ry;
      for (const s of [-1, 1]) for (const t of [-1, 1]) K.box(0.7, 1.7, 0.7, M.stone, s * (hw - 0.3), -0.45, t * (hd - 0.3));
      K.box(hw * 2 - 0.12, H, hd * 2 - 0.12, M.dark, 0, 0.4 + H / 2, 0);
-diff --git a/js/world.js b/js/world.js
-index 9b5ccbf..8edf724 100644
 --- a/js/world.js
 +++ b/js/world.js
 @@ -1,6 +1,6 @@
@@ -582,7 +558,7 @@ index 9b5ccbf..8edf724 100644
  import { tr, getLang } from './i18n.js';
  import { buildGrass, GRASS_CLR } from './grass.js';
  import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js';
-@@ -1208,9 +1208,9 @@ export function signTexture(text, { h = 128, size = 76, line = 10, upper = false
+@@ -1208,9 +1208,9 @@
  export const stallOf = name => (getLang() === 'sv' ? name + (/[sxz]$/i.test(name) ? '' : 's') + ' stall' : tr(`Stallet hos ${name}`));
  function buildFeed(scene) {
    const y = Z.stable.h;

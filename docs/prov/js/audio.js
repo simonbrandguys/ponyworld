@@ -1,12 +1,12 @@
 // Ljud gjorda med kod: hovslag, vind, fåglar och små signaler.
 let ctx = null, master = null, noiseBuf = null, wind = null, water = null, on = true, dst = null;
 // Fyra reglage: musik, natur (vind, vatten, fåglar), hästar (hovar, frustanden, gnägg) och övriga ljud.
-const VOL = { music: 0.7, amb: 0.8, horse: 0.8, fx: 0.8 }, BUS = {};
+const VOL = { music: 0.6, amb: 0.8, horse: 0.8, fx: 0.8 }, BUS = {};
 const HORSE_SFX = { nicker: 1, neigh2: 1, drink: 1, snort: 1, land: 1, crunch: 1, brush: 1, hop: 1, whinny: 1, wash: 1, stroke: 1, curry: 1, sponge: 1, comb: 1, pick: 1, picksoft: 1, clod: 1, gstep: 1, soft2: 1, saddle: 1, buckle: 1, bit: 1, leather: 1, scratch: 1, sigh: 1, lips: 1, scrape: 1, yawn: 1 }, AMB_SFX = { wolf: 1, flutter: 1 };
 const use = k => { dst = BUS[k] || master; };
 const after = (name, fn, ms) => setTimeout(() => { use(HORSE_SFX[name] ? 'horse' : AMB_SFX[name] ? 'amb' : 'fx'); fn(); use('fx'); }, ms);
-// Musiken är lugnt inspelad och får därför mer förstärkning än de andra ljuden.
-const busGain = k => VOL[k] * VOL[k] * (k === 'music' ? 1.7 : 1);
+// Musiken spelas som den laddades upp, utan extra förstärkning.
+const busGain = k => VOL[k] * VOL[k];
 export function setVolume(k, v) { if (!(k in VOL)) return; VOL[k] = Math.max(0, Math.min(1, v)); if (BUS[k]) { BUS[k].gain.cancelScheduledValues(0); BUS[k].gain.value = busGain(k); } }   // kvadrat: reglaget känns jämnare för örat
 export const getVolume = k => VOL[k];
 
