@@ -1,3 +1,4 @@
+import { normalizeCare } from './care.js?v=1798718554';
 // Allt som går att välja på häst, utrustning och ryttare. cost = pris i hästskor (0 = ingår).
 // mkt = säljs bara på marknaden i Ljungtorp, den veckan i tur (1 till 3).
 export const OPTIONS = {
@@ -121,12 +122,14 @@ export function normalizeHome(raw) {
     pos: r.pos && typeof r.pos === 'object' ? Object.fromEntries(Object.entries(r.pos).filter(([k, v]) => /^[a-z]{2,10}$/.test(k) && Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)).slice(0, 30).map(([k, v]) => [k, [Math.max(-40, Math.min(40, v[0])), Math.max(-40, Math.min(40, v[1])), v[2] % 6.2832]])) : {},
     on: Array.isArray(r.on) ? r.on.filter(s => typeof s === 'string' && HEX.test(s) && own.includes('decor:' + s)).slice(0, 20) : [] };
 }
+// Smutsen på hästens kropp. Saknas den i en äldre sparning räknas den fram ur renheten när hästen visas.
+const careIn = st => { const c = normalizeCare(st && st.care); return c ? { care: c } : {}; };
 export function normalizeHerd(raw, max) {
   if (!Array.isArray(raw)) return [];
   const d = defaultSave0.look;
   return raw.filter(h => h && typeof h === 'object').slice(0, Math.max(0, max)).map((h, i) => { const look = {}; for (const k of HORSE_KEYS) look[k] = OPTIONS[k].items.some(it => it.id === (h.look || {})[k]) ? h.look[k] : d[k];
     const st = h.stats || {}, n = v => (typeof v === 'number' && isFinite(v) ? Math.min(100, Math.max(0, v)) : 80);
-    return { id: Number.isInteger(h.id) ? h.id : i + 1, name: String(h.name || 'Häst').replace(/[<>]/g, '').slice(0, 16), look, stats: { energy: n(st.energy), mood: n(st.mood), clean: n(st.clean) }, bondXp: typeof h.bondXp === 'number' && isFinite(h.bondXp) ? Math.max(0, h.bondXp) : 0, skills: normalizeSkills(h.skills), tal: normalizeTal(h.tal, seedOf((h.name || '') + ':' + (h.id || i))), born: typeof h.born === 'number' ? h.born : Date.now(), t: typeof h.t === 'number' ? h.t : Date.now() }; });
+    return { id: Number.isInteger(h.id) ? h.id : i + 1, name: String(h.name || 'Häst').replace(/[<>]/g, '').slice(0, 16), look, stats: { energy: n(st.energy), mood: n(st.mood), clean: n(st.clean), ...careIn(st) }, bondXp: typeof h.bondXp === 'number' && isFinite(h.bondXp) ? Math.max(0, h.bondXp) : 0, skills: normalizeSkills(h.skills), tal: normalizeTal(h.tal, seedOf((h.name || '') + ':' + (h.id || i))), born: typeof h.born === 'number' ? h.born : Date.now(), t: typeof h.t === 'number' ? h.t : Date.now() }; });
 }
 const defaultSave0 = { look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor', rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga' } };
 // Rosetter man har förtjänat. De hänger på stallväggen.
@@ -160,7 +163,7 @@ export function normalizeSave(raw) {
   if (!Number.isFinite(raw.rxp)) out.rxp = Math.max(0, Math.round((+raw.bondXp || 0) + (Array.isArray(raw.herd) ? raw.herd.reduce((s, h) => s + (+(h && h.bondXp) || 0), 0) : 0)));
   out.look = { ...d.look, ...(raw.look || {}) };
   for (const k of Object.keys(d.look)) if (!OPTIONS[k].items.some(i => i.id === out.look[k])) out.look[k] = d.look[k];
-  out.stats = { ...d.stats, ...(raw.stats || {}) };
+  out.stats = { ...d.stats, ...(raw.stats || {}) }; { const c = careIn(raw.stats); if (c.care) out.stats.care = c.care; else delete out.stats.care; }
   out.best = { ...d.best, ...(raw.best || {}) };
   out.pos = { ...d.pos, ...(raw.pos || {}) };
   out.settings = { ...d.settings, ...(raw.settings || {}) };

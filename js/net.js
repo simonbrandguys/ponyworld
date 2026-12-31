@@ -21,7 +21,7 @@ function clean(p) {
     sh: Number.isInteger(p.sh) ? clamp(p.sh, 0, 99) : 0, sr: num(p.sr, 0, 1e9), st: num(p.st, 0, 1e15),
     look: normalizeSave({ look: p.l && typeof p.l === 'object' ? p.l : {} }).look };
 }
-// Spelets egen server: en WebSocket per ryttare till en värld med högst 40 ryttare. Är världen full provas nästa.
+// Spelets egen server: en WebSocket per ryttare till en värld med högst 200 ryttare. Är världen full provas nästa.
 // Tappas anslutningen försöker spelet igen med längre och längre mellanrum.
 function wsRoom(base, opts = {}) {
   // Alla hamnar i samma följd av världar, oavsett vilket språk de spelar på. Annars möts inte den som har
@@ -31,11 +31,13 @@ function wsRoom(base, opts = {}) {
   // Ett eget stall är en egen värld. Dit släpper servern bara in den som har rätt, så namn och inloggning skickas med.
   const auth = () => { const a = world.startsWith('h-') && opts.auth ? opts.auth() : null; return a ? '&n=' + encodeURIComponent(a.name) + '&t=' + encodeURIComponent(a.token) : ''; };
   const open = () => {
-    try { ws = new WebSocket(base.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws?world=' + encodeURIComponent(world || lang + '-' + n) + auth()); } catch (e) { return; }
+    try { ws = new WebSocket(base.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws?world=' + encodeURIComponent(world || lang + '-' + n) + '&b=1' + auth()); } catch (e) { return; }
     ws.onopen = () => { wait = 1000; if (last) ws.send(JSON.stringify(last)); };
     ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; }
-      if (m.t === 'full') { world = ''; n = n < 50 ? n + 1 : 1; return; }
+      if (m.t === 'full') { if (world) world = ''; else n = n < 50 ? n + 1 : 1; return; }   // var det kompisens värld som var full provas värld 1 först
       if (m.t === 'closed') { world = ''; if (evt) evt(m); return; }
+      // Samlat meddelande: p är de närmaste med allt om häst och ryttare, f är de längre bort med bara namn och plats.
+      if (m.t === 'b') { if (!cb) return; const peers = []; for (const [k, far] of [['p', false], ['f', true]]) for (const [id, d] of Array.isArray(m[k]) ? m[k] : []) { known.add(id); peers.push({ peer: id, kind: 'viewer', isMe: false, presence: d, far }); } cb({ left: [], peers }); return; }
       if (m.t !== 'p' && m.t !== 'l') { if (evt) evt(m); return; }
       if (!cb) return;
       if (m.t === 'p') { known.add(m.id); cb({ left: [], peers: [{ peer: m.id, kind: 'viewer', isMe: false, presence: m.d }] }); }
@@ -84,14 +86,14 @@ export async function createNet(opts = {}) {
       for (const p of ch.peers) {
         if (p.isMe || p.kind !== 'viewer') continue;
         const d = clean(p.presence);
-        if (d) peers.set(p.peer, d); else peers.delete(p.peer);
+        if (d) { d.far = !!p.far; peers.set(p.peer, d); } else peers.delete(p.peer);
       }
     }, () => { dead = true; peers.clear(); });
   } catch (e) { return null; }
   return { peers, kind,
     send(obj) {
       const now = Date.now();
-      if (dead || now - last < 160) return;
+      if (dead || now - last < (peers.size > 60 ? 250 : 160)) return;   // i en välfylld värld skickas läget lite glesare, så att servern hinner med
       const j = JSON.stringify(obj);
       if (j === lastJson && now - last < 2000) return;   // samma läge skickas om varannan sekund, så att nyanlända ser den som står still
       last = now; lastJson = j;

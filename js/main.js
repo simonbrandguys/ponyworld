@@ -202,12 +202,13 @@ resize();
 if (!touch || qName === 'high') { post = buildPost(renderer, scene, camera); if (post) post.setSize(vw, vh, pixelRatio); }
 // Ljuset uppdateras en gång per bild: solens riktning sedd från kameran (för motljus i löv, gräs och hår), himlen som ljuskälla,
 // speglingen i sjön och solstrålarna.
-const _sd = new THREE.Vector3(), _sp = new THREE.Vector3(); let envT = 0, fxSpeed = 0;
+const _sd = new THREE.Vector3(), _sp = new THREE.Vector3(); let envT = 0, fxSpeed = 0, reflN = 0;
 function lightFx(dt) {
-  const sun = world.sun; _sd.subVectors(sun.position, sun.target.position).normalize(); const up = clamp((_sd.y + 0.05) / 0.3, 0, 1), inside = !!(game && game.S.inside);
+  camera.updateMatrixWorld(); const sun = world.sun; _sd.subVectors(sun.position, sun.target.position).normalize(); const up = clamp((_sd.y + 0.05) / 0.3, 0, 1), inside = !!(game && game.S.inside);
   SUNV.uSunV.value.copy(_sd).transformDirection(camera.matrixWorldInverse); SUNV.uSunC.value.copy(sun.color).multiplyScalar(inside ? 0 : up * Math.min(1, sun.intensity / 3.4) * 0.9);
-  envT -= dt; if (envT <= 0) { envT = q.lite ? 120 : 9; world.makeEnv(renderer); }
-  if (post && !q.lite && !inside && dyn.fx < 1) world.reflect(renderer, camera);
+  envT -= dt; if (envT <= 0) { envT = q.lite ? 120 : touch ? 45 : 9; world.makeEnv(renderer); }
+  // Speglingen ritar världen en gång till. På mobil räcker det varannan bild och i lägre upplösning: vattnet krusar sig ändå.
+  if (post && !q.lite && !inside && dyn.fx < 1) { if (!touch || (reflN++ & 1) === 0) world.reflect(renderer, camera, touch ? 3 : 2); } else world.noReflect();
   if (post && post.light) { const u = post.light.uniforms; _sp.copy(camera.position).addScaledVector(_sd, 800).project(camera); const front = _sp.z < 1 ? 1 : 0, off = Math.max(Math.abs(_sp.x), Math.abs(_sp.y));
     u.uSun.value.set(_sp.x * 0.5 + 0.5, _sp.y * 0.5 + 0.5); u.uRays.value = inside ? 0 : front * up * clamp(1.9 - off, 0, 1) * 0.55 * (1 + 1.5 * (wHere ? wHere.mist : 0)); u.uRayCol.value.copy(sun.color);
     const S = game ? game.S : null, sp = S && S.mode === 'ride' && playing && !menuOpen ? clamp((S.speed - 9.5) / 5, 0, 1) + (S.jump ? 0.35 : 0) : 0; fxSpeed += (sp - fxSpeed) * Math.min(1, dt * 3); u.uBlur.value = fxSpeed; } }
@@ -1609,10 +1610,15 @@ function enterPhoto() {
 function exitPhoto() { photo = null; $('#hud').classList.remove('hide'); $('#photoBar').classList.add('hide'); cam.pos.set(0, 0, 0); }
 $('#photoDone').addEventListener('click', exitPhoto);
 $('#photoSave').addEventListener('click', () => {
-  lightFx(dt); draw();
+  draw();
   canvas.toBlob(async b => {
     try {
       const d = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+      // Utanför Claude: på mobil öppnas delningsrutan, där bilden kan sparas bland fotona. Annars laddas den ner som en vanlig fil.
+      if (!d && b) { const file = new File([b], 'ponyria.jpg', { type: 'image/jpeg' });
+        if (touch && navigator.canShare && navigator.canShare({ files: [file] })) { $('#photoMsg').textContent = ''; try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+        const a = document.createElement('a'), url = URL.createObjectURL(b); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+        $('#photoMsg').textContent = tr('Bilden är sparad.'); return; }
       if (!d || !b) { $('#photoMsg').textContent = tr('Det går inte att spara här. Ta en skärmbild i stället.'); return; }
       await d.save({ filename: 'ponyworld.jpg', data: b });
       $('#photoMsg').textContent = tr('Bilden är sparad.');
@@ -1687,7 +1693,16 @@ function showCard(id) {
   });
   // Pekaren blir en hand över hästen, så att det syns att den går att klicka på.
   canvas.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || !playing) return; aim(e); const cur = !e.buttons && onHorse(false) ? 'pointer' : ''; if (canvas.style.cursor !== cur) canvas.style.cursor = cur; }); }
-const ghosts = new Map();
+const ghosts = new Map(), ghostPool = [];
+// Så många andra ryttare ritas samtidigt: de närmaste. Var halv sekund väljs de om. Den man följer är alltid med.
+const GHOSTS = { low: 6, med: 10, high: 14 }[qName], GHOST_R = 420;
+let ghostT = 0, ghostSel = new Set();
+function pickGhosts(hmNow) {
+  const S = game.S, ride = S.mode === 'ride', px = ride ? S.x : S.fx, pz = ride ? S.z : S.fz, a = [];
+  for (const [id, d] of net.peers) { if (d.hm !== hmNow || d.far) continue;
+    const m = Math.hypot((d.m ? d.x : d.fx) - px, (d.m ? d.z : d.fz) - pz) * (ghosts.has(id) ? 0.8 : 1); if (id === follow) a.push([-1, id]); else if (m < GHOST_R) a.push([m, id]); }
+  a.sort((p, q) => p[0] - q[0]); ghostSel = new Set(a.slice(0, GHOSTS).map(p => p[1]));
+}
 // Namnskylt över en ryttare: en bricka med ryttarnivån, användarnamnet stort, och under det i liten text vilken häst hen rider.
 function drawTag(s, name, sub, lv = 0) {
   const cv = s.userData.cv, c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.textBaseline = 'middle'; c.strokeStyle = 'rgba(40,28,18,.8)';
@@ -1707,15 +1722,21 @@ function nameTag(name, sub = '') {
 function updateGhosts(dt) {
   if (!net) return;
   const hmNow = myHm();
-  for (const [id, g] of ghosts) if (!net.peers.has(id) || net.peers.get(id).hm !== hmNow) { scene.remove(g.h.root, g.holder, g.tag, g.bub.sprite); ghosts.delete(id); if (follow === id) follow = null; }
+  if (follow && !net.peers.has(follow)) follow = null;
+  if ((ghostT -= dt) <= 0) { ghostT = 0.5; pickGhosts(hmNow); }
+  // Hästar som inte längre visas sparas och återanvänds, för det tar tid att bygga en ny.
+  for (const [id, g] of ghosts) { const d = net.peers.get(id); if (!d || d.hm !== hmNow || !ghostSel.has(id)) { if (follow === id && d && d.hm !== hmNow) follow = null; scene.remove(g.h.root, g.holder, g.tag, g.bub.sprite); g.bub.sprite.visible = false; ghosts.delete(id); ghostPool.push(g); } }
+  let made = false;
   for (const [id, d] of net.peers) {
-    if (d.hm !== hmNow) continue;   // bara de som är i samma stall, eller ute i världen som en själv
+    if (d.hm !== hmNow || d.far || !ghostSel.has(id)) continue;   // bara de som är i samma stall, eller ute i världen som en själv
     let g = ghosts.get(id);
     if (!g) {
-      if (ghosts.size >= 6) continue;
-      g = { h: buildHorse(), r: buildRider(), holder: new THREE.Group(), tag: nameTag(d.n || 'Ryttare'), bub: makeBubble(), et: d.et, ct: d.ct, st: d.st, bx: d.bx, cs: d.cs, jt: -1, emote: null, x: d.x, z: d.z, yaw: d.yaw, fx: d.fx, fz: d.fz, fyaw: d.fyaw, name: d.n, lookSig: '', wt: d.wt, wave: -1 };
-      { const gg = g; gg.h.onHoof = (i, gt) => { const d = Math.hypot(gg.x - game.S.x, gg.z - game.S.z); if (playing && d < 45) hoof('grass', gt, 0.8 / (1 + d * d * 0.02)); }; }   // andra spelares hästar hörs när de är nära
-      g.holder.add(g.r.root); scene.add(g.h.root, g.tag, g.bub.sprite); ghosts.set(id, g);
+      if (ghosts.size >= GHOSTS || made) continue;
+      made = true;   // högst en ny per bildruta, så att det inte hackar när många kommer på en gång
+      const old = ghostPool.pop();
+      g = Object.assign(old || { h: buildHorse(), r: buildRider(), holder: new THREE.Group(), tag: nameTag(d.n || 'Ryttare'), bub: makeBubble() }, { et: d.et, ct: d.ct, st: d.st, bx: d.bx, cs: d.cs, jt: -1, emote: null, x: d.x, z: d.z, yaw: d.yaw, fx: d.fx, fz: d.fz, fyaw: d.fyaw, name: d.n, lookSig: '', wt: d.wt, wave: -1, fj: -1, jdone: false, fdone: false, church: null });
+      if (!old) { const gg = g; gg.h.onHoof = (i, gt) => { const d = Math.hypot(gg.x - game.S.x, gg.z - game.S.z); if (playing && d < 45) hoof('grass', gt, 0.8 / (1 + d * d * 0.02)); }; }   // andra spelares hästar hörs när de är nära
+      g.holder.rotation.x = 0; g.holder.add(g.r.root); scene.add(g.h.root, g.tag, g.bub.sprite); ghosts.set(id, g);
     }
     const sig = JSON.stringify(d.look);
     if (sig !== g.lookSig) { g.lookSig = sig; g.h.setLook(d.look, true, !!d.m); g.r.setLook(d.look); }
@@ -1950,7 +1971,7 @@ function frame(now) {
   if (!loop) return;
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (dt > 0) { tick(dt); draw(); }
+  if (dt > 0) { tick(dt); lightFx(dt); draw(); }
 }
 requestAnimationFrame(frame);
 
