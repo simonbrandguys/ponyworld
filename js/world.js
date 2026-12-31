@@ -560,10 +560,11 @@ export function collectList() {
 export const hitInfo = { jump: -1, under: false };   // under: man är inne i en grotta, och då tar inget uppe på marken emot
 // Skjuter ut en cirkel ur staket, väggar, hinder och träd. Returnerar true om något tog emot.
 // lift = hur högt hästen är i luften just nu. Är den högre än ett staket går det att hoppa över.
-export function collide(p, rad, skipJumps, lift = 0) {
+// segs: bara de här staketen och väggarna prövas, för den som provar många punkter på samma plats.
+export function collide(p, rad, skipJumps, lift = 0, segs = SEGS) {
   let hit = false;
   hitInfo.jump = -1; if (hitInfo.under) return false;
-  for (const s of SEGS) {
+  for (const s of segs) {
     if (s.jump !== undefined && skipJumps) continue;
     if (s.home && !HOME.on.bana) continue;
     if (s.horse && rad < 0.5) continue;   // tornens trappor är bara för den som går
