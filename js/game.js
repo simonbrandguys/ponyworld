@@ -353,7 +353,14 @@ export function createGame(save, cb) {
     }
     return close && straighten(trail(close));
   }
-  function mountUp() { S.mode = 'ride'; S.called = false; S.react = null; S.hmove = null; S.goMount = null; S.speed = 0; S.gait = 0; }
+  // Utrustningen som sitter på hästen är st.tk (siffrorna finns i tackmesh.js). Sitter man upp på en osadlad häst sadlas den i samma stund.
+  const FULL = 55; if (st.tk === undefined) st.tk = FULL;
+  const atHome = () => inStable(S.x, S.z) || (Math.abs(S.x - HOME.x) < HOME.hw && Math.abs(S.z - HOME.z) < HOME.hd);
+  let tackT = 0, girthT = 0;
+  function tickTack(dt, moving, g) { tackT += dt; if (S.mode === 'ride') { if (moving) { st.td = Math.min(1, (st.td || 0) + (dt * g) / 5400); if (st.gl) { girthT += dt; if (girthT > 14 && girthT < 900) { girthT = 1000; S.girth = true; cb.sfx('leather'); say('gjord', `${save.horseName} blåste upp sig när du sadlade. Spänn gjorden ett hål till.`, 0); } } } return; }
+    S.girth = false; if (tackT < 1) return; tackT = 0;   // går man ifrån hästen hemma sadlas den av och får vila
+    if (st.tk === FULL && atHome() && !S.called && !S.hmove && (S.inside || Math.hypot(S.fx - S.x, S.fz - S.z) > 24)) { st.tk = save.look.rug && save.look.rug !== 'inget' ? 8 : 0; st.gl = 0; cb.tack(); cb.saveSoon(); } }
+  function mountUp() { if (st.tk !== FULL) { st.tk = FULL; st.gl = 0; cb.sfx('leather'); } girthT = 0; S.mode = 'ride'; S.called = false; S.react = null; S.hmove = null; S.goMount = null; S.speed = 0; S.gait = 0; }
   const cantReach = () => { S.goMount = null; say('far', 'Gå närmare hästen, eller ropa på den.', 3); };
   // Ett steg på väg mot hästen. Ger riktning och fart, eller null när man är framme eller har gett upp.
   function mountWalk(dt) {
@@ -475,7 +482,7 @@ export function createGame(save, cb) {
     st.energy = clamp(st.energy + [0.45, 0.12, -0.07, -0.36][g] * (g >= 2 ? (1 - 0.035 * (lv('kond') - 1)) * (1.12 - 0.04 * tl('kond')) : 1) * dt, 0, 100);
     st.mood = clamp(st.mood - 0.012 * dt, 0, 100);
     const surf = S.mode === 'ride' ? S.surface : 'grass';
-    tickCare(dt, moving, g, surf);
+    tickCare(dt, moving, g, surf); tickTack(dt, moving, g);
   }
   function pickups() {
     if (S.inside) return;
@@ -673,6 +680,10 @@ export function createGame(save, cb) {
     // När man har skött om hästen för hand. Bandet växer efter hur mycket man faktiskt gjorde, och mer än med snabbknapparna.
     cared(r) { careN = st.clean = cleanOf(care); if (r.stroke < 1.5 && r.work <= 0) return 0; let n = Math.min(25, Math.round(Math.max(0, r.gain) * 0.3 + r.work * 0.9 + (r.gain > 8 && r.shine > 0.4 ? 3 : 0)));
       if (n < 4 && S.time - (careT.brush ?? -99) > 40) { n = 4; careT.brush = S.time; } save.cares++; st.mood = clamp(st.mood + 6 + n * 0.5, 0, 100); if (n > 0) addXp(n, n + 4); return n; },
+    // Klar med att sadla på eller av. För hand ger lite band, snabbknappen inget.
+    tacked(r) { if (!r.ok) return; st.tk = r.mask; st.gl = 0; if (r.mode === 'on') { girthT = 0; if (r.byHand && r.blower) st.gl = 1; } if (r.byHand && S.time - (careT[r.mode] ?? -999) > 150) { careT[r.mode] = S.time; save.cares++; st.mood = clamp(st.mood + 4, 0, 100); addXp(r.mode === 'on' ? 7 : 5, 8); } cb.saveSoon(); },
+    girthUp() { if (!S.girth) return; S.girth = false; st.gl = 0; cb.sfx('buckle'); addXp(2); say('gjordok', 'Nu sitter sadeln som den ska.', 0); cb.saveSoon(); },
+    wipeTack() { st.td = 0; cb.sfx('sponge'); addXp(3); save.cares++; cb.tack(); cb.care('brush'); say('torkad', 'Sadeln och tränset är torkade och blänker igen.', 0); cb.saveSoon(); },
     syncSave() { syncCare(); st.care = pack(care); save.pos = { x: Math.round(S.x * 10) / 10, z: Math.round(S.z * 10) / 10, yaw: Math.round(S.yaw * 100) / 100 }; },
   };
 }
