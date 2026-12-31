@@ -4,7 +4,7 @@
 set -e
 # Hästmodellerna finns bara i docs/play/assets. De sparas undan, så att bygget inte tar bort dem.
 KEEP=$(mktemp -d); cp docs/play/assets/*.glb "$KEEP"/ 2>/dev/null || true
-[ -d docs/prov ] && cp -r docs/prov "$KEEP"/prov
+[ -d prov ] && [ -d docs/prov ] && cp -r docs/prov "$KEEP"/prov
 rm -rf docs && mkdir -p docs/play/assets
 cp "$KEEP"/*.glb docs/play/assets/ 2>/dev/null || true
 # Provversionen på /prov/ följer med. Går den inte att bygga om ligger den förra kvar.
@@ -28,4 +28,5 @@ V=$(date +%s)
 sed -i "s#src=\"js/main.js\"#src=\"js/main.js?v=$V\"#" docs/play/index.html
 sed -i -E "s#(from '\./[a-z0-9_]+\.js)'#\1?v=$V'#g" docs/play/js/*.js
 echo "version $STAMP"
-[ ! -d prov ] || tools/build_prov.sh || true
+# Finns det inget prov just nu leder /prov/ till det vanliga spelet.
+if [ -d prov ]; then tools/build_prov.sh || true; else mkdir -p docs/prov && echo '<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=../play/"><title>Ponyria</title><a href="../play/">Ponyria</a>' > docs/prov/index.html; fi

@@ -40,7 +40,8 @@ npx serve .
 | `js/land.js` | Landskapet runt mitten: form och regler för floden, klyftan, myren, kusten, tidvattnet, vulkanen och kratern |
 | `js/landview.js` | Det som syns av landskapet: vattenytor, vattenfall, broar, spänger, fyr, rök och stenar |
 | `js/wild.js` | Kullarna, åkrarna, blomsterfälten, dammarna och höladornas platser: regler som resten av världen frågar |
-| `js/wildview.js` | Det som syns av dem: granar, gärdsgårdar, stenmurar, hölador och hässjor |
+| `js/wildview.js` | Det som syns av dem: gärdsgårdar, stenmurar, hölador och hässjor |
+| `js/trad.js` | Träden och buskarna nära: bark, löv, vind och tre detaljnivåer |
 | `js/fartrees.js` | Träden på håll, sedda från alla håll och ovanifrån, och kartan över trädens skuggor |
 | `js/sites.js` | Ruinerna, grottorna, tornen, rastplatserna och de hemliga platserna: form, regler och väggar |
 | `js/sitesview.js` | Det som syns av platserna: murar, grottgångar, torn, vrak och lyktan på sadeln |
@@ -93,7 +94,7 @@ Spelet målar själv päls, mönster, strumpor, bläs, benskydd och träns på m
 
 ## Modeller
 
-Träd, buskar, blommor och stenar i `assets/` kommer från Quaternius och är fria att använda (CC0 1.0).
+Blommor och stenar i `assets/` kommer från Quaternius och är fria att använda (CC0 1.0).
 Stenarna är omgjorda från OBJ till glTF.
 
 Ryttarna (`rider_f`, `rider_m`) och frisyrerna (`hair_*`) kommer från Quaternius paket Universal Base
@@ -101,14 +102,14 @@ Characters (CC0 1.0). Filerna är rensade på material och texturer som spelet i
 inte i modellerna: spelet målar tröja, ridbyxor, stövlar och handskar direkt på kroppen i `js/rider.js`
 och formar om bålen till en ledig tröja.
 
-### Provversionen
+Träden och buskarna är gjorda med [ez-tree](https://github.com/dgreenheck/ez-tree) av Daniel Greenheck (MIT). Löv, bark och jord
+(`lov_*`, `bark_*` och `mark_jord.webp`) bygger på bilderna i samma paket. `tools/trad/bake.mjs` bakar modellerna till `trad.bin`
+och `trad.json`, och `tools/trad/bilder.py` gör bilderna.
 
-`prov/` innehåller nästa steg av grafiken: riktiga träd och buskar, nytt gräs och ny mark. `prov/grafik.patch` är ändringarna i `js/`,
-`prov/js/trad.js` ritar träden och `prov/assets/` är de nya filerna. `tools/build_prov.sh` bygger `docs/prov/`, som bara nås
-på `/prov/`. Det vanliga spelet i `docs/play/` påverkas inte. När provet godkänns läggs patchen på `js/` och filerna flyttas till roten.
+### Provversion
 
-Träden är gjorda med [ez-tree](https://github.com/dgreenheck/ez-tree) av Daniel Greenheck (MIT). Löv, bark och jord i `prov/assets/`
-bygger på bilderna i samma paket. `tools/trad/bake.mjs` bakar modellerna och `tools/trad/bilder.py` bilderna.
+Större ändringar kan visas på `/prov/` innan de blir det vanliga spelet: lägg ändringarna i `js/` som `prov/grafik.patch` och nya filer
+i `prov/js/` och `prov/assets/`. `tools/build_prov.sh` bygger då `docs/prov/` utan att röra `docs/play/`.
 
 ## Hemsidan
 
