@@ -1,23 +1,23 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798730501';
-import { tr, getLang } from './i18n.js?v=1798730501';
-import { buildGrass, GRASS_CLR } from './grass.js?v=1798730501';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798730501';
-import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798730501';
-import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798730501';
-import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798730501';
-import { SKOG, WILDJUMPS } from './tracks.js?v=1798730501';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798733415';
+import { tr, getLang } from './i18n.js?v=1798733415';
+import { buildGrass, GRASS_CLR } from './grass.js?v=1798733415';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798733415';
+import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798733415';
+import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798733415';
+import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798733415';
+import { SKOG, WILDJUMPS } from './tracks.js?v=1798733415';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
-import { buildLand } from './landview.js?v=1798730501';
-import { SPOTS } from './spots.js?v=1798730501';
-import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798730501';
-import { buildWild } from './wildview.js?v=1798730501';
-import { loadTrees, treeField, nearFade } from './trad.js?v=1798730501';
-import { buildSites } from './sitesview.js?v=1798730501';
-import { rampAt } from './land.js?v=1798730501';
-import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798730501';
-import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798730501';
+import { buildLand } from './landview.js?v=1798733415';
+import { SPOTS } from './spots.js?v=1798733415';
+import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798733415';
+import { buildWild } from './wildview.js?v=1798733415';
+import { loadTrees, treeField, nearFade } from './trad.js?v=1798733415';
+import { buildSites } from './sitesview.js?v=1798733415';
+import { rampAt } from './land.js?v=1798733415';
+import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798733415';
+import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798733415';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
