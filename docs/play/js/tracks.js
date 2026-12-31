@@ -1,6 +1,6 @@
 // Ridbanorna och hindren ute i områdena: bara lägen och regler, inget som ritas.
 // Rutterna och hindrens lägen är uträknade med samma sökning som LINKS i spots.js: fri mark 16 meter före och efter varje hopp.
-import { segDist } from './util.js?v=1798716065';
+import { segDist } from './util.js?v=1798718013';
 // Strandgaloppen: från flagga till flagga längs stranden öster om Måsvik. Man får rida åt vilket håll man vill.
 export const STRAND = { id: 'strand', name: 'Strandgaloppen', col: '#2f62b8', pay: 3, pts: [[100, 1478], [480, 1476], [545, 1492], [600, 1516], [660, 1526], [720, 1520], [800, 1512]] };
 // Skogsslingan: porten är både start och mål. Åtta stockar i nummerordning.

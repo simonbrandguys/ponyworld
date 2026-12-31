@@ -1651,7 +1651,16 @@ function showCard(id) {
     for (const [id, g] of ghosts) { c.copy(g.tag.position); c.y -= 1.3; const dd = rc.ray.distanceToPoint(c); if (dd < bd) { bd = dd; best = id; } }
     if (best) showCard(best); else pcard.classList.add('hide');
   }); }
-const ghosts = new Map();
+const ghosts = new Map(), ghostPool = [];
+// Så många andra ryttare ritas samtidigt: de närmaste. Var halv sekund väljs de om. Den man följer är alltid med.
+const GHOSTS = { low: 6, med: 10, high: 14 }[qName], GHOST_R = 420;
+let ghostT = 0, ghostSel = new Set();
+function pickGhosts(hmNow) {
+  const S = game.S, ride = S.mode === 'ride', px = ride ? S.x : S.fx, pz = ride ? S.z : S.fz, a = [];
+  for (const [id, d] of net.peers) { if (d.hm !== hmNow || d.far) continue;
+    const m = Math.hypot((d.m ? d.x : d.fx) - px, (d.m ? d.z : d.fz) - pz) * (ghosts.has(id) ? 0.8 : 1); if (id === follow) a.push([-1, id]); else if (m < GHOST_R) a.push([m, id]); }
+  a.sort((p, q) => p[0] - q[0]); ghostSel = new Set(a.slice(0, GHOSTS).map(p => p[1]));
+}
 // Namnskylt över en ryttare: en bricka med ryttarnivån, användarnamnet stort, och under det i liten text vilken häst hen rider.
 function drawTag(s, name, sub, lv = 0) {
   const cv = s.userData.cv, c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.textBaseline = 'middle'; c.strokeStyle = 'rgba(40,28,18,.8)';
@@ -1671,15 +1680,21 @@ function nameTag(name, sub = '') {
 function updateGhosts(dt) {
   if (!net) return;
   const hmNow = myHm();
-  for (const [id, g] of ghosts) if (!net.peers.has(id) || net.peers.get(id).hm !== hmNow) { scene.remove(g.h.root, g.holder, g.tag, g.bub.sprite); ghosts.delete(id); if (follow === id) follow = null; }
+  if (follow && !net.peers.has(follow)) follow = null;
+  if ((ghostT -= dt) <= 0) { ghostT = 0.5; pickGhosts(hmNow); }
+  // Hästar som inte längre visas sparas och återanvänds, för det tar tid att bygga en ny.
+  for (const [id, g] of ghosts) { const d = net.peers.get(id); if (!d || d.hm !== hmNow || !ghostSel.has(id)) { if (follow === id && d && d.hm !== hmNow) follow = null; scene.remove(g.h.root, g.holder, g.tag, g.bub.sprite); g.bub.sprite.visible = false; ghosts.delete(id); ghostPool.push(g); } }
+  let made = false;
   for (const [id, d] of net.peers) {
-    if (d.hm !== hmNow) continue;   // bara de som är i samma stall, eller ute i världen som en själv
+    if (d.hm !== hmNow || d.far || !ghostSel.has(id)) continue;   // bara de som är i samma stall, eller ute i världen som en själv
     let g = ghosts.get(id);
     if (!g) {
-      if (ghosts.size >= 6) continue;
-      g = { h: buildHorse(), r: buildRider(), holder: new THREE.Group(), tag: nameTag(d.n || 'Ryttare'), bub: makeBubble(), et: d.et, ct: d.ct, st: d.st, bx: d.bx, cs: d.cs, jt: -1, emote: null, x: d.x, z: d.z, yaw: d.yaw, fx: d.fx, fz: d.fz, fyaw: d.fyaw, name: d.n, lookSig: '', wt: d.wt, wave: -1 };
-      { const gg = g; gg.h.onHoof = (i, gt) => { const d = Math.hypot(gg.x - game.S.x, gg.z - game.S.z); if (playing && d < 45) hoof('grass', gt, 0.8 / (1 + d * d * 0.02)); }; }   // andra spelares hästar hörs när de är nära
-      g.holder.add(g.r.root); scene.add(g.h.root, g.tag, g.bub.sprite); ghosts.set(id, g);
+      if (ghosts.size >= GHOSTS || made) continue;
+      made = true;   // högst en ny per bildruta, så att det inte hackar när många kommer på en gång
+      const old = ghostPool.pop();
+      g = Object.assign(old || { h: buildHorse(), r: buildRider(), holder: new THREE.Group(), tag: nameTag(d.n || 'Ryttare'), bub: makeBubble() }, { et: d.et, ct: d.ct, st: d.st, bx: d.bx, cs: d.cs, jt: -1, emote: null, x: d.x, z: d.z, yaw: d.yaw, fx: d.fx, fz: d.fz, fyaw: d.fyaw, name: d.n, lookSig: '', wt: d.wt, wave: -1, fj: -1, jdone: false, fdone: false, church: null });
+      if (!old) { const gg = g; gg.h.onHoof = (i, gt) => { const d = Math.hypot(gg.x - game.S.x, gg.z - game.S.z); if (playing && d < 45) hoof('grass', gt, 0.8 / (1 + d * d * 0.02)); }; }   // andra spelares hästar hörs när de är nära
+      g.holder.rotation.x = 0; g.holder.add(g.r.root); scene.add(g.h.root, g.tag, g.bub.sprite); ghosts.set(id, g);
     }
     const sig = JSON.stringify(d.look);
     if (sig !== g.lookSig) { g.lookSig = sig; g.h.setLook(d.look, true, !!d.m); g.r.setLook(d.look); }
