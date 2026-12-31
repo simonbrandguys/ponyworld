@@ -101,6 +101,15 @@ Characters (CC0 1.0). Filerna är rensade på material och texturer som spelet i
 inte i modellerna: spelet målar tröja, ridbyxor, stövlar och handskar direkt på kroppen i `js/rider.js`
 och formar om bålen till en ledig tröja.
 
+### Provversionen
+
+`prov/` innehåller nästa steg av grafiken: riktiga träd och buskar, nytt gräs och ny mark. `prov/grafik.patch` är ändringarna i `js/`,
+`prov/js/trad.js` ritar träden och `prov/assets/` är de nya filerna. `tools/build_prov.sh` bygger `docs/prov/`, som bara nås
+på `/prov/`. Det vanliga spelet i `docs/play/` påverkas inte. När provet godkänns läggs patchen på `js/` och filerna flyttas till roten.
+
+Träden är gjorda med [ez-tree](https://github.com/dgreenheck/ez-tree) av Daniel Greenheck (MIT). Löv, bark och jord i `prov/assets/`
+bygger på bilderna i samma paket. `tools/trad/bake.mjs` bakar modellerna och `tools/trad/bilder.py` bilderna.
+
 ## Hemsidan
 
 Mappen `site/` är spelets hemsida: en startsida med en stor Spela-knapp och undersidor för sök, på svenska

@@ -4,8 +4,11 @@
 set -e
 # Hästmodellerna finns bara i docs/play/assets. De sparas undan, så att bygget inte tar bort dem.
 KEEP=$(mktemp -d); cp docs/play/assets/*.glb "$KEEP"/ 2>/dev/null || true
+[ -d docs/prov ] && cp -r docs/prov "$KEEP"/prov
 rm -rf docs && mkdir -p docs/play/assets
-cp "$KEEP"/*.glb docs/play/assets/ 2>/dev/null || true; rm -rf "$KEEP"
+cp "$KEEP"/*.glb docs/play/assets/ 2>/dev/null || true
+# Provversionen på /prov/ följer med. Går den inte att bygga om ligger den förra kvar.
+[ -d "$KEEP"/prov ] && cp -r "$KEEP"/prov docs/prov; rm -rf "$KEEP"
 # Sidan ligger på en egen domän. CNAME-filen talar om för GitHub Pages vilken.
 python3 tools/site.py docs "/play/" "https://ponyria.com"
 echo "ponyria.com" > docs/CNAME
@@ -25,3 +28,4 @@ V=$(date +%s)
 sed -i "s#src=\"js/main.js\"#src=\"js/main.js?v=$V\"#" docs/play/index.html
 sed -i -E "s#(from '\./[a-z0-9_]+\.js)'#\1?v=$V'#g" docs/play/js/*.js
 echo "version $STAMP"
+[ ! -d prov ] || tools/build_prov.sh || true
