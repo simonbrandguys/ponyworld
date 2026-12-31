@@ -1,14 +1,14 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798720824';
-import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798720824';
-import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798720824';
-import { NIGHT } from './build.js?v=1798720824';
-import { dynHit } from './life.js?v=1798720824';
-import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798720824';
-import { STRAND, SKOG, trackAway } from './tracks.js?v=1798720824';
-import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798720824';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798720824';
+import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798722571';
+import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798722571';
+import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798722571';
+import { NIGHT } from './build.js?v=1798722571';
+import { dynHit } from './life.js?v=1798722571';
+import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798722571';
+import { STRAND, SKOG, trackAway } from './tracks.js?v=1798722571';
+import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798722571';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798722571';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -75,6 +75,7 @@ export function createGame(save, cb) {
   // Hästen går själv till en station i stallet, och sedan händer det som hör till stationen.
   function sendHorse(st, then) { if (Math.hypot(S.x - S.fx, S.z - S.fz) > 45) { say('nohorse', 'Din häst är för långt bort. Ropa på den eller rid in i stallet.', 3); return false; } S.hmove = { ...st.h, then }; S.react = null; return true; }
   function pickHooves() { syncCare(); care.hoof.fill(0); care.stone = 0; care.rev++; careN = st.clean = cleanOf(care); }
+  const vcostOf = stn => (stn.house && stn.house.vil.free ? 0 : VCOST[stn.id] || 0);   // i startbyn är tjänsterna gratis
   const VCOST = { wash: 1, hay: 1, farrier: 2, vet: 2 }; let sendHorseV = null;
   const nearShop = () => S.mode === 'foot' && !S.inside && Math.hypot(S.fx - ROOMS[0].shop.x, S.fz - ROOMS[0].shop.z) < 2.4;
   const nearNpc = () => (S.mode === 'foot' && !S.inside ? NPCS.find(n => Math.hypot(S.fx - n.x, S.fz - n.z) < 2.8) || null : null);
@@ -550,7 +551,7 @@ export function createGame(save, cb) {
     },
     // En sko som någon annan plockat och som nu har hunnit försvinna.
     expireShoe(id) { const i = S.shoes.findIndex(s => s.id === id); if (i >= 0) { S.shoes.splice(i, 1); save.collected.push(id); cb.shoes(S.shoes); } },
-    nearDoor, nearShop, nearStation, vcost: VCOST,
+    nearDoor, nearShop, nearStation, vcost: vcostOf,
     nearNpc,
     chargeStart() { if (S.mode === 'foot') { if (S.fj < 0 && !S.react) S.fj = 0; return; } if (S.mode === 'ride' && !S.jump && S.charge < 0) S.charge = 0; },
     chargeRelease() { if (S.charge < 0) return false; const c = S.charge; S.charge = -1; return doJump(chargePower(c)); },
@@ -605,7 +606,7 @@ export function createGame(save, cb) {
         if (stn.id === 'tack' || stn.id === 'style') { cb.menu(stn.id === 'tack' ? 'tack' : 'horse'); return true; }
         if (S.react || S.hmove) return false;
         // I byarna kostar tjänsterna några hästskor. Man får direkt besked om att hästen är på väg, och betalar först när den är framme.
-        if (stn.vil) { const cost = VCOST[stn.id] || 0; if (save.shoes < cost) { say('vpoor' + S.time, `${stn.name}: priset är ${cost} hästskor. Du har ${save.shoes}.`, 0); cb.sfx('no'); return false; }
+        if (stn.vil) { const cost = vcostOf(stn); if (save.shoes < cost) { say('vpoor' + S.time, `${stn.name}: priset är ${cost} hästskor. Du har ${save.shoes}.`, 0); cb.sfx('no'); return false; }
           const real = sendHorse, d0 = Math.hypot(S.x - stn.h.x, S.z - stn.h.z); if (d0 > 45) return real(stn, null);
           say('vgo' + S.time, `${save.horseName} går fram till bommen vid huset. ${stn.name} börjar när hästen står där.`, 0); sendHorseV = then => real(stn, () => { save.shoes -= cost; then(); }); }
         else sendHorseV = null;

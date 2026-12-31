@@ -1,13 +1,14 @@
 // Stallgården: varje spelares egna stall. Samma plats i världen för alla, men det som står där inne
 // byggs upp efter den vars stall man tittar på: stallplatser, färger, inredning, hage, ridbana och hästarna som är hemma.
 import * as THREE from 'three';
-import { createSigns, natureOf } from './signs.js?v=1798720824';
-import { HOME, heightAt, setHomeSegs, signTexture, JUMPS, weatherWood } from './world.js?v=1798720824';
-import { STALL } from './data.js?v=1798720824';
-import { buildHorse } from './horse.js?v=1798720824';
-import { unpack } from './care.js?v=1798720824';
-import { seedOf } from './data.js?v=1798720824';
-import { rng, clamp, angDiff } from './util.js?v=1798720824';
+import { createSigns, natureOf } from './signs.js?v=1798722571';
+import { tr } from './i18n.js?v=1798722571';
+import { HOME, heightAt, setHomeSegs, signTexture, stallOf, JUMPS, weatherWood } from './world.js?v=1798722571';
+import { STALL } from './data.js?v=1798722571';
+import { buildHorse } from './horse.js?v=1798722571';
+import { unpack } from './care.js?v=1798722571';
+import { seedOf } from './data.js?v=1798722571';
+import { rng, clamp, angDiff } from './util.js?v=1798722571';
 
 // Mått inne på gården, räknat från gårdens mitt. +z är söderut, mot grinden.
 // Lösa saker på gården och var de står från början (mitt på saken).
@@ -62,7 +63,7 @@ export function buildHome(scene) {
   const signMat = new THREE.MeshBasicMaterial({ map: signTexture('Stallgården') });
   add(new THREE.PlaneGeometry(6.4, 1.6), signMat, 0, 5.5, HOME.hd + 0.03); add(new THREE.PlaneGeometry(6.4, 1.6), signMat, 0, 5.5, HOME.hd - 0.03).rotation.y = Math.PI;
   let signText = '';
-  const setSign = t => { if (t === signText) return; signText = t; if (signMat.map) signMat.map.dispose(); signMat.map = signTexture(t); signMat.needsUpdate = true; };
+  const setSign = (key, t = key) => { if (key === signText) return; signText = key; if (signMat.map) signMat.map.dispose(); signMat.map = signTexture(t); signMat.needsUpdate = true; };
 
   // ----- Det som byggs om efter vems stall det är -----
   let dyn = new THREE.Group(); root.add(dyn);
@@ -141,7 +142,7 @@ export function buildHome(scene) {
     for (const q of horses) q.h.root.visible = false;
     horses.length = 0;
     const hm = view.home, n = hm.slots, on = id => hm.on.includes(id), built = id => hm.own.includes('build:' + id), segs = [], D = dyn;
-    setSign(view.own ? 'Ditt stall' : view.name.slice(0, 12) + (/[sxz]$/i.test(view.name) ? '' : 's') + ' stall');
+    if (view.own) setSign('Ditt stall'); else { const nm = view.name.slice(0, 12); setSign('hos ' + nm, () => stallOf(nm)); }
     const wall = weatherWood(M({ color: colOf('wall', hm.wall) }), 0, 0.19), roof = M({ color: new THREE.Color(colOf('roof', hm.roof)).multiplyScalar(1.5), map: tile('tak', [n * 2.2, 3.5]) }), x0 = -((n - 1) * YARD.boxW) / 2, L = n * YARD.boxW, depth = YARD.front - YARD.back, zc = (YARD.front + YARD.back) / 2;
     // De stora sakerna (stallängan, hagen, ridbanan) kan flyttas och vridas som allt annat. Var och en byggs i en egen grupp, och staket, hästar och hinder räknas om efter var gruppen står.
     for (const k in movers) delete movers[k];
@@ -160,7 +161,7 @@ export function buildHome(scene) {
     for (let i = 0; i < n; i++) { const x = x0 + i * YARD.boxW;
       add(new THREE.BoxGeometry(YARD.boxW - 0.3, 1.25, 0.12), wall, x, 0.625, YARD.front, RW); add(new THREE.BoxGeometry(YARD.boxW - 0.3, 0.1, 0.16), white, x, 1.28, YARD.front, RW);
       const straw = add(new THREE.PlaneGeometry(YARD.boxW - 0.3, depth - 0.3), M({ color: '#d8c178' }), x, 0.04, zc, RW); straw.rotation.x = -Math.PI / 2;
-      plate(RW, names[i] || 'Ledig', x, 2.95, YARD.front + 0.12, 2.6);
+      plate(RW, () => names[i] || tr('Ledig'), x, 2.95, YARD.front + 0.12, 2.6);
       if (on('blommor')) { add(new THREE.BoxGeometry(2.2, 0.28, 0.4), wood, x, 1.0, YARD.front + 0.32, RW); for (let k = 0; k < 6; k++) add(new THREE.SphereGeometry(0.16, 8, 6), M({ color: ['#e5567a', '#f2c230', '#ffffff', '#b06cf0'][(i + k) % 4] }), x - 0.9 + k * 0.36, 1.22, YARD.front + 0.32, RW); } }
     tsegs('stall', [[x0 - YARD.boxW / 2 - 0.2, YARD.back - 0.2, x0 - YARD.boxW / 2 + L + 0.2, YARD.back - 0.2], [x0 - YARD.boxW / 2 - 0.2, YARD.front + 0.1, x0 - YARD.boxW / 2 + L + 0.2, YARD.front + 0.1], [x0 - YARD.boxW / 2 - 0.2, YARD.back, x0 - YARD.boxW / 2 - 0.2, YARD.front], [x0 - YARD.boxW / 2 + L + 0.2, YARD.back, x0 - YARD.boxW / 2 + L + 0.2, YARD.front]]
       .map(([x1, z1, x2, z2]) => ({ x1: HOME.x + x1, z1: HOME.z + z1, x2: HOME.x + x2, z2: HOME.z + z2, r: 0.3 })));

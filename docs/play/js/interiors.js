@@ -1,9 +1,9 @@
 // Inredningen i stallet och stugorna. Rummen byggs en gång och ligger långt utanför kartan.
 import * as THREE from 'three';
-import { ROOMS, CABINS, signTexture, weatherWood, Z } from './world.js?v=1798720824';
-import { buildHorse } from './horse.js?v=1798720824';
-import { defaultSave } from './data.js?v=1798720824';
-import { kit, mats, gableRoof, windowAt, roundWindow, doorAt, lanternAt, benchAt, flowerTub, woodStack, vaneAt } from './build.js?v=1798720824';
+import { ROOMS, CABINS, signTexture, weatherWood, Z } from './world.js?v=1798722571';
+import { buildHorse } from './horse.js?v=1798722571';
+import { defaultSave } from './data.js?v=1798722571';
+import { kit, mats, gableRoof, windowAt, roundWindow, doorAt, lanternAt, benchAt, flowerTub, woodStack, vaneAt } from './build.js?v=1798722571';
 
 const L = c => new THREE.MeshLambertMaterial({ color: c });
 const GLOW = c => new THREE.MeshBasicMaterial({ color: c });
@@ -63,7 +63,7 @@ export function buildInteriors(scene) {
         K.box(1.9, 0.08, 1.9, white, x, top + 1.03, 0); K.add(new THREE.ConeGeometry(1.45, 1.0, 4), B.roof, x, top + 1.56, 0, 0, Math.PI / 4);
         if (vane) vaneAt(K, x, top + 2.0, 0); else { K.cyl(0.03, 0.04, 0.5, B.iron, x, top + 2.25, 0, 6); K.add(new THREE.SphereGeometry(0.1, 8, 6), B.iron, x, top + 2.5, 0); } }
       for (let x = X1 + 2; x < X2; x += 3.6) box(0.22, 0.26, 16, '#6b4a2e', x, WH - 0.16, 0);
-      const st = signTexture('STALLET');
+      const st = signTexture('Stallet', { upper: true });
       if (st) {
         const sm = new THREE.MeshBasicMaterial({ map: st });
         const s1 = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), sm); s1.position.set(X2 + 0.36, 5.6, 0); s1.rotation.y = Math.PI / 2; g.add(s1);
@@ -80,8 +80,8 @@ export function buildInteriors(scene) {
       benchAt(K, CX, 0.06, 8.3, 0); flowerTub(K, CX - 1.5, 0.06, 8.75, 1); flowerTub(K, CX + 1.5, 0.06, 8.75, 3); woodStack(K, X1 + 3.5, 0.06, -8.3, Math.PI, 3.2, 1.3);
       K.build(g);
       // Hovslagaren: städ, ässja och hästskor på väggen
-      const sg2 = (t, x, z, ry) => { const tx = signTexture(t); if (!tx) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.75), new THREE.MeshBasicMaterial({ map: tx })); m.position.set(x, 3.1, z); m.rotation.y = ry; g.add(m); };
-      sg2('HOVSLAGARE', 23, 7.9, Math.PI); sg2('VETERINÄR', 23, -7.9, 0);
+      const sg2 = (t, x, z, ry) => { const tx = signTexture(t, { upper: true }); if (!tx) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.75), new THREE.MeshBasicMaterial({ map: tx })); m.position.set(x, 3.1, z); m.rotation.y = ry; g.add(m); };
+      sg2('Hovslagare', 23, 7.9, Math.PI); sg2('Veterinär', 23, -7.9, 0);
       cyl(0.32, 0.36, 0.6, '#6b4a2e', 21, 0.3, 6.6); box(0.7, 0.22, 0.3, '#3b3a3d', 21, 0.72, 6.6); box(0.3, 0.14, 0.2, '#3b3a3d', 21.45, 0.74, 6.6);
       box(1.4, 1.1, 1.0, '#8f8f8a', 18.6, 0.55, 7.2); const em = box(0.9, 0.12, 0.6, GLOW('#ff8a3c'), 18.6, 1.12, 7.2); em.castShadow = false; fires.push(em);
       for (let k = 0; k < 5; k++) { const hs = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 5, 12, Math.PI * 1.3), L('#9a9da3')); hs.position.set(24.2 + k * 0.6, 2.2, 7.92); hs.rotation.z = Math.PI * 0.85; g.add(hs); }
@@ -95,10 +95,7 @@ export function buildInteriors(scene) {
     if (stable) {
       const sign = (text, x, y, z, ry = 0) => {
         if (typeof document === 'undefined') return;
-        const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const c = cv.getContext('2d');
-        c.fillStyle = '#f3efe6'; c.fillRect(0, 0, 512, 96); c.strokeStyle = '#3a2a1c'; c.lineWidth = 8; c.strokeRect(4, 4, 504, 88);
-        c.fillStyle = '#3a2a1c'; c.font = '900 54px Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, 51);
-        const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+        const t = signTexture(text, { h: 96, size: 54, line: 8, upper: true });
         const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.49), new THREE.MeshBasicMaterial({ map: t })); m.position.set(x, y, z); m.rotation.y = ry; g.add(m);
       };
       // Nio boxar längs bortre väggen, tre med hästar
@@ -118,11 +115,11 @@ export function buildInteriors(scene) {
         h.root.position.set(x0 + 1.8 + si * 3.6, 0.18, 6.1); h.root.rotation.y = Math.PI + rot; g.add(h.root); horses.push(h);
       });
       // Putsplatsen mitt i gången: gummimatta och två stolpar med rep
-      box(4.4, 0.04, 2.6, '#4a4f55', 0, 0.07, 0.7).castShadow = false; sign('PUTSPLATS', 0, 3.2, 3.86, Math.PI);
+      box(4.4, 0.04, 2.6, '#4a4f55', 0, 0.07, 0.7).castShadow = false; sign('Putsplats', 0, 3.2, 3.86, Math.PI);
       for (const s of [-1, 1]) { cyl(0.09, 0.1, 2.4, '#6b4a2e', s * 2.7, 1.2, 0.7); const rp = cyl(0.015, 0.015, 1.5, '#c9b08a', s * 1.95, 1.75, 0.7, 4); rp.rotation.z = Math.PI / 2 - s * 0.25; }
       box(0.6, 0.35, 0.4, '#b3261e', -2.9, 0.2, -0.6); box(0.5, 0.06, 0.3, '#8a5a30', -2.9, 0.42, -0.6);
       // Butiken
-      sign('BUTIK', -11, 3.0, -7.9);
+      sign('Butik', -11, 3.0, -7.9);
       box(3.4, 1.05, 0.9, '#8a5a30', -11, 0.52, -4.6); box(3.6, 0.08, 1.05, '#d9c7a3', -11, 1.08, -4.6);
       box(0.7, 0.3, 0.5, '#a06a3a', -11.9, 1.27, -4.6); box(0.6, 0.1, 0.4, '#e8802a', -11.9, 1.44, -4.6);
       box(0.7, 0.3, 0.5, '#a06a3a', -10.9, 1.27, -4.6); for (let k = 0; k < 5; k++) { const a = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), L(k % 2 ? '#c93a2e' : '#7fb04a')); a.position.set(-11.15 + (k % 3) * 0.2, 1.47, -4.7 + ((k / 3) | 0) * 0.2); g.add(a); }
@@ -131,7 +128,7 @@ export function buildInteriors(scene) {
       for (let k = 0; k < 9; k++) box(0.4, 0.5, 0.34, ['#c9b08a', '#b98a4e', '#d9c7a3', '#b3261e', '#2f6b3c'][k % 5], -12.7 + (k % 5) * 0.85, 1.2 + ((k / 5) | 0) * 0.8, -7.55);
       for (let k = 0; k < 3; k++) { const sk = box(0.7, 0.9, 0.45, '#c9b08a', -14.6 + k * 0.85, 0.48, -7.2); sk.rotation.z = (k - 1) * 0.08; }
       // Sadelkammaren: sadlar, schabrak och träns på väggen
-      sign('SADELKAMMARE', -5, 3.0, -7.9);
+      sign('Sadelkammare', -5, 3.0, -7.9);
       for (let k = 0; k < 4; k++) {
         const x = -7.2 + k * 1.5; box(0.1, 0.1, 0.6, '#5a3f26', x, 1.6, -7.65);
         const sd = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), L(['#5a341c', '#1c1a19', '#a06a3a', '#6b1f26'][k])); sd.scale.set(0.26, 0.12, 0.3); sd.position.set(x, 1.72, -7.5); g.add(sd);
@@ -140,18 +137,18 @@ export function buildInteriors(scene) {
       }
       box(2.6, 0.1, 0.5, '#8f6a42', -5, 0.5, -7.5); box(0.1, 0.5, 0.4, '#6b4a2e', -6.1, 0.25, -7.5); box(0.1, 0.5, 0.4, '#6b4a2e', -3.9, 0.25, -7.5);
       // Foderbordet med hö
-      sign('FODER', 6.5, 3.0, -7.9);
+      sign('Foder', 6.5, 3.0, -7.9);
       box(2.6, 0.9, 0.8, '#7a5634', 6.5, 0.45, -7.5); box(2.4, 0.3, 0.6, '#d9b65a', 6.5, 1.0, -7.5); cyl(0.3, 0.24, 0.4, '#3f6f8f', 8.4, 0.2, -7.3);
       for (const [x, y, z, rz] of [[4.2, 0.45, -7.3, 0], [3.6, 0.45, -6.5, 0.5], [4, 1.25, -7, 1.1]]) { const hb = box(1.2, 0.8, 0.8, '#d9b65a', x, y, z); hb.rotation.y = rz; }
       // Spolspiltan: klinkergolv, halvvägg, slang och dusch
-      sign('SPOLSPILTA', 14.3, 3.0, -7.9);
+      sign('Spolspilta', 14.3, 3.0, -7.9);
       box(5.3, 0.05, 4.3, '#a9bfcc', 14.3, 0.075, -5.85).castShadow = false; for (let k = 1; k < 5; k++) box(0.03, 0.01, 4.3, '#8aa2b0', 11.65 + k * 1.06, 0.105, -5.85).castShadow = false;
       box(0.14, 1.8, 4.2, '#7a8f9c', 11.6, 0.9, -5.9); cyl(0.3, 0.3, 0.02, '#3b3a3d', 14.3, 0.11, -5.6, 14);
       cyl(0.03, 0.03, 2.6, '#c9ccd1', 16.7, 1.4, -7.6); const sh = cyl(0.16, 0.06, 0.14, '#c9ccd1', 16.2, 2.7, -7.2); sh.rotation.z = 0.5;
       const hose = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.04, 6, 16), L('#3f8a5a')); hose.position.set(16.9, 1.3, -5.2); hose.rotation.y = Math.PI / 2; g.add(hose);
       cyl(0.2, 0.16, 0.3, '#e0a92b', 12.4, 0.25, -7.3); box(0.22, 0.1, 0.14, '#f2c230', 12.4, 0.46, -7.3);
       // Stylinghörnan: spegel, putslåda, rosetter och borstar
-      sign('STYLING', -16.86, 3.0, -0.6, Math.PI / 2);
+      sign('Styling', -16.86, 3.0, -0.6, Math.PI / 2);
       const mir = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.2), new THREE.MeshStandardMaterial({ color: '#cfe6f8', roughness: 0.1, metalness: 0.6 })); mir.position.set(-16.9, 1.5, -0.6); mir.rotation.y = Math.PI / 2; g.add(mir);
       box(0.08, 2.4, 0.12, '#e0a92b', -16.88, 1.5, -1.45); box(0.08, 2.4, 0.12, '#e0a92b', -16.88, 1.5, 0.25); box(0.08, 0.12, 1.8, '#e0a92b', -16.88, 2.66, -0.6);
       box(0.8, 0.5, 0.5, '#6d4aa8', -16.2, 0.3, 0.9); box(0.7, 0.06, 0.4, '#e58fb0', -16.2, 0.58, 0.9);

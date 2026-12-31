@@ -2,7 +2,7 @@
 //  - World:   en värld med högst 200 ryttare. Skickar lägen vidare (ofta för dem i närheten, glest för resten), rensar chatten och avgör vem som hann plocka en hästsko.
 //  - Account: ett konto per användarnamn, med lösenord och hästens sparade data.
 //  - Stats:   listan över spelare och mejlen om nya konton, se stats.js.
-//  - Lobby:   håller reda på vilken värld varje ryttare är i, så att stallkompisar kan hitta varandra.
+//  - Lobby:   håller reda på vilken värld varje ryttare är i, så att stallkompisar kan hitta varandra, och räknar hur många som är online.
 import { DurableObject } from 'cloudflare:workers';
 import { cleanChat } from './filter.js';   // kopia av js/filter.js, så att servern klarar sig själv
 import { Stats, statsPage, touchPlay, prunePlay, newPlay } from './stats.js';   // mejl om nya spelare och sidan med speltid
@@ -97,8 +97,9 @@ export class World extends DurableObject {
       if (ok) { if (!first) this.picks.set(key, now); r.picked.add(key); r.st = d.st; if (this.picks.size > 600) for (const [k, t] of this.picks) if (now - t > 2 * ROUND_MS) this.picks.delete(k); }
       else { try { ws.send(`{"t":"nopick","id":${Number.isInteger(d.sh) ? d.sh : -1}}`); } catch (e) { /* stängd */ } d.st = r.st; }
     }
-    // Berätta för lobbyn var ryttaren är, högst var tjugonde sekund.
-    if (d.n && !att.world.startsWith('h-') && now - r.lobby > 20000) { r.lobby = now; this.ctx.waitUntil(this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).fetch('https://lobby/seen?n=' + encodeURIComponent(d.n) + '&w=' + encodeURIComponent(att.world)).catch(() => {})); }
+    // Berätta för lobbyn var ryttaren är, högst var tjugonde sekund. Svaret är hur många som är online i alla världar, och skickas till ryttaren.
+    // Den som är i ett stall räknas med, men utan värld, så att ingen kan se att den är där.
+    if (d.n && now - r.lobby > 20000) { r.lobby = now; this.ctx.waitUntil(this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).fetch('https://lobby/seen?n=' + encodeURIComponent(d.n) + '&w=' + encodeURIComponent(att.world.startsWith('h-') ? '' : att.world)).then(async a => { const n = +(await a.text()); if (n > 0) ws.send(`{"t":"n","n":${n}}`); }).catch(() => {})); }
     const full = JSON.stringify(d), old = this.riders.get(att.id);
     if (old && old.full === full) return;
     const at = v => (typeof v === 'number' && isFinite(v) ? v : 0), foot = !d.m && typeof d.fx === 'number' && typeof d.fz === 'number';
@@ -111,12 +112,14 @@ export class World extends DurableObject {
 }
 
 export class Lobby extends DurableObject {
-  constructor(ctx, env) { super(ctx, env); this.seen = new Map(); }
+  // Lobbyn somnar efter några sekunder utan besök och glömmer då allt i minnet. Listan sparas därför, men högst var tredje sekund.
+  constructor(ctx, env) { super(ctx, env); this.seen = new Map(); this.saving = 0; ctx.blockConcurrencyWhile(async () => { this.seen = (await ctx.storage.get('seen')) || this.seen; }); }
+  keep() { if (!this.saving) this.saving = setTimeout(() => { this.saving = 0; this.ctx.storage.put('seen', this.seen).catch(e => console.error('Lobbyn:', e && e.message)); }, 3000); }
   async fetch(req) {
     const url = new URL(req.url), now = Date.now();
-    if (url.pathname === '/seen') { const n = (url.searchParams.get('n') || '').toLowerCase(), w = (url.searchParams.get('w') || '').replace(/[^a-z0-9-]/g, '').slice(0, 12); if (n && w) this.seen.set(n, { w, t: now }); if (this.seen.size > 5000) for (const [k, v] of this.seen) if (now - v.t > 60000) this.seen.delete(k); return new Response('ok'); }
+    if (url.pathname === '/seen') { const n = (url.searchParams.get('n') || '').toLowerCase(), w = (url.searchParams.get('w') || '').replace(/[^a-z0-9-]/g, '').slice(0, 12); if (n) this.seen.set(n, { w, t: now }); for (const [k, v] of this.seen) if (now - v.t > 50000) this.seen.delete(k); this.keep(); return new Response(String(this.seen.size)); }
     const out = {};
-    for (const raw of (url.searchParams.get('names') || '').split(',').slice(0, 60)) { const v = this.seen.get(raw.toLowerCase()); if (v && now - v.t < 50000) out[raw] = v.w; }
+    for (const raw of (url.searchParams.get('names') || '').split(',').slice(0, 60)) { const v = this.seen.get(raw.toLowerCase()); if (v && v.w && now - v.t < 50000) out[raw] = v.w; }
     return json(out);
   }
 }

@@ -80,6 +80,7 @@ input,select{font:inherit;color:inherit}
     <div id="acctBack" class="hide">
       <p id="welcome"></p>
       <button class="big" id="btnContinue">Fortsätt rida</button>
+      <button type="button" class="swap hide" id="btnSwap">Byt konto</button>
     </div>
     <form id="acctNew" class="hide" autocomplete="off">
       <div id="acctTabs" class="hide" role="tablist"><button type="button" id="tabNew" class="on" role="tab">Nytt konto</button><button type="button" id="tabLogin" role="tab">Logga in</button></div>
@@ -93,6 +94,7 @@ input,select{font:inherit;color:inherit}
       <p class="pv"><a class="pvSv" href="https://ponyria.com/sv/integritet.html" target="_blank" rel="noopener">Så hanterar vi dina uppgifter</a><a class="pvEn" lang="en" href="https://ponyria.com/privacy.html" target="_blank" rel="noopener">How we handle your information</a></p>
       <style>#card .pv{margin:8px 0;font-size:14px}#card .pv a{color:inherit;text-decoration:underline}html[lang=sv] .pvEn,html:not([lang=sv]) .pvSv{display:none}</style>
       <button class="big" id="btnCreate" type="submit">Skapa konto</button>
+      <button type="button" class="swap hide" id="btnSwapBack">Tillbaka</button>
     </form>
     <div id="startMsg" role="alert"></div>
     <div id="modeNote"></div>
@@ -127,6 +129,7 @@ body.touch #lvl{left:calc(max(12px,env(safe-area-inset-left)) + 52px);width:40px
 #bMood{background:#e58fb0}#bClean{background:#4da3c7}
 #top{position:absolute;right:max(10px,env(safe-area-inset-right));top:10px;display:flex;gap:8px;align-items:center}
 .count{padding:0 12px;height:44px;display:flex;align-items:center;gap:6px;font-size:17px;font-weight:900}
+#online{position:absolute;right:max(10px,env(safe-area-inset-right));top:62px;height:32px;padding:0 12px;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:800;color:var(--ink);white-space:nowrap}#online.hide{display:none}#online .dot{width:10px;height:10px;background:var(--green)}
 .dot{width:16px;height:16px;border-radius:50%;display:inline-block}
 .ib{width:44px;height:44px;display:grid;place-items:center;font-size:13px;font-weight:900}
 #toast{position:absolute;left:50%;top:80px;transform:translateX(-50%);max-width:min(520px,calc(100% - 24px));padding:10px 16px;text-align:center;font-size:16px;opacity:0;transition:opacity .25s;pointer-events:none}
@@ -202,6 +205,7 @@ body.touch #stats{width:170px;padding:8px 10px} body.touch #statsBtn{width:46px;
     <button class="pill ib" id="btnMap" aria-label="Karta"><b>🗺️</b><span>Karta</span></button>
     <button class="pill ib" id="btnMenu" aria-label="Meny"><b>☰</b><span>Meny</span></button>
   </div>
+  <button id="online" class="pill hide"><span class="dot"></span><span id="nOnline"></span></button>
   <div id="lvlCard" class="pill hide"></div>
   <div id="timer" class="pill hide"><span id="timerT"></span><small id="timerL"></small></div>
   <div id="tide" class="pill hide"></div>
@@ -246,7 +250,7 @@ body.touch #stats{width:170px;padding:8px 10px} body.touch #statsBtn{width:46px;
 @keyframes boxpop{0%{transform:scale(.7);opacity:0}100%{transform:scale(1);opacity:1}}
 #top .pill.count{cursor:pointer}
 #passRow,#horseRow{display:flex;flex-direction:column;gap:6px}#passRow.hide,#horseRow.hide{display:none}
-#btnHave{background:none;color:inherit;font:inherit;font-weight:800;text-decoration:underline;padding:8px;opacity:.85}#btnHave.hide{display:none}
+#btnHave{background:none;color:inherit;font:inherit;font-weight:800;text-decoration:underline;padding:8px;opacity:.85}#btnHave.hide{display:none}#card .swap{display:block;width:100%;margin-top:8px;padding:10px;background:none;color:inherit;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer}#card .swap.hide{display:none}
 #area{position:absolute;left:50%;top:22%;transform:translateX(-50%);text-align:center;color:#fff;pointer-events:none;opacity:0;transition:opacity 1.2s;text-shadow:0 2px 14px rgba(0,0,0,.55),0 0 2px rgba(0,0,0,.5)}
 #area.on{opacity:1}#area b{display:block;font-size:clamp(30px,5vw,54px);font-weight:900;letter-spacing:.06em}#area span{display:block;font-size:15px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#ffe9a8;min-height:20px}
 @media (max-height:480px){#area{top:16%}#area b{font-size:28px}}
@@ -414,7 +418,7 @@ body.wheel-open #btnMount,body.boxing #btnMount{opacity:0;pointer-events:none}
 .sm.leave{display:block;margin:0 0 14px auto;height:46px;padding:0 16px}
 #btnGate{position:absolute;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 86px));transform:translateX(-50%);height:64px;padding:0 26px 0 20px;border:0;border-radius:999px;background:var(--green,#4d8a34);color:#fff;font:inherit;font-size:20px;font-weight:900;display:flex;align-items:center;gap:10px;box-shadow:0 6px 0 rgba(0,0,0,.2),0 10px 24px rgba(0,0,0,.3);cursor:pointer;touch-action:manipulation;animation:gatein .3s cubic-bezier(.2,1.5,.4,1)} #btnGate.hide{display:none} #btnGate .gi{font-size:28px;display:grid} #btnGate kbd{font:inherit;font-size:15px;min-width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:rgba(255,255,255,.25)} body.touch #btnGate kbd{display:none} @keyframes gatein{from{transform:translateX(-50%) scale(.6);opacity:0}}
 body.wheel-open #btnGate,body.boxing #btnGate{display:none}
-    .mapBox { position: relative; overflow: hidden; border-radius: 14px; } .mapBox { margin-top: 12px; } .mapBox #mapC { margin-top: 0; border-radius: 0; } .mapZoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; } .mapZoom button { width: 44px; height: 44px; font-size: 24px; font-weight: 900; padding: 0; }
+    .mapBox { position: relative; overflow: hidden; border-radius: 14px; } .mapBox { margin-top: 12px; } .mapBox #mapC { margin-top: 0; border-radius: 0; } #mapR { position: absolute; inset: 0; width: 100%; aspect-ratio: 1; display: block; pointer-events: none; } .mapZoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; } .mapZoom button { width: 44px; height: 44px; font-size: 24px; font-weight: 900; padding: 0; }
       #btnGate.buy { background: #f2c230; color: #3a2a1c; } #btnGate.buy.dim { opacity: .75; }
       #card .okRow { display: flex; gap: 10px; align-items: center; text-align: left; font-size: 14px; font-weight: 700; line-height: 1.35; margin: 14px 0 4px; cursor: pointer; } #card .okRow.hide { display: none; } #card .okRow input { width: 26px; height: 26px; min-width: 26px; padding: 0; margin: 0; border-radius: 6px; accent-color: #4d7a4a; }
       #acctTabs { display: flex; gap: 6px; padding: 5px; border-radius: 16px; background: rgba(0,0,0,.08); margin: 14px 0 6px; } #acctTabs.hide { display: none; } #acctTabs button { flex: 1; height: 46px; border-radius: 12px; font-size: 17px; font-weight: 900; background: transparent; color: inherit; opacity: .65; } #acctTabs button.on { background: var(--green); color: #fff; opacity: 1; box-shadow: 0 2px 0 var(--green-d); }
@@ -428,6 +432,6 @@ body.wheel-open #btnGate,body.boxing #btnGate{display:none}
   <div id="panel"></div>
 </div>
 
-<script type="module" src="js/main.js?v=1798720824"></script>
+<script type="module" src="js/main.js?v=1798722571"></script>
 </body>
 </html>
