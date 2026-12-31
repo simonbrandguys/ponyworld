@@ -1,9 +1,9 @@
 // Samridning: visar andra ryttare som har spelet öppet just nu.
 // Allt som kommer från andra spelare behandlas som opålitligt och städas innan det används.
-import { clamp } from './util.js?v=1798718554';
-import { normalizeSave } from './data.js?v=1798718554';
-import { cleanChat } from './filter.js?v=1798718554';
-import { SERVER } from './config.js?v=1798718554';
+import { clamp } from './util.js?v=1798720788';
+import { normalizeSave } from './data.js?v=1798720788';
+import { cleanChat } from './filter.js?v=1798720788';
+import { SERVER } from './config.js?v=1798720788';
 
 const num = (v, a, b, d = 0) => (typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d);
 function clean(p) {
@@ -13,7 +13,7 @@ function clean(p) {
     n: typeof p.n === 'string' ? p.n.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16) : '',
     fj: num(p.fj, -1, 1, -1), rt: (typeof performance !== 'undefined' ? performance.now() : Date.now()),
     jt: num(p.jt, -1, 1, -1), jp: num(p.jp, 0, 4), jd: num(p.jd, 0, 2), cn: typeof p.cn === 'string' ? p.cn.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16) : '', ck: Number.isInteger(p.ck) ? clamp(p.ck, 0, 2) : 0, cs: num(p.cs, 0, 1e15),
-    dr: num(p.dr, 0, 1), lv: Number.isInteger(p.lv) ? clamp(p.lv, 1, 999) : 0,
+    dr: num(p.dr, 0, 1), tk: Number.isInteger(p.tk) ? p.tk & 63 : 55, lv: Number.isInteger(p.lv) ? clamp(p.lv, 1, 999) : 0,
     hn: typeof p.hn === 'string' ? cleanChat(p.hn.replace(/[^A-Za-z0-9åäöÅÄÖéü \-]/g, '')).slice(0, 16) : '',   // hästens namn, tvättat som chatten
     e: Number.isInteger(p.e) ? clamp(p.e, 0, 7) : 0, et: num(p.et, 0, 1e15), q: Number.isInteger(p.q) ? clamp(p.q, -1, 7) : -1, c: p.q >= 0 ? '' : cleanChat(typeof p.c === 'string' ? p.c : ''), ct: num(p.ct, 0, 1e15),
     bx: num(p.bx, 0, 1e15), bt: Number.isInteger(p.bt) ? clamp(p.bt, 0, 4) : 0, bl: typeof p.bl === 'string' ? p.bl.replace(/[^A-Za-z0-9åäöÅÄÖéü :\-]/g, '').slice(0, 30) : '', bc: typeof p.bc === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.bc) ? p.bc : '',
@@ -27,7 +27,7 @@ function wsRoom(base, opts = {}) {
   // Alla hamnar i samma följd av världar, oavsett vilket språk de spelar på. Annars möts inte den som har
   // svenska med den som har engelska. Namnet är ändå kvar som 'lang' i koden nedan.
   const lang = 'v';
-  let ws = null, cb = null, evt = null, last = null, n = 1, wait = 1000, known = new Set(), world = opts.world || '';
+  let ws = null, cb = null, evt = null, last = null, n = 1, wait = 1000, known = new Set(), world = opts.world || '', total = 0;
   // Ett eget stall är en egen värld. Dit släpper servern bara in den som har rätt, så namn och inloggning skickas med.
   const auth = () => { const a = world.startsWith('h-') && opts.auth ? opts.auth() : null; return a ? '&n=' + encodeURIComponent(a.name) + '&t=' + encodeURIComponent(a.token) : ''; };
   const open = () => {
@@ -35,6 +35,7 @@ function wsRoom(base, opts = {}) {
     ws.onopen = () => { wait = 1000; if (last) ws.send(JSON.stringify(last)); };
     ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; }
       if (m.t === 'full') { if (world) world = ''; else n = n < 50 ? n + 1 : 1; return; }   // var det kompisens värld som var full provas värld 1 först
+      if (m.t === 'n') { total = Number.isInteger(m.n) ? clamp(m.n, 0, 1e6) : 0; return; }   // hur många som är online i alla världar
       if (m.t === 'closed') { world = ''; if (evt) evt(m); return; }
       // Samlat meddelande: p är de närmaste med allt om häst och ryttare, f är de längre bort med bara namn och plats.
       if (m.t === 'b') { if (!cb) return; const peers = []; for (const [k, far] of [['p', false], ['f', true]]) for (const [id, d] of Array.isArray(m[k]) ? m[k] : []) { known.add(id); peers.push({ peer: id, kind: 'viewer', isMe: false, presence: d, far }); } cb({ left: [], peers }); return; }
@@ -42,13 +43,13 @@ function wsRoom(base, opts = {}) {
       if (!cb) return;
       if (m.t === 'p') { known.add(m.id); cb({ left: [], peers: [{ peer: m.id, kind: 'viewer', isMe: false, presence: m.d }] }); }
       else if (m.t === 'l') { known.delete(m.id); cb({ left: [{ peer: m.id }], peers: [] }); } };
-    ws.onclose = () => { if (cb && known.size) cb({ left: [...known].map(id => ({ peer: id })), peers: [] }); known = new Set(); setTimeout(open, wait); wait = Math.min(wait * 2, 15000); };
+    ws.onclose = () => { total = 0; if (cb && known.size) cb({ left: [...known].map(id => ({ peer: id })), peers: [] }); known = new Set(); setTimeout(open, wait); wait = Math.min(wait * 2, 15000); };
     ws.onerror = () => { try { ws.close(); } catch (e) { /* redan stängd */ } };
   };
   open();
   const api = base.replace(/\/$/, '');
   return { onPeers(fn) { cb = fn; }, presence(o) { last = o; if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); return Promise.resolve(); },
-    onEvent(fn) { evt = fn; }, world: () => world || lang + '-' + n,
+    onEvent(fn) { evt = fn; }, online: () => (ws && ws.readyState === 1 ? Math.max(1, total) : 0), world: () => world || lang + '-' + n,
     // Var är mina stallkompisar? Svaret är { namn: värld } för dem som är inne just nu.
     async where(names) { try { const r = await fetch(api + '/api/where?names=' + encodeURIComponent(names.join(','))); return r.ok ? await r.json() : {}; } catch (e) { return {}; } },
     join(w) { world = w; try { ws.close(); } catch (e) { /* redan stängd */ } } };
@@ -91,6 +92,9 @@ export async function createNet(opts = {}) {
     }, () => { dead = true; peers.clear(); });
   } catch (e) { return null; }
   return { peers, kind,
+    // Hur många som är online, med en själv. 0 betyder att man inte är uppkopplad. Servern räknar alla världar,
+    // men svarar glest, så den som syns här räknas alltid med.
+    online() { const n = dead ? 0 : room.online ? room.online() : 1; return n && Math.max(n, peers.size + 1); },
     send(obj) {
       const now = Date.now();
       if (dead || now - last < (peers.size > 60 ? 250 : 160)) return;   // i en välfylld värld skickas läget lite glesare, så att servern hinner med
