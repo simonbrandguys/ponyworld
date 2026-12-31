@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp, lerp, angDiff, rng, smooth } from './util.js';
 import { HOME, HOME as YARDPOS } from './world.js';
 import { buildHome, YARD, MOVE, BIG } from './home.js';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, MITT, ALLVIL, HOUSES, BLDGS, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, SEGS, collectList, inStable, collide, redrawSigns } from './world.js';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, MITT, ALLVIL, HOUSES, BLDGS, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, SEGS, collectList, atStable, collide, redrawSigns } from './world.js';
 import { findPath } from './pathfind.js';
 import { buildHorse, HORSE_OPT } from './horse.js';
 import { GRASS_CLR } from './grass.js';
@@ -159,7 +159,7 @@ const siteHome = () => location.pathname.replace(/play\/(index\.html)?$/, '') + 
 const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ingen lagring */ } };
 // Språket: det man valt, annars svenska för svenska webbläsare och engelska för övriga.
 { const L0 = pref('ponyworld.lang', autoLang()); setLang(L0 === 'sv' ? 'sv' : 'en'); trDom(document.body);
-  if (L0 !== 'sv' && L0 !== 'en') loadLang(L0).then(ok => { if (!ok) return; setLang(L0); trDom(document.body); redrawSigns(); try { buildKeys(); social.build(chatOn); hudT = 0; } catch (e) { /* spelet har inte hunnit starta än */ } }); }
+  if (L0 !== 'sv' && L0 !== 'en') loadLang(L0).then(ok => { if (!ok) return; setLang(L0); trDom(document.body); redrawSigns(); redrawTags(); try { buildKeys(); social.build(chatOn); hudT = 0; } catch (e) { /* spelet har inte hunnit starta än */ } }); }
 
 // ---------- Grafiknivå ----------
 const QUAL = {
@@ -569,12 +569,15 @@ function spawnFx(kind) {
   });
 }
 
+roleTags = [];
 // Personerna i världen står på sina platser med namnskylt över huvudet.
 for (const n of NPCS) {
+  if (n.trade) continue;   // hovslagaren och veterinären är byborna vid sina hus i startbyn, se makeVillagers
   const r = buildRider(), h = new THREE.Group();
   r.setLook({ ...defaultSave().look, ...n.look }); h.add(r.root); h.position.set(n.x, heightAt(n.x, n.z) + HIP, n.z); h.rotation.y = n.yaw;
   r.update(1, { mounted: false, speed: 0, gait: 0, stride: 0, action: null, wave: -1, jump: -1 });
-  const tag = nameTag(tr(n.name)); tag.position.set(n.x, heightAt(n.x, n.z) + 2.25, n.z); tag.scale.set(3, 0.75, 1);
+  const tag = nameTag(tr(n.name)); roleTags.push([tag, n.name]); tag.position.set(n.x, heightAt(n.x, n.z) + 2.25, n.z); tag.scale.set(3, 0.75, 1);
+  tag.visible = n.id !== 'owner';   // står bakom disken, där skylten Butik redan hänger framför
   scene.add(h, tag);
 }
 
@@ -584,9 +587,9 @@ const villagers = [], villMade = new Set();
 function makeVillagers(v) { villMade.add(v.id);
   const LOOKS = [{ top: 'bla', pants: 'gra', hair: 'brun', hairStyle: 'kort', skin: 'b', body: 'kille' }, { top: 'svart', pants: 'marin', hair: 'svart', hairStyle: 'kort', skin: 'c', body: 'kille' }, { top: 'vit', pants: 'marin', hair: 'blond', hairStyle: 'svans', skin: 'b' }, { top: 'gron', pants: 'svart', hair: 'rod', hairStyle: 'flata', skin: 'a' }, { top: 'rod', pants: 'gra', hair: 'brun', hairStyle: 'svans', skin: 'd' }];
   for (const h of HOUSES) { if (h.vil !== v) continue; const r = buildRider(), g = new THREE.Group(), n = villagers.length;
-    r.setLook({ ...defaultSave().look, ...LOOKS[h.i % 5] }); g.add(r.root); const tag = nameTag(tr(h.name)); tag.scale.set(3, 0.75, 1); scene.add(g, tag);
+    const npc = v === MITT ? NPCS.find(q => q.trade === h.trade) : null; r.setLook({ ...defaultSave().look, ...(npc ? npc.look : LOOKS[h.i % 5]) }); g.add(r.root); const tag = nameTag(tr(npc ? npc.name : h.name)); roleTags.push([tag, npc ? npc.name : h.name]); tag.scale.set(3, 0.75, 1); scene.add(g, tag);
     const a = h.loc(0, -h.hd - 1.8), b = h.loc(h.hw * 0.75, -h.hd - 5.8), c = h.loc(-h.hw * 0.75, -h.hd - 4.8), d = { x: v.x + (a.x - v.x) * 0.3, z: v.z + (a.z - v.z) * 0.3 };
-    villagers.push({ r, g, tag, v, h, pts: h.i % 2 ? [a, d, a, b] : [a, b, a, c], k: 0, x: a.x, z: a.z, yaw: h.ry + Math.PI, wait: 1 + n % 5, act: null }); } }
+    villagers.push({ r, g, tag, v, h, npc, pts: h.i % 2 ? [a, d, a, b] : [a, b, a, c], k: 0, x: a.x, z: a.z, yaw: h.ry + Math.PI, wait: 1 + n % 5, act: null }); } }
 function updateVillagers(dt) { if (!game) return; const S = game.S, px = S.mode === 'foot' ? S.fx : S.x, pz = S.mode === 'foot' ? S.fz : S.z;
   for (const v of ALLVIL) if (!villMade.has(v.id) && Math.hypot(px - v.x, pz - v.z) < 260) makeVillagers(v);
   // Vilket hus hästen är på väg till eller står vid just nu.
@@ -603,6 +606,7 @@ function updateVillagers(dt) { if (!game) return; const S = game.S, px = S.mode 
     else { V.act = null;
       if (V.wait > 0) { V.wait -= dt; if (V.wait <= 0) V.k = (V.k + 1) % V.pts.length; }
       else { const t = V.pts[V.k], dx = t.x - V.x, dz = t.z - V.z, d = Math.hypot(dx, dz); if (d < 0.25) V.wait = 4 + ((V.k * 7 + V.x) % 5 + 5) % 5; else { sp = 1.3; V.yaw += angDiff(V.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 6); V.x += (dx / d) * sp * dt; V.z += (dz / d) * sp * dt; } } }
+    if (V.npc) { V.npc.x = V.x; V.npc.z = V.z; }   // man pratar med personen där den går
     const y = heightAt(V.x, V.z); V.g.position.set(V.x, y + HIP, V.z); V.g.rotation.y = V.yaw; V.tag.position.set(V.x, y + 2.25, V.z);
     V.r.update(dt, { mounted: false, speed: sp, gait: 0, stride: 0, action: V.act, wave: -1, jump: -1 }); } }
 
@@ -970,7 +974,7 @@ ryk = createGroom({ scene, nature: () => mySigns().N, foundSpot() { const f = !s
 const bondPart = x => { const l = bondLevel(x), a = bondNext(l - 1); return { l, k: clamp((x - a) / (bondNext(l) - a), 0, 1) }; };
 function nearDone(title, x0, side = 1, shine = true) { if (title) { const a = bondPart(x0), b = bondPart(save.bondXp); fin.play({ title, xp: Math.round(save.bondXp - x0), b0: a.k, b1: b.k, up: b.l > a.l, side, shine }); } else { $('#hud').classList.remove('hide'); hudT = 0; } }
 fin = createFinale({ horse, sfx, camera, aspect: () => vw / vh, spark(z) { _tv.set(0.3, 1.05 + Math.random() * 0.45, z); ryk.spark(horse.body.localToWorld(_tv)); }, done() { $('#hud').classList.remove('hide'); hudT = 0; } });
-function rykClamp(w) { const S = game.S; if (inStable(S.x, S.z)) { w.x = clamp(w.x, -28.3, 16.6); w.z = clamp(w.z, -32.3, -17.7); } houseCam(w, cam.tgt); w.y = Math.max(w.y, heightAt(w.x, w.z, S.y) + 0.22); }
+function rykClamp(w) { const S = game.S; houseCam(w, cam.tgt); w.y = Math.max(w.y, heightAt(w.x, w.z, S.y) + 0.22); }
 // Sadla på och av, och lägga på och ta av täcket.
 const blower = () => seedOf(save.horseName + ':' + (save.hid || 0)) % 3 === 0;   // en häst av tre blåser upp sig när gjorden spänns
 sad = createTacking({ scene, bridle: () => colorOf('bridle', save.look.bridle), camera, canvas, horse, sfx, tr, aspect: () => vw / vh, dt: () => rykDt, wake() { initAudio(); resumeAudio(); }, blower, sweat: () => game.care.sweat, dress: m => horse.setLook(save.look, m, false),
@@ -1206,7 +1210,7 @@ function actionList() {
   if (near && !S.hmove) { out.push({ id: 'talk2', label: talkS.open ? 'Sluta prata' : `Prata med ${save.horseName}`, key: 'N' }); if (canDrink()) out.push({ id: 'drink', label: 'Låt hästen dricka', key: 'J' }); }
   if (near && !S.hmove) {
     out.push({ id: 'pat', label: 'Klappa', key: 'F' }, { id: 'feed', label: `Mata (${save.carrots})`, key: 'G', dim: save.carrots < 1 }, ...(horse.skin ? [{ id: 'groom', label: 'Rykta', key: 'B' }, { id: 'saddle', label: save.stats.tk & 2 ? 'Sadla av' : 'Sadla på', key: 'L' }] : [{ id: 'brush', label: 'Borsta', key: 'B' }]), ...(horse.skin && save.look.rug !== 'inget' && !(save.stats.tk & 2) ? [{ id: 'rug', label: save.stats.tk & 8 ? 'Ta av täcke' : 'Lägg på täcke', key: 'I' }] : []));
-    if (!horse.skin && inStable(S.x, S.z)) out.push({ id: 'hoof', label: 'Kratsa hovarna', key: 'H' });
+    if (!horse.skin && atStable(S.x, S.z)) out.push({ id: 'hoof', label: 'Kratsa hovarna', key: 'H' });
   }
   if (game.nearFeed()) out.push({ id: 'carrots', label: 'Hämta morötter', key: near && save.carrots > 0 ? '' : 'G' });
   return out;
@@ -1306,7 +1310,6 @@ function drawMap(cv) {
   c.moveTo(X(T.x - T.half), X(T.z - T.r)); c.lineTo(X(T.x + T.half), X(T.z - T.r)); c.arc(X(T.x + T.half), X(T.z), S(T.r), -Math.PI / 2, Math.PI / 2);
   c.lineTo(X(T.x - T.half), X(T.z + T.r)); c.arc(X(T.x - T.half), X(T.z), S(T.r), Math.PI / 2, Math.PI * 1.5); c.closePath(); c.stroke();
   c.strokeStyle = '#f4efe2'; c.lineWidth = 2; c.strokeRect(X(Z.pasture.x - Z.pasture.hw), X(Z.pasture.z - Z.pasture.hd), S(Z.pasture.hw * 2), S(Z.pasture.hd * 2));
-  c.fillStyle = '#8f2a22'; c.fillRect(X(Z.barn.x - Z.barn.hw) - 2, X(Z.barn.z - Z.barn.hd) - 2, S(Z.barn.hw * 2) + 4, S(Z.barn.hd * 2) + 4);
   c.font = '800 19px Nunito, sans-serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = 'rgba(255,250,240,.85)'; c.fillStyle = '#3a2a1c';
   // Byarna och områdenas namn. Mitten har bara de största namnen, eftersom kartan nu visar en mycket större värld.
   c.fillStyle = '#8f2a22'; for (const b of BLDGS) { c.save(); c.translate(X(b.x), X(b.z)); c.rotate(-b.ry); c.fillRect(-S(b.hw) - 1, -S(b.hd) - 1, S(b.hw * 2) + 2, S(b.hd * 2) + 2); c.restore(); }
@@ -1615,7 +1618,7 @@ function renderPanel() {
     // Språket ligger allra först, så att den som inte förstår menyn ändå hittar det.
     { const lf = el('div', 'field'), ls = el('select'); for (const [v, t] of LANGS) { const o = document.createElement('option'); o.textContent = t; o.value = v; ls.append(o); }
       ls.value = getLang(); ls.setAttribute('aria-label', tr('Språk'));
-      ls.addEventListener('change', async () => { setPref('ponyworld.lang', ls.value); await loadLang(ls.value); setLang(ls.value); trDom(document.body); redrawSigns(); buildKeys(); social.build(chatOn); hudT = 0; openMenu('more'); toast('Språket är bytt.'); });
+      ls.addEventListener('change', async () => { setPref('ponyworld.lang', ls.value); await loadLang(ls.value); setLang(ls.value); trDom(document.body); redrawSigns(); redrawTags(); buildKeys(); social.build(chatOn); hudT = 0; openMenu('more'); toast('Språket är bytt.'); });
       lf.append(ls); lf.style.marginBottom = '12px'; kids.push(el('h3', '', 'Språk'), lf); }
     if (/\/play\/(index\.html)?$/.test(location.pathname)) { const lv = el('button', 'sm alt leave', tr('Lämna spelet')); lv.addEventListener('click', () => { saveNow(); setTimeout(() => { location.href = siteHome(); }, 350); }); kids.push(lv); }
     // Knapparna står här i menyn, så att de inte behöver ligga på spelskärmen.
@@ -1740,8 +1743,8 @@ function showCard(id) {
   // Den egna hästen som tre stavar: ben, kropp och hals med huvud. Ger avståndet till hästen om man pekar på den, annars 0.
   // Långt bort är hästen liten på skärmen, så då räcker det att träffa nära, och ett finger får lite mer marginal än en mus.
   const BODY = [[-0.8, 0.35, 0.7, 0.35, 0.35], [-0.8, 1.2, 0.8, 1.25, 0.45], [0.8, 1.4, 1.5, 2.1, 0.35]];
-  // Husväggar skymmer. Staket, hinder och inredningen i stallet gör det inte, och inte heller en vägg som man ser över.
-  const seesPast = (p, q) => !SEGS.some(w => { if (w.fh !== undefined || w.jump !== undefined || w.horse || w.dyn || w.r > 0.3 || (inStable(w.x1, w.z1) && inStable(w.x2, w.z2))) return false;
+  // Husväggar skymmer. Staket och hinder gör det inte, och inte heller en vägg som man ser över.
+  const seesPast = (p, q) => !SEGS.some(w => { if (w.fh !== undefined || w.jump !== undefined || w.horse || w.dyn || w.r > 0.3) return false;
     const dx = q.x - p.x, dz = q.z - p.z, ex = w.x2 - w.x1, ez = w.z2 - w.z1, D = dx * ez - dz * ex; if (Math.abs(D) < 1e-6) return false;
     const t = ((w.x1 - p.x) * ez - (w.z1 - p.z) * ex) / D, u = ((w.x1 - p.x) * dz - (w.z1 - p.z) * dx) / D; if (t < 0 || t > 1 || u < 0 || u > 1) return false;
     const x = p.x + dx * t, z = p.z + dz * t; return lerp(p.y, q.y, t) < heightAt(x, z, q.y) + 3; });
@@ -1784,6 +1787,9 @@ function drawTag(s, name, sub, lv = 0) {
   if (sub) { c.textAlign = 'center'; c.font = '700 21px Nunito, sans-serif'; c.lineWidth = 5; c.strokeText(sub, 192, 68); c.fillStyle = '#ffe9b8'; c.fillText(sub, 192, 68); }
   s.material.map.needsUpdate = true; s.userData.key = name + '|' + sub + '|' + lv;
 }
+// Namnskyltarna med yrken byter språk tillsammans med resten av spelet.
+var roleTags;
+function redrawTags() { for (const [t, n] of roleTags || []) drawTag(t, tr(n), ''); }
 function nameTag(name, sub = '') {
   const cv = document.createElement('canvas'); cv.width = 384; cv.height = 96;
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
@@ -1893,7 +1899,7 @@ function tick(dt) {
     else if (S.speed < 1) for (const g of ghosts.values()) { const dd = Math.hypot(g.x - S.x, g.z - S.z); if (dd < 14) { lookA = clamp(angDiff(S.yaw, Math.atan2(g.x - S.x, g.z - S.z)), -0.9, 0.9); break; } }
     greetT -= dt;
     const G = mySigns(), still = S.speed < 0.15 && !S.hmove && !S.jump; if (horse.scared) { G.scare(horse.scared); horse.scared = 0; }
-    sign = G.tick(dt, { still, ridden: ride, slow: S.speed < 3.5, dist: ride ? 0 : S.inside ? 60 : Math.hypot(S.fx - S.x, S.fz - S.z), carrots: save.carrots, bond: bondLevel(save.bondXp), wet: S.wetF, busy: !!S.react || nearOn(), graze: drinkS.t > 0, lip: ryk.itch, side: ryk.hside, worry: !ride && !S.inside && (tod > 0.93 || tod < 0.04) && Math.hypot(S.fx - S.x, S.fz - S.z) > 18 && !inStable(S.x, S.z) ? 0.7 : 0 });
+    sign = G.tick(dt, { still, ridden: ride, slow: S.speed < 3.5, dist: ride ? 0 : S.inside ? 60 : Math.hypot(S.fx - S.x, S.fz - S.z), carrots: save.carrots, bond: bondLevel(save.bondXp), wet: S.wetF, busy: !!S.react || nearOn(), graze: drinkS.t > 0, lip: ryk.itch, side: ryk.hside, worry: !ride && !S.inside && (tod > 0.93 || tod < 0.04) && Math.hypot(S.fx - S.x, S.fz - S.z) > 18 && !atStable(S.x, S.z) ? 0.7 : 0 });
   }
   horse.update(dt, { speed: S.speed, steer: S.steer, jump: S.jump ? S.jump.t : -1, mode: drinkS.t > 0 ? 'graze' : 'idle', react: S.react && S.react.other ? null : S.react, slope: S.slope, sign, look: nearOn() ? 0 : lookA, lift: ryk.lift(), calm: ryk.calm || sad.calm });
   if (!ride && !wildS.ride) { riderHolder.position.set(S.fx, S.fy + HIP, S.fz); riderHolder.rotation.y = S.fyaw; }
@@ -1941,8 +1947,6 @@ function tick(dt) {
   want.set(cam.tgt.x - Math.sin(cam.yaw) * dist * Math.cos(pitch), cam.tgt.y + dist * Math.sin(pitch) + 0.4, cam.tgt.z - Math.cos(cam.yaw) * dist * Math.cos(pitch));
   want.y = Math.max(want.y, nearTower(px, pz) || (caveK > 0 && caveAt(px, pz, py)) ? -99 : heightAt(want.x, want.z, py) + 0.7);
   siteCam(want, cam.tgt, px, pz, py, true); houseCam(want, cam.tgt);
-  // Inne i stallet hålls kameran innanför väggarna och under taket.
-  if (playing && inStable(px, pz)) { want.x = clamp(want.x, -28.3, 16.6); want.z = clamp(want.z, -32.3, -17.7); want.y = Math.min(want.y, 10.6); }
   cam.pos.lerp(want, cam.pos.lengthSq() ? 1 - Math.exp(-dt * (bird || birdS.t > 0 ? 4 : onFoot ? 18 : 10)) : 1);
   siteCam(cam.pos, cam.tgt, px, pz, py); houseCam(cam.pos, cam.tgt);
   if (document.pointerLockElement === canvas && !onFoot) document.exitPointerLock();
@@ -1988,12 +1992,12 @@ function tick(dt) {
   }
   // Kameran nickar lite i hoppet: uppåt i avstampet och nedåt i landningen.
   if (playing && S.jump && !care) { camera.rotateX(0.06 * Math.cos(Math.PI * S.jump.t) * Math.sin(Math.PI * Math.min(1, S.jump.t * 1.2))); camera.position.y += Math.sin(Math.PI * S.jump.t) * 0.12; }
-  const indoorNow = !!(game && (game.S.inside || inStable(px, pz))); indoorK += ((indoorNow ? 1 : 0) - indoorK) * Math.min(1, dt * 2.2); caveK += ((playing ? game.S.cave : 0) - caveK) * Math.min(1, dt * 4);
+  const indoorNow = !!(game && game.S.inside); indoorK += ((indoorNow ? 1 : 0) - indoorK) * Math.min(1, dt * 2.2); caveK += ((playing ? game.S.cave : 0) - caveK) * Math.min(1, dt * 4);
   world.lantern.visible = caveK > 0.04;
   const wx = { ...weather.state(), px: renderer.domElement.height, indoor: Math.max(indoorK, caveK), room: caveK > indoorK || !!(game && game.S.inside), cave: caveK, stones: playing ? game.S.ring : null }, indoors = Math.max(indoorK, caveK) > 0.5;
   updateLife(dt, px, pz, wx, indoors);
   world.update(dt, tod, focus, camera.position, wx); updateGrade(tod, !!S.inside); weather.update(dt, camera.position, Math.min(1, world.sun.intensity / 3), wx.haze, indoors, renderer.getPixelRatio() * vh / 620, world.sun.color);
-  interiors.update(dt, playing ? S.inside || (Math.hypot(px + 6, pz + 25) < 60 ? ROOMS[0] : null) : null, px, pz, indoorK);
+  interiors.update(dt, playing ? S.inside : null);
   {
     const ch = playing ? S.charge : -1, ring = $('#charge');
     if ((ch >= 0) !== chargeOn) { chargeOn = ch >= 0; ring.classList.toggle('on', chargeOn); }

@@ -20,7 +20,7 @@ PAGES = {
    'Hästen blir bättre','Varje häst har en egen talang för hoppning, och den blir bättre ju mer ni hoppar. En häst som tränar klarar högre hinder.'),
   ('skota','skota-hast-spel.html','Sköta häst-spel','Sköta häst-spel – borsta, mata och ta hand om din häst','Ta hand om din egen häst: borsta, mata, duscha och kratsa hovar. Ju mer du sköter om hästen, desto starkare blir bandet mellan er.',
    'Ta hand om din egen häst','En häst i Ponyria behöver mer än ridning. Den blir trött, smutsig och glad, och den märker när du tar hand om den.',
-   'Så sköter du din häst',['Borsta, klappa och mata med morötter','Duscha hästen i spolspiltan och ge den hö','Låt hovslagaren och veterinären titta till den','Prata med din häst och låt den dricka vid vattnet'],
+   'Så sköter du din häst',['Borsta, klappa och mata med morötter','Duscha hästen i tvättstallet och ge den hö','Låt hovslagaren och veterinären titta till den','Prata med din häst och låt den dricka vid vattnet'],
    'Bandet mellan er växer','Allt du gör för hästen stärker bandet. Ett starkt band ger hästskor, och den skygga Månhästen vågar stanna hos den som har en trygg häst.'),
   ('barn','hastspel-for-barn.html','Hästspel för barn','Hästspel för barn – gratis och utan köp','Ett hästspel för barn från 10 år. Gratis, utan köp för riktiga pengar och med en chatt som filtrerar bort fula ord, telefonnummer och länkar.',
    'Ett hästspel för barn, förklarat för föräldrar','Ponyria är gjort för barn från 10 år som tycker om hästar. Här står det som föräldrar brukar vilja veta.',
