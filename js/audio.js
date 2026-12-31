@@ -2,7 +2,7 @@
 let ctx = null, master = null, noiseBuf = null, wind = null, water = null, on = true, dst = null;
 // Fyra reglage: musik, natur (vind, vatten, fåglar), hästar (hovar, frustanden, gnägg) och övriga ljud.
 const VOL = { music: 0.7, amb: 0.8, horse: 0.8, fx: 0.8 }, BUS = {};
-const HORSE_SFX = { nicker: 1, neigh2: 1, drink: 1, snort: 1, land: 1, crunch: 1, brush: 1, hop: 1, whinny: 1, wash: 1 }, AMB_SFX = { wolf: 1, flutter: 1 };
+const HORSE_SFX = { nicker: 1, neigh2: 1, drink: 1, snort: 1, land: 1, crunch: 1, brush: 1, hop: 1, whinny: 1, wash: 1, stroke: 1, curry: 1, sponge: 1, comb: 1, pick: 1, picksoft: 1, clod: 1, gstep: 1 }, AMB_SFX = { wolf: 1, flutter: 1 };
 const use = k => { dst = BUS[k] || master; };
 const after = (name, fn, ms) => setTimeout(() => { use(HORSE_SFX[name] ? 'horse' : AMB_SFX[name] ? 'amb' : 'fx'); fn(); use('fx'); }, ms);
 // Musiken är lugnt inspelad och får därför mer förstärkning än de andra ljuden.
@@ -94,6 +94,16 @@ export function sfx(name) {
   else if (name === 'land') burst(90, 1, 0.16, 0.9);
   else if (name === 'crunch') { for (let i = 0; i < 4; i++) after(name, () => { burst(1400, 2, 0.06, 0.5); burst(500, 2, 0.05, 0.3); }, 700 + i * 330); }
   else if (name === 'brush') { for (let i = 0; i < 6; i++) after(name, () => burst(3200, 0.8, 0.16, 0.22, 'highpass'), 300 + i * 420); }
+  // Ryktlådan: borstens svep, skrapans raspande, svampen, kammen och hovkratsen.
+  else if (name === 'stroke') burst(2700 + Math.random() * 900, 0.7, 0.24, 0.13, 'highpass');
+  else if (name === 'curry') { burst(1150 + Math.random() * 350, 1.1, 0.13, 0.2); burst(3000, 0.8, 0.08, 0.05, 'highpass'); }
+  else if (name === 'sponge') { burst(620 + Math.random() * 200, 0.8, 0.22, 0.17, 'lowpass'); if (Math.random() < 0.3) tone(300 + Math.random() * 140, 0.05, 0.08, 0.05, 'sine', 1.7); }
+  else if (name === 'comb') { for (let i = 0; i < 4; i++) after(name, () => burst(3600 + Math.random() * 800, 3, 0.03, 0.1), i * 34); }
+  else if (name === 'pick' || name === 'picksoft') { const v = name === 'pick' ? 1 : 0.45; burst(2100 + Math.random() * 500, 3, 0.06, 0.24 * v); burst(480, 1.6, 0.07, 0.22 * v); }
+  else if (name === 'clod') { burst(210, 1, 0.13, 0.6, 'lowpass'); burst(900, 1.4, 0.05, 0.2); after(name, () => burst(130, 1, 0.1, 0.35, 'lowpass'), 330); }
+  else if (name === 'pebble') { tone(2300, 0, 0.05, 0.1, 'triangle', 0.9); tone(1900, 0.36, 0.05, 0.08, 'triangle', 0.9); tone(2100, 0.47, 0.04, 0.05, 'triangle', 0.9); }
+  else if (name === 'gtool') { burst(420, 2, 0.06, 0.3); tone(330, 0, 0.07, 0.05, 'triangle', 0.8); }
+  else if (name === 'gstep') { burst(140, 1.4, 0.1, 0.5); burst(600, 1.4, 0.06, 0.12); }
   else if (name === 'door') { burst(160, 2, 0.12, 0.5); tone(180, 0.05, 0.25, 0.08, 'triangle', 0.7); }
   else if (name === 'hop') burst(240, 1.2, 0.08, 0.35);
   else if (name === 'anvil') { for (let i = 0; i < 4; i++) { tone(1900, 0.5 + i * 0.6, 0.25, 0.1, 'triangle', 0.98); tone(2850, 0.5 + i * 0.6, 0.18, 0.05); } }

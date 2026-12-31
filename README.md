@@ -49,6 +49,8 @@ npx serve .
 | `js/interiors.js` | Inredningen i stallet och stugorna |
 | `js/birds.js` | Fåglar som lyfter när man kommer nära |
 | `js/horse.js` | Hästens modell och gångarter |
+| `js/care.js` | Hästens skötsel: smuts, lera, glans, tovor och hovar, bara regler |
+| `js/groom.js` | Ryktläget: närkamera, putslåda, redskap och hovar |
 | `js/rider.js` | Ryttarens modell, kläder och rörelser |
 | `js/talk.js` | Samtalet med hästen: väljer bland färdigskrivna repliker och tolkar det spelaren skriver |
 | `js/talk_xx.js` | Hästens repliker, en fil per språk. Kontrollera dem med `node tools/check_talk.mjs` |
@@ -120,7 +122,9 @@ hästen tills filen läggs i `docs/play/assets/`.
 ## Servern
 
 Mappen `server/` är spelets server för Cloudflare Workers. Varje värld är ett Durable Object med högst
-40 ryttare. Servern skickar ryttarnas lägen vidare inom världen och kör ordfiltret på chatten.
+200 ryttare. Servern skickar ryttarnas lägen vidare inom världen och kör ordfiltret på chatten. De 24 närmaste
+ryttarna skickas i full takt, resten bara med namn och plats var 2,5 sekund. Spelet ritar de närmaste: 6, 10 eller
+14 beroende på grafiknivå. `node server/test/load.mjs` provar en lokal server med låtsasspelare.
 `server/src/filter.js` är en kopia av `js/filter.js` och ska uppdateras när filtret ändras.
 
 Lägg upp servern:

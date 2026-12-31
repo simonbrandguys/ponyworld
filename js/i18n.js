@@ -311,7 +311,31 @@ const EN = [
   ["{} med {} rivningar", "{1} with {2} knockdowns"],
   ["{} är riden! Du fick en stämpel i ridboken och {} hästskor.", "{1} is complete! You got a stamp in your riding book and {2} horseshoes."],
   ["{} är riden! Du fick en stämpel i ridboken.", "{1} is complete! You got a stamp in your riding book."],
-  ["{} letar sig försiktigt loss från branten.", "{1} carefully finds a way off the steep slope."]
+  ["{} letar sig försiktigt loss från branten.", "{1} carefully finds a way off the steep slope."],
+  ["Skrapa", "Curry comb"],
+  ["Rotborste", "Dandy brush"],
+  ["Mjuk borste", "Soft brush"],
+  ["Svamp", "Sponge"],
+  ["Mankam", "Mane comb"],
+  ["Hovkrats", "Hoof pick"],
+  ["Dra skrapan i små cirklar. Den lossar smutsen.", "Move the curry comb in small circles. It loosens the dirt."],
+  ["Svep bort det lösa dammet med rotborsten, medhårs mot svansen.", "Sweep the loose dust away with the dandy brush, along the hair towards the tail."],
+  ["Den mjuka borsten ger glans. Använd den på huvudet också.", "The soft brush brings out the shine. Use it on the head too."],
+  ["Den blöta svampen tar blöt lera och svåra fläckar.", "The wet sponge takes wet mud and stubborn stains."],
+  ["Red ut man och svans nerifrån och upp, i korta drag nedåt.", "Comb out mane and tail from the tips up, with short strokes downwards."],
+  ["Stryk nedför benet, så lyfter hästen hoven.", "Stroke down the leg and the horse lifts its hoof."],
+  ["Dra från trakten ner mot tån. Akta strålen i mitten.", "Pick from the heel down to the toe. Mind the frog in the middle."],
+  ["Skinande ren! Tryck på Klar när du är nöjd.", "Sparkling clean! Press Done when you are happy."],
+  ["Akta strålen, den är känslig.", "Mind the frog, it is sensitive."],
+  ["Det drar i håret! Börja längst ner i topparna.", "That pulls! Start at the very tips."],
+  ["Där satt en sten! Bra att du hittade den.", "There was a stone in there! Good thing you found it."],
+  ["Hästen ogillar hårda borstar i ansiktet. Ta den mjuka.", "The horse dislikes hard brushes on its face. Use the soft one."],
+  ["Leran är blöt. Skölj med svampen, eller vänta tills den har torkat.", "The mud is wet. Rinse it with the sponge, or wait until it has dried."],
+  ["Byt sida", "Other side"],
+  ["Rykta", "Groom"],
+  ["Rykta för hand", "Groom by hand"],
+  ["{} är ren och blank. Ert band växte.", "{1} is clean and shiny. Your bond grew."],
+  ["{} tyckte om att bli ryktad. Ert band växte.", "{1} enjoyed being groomed. Your bond grew."]
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };

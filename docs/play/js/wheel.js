@@ -1,9 +1,9 @@
-import { icon as svgIcon } from './icons.js?v=1798717887';
+import { icon as svgIcon } from './icons.js?v=1798718554';
 // Åtgärdshjulet: en enda rund knapp i hörnet. Håll in och dra mot ett val, eller tryck för att fälla ut valen och tryck sedan på ett.
 // Det ersätter högen av textknappar för att klappa, borsta, mata och allt annat man kan göra just där man står.
-const ICON = { pat: 'pat', gpat: 'pat', hpat: 'pat', brush: 'brush', gbrush: 'brush', feed: 'carrot', gfeed: 'carrot', wfeed: 'carrot', carrots: 'basket', hoof: 'hoof', talk2: 'talk', talk: 'say', drink: 'drink',
+const ICON = { pat: 'pat', gpat: 'pat', hpat: 'pat', brush: 'brush', groom: 'g_skrapa', gbrush: 'brush', feed: 'carrot', gfeed: 'carrot', wfeed: 'carrot', carrots: 'basket', hoof: 'hoof', talk2: 'talk', talk: 'say', drink: 'drink',
   door: 'door', home: 'home', shop: 'shop', station: 'star', call: 'call', wride: 'wild', hswap: 'swap', abort: 'x' };
-const SHORT = { pat: 'Klappa', gpat: 'Klappa', hpat: 'Klappa', brush: 'Borsta', gbrush: 'Borsta', feed: 'Mata', gfeed: 'Mata', wfeed: 'Morot', carrots: 'Morötter', hoof: 'Hovar', talk2: 'Prata', talk: 'Prata', drink: 'Drick',
+const SHORT = { pat: 'Klappa', gpat: 'Klappa', hpat: 'Klappa', brush: 'Borsta', groom: 'Rykta', gbrush: 'Borsta', feed: 'Mata', gfeed: 'Mata', wfeed: 'Morot', carrots: 'Morötter', hoof: 'Hovar', talk2: 'Prata', talk: 'Prata', drink: 'Drick',
   door: 'Dörr', home: 'Stall', shop: 'Köp', station: 'Använd', call: 'Ropa', wride: 'Rid', hswap: 'Byt häst', abort: 'Avbryt' };
 export function buildWheel(host, onPick, tr = s => s) {
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
