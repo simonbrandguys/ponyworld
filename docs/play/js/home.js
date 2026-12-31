@@ -1,12 +1,12 @@
 // Stallgården: varje spelares egna stall. Samma plats i världen för alla, men det som står där inne
 // byggs upp efter den vars stall man tittar på: stallplatser, färger, inredning, hage, ridbana och hästarna som är hemma.
 import * as THREE from 'three';
-import { HOME, heightAt, setHomeSegs, signTexture, JUMPS, weatherWood } from './world.js?v=1798718554';
-import { STALL } from './data.js?v=1798718554';
-import { buildHorse } from './horse.js?v=1798718554';
-import { unpack } from './care.js?v=1798718554';
-import { seedOf } from './data.js?v=1798718554';
-import { rng, clamp, angDiff } from './util.js?v=1798718554';
+import { HOME, heightAt, setHomeSegs, signTexture, JUMPS, weatherWood } from './world.js?v=1798719857';
+import { STALL } from './data.js?v=1798719857';
+import { buildHorse } from './horse.js?v=1798719857';
+import { unpack } from './care.js?v=1798719857';
+import { seedOf } from './data.js?v=1798719857';
+import { rng, clamp, angDiff } from './util.js?v=1798719857';
 
 // Mått inne på gården, räknat från gårdens mitt. +z är söderut, mot grinden.
 // Lösa saker på gården och var de står från början (mitt på saken).
@@ -196,7 +196,8 @@ export function buildHome(scene) {
     setHomeSegs(segs);
     // Hästarna som är hemma. Box 0 är den häst man rider på just nu.
     const list = view.herd.map((h, i) => ({ ...h, box: i + 1 })); if (view.activeHome) list.unshift({ ...view.active, box: 0, isActive: true });
-    list.forEach((hd, i) => { if (!pool[i]) { pool[i] = buildHorse(); scene.add(pool[i].root); } const h = pool[i]; h.root.visible = true; h.setLook({ ...hd.look, rug: hd.look.rug }, false, false); if (hd.stats) h.setCare(unpack(hd.stats.care, hd.stats.clean), (seedOf(hd.name) % 997) / 40);
+    list.forEach((hd, i) => { if (!pool[i]) { pool[i] = buildHorse(); scene.add(pool[i].root); } const h = pool[i]; h.root.visible = true; h.setLook(hd.look, hd.stats ? (hd.stats.tk || 0) & 8 : 0, false);   // hemma står hästarna osadlade, med täcke om de har fått det på sig
+      if (hd.stats) h.setCare(unpack(hd.stats.care, hd.stats.clean), (seedOf(hd.name) % 997) / 40);
       const bx = x0 + hd.box * YARD.boxW, out = hasHage && !hd.isActive;
       horses.push({ h, name: hd.name, idx: hd.isActive ? -1 : hd.box - 1, ...(([x, z]) => ({ x, z }))(out ? hageT(hg.x + (R() - 0.5) * 14, hg.z + (R() - 0.5) * 30) : rowT(bx, YARD.rowZ)), yaw: out ? R() * 6 : rowRot, out, wait: 1 + R() * 8, speed: 0, tx: 0, tz: 0, look: 0, lt: R() * 5 }); });
     api.view = view;
