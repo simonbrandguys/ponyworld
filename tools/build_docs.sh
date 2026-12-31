@@ -10,7 +10,7 @@ cp "$KEEP"/*.glb docs/play/assets/ 2>/dev/null || true; rm -rf "$KEEP"
 python3 tools/site.py docs "/play/" "https://ponyria.com"
 echo "ponyria.com" > docs/CNAME
 cp -r site/css site/img docs/
-cp site/favicon.ico site/favicon.svg site/apple-touch-icon.png docs/
+cp site/favicon.ico site/favicon.svg site/apple-touch-icon.png docs/ && cp assets/icon-192.png docs/
 cp index.html manifest.json docs/play/ && cp -r js docs/play/ && cp assets/* docs/play/assets/
 touch docs/.nojekyll
 # Lösenordsspärren är borttagen: sidan är öppen för alla och får synas i sökmotorer.
