@@ -102,6 +102,10 @@ Första värdet är mappen, andra är adressen till spelet och tredje är sajten
 sitemap, hreflang och strukturerad data. Lägg hemsidan i roten på domänen och spelet under `/play/`.
 Nya språk läggs till som en ny post i tabellen `T` överst i skriptet.
 
+Engelska är standardspråket och ligger i roten (`/`). De andra språken ligger i var sin mapp, till exempel `/sv/`.
+Den som öppnar `/` utifrån skickas till sitt valda språk eller webbläsarens språk, om det finns.
+Gamla adresser (`/en/…` och de svenska sidorna i roten) har små sidor som leder vidare till de nya.
+
 ## Publicera med GitHub Pages
 
 Mappen `docs/` är en färdig kopia av hemsidan med spelet under `play/`. Slå på GitHub Pages under

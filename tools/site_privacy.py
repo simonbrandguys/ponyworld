@@ -61,4 +61,4 @@ PRIVACY = {
   ('p', 'Anyone under 13 must have a parent’s permission to create an account. If your child has an account that you have not approved, write to us and we will delete it.'),
   ('h2', 'If we change this text'),
   ('p', 'If what we save changes, we update this page and the date at the top.')])}
-def link(l): return '/integritet.html' if l == 'sv' else '/en/privacy.html'
+def link(l): return '/sv/integritet.html' if l == 'sv' else '/privacy.html'

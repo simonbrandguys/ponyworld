@@ -1,7 +1,9 @@
 # Bygger Ponyrias hemsida: startsida och undersidor på åtta språk, med hreflang, sitemap och strukturerad data.
 # Kör: python3 site.py <mapp> <adress till spelet> <sajtens adress>
-import sys, json, html, os
+import sys, json, html, os, hashlib
 OUT, PLAY, SITE = sys.argv[1], sys.argv[2], sys.argv[3].rstrip('/')
+# Stilmallens adress får ett märke efter innehållet. Annars kan webbläsaren visa en ny sida med en gammal sparad stilmall.
+CSSV = hashlib.sha1(open('site/css/site.css', 'rb').read()).hexdigest()[:8]
 FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">'
 ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 6 3.5z"/></svg>'
 T = {
@@ -78,6 +80,7 @@ T = {
 e = html.escape
 import site_more, site_pages, site_privacy
 T.update(site_more.MORE)
+T = {'en': T.pop('en'), **T}   # engelskan är standardspråket och står först
 # De gemensamma undersidorna läggs till efter språkets egna sidor. Varje sida har en nyckel, så att samma sida på olika språk hittar varandra.
 OLD = ['online', 'free', 'gaits']
 for L in T:
@@ -86,13 +89,15 @@ def pageOf(l, key):
     if key == 'privacy': return site_privacy.PRIVACY.get(l)   # ligger utanför listorna över undersidor, och länkas från sidfoten
     return next((p for p in T[l]['pages'] if p[5] == key), None)
 NAMES = {'sv': 'Svenska', 'en': 'English', 'de': 'Deutsch', 'nl': 'Nederlands', 'no': 'Norsk', 'da': 'Dansk', 'fi': 'Suomi', 'fr': 'Français'}
-D = lambda l: '' if l == 'sv' else l + '/'
-# Varje sida pekar ut samma sida på de andra språken (hreflang), och engelskan är den som visas för övriga länder. Ingen skickas vidare automatiskt.
+# Engelskan ligger i roten av sajten, de andra språken i var sin mapp.
+D = lambda l: '' if l == 'en' else l + '/'
+# Varje sida pekar ut samma sida på de andra språken (hreflang), och engelskan är den som visas för övriga länder.
+# Bara den engelska startsidan skickar vidare: se AUTO.
 def head(L, title, desc, path, slot):
     def url(l): return f'{SITE}/{D(l)}' + ('' if not slot else pageOf(l, slot)[0])
     ls = [l for l in T if not slot or pageOf(l, slot)]
     alt = ''.join(f'<link rel="alternate" hreflang="{l}" href="{url(l)}">' for l in ls) + f'<link rel="alternate" hreflang="x-default" href="{url("en")}">'
-    return f'<!DOCTYPE html>\n<html lang="{L}"><head><script>{SEEN}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{SITE}/{path}">{alt}<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:image" content="{SITE}/img/hero.jpg"><meta name="theme-color" content="#04321D"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{FONTS}<link rel="stylesheet" href="/css/site.css">'
+    return f'<!DOCTYPE html>\n<html lang="{L}"><head><script>{SEEN}{AUTO if not path else ''}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{SITE}/{path}">{alt}<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:image" content="{SITE}/img/hero.jpg"><meta name="theme-color" content="#04321D"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{FONTS}<link rel="stylesheet" href="/css/site.css?v={CSSV}">'
 # Språkväljaren: en liten lista i sidhuvudet (så att åtta språk får plats även på mobilen) och alla namn utskrivna i sidfoten.
 def langs(L, short):
     if not short: return ''.join(f'<a href="/{D(l)}" hreflang="{l}" lang="{l}" onclick="pwL(\'{l}\')">{NAMES[l]}</a>' for l in T if l != L)
@@ -102,9 +107,12 @@ GO = "pwGo()"
 def logo(home): return f'<a class="logo" href="{home}"><img src="/img/emblem.svg" alt="" width="40" height="40">Ponyria</a>'
 # Varje sida på hemsidan märker att besökaren har varit här, och sparar en inbjudan som följde med länken.
 # Spelet får samma språk som hemsidan. Den som trycker på ett språk på hemsidan har valt det, och då byter spelet också.
-# Den som trycker på Spela på en sida på ett annat språk än förra gången får det språket. Den svenska startsidan är den som alla hamnar på,
+# Den som trycker på Spela på en sida på ett annat språk än förra gången får det språket. Den engelska startsidan är den som alla hamnar på,
 # så där gäller det språk som redan är sparat. Har man bytt språk inne i spelet ligger det kvar så länge man inte väljer ett nytt på hemsidan.
-SEEN = "function pwL(l){try{localStorage.setItem('ponyworld.lang',l);localStorage.setItem('ponyworld.site',l)}catch(e){}}function pwGo(){try{sessionStorage.setItem('pw.go','1');var l=document.documentElement.lang,s=localStorage;if(!s.getItem('ponyworld.lang')||(l!='sv'&&s.getItem('ponyworld.site')!=l))pwL(l)}catch(e){}}try{sessionStorage.setItem('pw.go','1');var i=new URLSearchParams(location.search).get('inv');if(i&&/^[^<>\\s]{3,16}$/.test(i))localStorage.setItem('ponyworld.inv',i)}catch(e){}"
+SEEN = "function pwL(l){try{localStorage.setItem('ponyworld.lang',l);localStorage.setItem('ponyworld.site',l)}catch(e){}}function pwGo(){try{sessionStorage.setItem('pw.go','1');var l=document.documentElement.lang,s=localStorage;if(!s.getItem('ponyworld.lang')||(l!='en'&&s.getItem('ponyworld.site')!=l))pwL(l)}catch(e){}}try{sessionStorage.setItem('pw.go','1');var i=new URLSearchParams(location.search).get('inv');if(i&&/^[^<>\\s]{3,16}$/.test(i))localStorage.setItem('ponyworld.inv',i)}catch(e){}"
+# Den som kommer utifrån till ponyria.com hamnar på sitt eget språk: det man valt tidigare, annars webbläsarens. Engelska om språket inte finns.
+# Den som kommer från en annan sida på sajten (till exempel genom att välja English) får stanna på engelskan. Undersidorna skickar aldrig vidare.
+AUTO = "try{if(document.referrer.indexOf(location.origin+'/')!=0){var l=localStorage.getItem('ponyworld.lang')||(navigator.language||'en').toLowerCase().slice(0,2);if(l=='nb'||l=='nn')l='no';if(/^(" + '|'.join(l for l in T if l != 'en') + ")$/.test(l))location.replace('/'+l+'/'+location.search+location.hash)}}catch(e){}"
 def playBtn(t): return f'<a class="play" href="{PLAY}" onclick="{GO}" aria-label="{e(t["playSub"])}">{ICON}{e(t["play"])}</a>'
 def footer(L, t):
     d = '/' + D(L)
@@ -134,5 +142,16 @@ for L, t in T.items():
 open(OUT + '/sitemap.xml', 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'  <url><loc>{SITE}/{u}</loc></url>\n' for u in urls) + '</urlset>\n')
 open(OUT + '/robots.txt', 'w').write(''.join(f'User-agent: {a}\nAllow: /\n\n' for a in ['*', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-User', 'PerplexityBot', 'Google-Extended']) + f'Sitemap: {SITE}/sitemap.xml\n')
 en = T['en']
-open(OUT + '/llms.txt', 'w').write(f'# Ponyria\n\n> {en["desc"]}\n\nPonyria is a free 3D horse game played in the web browser on phone, tablet and computer, for ages 10 and up. No download and no real-money purchases. Available in ' + ', '.join(NAMES[l] for l in T) + f'.\n\n## Facts\n\n' + ''.join(f'- {q} {a}\n' for q, a in en['faq']) + '\n## Pages\n\n' + f'- [Play]({SITE}/play/)\n' + ''.join(f'- [{p[1]}]({SITE}/en/{p[0]}): {p[3]}\n' for p in en['pages']))
+open(OUT + '/llms.txt', 'w').write(f'# Ponyria\n\n> {en["desc"]}\n\nPonyria is a free 3D horse game played in the web browser on phone, tablet and computer, for ages 10 and up. No download and no real-money purchases. Available in ' + ', '.join(NAMES[l] for l in T) + f'.\n\n## Facts\n\n' + ''.join(f'- {q} {a}\n' for q, a in en['faq']) + '\n## Pages\n\n' + f'- [Play]({SITE}/play/)\n' + ''.join(f'- [{p[1]}]({SITE}/{D('en')}{p[0]}): {p[3]}\n' for p in en['pages']))
+# Gamla adresser: svenskan låg i roten och engelskan under /en/ fram till 31/12 2026. GitHub Pages kan inte skicka vidare på riktigt,
+# så varje gammal adress har en liten sida som leder till den nya och tar med det som står efter ? (till exempel en inbjudan).
+def moved(old, new):
+    to = '/' + new
+    os.makedirs(os.path.dirname(f'{OUT}/{old}') or OUT, exist_ok=True)
+    assert old not in urls, old
+    open(f'{OUT}/{old}', 'w').write(f'<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>Ponyria</title><link rel="canonical" href="{SITE}{to}"><script>location.replace("{to}"+location.search+location.hash)</script><meta http-equiv="refresh" content="0; url={to}"></head><body><a href="{to}">Ponyria</a></body></html>\n')
+def files(l): return [p[0] for p in T[l]['pages']] + ([site_privacy.PRIVACY[l][0]] if l in site_privacy.PRIVACY else [])
+moved('en/index.html', '')
+for fn in files('en'): moved('en/' + fn, fn)
+for fn in files('sv'): moved(fn, 'sv/' + fn)
 print(len(urls), 'pages')
