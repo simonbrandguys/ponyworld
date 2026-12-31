@@ -1,21 +1,21 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798717887';
-import { buildGrass } from './grass.js?v=1798717887';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798717887';
-import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798717887';
-import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798717887';
-import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798717887';
-import { SKOG, WILDJUMPS } from './tracks.js?v=1798717887';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798718040';
+import { buildGrass } from './grass.js?v=1798718040';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798718040';
+import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798718040';
+import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798718040';
+import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798718040';
+import { SKOG, WILDJUMPS } from './tracks.js?v=1798718040';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
-import { buildLand } from './landview.js?v=1798717887';
-import { SPOTS } from './spots.js?v=1798717887';
-import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798717887';
-import { buildWild, spruceModel } from './wildview.js?v=1798717887';
-import { buildSites } from './sitesview.js?v=1798717887';
-import { rampAt } from './land.js?v=1798717887';
-import { VILLAGES, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798717887';
-import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798717887';
+import { buildLand } from './landview.js?v=1798718040';
+import { SPOTS } from './spots.js?v=1798718040';
+import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798718040';
+import { buildWild, spruceModel } from './wildview.js?v=1798718040';
+import { buildSites } from './sitesview.js?v=1798718040';
+import { rampAt } from './land.js?v=1798718040';
+import { VILLAGES, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798718040';
+import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798718040';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
@@ -1540,24 +1540,32 @@ export function buildWorld(scene, q) {
       envScene.add(new THREE.Mesh(skyO.sky.geometry, em)); const gr = new THREE.Mesh(new THREE.CircleGeometry(900, 24), new THREE.MeshBasicMaterial({ color: '#1f3312' })); gr.rotation.x = -Math.PI / 2; gr.position.y = -6; envScene.add(gr); }
     const rt = pm.fromScene(envScene, 0, 1, 20000); scene.environment = rt.texture; if (envRT) envRT.dispose(); envRT = rt; } catch (e) { /* utan omgivningsljus ser det ut som förut */ } }
   // Spegling i sjön: världen ritas en gång till, upp och ner, och läggs i vattnet. Bara nära sjön, och bara där datorn orkar.
-  const RF = { rt: null, cam: new THREE.PerspectiveCamera(), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -WATER_Y - 0.02), n: new THREE.Vector3(0, 1, 0), p: new THREE.Vector3(), v: new THREE.Vector3(), t: new THREE.Vector3(), l: new THREE.Vector3(), m: new THREE.Matrix4() };
-  function reflect(renderer, camera) {
+  const RF = { rt: null, cam: new THREE.PerspectiveCamera(), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -WATER_Y - 0.02), n: new THREE.Vector3(0, 1, 0), p: new THREE.Vector3(), v: new THREE.Vector3(), t: new THREE.Vector3(), l: new THREE.Vector3(), m: new THREE.Matrix4(), fr: new THREE.Frustum(), c4: new THREE.Vector4(), q4: new THREE.Vector4(), pv: new THREE.Plane() };
+  function noReflect() { WU.uReflOn.value = 0; }
+  // div: hur många gånger lägre upplösning spegelbilden får än skärmen.
+  function reflect(renderer, camera, div = 2) {
     // Spegelbilden gäller en vattenyta i taget: den som ligger närmast kameran. Ån lutar, så där används höjden just där man står.
     const cx = camera.position.x, cz = camera.position.z; let best = null, bd = 260, by = 0;
     for (const b of MIRRORS) { let d, y; if (b.flow) { d = Math.hypot(cx - b.x, cz - b.z); if (d > 110) continue; const fa = flowAt(cx, cz); if (!fa) continue; d = fa.d + 35 + d * 0.01; y = fa.y; } else if (b.river) { const ra = riverAt(cx, cz); if (!ra) continue; d = ra.d + 35; y = ra.bed - 0.05; /* sjö och damm går före ån när båda är nära */ } else { d = Math.hypot(cx - b.x, cz - b.z) - b.r; y = b.y; } if (d < bd && camera.position.y > y + 0.3) { bd = d; best = b; by = y; } }
     for (const b of MIRRORS) b.mat.uniforms.uMirror.value = b === best ? 1 : 0;
     if (!best) { WU.uReflOn.value = 0; return; }
+    // Syns inte vattnet i bild behövs ingen spegelbild.
+    RF.fr.setFromProjectionMatrix(RF.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); if (best.mesh.frustumCulled && !RF.fr.intersectsObject(best.mesh)) { WU.uReflOn.value = 0; return; }
     RF.plane.constant = -by - 0.02;
-    const sz = renderer.getDrawingBufferSize(new THREE.Vector2()); if (!RF.rt) RF.rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType }); const rw = Math.max(64, Math.floor(sz.x / 2)), rh = Math.max(64, Math.floor(sz.y / 2)); if (RF.rt.width !== rw || RF.rt.height !== rh) RF.rt.setSize(rw, rh);
+    const sz = renderer.getDrawingBufferSize(new THREE.Vector2()); if (!RF.rt) RF.rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType }); const rw = Math.max(64, Math.floor(sz.x / div)), rh = Math.max(64, Math.floor(sz.y / div)); if (RF.rt.width !== rw || RF.rt.height !== rh) RF.rt.setSize(rw, rh);
     const c = RF.cam; RF.p.set(camera.position.x, by, camera.position.z);
     RF.v.subVectors(RF.p, camera.position).reflect(RF.n).negate().add(RF.p);                       // kamerans läge speglat i vattenytan
     RF.l.set(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position); RF.t.subVectors(RF.p, RF.l).reflect(RF.n).negate().add(RF.p);
     c.position.copy(RF.v); c.up.set(0, 1, 0).applyQuaternion(camera.quaternion).reflect(RF.n); c.lookAt(RF.t); c.near = camera.near; c.far = camera.far; c.updateMatrixWorld(); c.projectionMatrix.copy(camera.projectionMatrix); c.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     WU.uReflVP.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
-    const sa = renderer.shadowMap.autoUpdate, cp = renderer.clippingPlanes, tg = renderer.getRenderTarget(); for (const b of MIRRORS) b.mesh.visible = false; WU.uReflOn.value = 0; renderer.shadowMap.autoUpdate = false; renderer.clippingPlanes = [RF.plane];
+    // Allt under vattenytan klipps bort genom att kamerans främre plan läggs i vattnet. renderer.clippingPlanes skulle ge varje material en egen
+    // variant av sin shader, som byts fram och tillbaka varje bild och kostar både ett hack första gången och tid hela vägen.
+    { const pv = RF.pv.copy(RF.plane).applyMatrix4(c.matrixWorldInverse), e = c.projectionMatrix.elements, k = RF.c4.set(pv.normal.x, pv.normal.y, pv.normal.z, pv.constant), w = RF.q4;
+      w.set((Math.sign(k.x) + e[8]) / e[0], (Math.sign(k.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); k.multiplyScalar(2 / k.dot(w)); e[2] = k.x; e[6] = k.y; e[10] = k.z + 1; e[14] = k.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); }
+    const sa = renderer.shadowMap.autoUpdate, tg = renderer.getRenderTarget(); for (const b of MIRRORS) b.mesh.visible = false; WU.uReflOn.value = 0; renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(RF.rt); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(tg);
-    renderer.clippingPlanes = cp; renderer.shadowMap.autoUpdate = sa; for (const b of MIRRORS) b.mesh.visible = true; WU.uReflTex.value = RF.rt.texture; WU.uReflOn.value = 1; }
-  return { terrain, water, markers, sun, makeEnv, reflect, lantern: sites.lantern, ringBell: sites.ring,
+    renderer.shadowMap.autoUpdate = sa; for (const b of MIRRORS) b.mesh.visible = true; WU.uReflTex.value = RF.rt.texture; WU.uReflOn.value = 1; }
+  return { terrain, water, markers, sun, makeEnv, reflect, noReflect, lantern: sites.lantern, ringBell: sites.ring,
     knock(id) { if (fx[id]) fx[id].t = 0; },
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
     update(dt, tod, focus, camPos, wx = { cover: 0.3, haze: 0 }) {
