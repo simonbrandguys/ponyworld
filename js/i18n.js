@@ -348,7 +348,9 @@ const EN = [
   ["{} är inte kvar här.", "{1} is no longer here."],
   ["Vem vill du rida till?", "Who do you want to ride to?"],
   ["Prickarna är andra ryttare i din värld, och de gula är dina stallkompisar. Tryck på en prick, så rider hästen dit.", "The dots are other riders in your world, and the yellow ones are your stable friends. Tap a dot and your horse rides there."],
-  ["Hästen kommer inte närmare {} än så här.", "The horse can't get any closer to {1}."]
+  ["Hästen kommer inte närmare {} än så här.", "The horse can't get any closer to {1}."],
+  // Smidigare skötsel
+  ['Stryk med borsten där hästen är smutsig.', 'Brush where the horse is dirty.'], ['Red ut man och svans i lugna drag nedåt.', 'Comb the mane and tail with calm strokes downwards.'], ['Dra bort leran ur hoven.', 'Scrape the mud out of the hoof.'], ['Klappa och klia hästen. Mulen visar var det är skönt.', 'Pat and scratch your horse. The muzzle shows where it feels good.'], ['Lägg på schabraket och dra det bakåt på plats.', 'Put on the saddle pad and slide it back into place.'], ['Lyft på sadeln.', 'Lift the saddle on.'], ['Spänn gjorden.', 'Tighten the girth.'], ['Ett hål till, så sitter den.', 'One more hole and it is snug.'], ['För bettet till mulen och dra tränset över öronen.', 'Bring the bit to the mouth and slip the bridle over the ears.'], ['Dra tränset framåt över öronen.', 'Slip the bridle forward over the ears.'], ['Lossa gjorden och lyft av sadeln.', 'Loosen the girth and lift off the saddle.'], ['Sväng upp täcket och dra det bakåt.', 'Swing the rug up and slide it back.'], ['Dra av täcket bakåt.', 'Slide the rug off backwards.'], ['Ren och blank!', 'Clean and shiny!'], ['Redo att ridas!', 'Ready to ride!'], ['Varm och skön!', 'Warm and cosy!'], ['Skönt! Borsta bort svetten sedan.', 'That feels good! Brush off the sweat next.'], ['Skönt att vila ryggen!', 'Nice to rest that back!'], ['Er vänskap växer', 'Your friendship is growing'], ['Rykta', 'Groom'],
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };

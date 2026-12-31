@@ -87,6 +87,8 @@ function neigh(kind) {
 export function sfx(name) {
   use(HORSE_SFX[name] ? 'horse' : AMB_SFX[name] ? 'amb' : 'fx');
   if (name === 'shoe') { tone(880, 0, 0.18, 0.2); tone(1320, 0.09, 0.3, 0.2); }
+  else if (name === 'step') { tone(784, 0, 0.12, 0.11, 'triangle'); tone(1175, 0.08, 0.22, 0.11, 'triangle'); }
+  else if (name === 'finale') { [523, 659, 784, 1047, 1319].forEach((f, i) => { tone(f, i * 0.085, 0.5, 0.1, 'triangle'); tone(f * 2, i * 0.085, 0.3, 0.025); }); tone(1568, 0.5, 0.9, 0.07, 'triangle'); }
   else if (name === 'good') { tone(660, 0, 0.14, 0.16); tone(880, 0.1, 0.14, 0.16); tone(1175, 0.2, 0.3, 0.16); }
   else if (name.startsWith('stone')) { const f = 294 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16, 19][(+name.slice(5) || 1) - 1] / 12); tone(f, 0, 1.4, 0.14); tone(f * 2, 0.02, 0.9, 0.05); }
   else if (name === 'soft') tone(520, 0, 0.2, 0.1);
