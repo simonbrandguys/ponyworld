@@ -1,16 +1,16 @@
 // Stallgården: varje spelares egna stall. Samma plats i världen för alla, men det som står där inne
 // byggs upp efter den vars stall man tittar på: stallplatser, färger, inredning, hage, ridbana och hästarna som är hemma.
 import * as THREE from 'three';
-import { createSigns, natureOf } from './signs.js?v=1798735843';
-import { tr } from './i18n.js?v=1798735843';
-import { HOME, heightAt, setHomeSegs, signTexture, stallOf, JUMPS, weatherWood } from './world.js?v=1798735843';
-import { STALL } from './data.js?v=1798735843';
-import { buildHorse } from './horse.js?v=1798735843';
-import { unpack } from './care.js?v=1798735843';
-import { seedOf } from './data.js?v=1798735843';
-import { rng, clamp, angDiff } from './util.js?v=1798735843';
-import { mats, roundBale } from './build.js?v=1798735843';
-import { hair, furry, furShader } from './pals.js?v=1798735843';
+import { createSigns, natureOf } from './signs.js?v=1798758358';
+import { tr } from './i18n.js?v=1798758358';
+import { HOME, heightAt, setHomeSegs, signTexture, stallOf, JUMPS, weatherWood } from './world.js?v=1798758358';
+import { STALL } from './data.js?v=1798758358';
+import { buildHorse } from './horse.js?v=1798758358';
+import { unpack } from './care.js?v=1798758358';
+import { seedOf } from './data.js?v=1798758358';
+import { rng, clamp, angDiff } from './util.js?v=1798758358';
+import { mats, roundBale } from './build.js?v=1798758358';
+import { hair, furry, furShader } from './pals.js?v=1798758358';
 
 // Mått inne på gården, räknat från gårdens mitt. +z är söderut, mot grinden.
 // Lösa saker på gården och var de står från början (mitt på saken).

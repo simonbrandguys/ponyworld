@@ -1,24 +1,24 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
-import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798735843';
-import { HOME, HOME as YARDPOS } from './world.js?v=1798735843';
-import { buildHome, YARD, MOVE, BIG } from './home.js?v=1798735843';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, MITT, ALLVIL, HOUSES, BLDGS, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, SEGS, collectList, atStable, collide, redrawSigns } from './world.js?v=1798735843';
-import { findPath } from './pathfind.js?v=1798735843';
-import { buildHorse, HORSE_OPT } from './horse.js?v=1798735843';
-import { GRASS_CLR } from './grass.js?v=1798735843';
-import { createGroom } from './groom.js?v=1798735843';
-import { createTacking } from './tacking.js?v=1798735843';
-import { createFinale } from './finale.js?v=1798735843';
-import { createNarbild } from './narbild.js?v=1798735843';
-import { createSigns, natureOf } from './signs.js?v=1798735843';
-import { unpack, pack, setClean } from './care.js?v=1798735843';
-import { buildRider, HIP } from './rider.js?v=1798735843';
-import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798735843';
-import { buildInteriors } from './interiors.js?v=1798735843';
-import { buildBirds, buildAnimals } from './birds.js?v=1798735843';
-import { OPTIONS, colorOf, TABS, defaultSave, normalizeSave, normalizeHome, STABLES, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798735843';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798735843';
+import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798758358';
+import { HOME, HOME as YARDPOS } from './world.js?v=1798758358';
+import { buildHome, YARD, MOVE, BIG } from './home.js?v=1798758358';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, MITT, ALLVIL, HOUSES, BLDGS, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, SEGS, collectList, atStable, collide, redrawSigns } from './world.js?v=1798758358';
+import { findPath } from './pathfind.js?v=1798758358';
+import { buildHorse, HORSE_OPT } from './horse.js?v=1798758358';
+import { GRASS_CLR } from './grass.js?v=1798758358';
+import { createGroom } from './groom.js?v=1798758358';
+import { createTacking } from './tacking.js?v=1798758358';
+import { createFinale } from './finale.js?v=1798758358';
+import { createNarbild } from './narbild.js?v=1798758358';
+import { createSigns, natureOf } from './signs.js?v=1798758358';
+import { unpack, pack, setClean } from './care.js?v=1798758358';
+import { buildRider, HIP } from './rider.js?v=1798758358';
+import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798758358';
+import { buildInteriors } from './interiors.js?v=1798758358';
+import { buildBirds, buildAnimals } from './birds.js?v=1798758358';
+import { OPTIONS, colorOf, TABS, defaultSave, normalizeSave, normalizeHome, STABLES, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798758358';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798758358';
 { const q = new URLSearchParams(location.search).get('inv'); if (q && /^[\p{L}\p{N}_]{3,16}$/u.test(q)) { try { localStorage.setItem('ponyworld.inv', q); } catch (e) { /* ingen lagring */ } } }
 onInvite((names, by) => { const fresh = names.filter(n => !(save.inv || []).includes(n)), mine = by && save.invBy !== by ? by : '', k = fresh.length + (mine ? 1 : 0); if (!k) return;
   save.inv = [...(save.inv || []), ...fresh]; if (mine) save.invBy = mine; save.shoes += INVITE.shoes * k; game.riderXp(INVITE.xp * k);
@@ -75,28 +75,28 @@ function inviteCard() {
   c.append(a, t, b); return c;
 }
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, bell, horn, tuneBeat, critter, setVolume, getVolume, musicState } from './audio.js?v=1798735843';
-import { createNet } from './net.js?v=1798735843';
-import { buildAlive } from './alive.js?v=1798735843';
-import { buildPost } from './post.js?v=1798735843';
-import { SUNV } from './fx.js?v=1798735843';
-import { BUILD } from './config.js?v=1798735843';
-import { buildWeather } from './weather.js?v=1798735843';
-import { WET, forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798735843';
-import { bloomAt } from './wild.js?v=1798735843';
-import { LINKS } from './spots.js?v=1798735843';
-import { TRACKS, SKOG, STRAND, WILDJUMPS, CUTS } from './tracks.js?v=1798735843';
-import { buildTracks } from './tracksview.js?v=1798735843';
-import { createLife, HERDS, follow as trail, walkTo, weatherHere, areaNow as areaSky, snowAt, SKY, FOLD, FLOCK, MARKET, marketOpen, marketMin, marketWeek, STALLS, BOATS, boatAt, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD } from './life.js?v=1798735843';
-import { buildLife } from './lifeview.js?v=1798735843';
-import { TOWERS, RESTS, BORG, RING, KYRKA, inChurch, caveAt, towerAt, nearTower, caveDark } from './sites.js?v=1798735843';
-import { rampAt, inMyr, FLOWS, DECKS, SPANG, TARN, POOL, FALL, MYR, VOLC, CRATER, LIGHT, ISLES, SPRINGS, GORGE, flowAt, tideInfo } from './land.js?v=1798735843';
-import { askHorse, loadTalk, horseKnows } from './talk.js?v=1798735843';
-import { buildWheel } from './wheel.js?v=1798735843';
-import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js?v=1798735843';
-import { icon } from './icons.js?v=1798735843';
-import { tr, setLang, getLang, LANGS, trDom, loadLang, autoLang } from './i18n.js?v=1798735843';
-import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798735843';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, bell, horn, tuneBeat, critter, setVolume, getVolume, musicState } from './audio.js?v=1798758358';
+import { createNet } from './net.js?v=1798758358';
+import { buildAlive } from './alive.js?v=1798758358';
+import { buildPost } from './post.js?v=1798758358';
+import { SUNV } from './fx.js?v=1798758358';
+import { BUILD } from './config.js?v=1798758358';
+import { buildWeather } from './weather.js?v=1798758358';
+import { WET, forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798758358';
+import { bloomAt } from './wild.js?v=1798758358';
+import { LINKS } from './spots.js?v=1798758358';
+import { TRACKS, SKOG, STRAND, WILDJUMPS, CUTS } from './tracks.js?v=1798758358';
+import { buildTracks } from './tracksview.js?v=1798758358';
+import { createLife, HERDS, follow as trail, walkTo, weatherHere, areaNow as areaSky, snowAt, SKY, FOLD, FLOCK, MARKET, marketOpen, marketMin, marketWeek, STALLS, BOATS, boatAt, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD } from './life.js?v=1798758358';
+import { buildLife } from './lifeview.js?v=1798758358';
+import { TOWERS, RESTS, BORG, RING, KYRKA, inChurch, caveAt, towerAt, nearTower, caveDark } from './sites.js?v=1798758358';
+import { rampAt, inMyr, FLOWS, DECKS, SPANG, TARN, POOL, FALL, MYR, VOLC, CRATER, LIGHT, ISLES, SPRINGS, GORGE, flowAt, tideInfo } from './land.js?v=1798758358';
+import { askHorse, loadTalk, horseKnows } from './talk.js?v=1798758358';
+import { buildWheel } from './wheel.js?v=1798758358';
+import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js?v=1798758358';
+import { icon } from './icons.js?v=1798758358';
+import { tr, setLang, getLang, LANGS, trDom, loadLang, autoLang } from './i18n.js?v=1798758358';
+import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798758358';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = tr(text); return e; };
@@ -781,6 +781,17 @@ async function enterHome(owner) {
   setTimeout(() => { if (homeS.in) showArea(mine ? 'Ditt stall' : `${homeS.owner}${/[sxz]$/i.test(homeS.owner) ? '' : 's'} stall`, mine ? 'Välkommen hem' : 'På besök'); }, 700);
 }
 function leaveHome(msg) { if (!homeS.in) return; homeS.in = false; homeS.owner = ''; homeS.visit = null; refreshHome(); movePlayer(homeS.ret || home.spotOut()); homeS.ret = null; if (net && accountMode() === 'server') net.join(''); if (msg) toast(msg); }
+// Genvägen hem: flyttar en direkt in i det egna stallet, var i världen man än är. Hästen följer alltid med.
+// Utan id gäller det stall man var i senast. När man sedan lämnar gården kommer man ut vid just det stallets grind.
+const atOwnHome = () => homeS.in && !homeS.visit;
+function goHome(id = save.homeId || 'main') {
+  if (!playing || !game || photo || nearOn() || atOwnHome() || Date.now() - homeS.ask < 900) return;
+  const S = game.S, g = SGATES.find(q => q.id === id);
+  closeTalk(); if (wildS.ride) wildOff(false);
+  if (S.course.active || S.lap.active || S.tk.id) game.action('abort');
+  S.inside = null; S.react = null; S.charge = -1; S.fspeed = 0;
+  useStable(id); homeS.ret = g ? g.spot : null; enterHome();
+}
 // Byta ridhäst: hästen man red ställs in i stallet och den man valde blir ens ridhäst.
 function swapHorse(q) {
   groomTick();
@@ -1166,7 +1177,7 @@ document.addEventListener('pointerdown', e => { if (!$('#lvlCard').classList.con
   for (const k of ['hopp', 'fart', 'kond', 'smid']) $('#sk_' + k).addEventListener('click', () => toast({ hopp: 'Hoppning: hoppa över hinder, så hoppar hästen högre med tiden.', fart: 'Snabbhet: galoppera långa sträckor.', kond: 'Kondition: rid länge i trav och galopp.', smid: 'Smidighet: sväng mycket i fart, till exempel på hinderbanan.' }[k])); }
 // Egna ikoner på knapparna i toppraden och på chattknappen
 { const mh = $('#menuHead'), tools = el('span', 'mtools'); tools.append($('#btnFull'), $('#btnCam')); mh.insertBefore(tools, $('#menuClose')); }
-{ const put = (sel, name) => { const e = $(sel); if (e) e.replaceChildren(icon(name)); }; put('#btnMap b', 'map'); put('#btnMenu b', 'menu'); put('#btnFull', 'full'); put('#btnCam', 'camera'); }
+{ const put = (sel, name) => { const e = $(sel); if (e) e.replaceChildren(icon(name)); }; put('#btnHome b', 'home'); put('#btnMap b', 'map'); put('#btnMenu b', 'menu'); put('#btnFull', 'full'); put('#btnCam', 'camera'); }
 { const sb = $('#statsBtn'), box = $('#stats'), set = on => { box.classList.toggle('hide', !on); sb.setAttribute('aria-expanded', on ? 'true' : 'false'); };
   sb.addEventListener('click', e => { e.stopPropagation(); set(box.classList.contains('hide')); });
   canvas.addEventListener('pointerdown', () => set(false)); }
@@ -1255,7 +1266,7 @@ function updateHud(dt) {
   const list = actionList();
   // Det hästen behöver mest just nu lyser, så att man ser vad man ska göra.
   { const st = save.stats; for (const a of list) a.need = (a.id === (horse.skin ? 'groom' : 'brush') && st.clean < 45) || a.id === 'girth' || (a.id === 'feed' && st.energy < 35 && save.carrots > 0) || (a.id === 'pat' && st.mood < 40) || (a.id === 'drink' && st.energy < 35); }
-  wheel.set(list); updateMount(); updateGate();
+  wheel.set(list); updateMount(); updateGate(); $('#btnHome').classList.toggle('hide', atOwnHome());
   // Kom igång-tips
   if (save.tut === 0 && S.speed > 1) save.tut = 1;
   else if (save.tut === 1 && S.speed > 6.5) save.tut = 2;
@@ -1423,8 +1434,12 @@ function renderHome(kids) {
   const hm = save.home, redo = () => { refreshHome(); cb.saveSoon(); renderPanel(); }, pay = c => { if (save.shoes < c) { toast('Du har inte tillräckligt med hästskor.'); return false; } save.shoes -= c; game.buyXp(c); sfx('good'); return true; };
   const btn = (label, fn, cls = 'sm') => { const b = el('button', cls, label); b.addEventListener('click', fn); return b; }, field = (...c) => { const f = el('div', 'field'); f.append(...c); return f; };
   if (designS.on && !homeS.visit) { renderDesign(kids, redo, pay, btn, field); return; }
-  if (homeS.visit) { kids.push(el('p', 'note', `Du är på besök i stallet hos ${homeS.owner}.`), field(btn('Rid hem igen', () => { closeMenu(); leaveHome(); }))); return; }
-  if (!homeS.in) kids.push(el('p', 'note', 'Ditt stall ligger på Stallgården, norr om det stora stallet. Rid dit och gå in genom grinden.'), field(btn('Rid till Stallgården', () => { closeMenu(); startTravel(TRAVEL.find(t => t[0] === 'Stallgården')); }, 'sm alt')));
+  if (homeS.visit) { kids.push(el('p', 'note', `Du är på besök i stallet hos ${homeS.owner}.`), field(btn('Till mitt stall', () => goHome()), btn('Lämna gården', () => { closeMenu(); leaveHome(); }, 'sm alt'))); return; }
+  if (!homeS.in) {
+    // En knapp för varje stall man äger. Har man bara ett behövs inget namn på knappen.
+    const mine = ['main', ...(save.stables || [])];
+    for (const id of mine) { const g = SGATES.find(q => q.id === id), b = btn('', () => goHome(id), 'sm go big'); b.textContent = tr('Till mitt stall') + (mine.length > 1 ? ' · ' + (g ? g.name : tr('Stallgården')) : ''); kids.push(b); }
+    kids.push(el('p', 'note', 'Du kommer hem på en gång, var du än är, och hästen följer med.'), field(btn('Rid till Stallgården', () => { closeMenu(); startTravel(TRAVEL.find(t => t[0] === 'Stallgården')); }, 'sm alt'))); }
   if (homeS.in) { const lb = el('button', 'sm go big', tr('Möblera gården')); lb.addEventListener('click', layoutStart); kids.push(lb, el('p', 'note', 'Flytta, vrid och lägg undan sakerna på gården. Du ser gården uppifrån och drar sakerna dit du vill.')); }
   kids.push(el('h3', '', 'Stallshop'), el('p', 'note', homeS.in ? 'Här köper du det som hör till din gård. Byggen och färger hittar du längre ner.' : 'Stallshopen är öppen när du är hemma på din gård.')); { const sg = el('div', 'shelves'); sg.append(fenceCard(), groomCard(), dogCard()); kids.push(sg); }
   kids.push(el('h3', '', 'Vem får komma in'));
@@ -1675,6 +1690,7 @@ $('#btnMenu').addEventListener('click', () => (menuOpen ? closeMenu() : openMenu
 if (touch) canvas.addEventListener('pointerup', () => { const de = document.documentElement; if (playing && de.requestFullscreen && !document.fullscreenElement && !(navigator.standalone || matchMedia('(display-mode: fullscreen)').matches)) { try { const pr = de.requestFullscreen({ navigationUI: 'hide' }); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* stöds inte */ } } });
 $('#nShoes').parentElement.addEventListener('click', () => { boxRes = null; openMenu('box'); });
 $('#btnMap').addEventListener('click', () => openMenu('map'));
+$('#btnHome').addEventListener('click', () => goHome());
 $('#menuClose').addEventListener('click', closeMenu);
 function buildKeys() { $('#keys').replaceChildren(...[['W S', 'gångart'], ['A D', 'styr'], ['Mellanslag', 'håll in och hoppa'], ['E', 'sitt av / upp'], ['C', 'byt vy'], ['M', 'karta'], ['Esc', 'meny']].flatMap(([k, t]) => [el('b', '', k), document.createTextNode(' ' + tr(t)), el('br')])); }
 buildKeys();
