@@ -1,7 +1,7 @@
 // Landskapet i områdena runt mitten: floden, fjällsjön, klyftan, myren, klippkusten, öarna, tidvattnet, vulkanen och meteoritkratern.
 // Här finns bara form och regler: hur marken skärs ut, var det är vatten och vad man kan rida på. world.js bygger marken av det, och landview.js ritar resten.
-import { clamp, lerp, smooth, noise, fbm, rng, segDist } from './util.js?v=1798722999';
-import { carve, sitesFine, clearSites, sitesPaint, caveAt, caveHold, towerAt, CAVES } from './sites.js?v=1798722999';
+import { clamp, lerp, smooth, noise, fbm, rng, segDist } from './util.js?v=1798723406';
+import { carve, sitesFine, clearSites, sitesPaint, caveAt, caveHold, towerAt, CAVES } from './sites.js?v=1798723406';
 
 // ---------- Tidvattnet ----------
 // Havet stiger och sjunker en meter åt varje håll. Ett varv tar 20 minuter och räknas ur klockan, så att alla spelare har samma hav.

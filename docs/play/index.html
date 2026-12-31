@@ -32,19 +32,23 @@ input,select{font:inherit;color:inherit}
 #groom,#tacking{position:fixed;inset:0;z-index:20;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 #groom button,#tacking button{pointer-events:auto}
 #groom .gtop,#tacking .gtop{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:min(460px,calc(100% - 250px))}
-#groom .gmeter,#tacking .gmeter{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:99px;padding:7px 14px;font-size:14px;box-shadow:0 4px 14px rgba(30,20,10,.2)}
-#groom .gmeter i{display:block;width:130px;height:9px;border-radius:9px;background:var(--line);overflow:hidden} #groom .gmeter b{display:block;height:100%;width:0;border-radius:9px;background:var(--green);transition:width .25s}
-#groom .ghint,#tacking .ghint{background:var(--panel);border-radius:16px;padding:9px 15px;font-size:15px;line-height:1.3;text-align:center;box-shadow:0 4px 14px rgba(30,20,10,.2);text-wrap:balance} #groom .ghint.bump,#tacking .ghint.bump{animation:gbump .35s}
+#tacking .gmeter{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:99px;padding:7px 14px;font-size:14px;box-shadow:0 4px 14px rgba(30,20,10,.2)}
+#groom .ghint,#tacking .ghint{background:var(--panel);border-radius:16px;padding:9px 15px;font-size:15px;line-height:1.3;text-align:center;box-shadow:0 4px 14px rgba(30,20,10,.2);text-wrap:balance;font-weight:700;transition:opacity .4s} #groom .ghint.gone,#tacking .ghint.gone{opacity:0} #groom .ghint.bump,#tacking .ghint.bump{animation:gbump .35s}
 @keyframes gbump{40%{transform:scale(1.05)}}
 #groom .gside,#groom .gdone,#tacking .gside,#tacking .gdone{position:absolute;top:max(12px,env(safe-area-inset-top));min-height:46px;padding:0 16px;border-radius:23px;font-weight:900;font-size:15px;box-shadow:0 4px 14px rgba(30,20,10,.25);display:flex;align-items:center;gap:7px}
 #groom .gside,#tacking .gside{left:max(12px,env(safe-area-inset-left));background:var(--panel)} #groom .gside svg,#tacking .gside svg{width:20px;height:20px} #groom .gdone,#tacking .gdone{right:max(12px,env(safe-area-inset-right));background:var(--green);color:#fff}
-#groom .gtools{display:flex;gap:6px;background:var(--panel);border-radius:22px;padding:7px;box-shadow:0 6px 20px rgba(30,20,10,.3);max-width:100%}
-#groom .gt{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:88px;height:70px;border-radius:16px;background:transparent;font-size:13px;font-weight:800;padding:0 2px;border:2px solid transparent}
-#groom .gt svg{width:32px;height:32px;display:block} #groom .gt .gl{line-height:1.05;text-align:center} #groom .gt kbd{position:absolute;left:5px;top:3px;font:inherit;font-size:11px;opacity:.55} body.touch #groom .gt kbd{display:none}
-#groom .gt.on{background:rgba(91,138,58,.2);border-color:var(--green)} #groom .gt.need,#groom .gside.need{animation:gneed 1.3s infinite} @keyframes gneed{0%,100%{box-shadow:0 0 0 0 rgba(224,169,43,0)}50%{box-shadow:0 0 0 4px rgba(224,169,43,.85)}}
-@media (max-width:640px){#groom .gtop,#tacking .gtop{max-width:100%;padding-top:54px} #groom .gtools{gap:2px;padding:5px;width:100%} #groom .gt{flex:1 1 0;min-width:0;width:auto;height:66px;font-size:10.5px;letter-spacing:-.2px} #groom .gt svg{width:28px;height:28px}}
-@media (max-height:480px){#groom .gt{height:56px;width:78px;font-size:11.5px;gap:1px} #groom .gt svg{width:26px;height:26px} #groom .ghint,#tacking .ghint{font-size:13px;padding:6px 12px} #groom .gmeter,#tacking .gmeter{padding:4px 12px;font-size:13px}}
-#groom.scr .gtools,#groom.scr .gmeter{display:none}
+#groom .gtools{display:flex;gap:18px}
+#groom .gt{display:flex;flex-direction:column;align-items:center;gap:5px;width:92px;background:none;border:0;padding:0;font-size:14px;font-weight:900;color:#fff;text-shadow:0 1px 4px rgba(30,20,10,.85);position:relative}
+#groom .gi{position:relative;width:68px;height:68px;border-radius:50%;background:var(--panel);display:grid;place-items:center;box-shadow:0 5px 16px rgba(30,20,10,.32);transition:transform .2s cubic-bezier(.3,1.6,.5,1)} #groom .gt.on .gi{transform:scale(1.14)} #groom .gt:not(.on) .gi{opacity:.88}
+#groom .gc svg{width:36px;height:36px;display:block} #groom .gr{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)} #groom .gr circle{fill:none;stroke:var(--line);stroke-width:5} #groom .gr .p{stroke:var(--gold);stroke-dasharray:100;stroke-dashoffset:100;stroke-linecap:round;transition:stroke-dashoffset .3s,stroke .3s} #groom .gt.ok .gr .p{stroke:var(--green)}
+#groom .gk{position:absolute;right:-3px;top:-3px;width:24px;height:24px;border-radius:50%;background:var(--green);transform:scale(0);transition:transform .3s cubic-bezier(.3,1.8,.5,1)} #groom .gk:after{content:'';position:absolute;left:8px;top:4px;width:6px;height:11px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(42deg)} #groom .gt.ok .gk{transform:none}
+#groom .gt .gl{line-height:1.1;text-align:center} #groom .gt kbd{position:absolute;left:8px;top:-4px;font:inherit;font-size:11px;width:19px;height:19px;line-height:19px;border-radius:6px;background:var(--panel);color:var(--ink);text-shadow:none;text-align:center;box-shadow:0 1px 4px rgba(30,20,10,.3)} body.touch #groom .gt kbd{display:none}
+@media (max-width:640px){#groom .gtop,#tacking .gtop{max-width:100%;padding-top:54px}}
+@media (max-height:480px){#groom .gtools{gap:10px} #groom .gt{font-size:12px;gap:3px;width:80px} #groom .gi{width:50px;height:50px} #groom .gc svg{width:27px;height:27px} #groom .gk{width:19px;height:19px} #groom .gk:after{left:6px;top:2px} #groom .ghint,#tacking .ghint{font-size:13px;padding:6px 12px} #tacking .gmeter{padding:4px 12px;font-size:13px}}
+#groom.scr .gtools,#groom.scr .gside{display:none}
+#finale{position:fixed;inset:0;z-index:21;display:flex;align-items:flex-end;justify-content:center;padding:0 16px max(8vh,env(safe-area-inset-bottom));cursor:pointer}
+#finale .fcard{background:var(--panel);border-radius:26px;padding:16px 26px 18px;min-width:min(300px,80vw);text-align:center;box-shadow:0 12px 34px rgba(30,20,10,.34);opacity:0;transform:translateY(26px) scale(.9)} #finale .fcard.in{animation:fin .55s .35s cubic-bezier(.3,1.5,.5,1) forwards} @keyframes fin{to{opacity:1;transform:none}}
+#finale b{display:block;font-size:22px;line-height:1.2;text-wrap:balance} #finale .frow{display:flex;align-items:center;gap:10px;margin-top:11px} #finale .fi svg{width:26px;height:26px;display:block;animation:fbeat .9s 1s 3} @keyframes fbeat{30%{transform:scale(1.28)}} #finale .frow i{flex:1;height:12px;border-radius:12px;background:var(--line);overflow:hidden} #finale .frow u{display:block;height:100%;border-radius:12px;background:var(--gold);transition:width 1s cubic-bezier(.3,.8,.3,1)} #finale em{font-style:normal;font-weight:900;font-size:16px}
 #tacking .gmeter{gap:12px;font-weight:900} #tacking .tdots{display:flex;gap:5px} #tacking .tdots u{width:9px;height:9px;border-radius:50%;background:var(--line)} #tacking .tdots .d{background:var(--green)} #tacking .tdots .n{background:var(--gold);transform:scale(1.25)}
 #tacking .tarrow{position:absolute;inset:0;width:100%;height:100%;transition:opacity .2s} #tacking .tl,#tacking .th{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 3px rgba(30,20,10,.75))} #tacking .tl{stroke-dasharray:1 15} #tacking .td{fill:var(--gold);fill-opacity:.95;filter:drop-shadow(0 2px 5px rgba(30,20,10,.5))} #tacking .tr{fill:none;stroke:#fff;stroke-width:3;stroke-opacity:.9}
 </style>
@@ -432,6 +436,6 @@ body.wheel-open #btnGate,body.boxing #btnGate{display:none}
   <div id="panel"></div>
 </div>
 
-<script type="module" src="js/main.js?v=1798722999"></script>
+<script type="module" src="js/main.js?v=1798723406"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Inredningen i stugorna. Rummen byggs en gång och ligger långt utanför kartan.
 import * as THREE from 'three';
-import { ROOMS, CABINS } from './world.js?v=1798722999';
+import { ROOMS, CABINS } from './world.js?v=1798723406';
 
 const L = c => new THREE.MeshLambertMaterial({ color: c });
 const GLOW = c => new THREE.MeshBasicMaterial({ color: c });
