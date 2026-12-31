@@ -163,9 +163,9 @@ const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* i
 
 // ---------- Grafiknivå ----------
 const QUAL = {
-  low: { pr: 1.5, shadow: 1024, lite: true, lod: [55, 150], grass: [9000, 9000], treeDist: 330, tall: 2200, tufts: 1400, fog: 760, tex: 2048, aa: false },
-  med: { pr: 1.5, shadow: 2048, lod: [100, 250], grass: [22000, 26000], treeDist: 520, tall: 4500, tufts: 2600, fog: 1250, tex: 2048, aa: true },
-  high: { pr: 2, shadow: 4096, lod: [170, 400], grass: [42000, 52000], treeDist: 950, tall: 8000, tufts: 4200, fog: 1600, tex: 4096, aa: true },
+  low: { pr: 1.5, shadow: 1024, lite: true, lod: [24, 80], blade: [0.0155, 0.05], grass: [10500, 9000], treeDist: 330, tall: 2200, tufts: 1400, fog: 760, tex: 2048, aa: false },
+  med: { pr: 1.5, shadow: 2048, lod: [26, 70, 150], blade: [0.0122, 0.041], grass: [19500, 19000], treeDist: 520, tall: 4500, tufts: 2600, fog: 1250, tex: 2048, aa: true },
+  high: { pr: 2, shadow: 4096, lod: [32, 90, 210], blade: [0.0102, 0.034], grass: [36000, 38000], treeDist: 950, tall: 8000, tufts: 4200, fog: 1600, tex: 4096, aa: true },
 };
 let qPref = pref('ponyworld.quality', 'auto');
 // På automatiskt läge minns spelet vad enheten klarade förra gången, och börjar där nästa gång.
@@ -215,7 +215,8 @@ function lightFx(dt) {
   if (post && !q.lite && !inside && dyn.fx < 1) { if (!touch || (reflN++ & 1) === 0) world.reflect(renderer, camera, touch ? 3 : 2); } else world.noReflect();
   if (post && post.light) { const u = post.light.uniforms; _sp.copy(camera.position).addScaledVector(_sd, 800).project(camera); const front = _sp.z < 1 ? 1 : 0, off = Math.max(Math.abs(_sp.x), Math.abs(_sp.y));
     u.uSun.value.set(_sp.x * 0.5 + 0.5, _sp.y * 0.5 + 0.5); u.uRays.value = inside ? 0 : front * up * clamp(1.9 - off, 0, 1) * 0.55 * (1 + 1.5 * (wHere ? wHere.mist : 0)); u.uRayCol.value.copy(sun.color);
-    const S = game ? game.S : null, sp = S && S.mode === 'ride' && playing && !menuOpen ? clamp((S.speed - 9.5) / 5, 0, 1) + (S.jump ? 0.35 : 0) : 0; fxSpeed += (sp - fxSpeed) * Math.min(1, dt * 3); u.uBlur.value = fxSpeed; } }
+    const S = game ? game.S : null, sp = S && S.mode === 'ride' && playing && !menuOpen ? clamp((S.speed - 9.5) / 5, 0, 1) + (S.jump ? 0.35 : 0) : 0; fxSpeed += (sp - fxSpeed) * Math.min(1, dt * 3); u.uBlur.value = fxSpeed; }
+  if (post && post.air) { post.air.fog.copy(scene.fog.color); post.air.far = scene.fog.far; post.air.haze = inside ? 0 : up; } }
 const draw = () => (post && dyn.fx < 2 ? post.render() : renderer.render(scene, camera));
 // Färgton efter tid på dygnet: ett tunt färgat lager över bilden (gyllene på kvällen, rosa i gryningen, blått i skymning och natt)
 // och en mjuk mörkning mot kanterna. Det ritas av webbläsaren ovanpå spelet och kostar nästan ingenting.
@@ -232,7 +233,6 @@ function updateGrade(tod, indoors) {
 const weather = buildWeather(scene, touch ? 500 : 1100);
 let wHere = null;   // vädret där spelaren är just nu
 HORSE_OPT.blob = !q.shadow;
-{ const d = /[?&]lod=(\d+),(\d+)/.exec(location.search); if (d) q.lod = [+d[1], +d[2]]; }   // för felsökning av de enklare träden
 q.renderer = renderer;
 const world = buildWorld(scene, q), interiors = buildInteriors(scene), birds = buildBirds(scene, touch ? 6 : 10), animals = buildAnimals(scene);
 const horse = buildHorse(), rider = buildRider(), riderHolder = new THREE.Group();
@@ -1996,7 +1996,7 @@ function tick(dt) {
   world.lantern.visible = caveK > 0.04;
   const wx = { ...weather.state(), px: renderer.domElement.height, indoor: Math.max(indoorK, caveK), room: caveK > indoorK || !!(game && game.S.inside), cave: caveK, stones: playing ? game.S.ring : null }, indoors = Math.max(indoorK, caveK) > 0.5;
   updateLife(dt, px, pz, wx, indoors);
-  world.update(dt, tod, focus, camera.position, wx); updateGrade(tod, !!S.inside); weather.update(dt, camera.position, Math.min(1, world.sun.intensity / 3), wx.haze, indoors, renderer.getPixelRatio() * vh / 620, world.sun.color);
+  world.update(dt, tod, focus, camera.position, wx, camera); updateGrade(tod, !!S.inside); weather.update(dt, camera.position, Math.min(1, world.sun.intensity / 3), wx.haze, indoors, renderer.getPixelRatio() * vh / 620, world.sun.color);
   interiors.update(dt, playing ? S.inside : null);
   {
     const ch = playing ? S.charge : -1, ring = $('#charge');

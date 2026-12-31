@@ -1,7 +1,7 @@
 // Fåglar: småflockar som går på marken och lyfter när man kommer nära, och rovfåglar som kretsar högt upp.
 import * as THREE from 'three';
-import { rng, clamp } from './util.js?v=1798723608';
-import { heightAt, surfaceAt, CORE as LIMIT } from './world.js?v=1798723608';
+import { rng, clamp } from './util.js?v=1798730501';
+import { heightAt, surfaceAt, CORE as LIMIT } from './world.js?v=1798730501';
 
 const KINDS = [
   { body: '#7a5a3c', wing: '#5a4028', s: 1 },     // sparv

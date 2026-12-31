@@ -6,7 +6,7 @@ set -e
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 cp index.html manifest.json "$T"/ && cp -r js assets "$T"/ && cp docs/play/assets/*.glb "$T"/assets/
 if ! patch -s -p1 -d "$T" < prov/grafik.patch; then echo "VARNING: prov/grafik.patch passar inte längre. docs/prov byggdes inte om." >&2; exit 1; fi
-rm -f "$T"/js/*.orig; cp prov/js/* "$T"/js/; cp prov/assets/* "$T"/assets/
+rm -f "$T"/js/*.orig; cp prov/js/* "$T"/js/ 2>/dev/null || true; cp prov/assets/* "$T"/assets/ 2>/dev/null || true
 V=$(date +%s); STAMP="prov $(TZ=Europe/Stockholm date +%d/%m-%H:%M)"
 sed -i "s#BUILD = '[^']*'#BUILD = '$STAMP'#" "$T"/js/config.js
 # Sidan är till för att titta på före lanseringen och ska inte synas i sökmotorer.

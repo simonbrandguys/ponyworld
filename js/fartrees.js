@@ -9,7 +9,7 @@ const v3 = v => `vec3(${[v.x, v.y, v.z].map(k => k.toFixed(4)).join(', ')})`;
 
 // Kronans egen skugga: mörkare inåt och nedåt, ljusare i toppen och ytterst. Samma formel används för träden nära.
 export function crown(geo) { geo.computeBoundingBox(); const c = new THREE.Vector3(), s = new THREE.Vector3(); geo.boundingBox.getCenter(c); geo.boundingBox.getSize(s).multiplyScalar(0.5); return { c, s }; }
-const crownGlsl = k => `{ vec3 cE = (position - ${v3(k.c)}) / ${v3(k.s)}; vCrown = mix(0.6, 1.14, smoothstep(0.3, 0.95, length(cE))) * mix(0.76, 1.16, smoothstep(-0.9, 0.7, cE.y)); }`;
+const crownGlsl = k => `{ vec3 cE = (position - ${v3(k.c)}) / ${v3(k.s)}; vCrown = mix(0.72, 1.14, smoothstep(0.3, 0.95, length(cE))) * mix(0.84, 1.14, smoothstep(-0.9, 0.7, cE.y)); }`;
 export function shadeCrown(mat, geo) {
   const k = crown(geo), prev = mat.onBeforeCompile, pk = mat.customProgramCacheKey, id = [k.c.y, k.s.x, k.s.y].map(v => v.toFixed(2)).join();
   mat.onBeforeCompile = (s, r) => { if (prev) prev.call(mat, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCrown;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + crownGlsl(k));

@@ -1,38 +1,9 @@
-// Det som syns av de levande ytorna: granarna, gärdsgårdarna, höladorna, hässjorna och stenmurarna. Formen och reglerna finns i wild.js och world.js.
+// Det som syns av de levande ytorna: gärdsgårdarna, höladorna, hässjorna och stenmurarna. Formen och reglerna finns i wild.js och world.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kit, mats } from './build.js';
-import { backlit, ditherLod } from './fx.js';
-import { rng, lerp } from './util.js';
-
-// ---------- Granen ----------
-// Kjolar av grenar som hänger ner över varandra. Varje kjol är en kon vars kant är målad som barr, så att silhuetten blir taggig och mjuk.
-function boughTex() {
-  const W = 512, H = 256, cv = document.createElement('canvas'), R = rng(61); cv.width = W; cv.height = H; const c = cv.getContext('2d'); c.clearRect(0, 0, W, H); c.lineCap = 'round';
-  const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#12291a'); gr.addColorStop(0.55, '#1c3d25'); gr.addColorStop(1, '#2a5530'); c.fillStyle = gr; c.fillRect(0, 0, W, H * 0.5);
-  // Grenarna: en kvist med korta barr åt båda håll. De bakre är mörka, de främre ljusare mot spetsen.
-  for (let layer = 0; layer < 3; layer++) for (let i = 0; i < 13; i++) { const x0 = ((i + layer * 0.37 + R() * 0.4) / 13) * W, len = H * (0.66 + 0.1 * layer + R() * 0.2), dx = (R() - 0.5) * 26;
-    for (const ox of [-W, 0, W]) for (let t = 0.06; t < 1; t += 0.022) { const x = x0 + ox + dx * t, y = len * t, w = (5 + 23 * Math.sin(Math.PI * Math.min(1, t * 0.72 + 0.18))) * (1 - t * 0.35), k = (layer / 2) * 0.55 + t * 0.45, j = ((i * 7 + t * 100) % 5) * 2;
-      c.strokeStyle = `rgb(${26 + k * 50 + j | 0},${58 + k * 74 + j | 0},${36 + k * 30 + j | 0})`; c.lineWidth = 3.1; c.beginPath(); c.moveTo(x - w, y + w * 0.62); c.lineTo(x, y); c.lineTo(x + w, y + w * 0.62); c.stroke(); } }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; t.flipY = false; return t;
-}
-function barkTex() { const cv = document.createElement('canvas'), R = rng(9); cv.width = 32; cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = '#5a4436'; c.fillRect(0, 0, 32, 64); for (let i = 0; i < 90; i++) { c.fillStyle = R() > 0.5 ? 'rgba(30,20,14,0.5)' : 'rgba(150,120,96,0.35)'; c.fillRect(R() * 32, R() * 64, 2, 4 + R() * 9); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; }
-export function spruceModel(wind) {
-  const skirts = (n, seg) => { const P = [], N = [], U = [], I = [], R = rng(17), H = 5.4;
-    for (let k = 0; k < n; k++) { const f = k / (n - 1), y0 = 0.95 + (H - 0.95) * Math.pow(f, 0.92), r = 1.32 * Math.pow(1 - f, 0.82) + 0.13, drop = (0.62 + 0.5 * r) * (n < 8 ? 1.3 : 1), b = P.length / 3, tw = R() * 6.28, u0 = R();
-      for (let i = 0; i <= seg; i++) { const a = tw + (i / seg) * 6.2832, j = i % seg, q = 0.86 + 0.28 * Math.abs(Math.sin(j * 2.4 + k * 1.7)), ca = Math.cos(a), sa = Math.sin(a), sag = 0.12 * Math.sin(j * 3.1 + k);
-        const tr = k === n - 1 ? 0.004 : 0.05; P.push(ca * tr, y0 + (k === n - 1 ? 0.42 : 0.16), sa * tr, ca * r * q, y0 - drop * 0.62 + sag, sa * r * q); N.push(ca * 0.5, 0.86, sa * 0.5, ca * 0.86, 0.5, sa * 0.86); const u = u0 + (i / seg) * Math.max(1, Math.round(r * 1.7)); U.push(u, 0.02, u, 1); if (i) { const q2 = b + i * 2; I.push(q2 - 2, q2, q2 - 1, q2, q2 + 1, q2 - 1); } } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g; };
-  const map = boughTex(), leaf = new THREE.MeshLambertMaterial({ map, alphaTest: 0.42, side: THREE.DoubleSide }), bark = new THREE.MeshLambertMaterial({ map: barkTex() });
-  leaf.onBeforeCompile = s => { s.uniforms.uWind = wind; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float wph = instanceMatrix[3][0] * 0.31 + instanceMatrix[3][2] * 0.17;\n#else\n float wph = 0.0;\n#endif\n float wk = max(0.0, position.y) * 0.018 + length(position.xz) * 0.02; transformed.x += sin(uWind * 1.3 + wph + position.y * 0.6) * wk; transformed.z += cos(uWind * 1.0 + wph * 1.3 + position.x) * wk * 0.7;');
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);').replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= 0.62 + 0.62 * vMapUv.y;'); };   // mörkt in mot stammen, ljust i spetsarna
-  leaf.customProgramCacheKey = () => 'gran'; backlit(leaf, 0.5);
-  const trunk = new THREE.CylinderGeometry(0.03, 0.15, 5, 7, 1, true); trunk.translate(0, 2.4, 0);
-  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.42 }), trunkS = new THREE.CylinderGeometry(0.05, 0.15, 2.4, 4, 1, true); trunkS.translate(0, 1.1, 0);
-  const full = [{ geo: trunk, mat: bark, tint: false, depth: null }, { geo: skirts(12, 9), mat: leaf, tint: true, depth }];
-  full.simple = [{ geo: trunkS, mat: bark, tint: false, depth: null }, { geo: skirts(7, 7), mat: leaf, tint: true, depth }];
-  return full;
-}
+import { ditherLod } from './fx.js';
+import { rng } from './util.js';
 
 // ---------- Gärdsgårdar och stenmurar ----------
 // Många likadana delar ritas ihop, ruta för ruta. Nära används den fina delen, längre bort en enkel, och de tonas över i varandra.

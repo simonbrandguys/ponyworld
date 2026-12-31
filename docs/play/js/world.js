@@ -1,22 +1,23 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798723608';
-import { tr, getLang } from './i18n.js?v=1798723608';
-import { buildGrass, GRASS_CLR } from './grass.js?v=1798723608';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798723608';
-import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798723608';
-import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798723608';
-import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798723608';
-import { SKOG, WILDJUMPS } from './tracks.js?v=1798723608';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798730501';
+import { tr, getLang } from './i18n.js?v=1798730501';
+import { buildGrass, GRASS_CLR } from './grass.js?v=1798730501';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798730501';
+import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798730501';
+import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798730501';
+import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798730501';
+import { SKOG, WILDJUMPS } from './tracks.js?v=1798730501';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
-import { buildLand } from './landview.js?v=1798723608';
-import { SPOTS } from './spots.js?v=1798723608';
-import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798723608';
-import { buildWild, spruceModel } from './wildview.js?v=1798723608';
-import { buildSites } from './sitesview.js?v=1798723608';
-import { rampAt } from './land.js?v=1798723608';
-import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798723608';
-import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798723608';
+import { buildLand } from './landview.js?v=1798730501';
+import { SPOTS } from './spots.js?v=1798730501';
+import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798730501';
+import { buildWild } from './wildview.js?v=1798730501';
+import { loadTrees, treeField, nearFade } from './trad.js?v=1798730501';
+import { buildSites } from './sitesview.js?v=1798730501';
+import { rampAt } from './land.js?v=1798730501';
+import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798730501';
+import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798730501';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
@@ -414,7 +415,7 @@ for (const w of WALLS) SEGS.push({ x1: w.x1, z1: w.z1, x2: w.x2, z2: w.z2, r: w.
 for (const b of BLOCKS) if (!b.cave) addCollider(b.x, b.z, b.r);
 addCollider(PLACES[1].x, PLACES[1].z, 3.2);
 // Äppellunden: träd i rader, med plats att rida emellan.
-export const ORCHARD = [];
+export const ORCHARD = [], SIMPLE_APPLE = [];   // SIMPLE_APPLE: enkla stammar och kronor som visas tills de riktiga träden har lästs in
 { const OR = rng(77), o = PLACES[5];
   for (let ix = -2; ix <= 2; ix++) for (let iz = -2; iz <= 2; iz++) { if (!ix && !iz) continue; const x = o.x + ix * 8.5 + (OR() - 0.5) * 1.5, z = o.z + iz * 8.5 + (OR() - 0.5) * 1.5; ORCHARD.push({ x, z, h: heightAt(x, z), s: 0.9 + OR() * 0.3, rot: OR() * 6 }); addCollider(x, z, 0.45); }
   for (const t of KYRKTRAD) { ORCHARD.push({ ...t, h: heightAt(t.x, t.z), s: 1.1 + OR() * 0.35, rot: OR() * 6 }); addCollider(t.x, t.z, 0.5); } }
@@ -738,7 +739,7 @@ function buildTerrain(q) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(idx); geo.computeVertexNormals(); seamNormals(geo, SIZE / G);
-  const map = paintGround(q.tex || 2048), det = detailTexture(); GROUND.map = map; GROUND.det = det; CLOUD.det.value = det; CLOUD.t = WIND;
+  const map = paintGround(q.tex || 2048), det = detailTexture(); if (typeof document !== 'undefined') { const t = SHADE.uJord.value = new THREE.TextureLoader().load('assets/mark_jord.webp'); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = LITE ? 1 : 4; } GROUND.map = map; GROUND.det = det; CLOUD.det.value = det; CLOUD.t = WIND;
   const mat = new THREE.MeshLambertMaterial(map ? { map } : { color: '#6f9a46' });
   if (map && det) {
     mat.onBeforeCompile = s => {
@@ -771,12 +772,20 @@ ${LITE ? ' gBump = vec3(0.0);   // på svagare enheter hoppas reliefen över, de
  float cs = smoothstep(0.44, 0.6, texture2D( uDet, vMapUv * 0.31 + uCl * vec2(0.0016, 0.0006) ).b * 0.6 + texture2D( uDet, vMapUv * 0.12 - uCl * vec2(0.0004, 0.0009) ).b * 0.4); diffuseColor.rgb *= mix(vec3(1.05, 1.04, 1.0), vec3(0.6, 0.65, 0.76), cs);   // molnskuggor som driver över marken
  ${LITE ? '' : `float korn = step(diffuseColor.g, diffuseColor.r) * smoothstep(0.34, 0.26, diffuseColor.b / max(diffuseColor.r, 0.01)) * smoothstep(0.28, 0.4, diffuseColor.r), kx = abs(fract(vSnw.x / 11.0) - 0.5) * 11.0, kw = fwidth(vSnw.x);   // körspåren i sädesfälten
  diffuseColor.rgb *= 1.0 - korn * 0.26 * (smoothstep(0.35 + kw, 0.1, abs(kx - 0.9))) * smoothstep(900.0, 250.0, gDist) / (1.0 + kw * 1.5);`}
+ // Under träden ligger jord, barr och gamla löv, och gräset glesnar. Kartan över kronorna visar var.
+ float cano = smoothstep(0.03, 0.5, texture2D(uShM, vSnw.xz / ${OUT.toFixed(1)} + 0.5).r + (big - 0.5) * 0.45) * grassy;
+ vec3 jord = vec3(0.0625); vec2 jx = dFdx(vSnw.xz), jy = dFdy(vSnw.xz); if (cano > 0.01 || (grassy < 0.99 && gDist < 70.0)) jord = textureGrad(uJord, vSnw.xz / 3.3, jx / 3.3, jy / 3.3).rgb${q.shadow < 4096 ? '' : ' * 0.62 + textureGrad(uJord, vSnw.zx / 10.7, jx.yx / 10.7, jy.yx / 10.7).rgb * 0.38'}; float jl = dot(jord, vec3(0.3, 0.59, 0.11)) * 16.0;
+ float gl0 = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, gl0 * vec3(1.06, 1.1, 0.5), 0.34 * grassy);   // gräsgrönt i stället för neongrönt
+ vec3 forna = mix(jord * vec3(3.6, 3.1, 2.3), jl * vec3(0.20, 0.115, 0.045), smoothstep(0.45, 0.75, d1.b) * 0.7);
+ diffuseColor.rgb = mix(diffuseColor.rgb, forna, cano * 0.8);
+ diffuseColor.rgb *= 1.0 + 0.7 * cano;
+ diffuseColor.rgb *= mix(1.0, 0.55 + 0.45 * jl, (1.0 - grassy) * smoothstep(70.0, 15.0, gDist));   // vägar och stigar får korn och småsten
  diffuseColor.rgb *= treeShade(vSnw.xz, gDist);`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(gBump, 0.0)).xyz);');
     };
   }
   const m = new THREE.Mesh(geo, mat);
-  m.receiveShadow = true;
+  m.receiveShadow = true; m.renderOrder = 1;   // marken ritas sist, så att den inte räknas ut där gräs och träd ändå täcker den
   return m;
 }
 // Marken utanför mitten: ett grövre rutnät med hål där den fina marken ligger, och en egen färgbild över hela världen.
@@ -800,7 +809,7 @@ function buildOuter(inner, q) {
   const im = inner.material, mat = im.clone(); mat.map = map; if (!map) mat.color.set('#6f9a46');
   mat.onBeforeCompile = (s, r) => { if (im.onBeforeCompile) im.onBeforeCompile(s, r); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP\n diffuseColor *= texture2D( map, ( vMapUv - 0.5 ) * ${(SIZE / OUT).toFixed(6)} + 0.5 );\n#endif`); };
   mat.customProgramCacheKey = () => 'outer-ground';
-  const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.frustumCulled = false; return mesh;
+  const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.renderOrder = 1; return mesh;
 }
 // Marken runt en grottas öppning: trianglarna där delas i små bitar, och bara de bitar som skymmer själva gången tas bort.
 function cutPatch(cut, pos, nor, uv, ti, mat) {
@@ -828,7 +837,7 @@ function buildFine(scene, inner, outer, lodDist) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('aTint', new THREE.BufferAttribute(ti, 4)); geo.setIndex(idx); geo.computeBoundingSphere();
     // Långt bort räcker varannan punkt, alltså en fjärdedel av trianglarna. Kanten vid vattenfallet behåller sin form, annars skymmer berget fallet.
     const far = new THREE.BufferGeometry(); for (const k in geo.attributes) far.setAttribute(k, geo.attributes[k]); far.setIndex(idx2); far.boundingSphere = geo.boundingSphere;
-    const m = new THREE.Mesh(geo, mats2[io]); m.receiveShadow = true; m.userData.keep = true; scene.add(m); chunks.push({ m, geo, far, c: geo.boundingSphere.center, keep: L.some(T => Math.hypot(T.x0 + 250, T.z0 + 1836) < 40) }); }
+    const m = new THREE.Mesh(geo, mats2[io]); m.receiveShadow = true; m.renderOrder = 1; m.userData.keep = true; scene.add(m); chunks.push({ m, geo, far, c: geo.boundingSphere.center, keep: L.some(T => Math.hypot(T.x0 + 250, T.z0 + 1836) < 40) }); }
   return (x, z) => { for (const c of chunks) { const g = !c.keep && Math.hypot(c.c.x - x, c.c.z - z) > lodDist ? c.far : c.geo; if (c.m.geometry !== g) c.m.geometry = g; } };
 }
 function buildTrees(scene, max) {
@@ -865,8 +874,14 @@ function buildTrees(scene, max) {
 }
 // Riktiga modeller (träd, buskar och blommor, fria modeller av Quaternius). De läses in efter start och
 // ersätter de enkla träden. Allt delas upp i rutor så att bara det som syns ritas.
-const TEXMAP = { 'BirchTree_Leaves.png': 'birch_leaves.png', 'BirchTree_Bark.jpg': 'birch_bark.jpg', 'MapleTree_Leaves.png': 'maple_leaves.png', 'MapleTree_Bark.jpg': 'maple_bark.jpg' };
-async function loadModels(scene, base, chunks, q) {
+// Äpplena flyttas till de riktiga trädens kvistar, längst ut och lågt i kronan där man ser dem.
+const APPLE_S = 1.05;
+function hangApples(pos) {
+  const R = rng(12), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), out = [];
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); if (y > 1.2 && y < 3.6 && Math.hypot(x, z) > 1.1) out.push(i); }
+  for (const { o, list } of APPLES) { list.forEach((t, i) => { for (let k = 0; k < 12; k++) { v.fromBufferAttribute(pos, out[(R() * out.length) | 0]).multiplyScalar(0.93 * t.s * APPLE_S).applyAxisAngle(up, t.rot); m.makeScale(0.6, 0.6, 0.6).setPosition(t.x + v.x, t.h - 0.2 + v.y, t.z + v.z); o.setMatrixAt(i * 12 + k, m); } }); o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); }
+}
+async function loadModels(scene, base, chunks, fields, q) {
   if (typeof document === 'undefined' || typeof fetch === 'undefined') return;
   const TYPES = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array }, SIZE_OF = { SCALAR: 1, VEC2: 2, VEC3: 3 }, loader = new THREE.TextureLoader(), texs = {};
   const tex = u => texs[u] || (texs[u] = (() => { const t = loader.load('assets/' + u); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })());
@@ -874,84 +889,62 @@ async function loadModels(scene, base, chunks, q) {
     const g = await (await fetch('assets/' + name + '.gltf')).json(), bin = await (await fetch('assets/' + g.buffers[0].uri)).arrayBuffer();
     const acc = i => { const a = g.accessors[i], v = g.bufferViews[a.bufferView], T = TYPES[a.componentType], o = (v.byteOffset || 0) + (a.byteOffset || 0); return new T(bin.slice(o, o + a.count * SIZE_OF[a.type] * T.BYTES_PER_ELEMENT)); };
     return g.meshes[0].primitives.map(p => {
-      const geo = new THREE.BufferGeometry(), m = g.materials[p.material], ti = m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture, uri = g.images[g.textures[ti.index].source].uri, file = TEXMAP[uri] || uri, bark = /Bark|Rock/.test(uri);
+      const geo = new THREE.BufferGeometry(), m = g.materials[p.material], ti = m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture, uri = g.images[g.textures[ti.index].source].uri, bark = /Bark|Rock/.test(uri);
       geo.setAttribute('position', new THREE.BufferAttribute(acc(p.attributes.POSITION), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(acc(p.attributes.NORMAL), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(acc(p.attributes.TEXCOORD_0), 2));
       geo.setIndex(new THREE.BufferAttribute(acc(p.indices), 1));
-      const t = tex(file), mat = bark ? new THREE.MeshLambertMaterial({ map: t }) : new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide });
+      const t = tex(uri), mat = bark ? new THREE.MeshLambertMaterial({ map: t }) : new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide });
       // Vind: löv och buskar vajar, mer ju högre upp de sitter.
       if (!bark) mat.onBeforeCompile = s => { s.uniforms.uWind = WIND; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float wph = instanceMatrix[3][0] * 0.31 + instanceMatrix[3][2] * 0.17;\n#else\n float wph = 0.0;\n#endif\n float wk = max(0.0, position.y) * 0.035; transformed.x += sin(uWind * 1.5 + wph + position.y * 0.7) * wk; transformed.z += cos(uWind * 1.1 + wph * 1.3 + position.x) * wk * 0.7;'); };
       if (!bark) backlit(mat, 1);
-      return { geo, mat, tint: !bark && !!TEXMAP[uri], depth: bark ? null : new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5 }) };
+      return { geo, mat, tint: false, depth: bark ? null : new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5 }) };
     });
   }
   const o = new THREE.Object3D(), col = new THREE.Color(), R = rng(606);
-  // Enklare varianter av ett träd, för träd som står längre bort. Lövverket består av små ytor: en del av dem behålls
-  // och görs större, så att kronan ser lika fyllig ut på håll. Av stammen behålls bara själva stammen, inte grenarna.
-  function simpler(p, every, grow) {
-    const g = p.geo, pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, idx = g.index.array, P = [], N = [], U = [], bark = !p.depth;
-    let rMax = 0, yMax = 0; for (let i = 0; i < pos.count; i++) { rMax = Math.max(rMax, Math.hypot(pos.getX(i), pos.getZ(i))); yMax = Math.max(yMax, pos.getY(i)); }
-    const put = (i, cx, cy, cz, k) => { P.push(cx + (pos.getX(i) - cx) * k, cy + (pos.getY(i) - cy) * k, cz + (pos.getZ(i) - cz) * k); N.push(nor.getX(i), nor.getY(i), nor.getZ(i)); U.push(uv.getX(i), uv.getY(i)); };
-    if (bark) { const lim = rMax * (every > 4 ? 0.16 : 0.26);
-      for (let t = 0; t < idx.length; t += 3) { let ok = true; for (let k = 0; k < 3; k++) { const i = idx[t + k]; if (Math.hypot(pos.getX(i), pos.getZ(i)) > lim && pos.getY(i) > yMax * 0.22) ok = false; } if (ok) for (let k = 0; k < 3; k++) put(idx[t + k], 0, 0, 0, 1); } }
-    else for (let t = 0, n = 0; t + 5 < idx.length; t += 6, n++) { if (n % every) continue; let cx = 0, cy = 0, cz = 0; for (let k = 0; k < 6; k++) { const i = idx[t + k]; cx += pos.getX(i) / 6; cy += pos.getY(i) / 6; cz += pos.getZ(i) / 6; } for (let k = 0; k < 6; k++) put(idx[t + k], cx, cy, cz, grow); }
-    const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ng.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); ng.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-    return { ...p, geo: ng };
-  }
-  // Ställer ut en modell på många platser. far = hur långt bort den ritas. lod = avstånd där enklare varianter tar över (bara träd).
-  function scatter(prims, items, far, lift, shadow, yellow, lod, cell) {
+  // Ställer ut en modell på många platser, ruta för ruta. far = hur långt bort den ritas.
+  function scatter(prims, items, far, lift, shadow) {
     if (!items.length) return;
-    const cells = new Map(), CS = cell || (lod ? 64 : 200), L = lod ? [Math.max(20, lod[0] - 16), lod[1] - 10] : null, ft = lod && q.renderer ? farTree(q.renderer, prims, L[1]) : null, levels = lod ? [prims, prims.simple || prims.map(p => simpler(p, 3, 1.7))] : [prims];
-    if (ft && !ft.shoot()) IMP_WAIT.push(ft.shoot);
-    const BAND = 14, hh = CS * 0.71, cut = far + 10;
-    const fds = lod ? [new THREE.Vector4(0, L[0], BAND, BAND), new THREE.Vector4(L[0], L[1], BAND, BAND)] : [new THREE.Vector4(0, cut, 1, 34)];
-    const lmats = levels.map((lv, li) => lv.map(p => ditherLod(p.mat, fds[li])));
+    const cells = new Map(), CS = 200, mats = prims.map(p => ditherLod(p.mat, new THREE.Vector4(0, far + 10, 1, 34)));
     for (const t of items) { const key = Math.floor(t.x / CS) + ',' + Math.floor(t.z / CS); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); }
     for (const arr of cells.values()) {
-      const light = arr.some(t => t.lt), sets = levels.map((lv, li) => lv.map((p, pi) => { const m = new THREE.InstancedMesh(p.geo, lmats[li][pi], arr.length); m.castShadow = shadow && !LITE && li === 0; if (p.depth) m.customDepthMaterial = p.depth; m.userData.tint = !!prims[pi % prims.length].tint; return m; })), ms = sets.flat();
+      const light = arr.some(t => t.lt), ms = prims.map((p, pi) => { const m = new THREE.InstancedMesh(p.geo, mats[pi], arr.length); m.castShadow = shadow && !LITE; if (p.depth) m.customDepthMaterial = p.depth; return m; });
       let cx = 0, cz = 0;
       arr.forEach((t, i) => {
         o.position.set(t.x, t.h + lift * t.s, t.z); o.rotation.y = t.rot; o.scale.setScalar(t.s); o.updateMatrix();
-        const v = R(); if (prims.simple) col.setRGB(0.72 + v * 0.28, 0.78 + v * 0.22, 0.7 + v * 0.2); else if (yellow && v > 0.88) col.setRGB(0.86, 0.78, 0.3, THREE.SRGBColorSpace); else col.setRGB(0.3 + v * 0.2, 0.6 + v * 0.16, 0.22 + v * 0.1, THREE.SRGBColorSpace);
-        if (ft) t.col = col.clone(); ms.forEach(m => { m.setMatrixAt(i, o.matrix); if (m.userData.tint) m.setColorAt(i, col); else if (light) m.setColorAt(i, col.setScalar(t.lt || 1)); });
+        ms.forEach(m => { m.setMatrixAt(i, o.matrix); if (light) m.setColorAt(i, col.setScalar(t.lt || 1)); });
         cx += t.x / arr.length; cz += t.z / arr.length;
       });
       ms.forEach(m => { m.computeBoundingSphere(); scene.add(m); });
-      chunks.push({ x: cx, z: cz, ms, far, sets: lod ? sets : null, lod: L, cs: CS, cur: -2, hh, band: BAND });
+      chunks.push({ x: cx, z: cz, ms, far, cur: -2 });
     }
-    // Träden på håll ligger i stora rutor för sig: två trianglar per träd och få ritanrop.
-    if (ft) { const FS2 = 440, big = new Map(), mat = ditherLod(ft.mat, new THREE.Vector4(L[1], far, BAND, 120)); for (const t of items) { const key = Math.floor(t.x / FS2) + ',' + Math.floor(t.z / FS2); if (!big.has(key)) big.set(key, []); big.get(key).push(t); }
-      for (const arr of big.values()) { const m = new THREE.InstancedMesh(ft.geo, mat, arr.length); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-        arr.forEach((t, i) => { o.position.set(t.x, t.h + lift * t.s, t.z); o.rotation.y = t.rot; o.scale.setScalar(t.s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, t.col); x0 = Math.min(x0, t.x); x1 = Math.max(x1, t.x); z0 = Math.min(z0, t.z); z1 = Math.max(z1, t.z); });
-        m.computeBoundingSphere(); scene.add(m); chunks.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, ms: [m], far, imp: L[1], hh: Math.hypot(x1 - x0, z1 - z0) / 2, cur: -2 }); } }
+  }
+  // Träden på håll ligger i stora rutor för sig: två trianglar per träd och få ritanrop.
+  function farField(prims, items, near, far) {
+    const ft = q.renderer ? farTree(q.renderer, prims, near) : null; if (!ft) return; if (!ft.shoot()) IMP_WAIT.push(ft.shoot);
+    const FS2 = 440, big = new Map(), mat = ditherLod(ft.mat, new THREE.Vector4(near, far, 10, 120)); for (const t of items) { const key = Math.floor(t.x / FS2) + ',' + Math.floor(t.z / FS2); if (!big.has(key)) big.set(key, []); big.get(key).push(t); }
+    for (const arr of big.values()) { const m = new THREE.InstancedMesh(ft.geo, mat, arr.length); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      arr.forEach((t, i) => { o.position.set(t.x, t.h, t.z); o.rotation.y = t.rot; o.scale.setScalar(t.s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, t.col); x0 = Math.min(x0, t.x); x1 = Math.max(x1, t.x); z0 = Math.min(z0, t.z); z1 = Math.max(z1, t.z); });
+      m.computeBoundingSphere(); scene.add(m); chunks.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, ms: [m], far, imp: near, hh: Math.hypot(x1 - x0, z1 - z0) / 2, cur: -2 }); }
   }
   try {
-    const [birch, maple] = await Promise.all([model('birch'), model('maple')]), spruce = spruceModel(WIND);
-    for (const m of [birch, maple]) for (const p of m) if (p.tint) shadeCrown(p.mat, p.geo);
-    const fd = LITE ? 900 : 2600;   // så långt syns träden
-    scatter(birch, base.list.filter((t, i) => i % 3 === 0).map(t => ({ ...t, s: t.s * 2.0, h: t.h - 0.15 })), fd, 0, true, true, q.lod || [150, 340]);
-    scatter(maple, base.list.filter((t, i) => i % 3 !== 0).map(t => ({ ...t, s: t.s * 2.4, h: t.h - 0.15 })), fd, 0, true, false, q.lod || [150, 340]);
-    { const el = EDGE_TREES.filter((t, i) => !t.pine && (!LITE || i % 2 === 0)), lod = q.lod || [150, 340];
-      scatter(spruce, el.filter(t => t.sp).map(t => ({ ...t, s: t.s * 1.75, h: t.h - 0.3 })), 6000, 0, true, false, lod, 120);
-      scatter(birch, el.filter((t, i) => !t.sp && i % 3 === 0).map(t => ({ ...t, s: t.s * 2.1, h: t.h - 0.15 })), 6000, 0, true, true, lod, 120);
-      scatter(maple, el.filter((t, i) => !t.sp && i % 3 !== 0).map(t => ({ ...t, s: t.s * 2.5, h: t.h - 0.15 })), 6000, 0, true, false, lod, 120); }
-    { const bt = BIOME_TREES.filter((t, i) => !LITE || i % 2 === 0), lod = q.lod || [150, 340], far = fd;
-      scatter(spruce, bt.filter(t => t.sp).map(t => ({ ...t, s: t.s * 1.75, h: t.h - 0.3 })), far, 0, true, false, lod, 120);
-      scatter(birch, bt.filter((t, i) => !t.sp && i % 4 === 0).map(t => ({ ...t, s: t.s * 2.1, h: t.h - 0.15 })), far, 0, true, true, lod, 120);
-      scatter(maple, bt.filter((t, i) => !t.sp && i % 4 !== 0).map(t => ({ ...t, s: t.s * 2.5, h: t.h - 0.15 })), far, 0, true, false, lod, 120); }
-    base.leafMesh.visible = false; base.trunkMesh.visible = false;
-    const [bush, bushFl, flower] = await Promise.all([model('Bush'), model('Bush_Flowers'), model('Flower_1_Clump')]);
-    scatter(bush, BUSHES.filter((b, i) => i % 3 !== 0), 300, 0.5, true, false);
-    scatter(bushFl, BUSHES.filter((b, i) => i % 3 === 0), 300, 0.5, true, false);
-    scatter(flower, FLOWERS, 150, 0, false, false);
+    const T = await loadTrees(WIND, LITE), fd = LITE ? 900 : 2600, lod = q.lod, SR = LITE ? 0 : q.shadow >= 4096 ? 52 : 44;   // fd: så långt syns träden
+    // Tre lövträd och granen. Varje träd får sin egen nyans, och några björkar har redan gulnat.
+    const green = (t, c) => { const v = R(), w = R(); c.setRGB(1.02 + v * 0.42, 1.14 + v * 0.26, 0.62 + w * 0.24); }, birchCol = (t, c) => { const v = R(); if (v > 0.9) c.setRGB(1.9, 1.15, 0.3); else c.setRGB(1.05 + v * 0.3, 1.1 + v * 0.2, 0.7 + v * 0.2); }, spruceCol = (t, c) => { const v = R(); c.setRGB(0.5 + v * 0.2, 0.64 + v * 0.18, 0.62 + v * 0.18); };
+    const plant = (sort, items, far, col2) => { if (!items.length) return; fields.push(treeField(scene, T[sort], items, lod, col2, SR)); farField(T[sort].prims, items, lod[lod.length - 1], far); };
+    const kinds = (list, far, apple = []) => { const sp = [], bi = [], ek = apple.map(t => ({ ...t, s: t.s * APPLE_S, h: t.h - 0.1 })), as = []; list.forEach((t, i) => { if (t.sp) sp.push({ ...t, s: t.s * 1.75, h: t.h - 0.2 }); else if (i % 3 === 0) bi.push({ ...t, s: t.s * 2.05, h: t.h - 0.15 }); else if (i % 3 === 1) ek.push({ ...t, s: t.s * 2.45, h: t.h - 0.2 }); else as.push({ ...t, s: t.s * 2.3, h: t.h - 0.2 }); });
+      plant('gran', sp, far, spruceCol); plant('bjork', bi, far, birchCol); plant('ek', ek, far, green); plant('ask', as, far, green); };
+    kinds(base.list.concat(BIOME_TREES.filter((t, i) => !LITE || i % 2 === 0)), fd, ORCHARD); kinds(EDGE_TREES.filter((t, i) => !t.pine && (!LITE || i % 2 === 0)), 6000);
+    base.leafMesh.visible = false; base.trunkMesh.visible = false; for (const m of SIMPLE_APPLE) m.visible = false; hangApples(T.ek.levels[0].leaf.attributes.position);
+    fields.push(treeField(scene, T.buske, BUSHES.concat(FERNS.filter((f, i) => i % 6 === 1)).map(b => ({ ...b, s: b.s * 1.15, h: b.h - 0.05 })), LITE ? [22, 90] : lod[0] > 30 ? [18, 60, 240] : [14, 50, 180], green, LITE ? 0 : 30));
+    const flower = await model('Flower_1_Clump');
+    scatter(flower, FLOWERS, 150, 0, false);
     // Ängsblommor och bladväxter (ur ett fritt paket av khalifeh-modern): på Blomsterängen, i gläntor och bland ormbunkarna.
     try { const wf = await Promise.all([model('Wildflower_orange'), model('Wildflower_purple'), model('Wildflower_white'), model('Leafplant')]);
-      for (let k = 0; k < 3; k++) scatter(wf[k], WILDFL.filter(t => t.k === k), 190, 0, false, false);
-      scatter(wf[3], FERNS.filter((f, i) => i % 2 === 0).map(f => ({ ...f, s: f.s * 1.1 })), 150, 0, false, false);
+      for (let k = 0; k < 3; k++) scatter(wf[k], WILDFL.filter(t => t.k === k), 190, 0, false);
+      scatter(wf[3], FERNS.filter((f, i) => i % 2 === 0).map(f => ({ ...f, s: f.s * 1.1 })), 150, 0, false);
     } catch (e) { /* blommorna är valfria */ }
-    scatter(bush, FERNS.filter((f, i) => i % 2 === 1), 130, 0.42, false, false);
     const rocks = await Promise.all([model('Rock_1'), model('Rock_2'), model('Rock_3')]);
-    rocks.forEach((r, k) => scatter(r, ROCKS.filter(t => t.k === k), 420, -0.12, true, false));
+    rocks.forEach((r, k) => scatter(r, ROCKS.filter(t => t.k === k), 420, -0.12, true));
   } catch (e) { /* modellerna gick inte att läsa: de enkla träden står kvar */ }
 }
 function buildFences(scene) {
@@ -1283,11 +1276,11 @@ function buildLandmarks(scene) {
   for (let i = 0; i < 9; i++) { const an = (i / 9) * 6.283, s = MOB(new THREE.DodecahedronGeometry(0.7 + (i % 3) * 0.25, 0), stone, scene); s.position.set(a.x + Math.cos(an) * 9, heightAt(a.x + Math.cos(an) * 9, a.z + Math.sin(an) * 9) + 0.3, a.z + Math.sin(an) * 9); s.rotation.set(i, i * 2, i * 3); s.castShadow = true; }
   // Äppellunden och kyrkogården ritas var för sig, så att träd långt borta inte ritas i onödan.
   for (const list of [ORCHARD.slice(0, -KYRKTRAD.length), ORCHARD.slice(-KYRKTRAD.length)]) { const o = new THREE.Object3D(), n = list.length, tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.24, 2, 7), new THREE.MeshLambertMaterial({ color: '#6a4a30' }), n),
-    cr = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1, 1), new THREE.MeshLambertMaterial({ color: '#4f9440' }), n), ap = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 7, 6), new THREE.MeshLambertMaterial({ color: '#d6282a' }), n * 12), R = rng(5);
+    cr = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1, 1), new THREE.MeshLambertMaterial({ color: '#4f9440' }), n), ap = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 9, 7), nearFade(new THREE.MeshLambertMaterial({ color: '#c4262a' }), 4.5, 8), n * 12), R = rng(5);
   list.forEach((t, i) => { o.rotation.set(0, t.rot, 0); o.scale.setScalar(t.s); o.position.set(t.x, t.h + 1 * t.s, t.z); o.updateMatrix(); tr.setMatrixAt(i, o.matrix);
     o.position.y = t.h + 3.3 * t.s; o.scale.set(t.s, t.s * 0.8, t.s); o.updateMatrix(); cr.setMatrixAt(i, o.matrix);
     for (let k = 0; k < 12; k++) { const an = R() * 6.283, el = R() * 1.9 - 0.75, rr = 2.05 * t.s; o.scale.setScalar(1); o.position.set(t.x + Math.cos(an) * Math.cos(el) * rr, t.h + 3.3 * t.s + Math.sin(el) * rr * 0.8, t.z + Math.sin(an) * Math.cos(el) * rr); o.updateMatrix(); ap.setMatrixAt(i * 12 + k, o.matrix); } });
-  tr.castShadow = cr.castShadow = true; for (const q of [tr, cr, ap]) q.computeBoundingSphere(); scene.add(tr, cr, ap); APPLES.push({ o: ap, x: list[0].x, z: list[0].z }); }
+  tr.castShadow = cr.castShadow = true; for (const q of [tr, cr, ap]) q.computeBoundingSphere(); scene.add(tr, cr, ap); SIMPLE_APPLE.push(tr, cr); APPLES.push({ o: ap, list, x: list[0].x, z: list[0].z }); }
 }
 // Dammarna: en vattenyta med mjuk kant, näckrosblad och några stenar.
 function buildPonds(scene) {
@@ -1480,15 +1473,15 @@ export function tallAt(x, z) {
 function buildTall(scene, count) {
   if (!count) return null;
   const v = [], R = rng(31);
-  for (let b = 0; b < 10; b++) {
-    const a = R() * 6.28, r = R() * 0.42, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.65 + R() * 0.55, w = 0.035, lx = (R() - 0.5) * 0.3, lz = (R() - 0.5) * 0.3, ca = R() * 3.14, wx = Math.cos(ca) * w, wz = Math.sin(ca) * w;
-    v.push(x - wx, 0, z - wz, x + wx, 0, z + wz, x + lx, h, z + lz, x + wx, 0, z + wz, x - wx, 0, z - wz, x + lx, h, z + lz);
+  for (let b = 0; b < 16; b++) {
+    const a = R() * 6.28, r = R() * 0.46, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.55 + R() * 0.6, w = LITE ? 0.016 : 0.0115, lx = (R() - 0.5) * 0.3, lz = (R() - 0.5) * 0.3, ca = R() * 3.14, wx = Math.cos(ca) * w, wz = Math.sin(ca) * w;
+    v.push(x - wx, 0, z - wz, x + wx, 0, z + wz, x + lx, h, z + lz);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
   const nrm = new Float32Array(v.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
   geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  const mat = new THREE.MeshLambertMaterial(), uni = { uT: { value: 0 }, uP: { value: new THREE.Vector3() } };
+  const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), uni = { uT: { value: 0 }, uP: { value: new THREE.Vector3() } };
   mat.onBeforeCompile = s => {
     s.uniforms.uT = uni.uT; s.uniforms.uP = uni.uP; s.uniforms.uClr = GRASS_CLR;
     s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float uT; uniform vec3 uP, uClr; varying float vTy;\nvoid main() { vTy = position.y;').replace('#include <begin_vertex>',
@@ -1496,7 +1489,7 @@ function buildTall(scene, count) {
     s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vTy;\nvoid main() {').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(0.42, 1.12, smoothstep(0.0, 0.85, vTy));').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');   // mörkt nere vid roten, ljust i topparna
   };
   const im = new THREE.InstancedMesh(geo, mat, count), base = [], col = new THREE.Color();
-  for (let i = 0; i < count; i++) { base.push([R() * 100, R() * 100, 0.8 + R() * 0.6]); const k = R(); col.setRGB(0.36 + k * 0.2, 0.54 + k * 0.12, 0.17 + k * 0.08, THREE.SRGBColorSpace); im.setColorAt(i, col); }
+  for (let i = 0; i < count; i++) { base.push([R() * 100, R() * 100, 0.8 + R() * 0.6]); const k = R(); if (R() < 0.2) col.setRGB(0.66 + k * 0.1, 0.6 + k * 0.08, 0.34, THREE.SRGBColorSpace); else col.setRGB(0.36 + k * 0.17, 0.5 + k * 0.1, 0.18 + k * 0.08, THREE.SRGBColorSpace); im.setColorAt(i, col); }
   im.frustumCulled = false; im.receiveShadow = true; scene.add(im);
   const o = new THREE.Object3D(), base0 = Array.from(im.instanceColor.array); let lx = 1e9, lz = 1e9, lk = '';
   return { uni, update(px, pz) {
@@ -1534,11 +1527,11 @@ export function buildWorld(scene, q) {
   { const wp = wg.attributes.position, dep = new Float32Array(wp.count); for (let i = 0; i < wp.count; i++) dep[i] = WATER_Y - terrainAt(wp.getX(i) + Z.lake.x, wp.getZ(i) + Z.lake.z); wg.setAttribute('aDepth', new THREE.BufferAttribute(dep, 1)); }
   const water = MOB(wg, waterMaterial(0), scene); water.position.set(Z.lake.x, WATER_Y, Z.lake.z); MIRRORS.push({ x: Z.lake.x, z: Z.lake.z, r: Z.lake.r, y: WATER_Y, mat: water.material, mesh: water });
   const land = buildLand(scene, { waterMaterial, MIRRORS, terrainAt, lite: LITE, addCollider, WU, free: clearRamp }), sites = buildSites(scene, { terrainAt, lite: LITE });
-  const treeBase = buildTrees(scene, q.trees), treeChunks = [];
+  const treeBase = buildTrees(scene, q.trees), treeChunks = [], treeFields = [];
   treeShadeMap([[TREES, t => 2.8 * t.s], [EDGE_TREES, (t, i) => (t.sp ? 2.4 : 2.9) * t.s], [BIOME_TREES, t => (t.sp ? 2.4 : 2.9) * t.s]].map(([l, f], i) => [LITE && i ? l.filter((t, k) => k % 2 === 0) : l, f]), OUT, LITE ? 1024 : q.shadow >= 4096 ? 4096 : 2048);
-  loadModels(scene, treeBase, treeChunks, q);
+  loadModels(scene, treeBase, treeChunks, treeFields, q);
   const wild = buildWild(scene, { terrainAt, lite: LITE, FENCEP, WALLP, HAYS, dist: q.treeDist }); buildFences(scene); buildFeed(scene); buildReeds(scene); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
-  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 2048), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { fancy: q.shadow >= 4096, petals: q.shadow >= 2048, map: GROUND.map, det: GROUND.det, cover: coverAt, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
+  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 2048), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { fancy: q.shadow >= 4096, petals: q.shadow >= 2048, map: GROUND.map, det: GROUND.det, cover: coverAt, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], bl: q.blade, ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
   const hemi = new THREE.HemisphereLight('#a9c8ff', '#8f8a5a', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
   scene.add(hemi, sun, sun.target);
   if (q.shadow) {
@@ -1584,17 +1577,14 @@ export function buildWorld(scene, q) {
   return { terrain, water, markers, sun, makeEnv, reflect, noReflect, lantern: sites.lantern, ringBell: sites.ring,
     knock(id) { if (fx[id]) fx[id].t = 0; },
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
-    update(dt, tod, focus, camPos, wx = { cover: 0.3, haze: 0 }) {
+    update(dt, tod, focus, camPos, wx = { cover: 0.3, haze: 0 }, cam = null) {
       extras.blades.rotation.z += dt * 0.5; extras.farms.update(focus.x, focus.z); land.update(dt, focus, tod, wx.px || 900); sites.update(dt, focus, wx); for (const a of APPLES) a.o.visible = Math.hypot(a.x - focus.x, a.z - focus.z) < 260; fineLod(focus.x, focus.z); wild.update(camPos.x, camPos.z);
       { const l = TIDE.level; sea.mesh.position.y = l; sea.mesh.material.uniforms.uDy.value = l; sea.mirror.y = l; }
-      // Träd nära kameran ritas i full detalj, träd längre bort i enklare varianter. Bytet sker ruta för ruta,
-      // med lite marginal så att en ruta inte växlar fram och tillbaka.
+      // Bara de rutor som ligger inom synhåll ritas.
       for (const c of treeChunks) { const d = Math.hypot(c.x - camPos.x, c.z - camPos.z);
         if (c.imp) { const v = d + c.hh > c.imp && d - c.hh < c.far + 120; if (v !== c.cur) { c.cur = v; c.ms[0].visible = v; } continue; }
-        if (!c.sets) { const v = Math.hypot(c.x - focus.x, c.z - focus.z) < c.far + 150; if (v !== c.cur) { c.cur = v; for (const m of c.ms) m.visible = v; } continue; }
-        // En nivå ritas så länge något träd i rutan kan ligga inom dess avstånd. Själva övergången sköter varje träd för sig, i sin shader.
-        const a = d - c.hh, b = d + c.hh, v = (a < c.lod[0] + c.band ? 1 : 0) | (b > c.lod[0] && a < c.lod[1] + c.band ? 2 : 0);
-        if (v !== c.cur) { c.cur = v; c.sets.forEach((set, k) => { const on = !!(v & (1 << k)); for (const m of set) m.visible = on; }); } }
+        const v = Math.hypot(c.x - focus.x, c.z - focus.z) < c.far + 150; if (v !== c.cur) { c.cur = v; for (const m of c.ms) m.visible = v; } }
+      if (cam) for (const f of treeFields) f.update(cam, focus);
       if (extras.fall) extras.fall.material.map.offset.y += dt * 0.9;
       for (const k in extras.finds) extras.finds[k].children[extras.finds[k].children.length - 1].position.y = 1.15 + Math.sin(tod * 4000 + k) * 0.08;
       for (const f of fx) if (f && f.t >= 0) {
@@ -1653,7 +1643,7 @@ export function buildWorld(scene, q) {
       { const ind = wx.indoor || 0; if (ind > 0.001) { if (wx.room) sun.intensity *= 1 - 0.95 * ind;   // stugorna är slutna rum
           hemi.intensity *= 1 - 0.5 * ind; hemi.color.lerp(_c.set('#ffd2a0'), 0.5 * ind); } }
       skyO.sky.position.copy(camPos);
-      if (grass) grass.update(focus, focus, [HOME.on.bana ? { x: HOME.x + 27, z: HOME.z + 3, hw: 11, hd: 19 } : null]);
+      if (grass) grass.update(focus, cam, focus, [HOME.on.bana ? { x: HOME.x + 27, z: HOME.z + 3, hw: 11, hd: 19 } : null]);
       if (tufts) tufts.update(focus.x, focus.z);
       if (tall) { tall.update(focus.x, focus.z); tall.uni.uT.value += dt; tall.uni.uP.value.copy(focus); }
     } };
