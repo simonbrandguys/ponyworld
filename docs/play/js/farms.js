@@ -2,18 +2,20 @@
 // foderlada, smedja, veterinär, bodar och en hage. Överst ligger lägen och mått (utan något som ritas), därunder det som syns.
 // Lägena är framtagna med en sökning som håller husen borta från vägar, vagnens spår, uträknade stigar, hinder och hästskornas platser.
 import * as THREE from 'three';
-import { kit, gableRoof, leanRoof, windowAt, roundWindow, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, benchAt, vaneAt } from './build.js?v=1798721345';
+import { kit, gableRoof, leanRoof, windowAt, roundWindow, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, benchAt, vaneAt } from './build.js?v=1798722999';
 
+// Putsplatsen och butiken framför stallet i startbyn.
+export const PUTS = { x: -14.5, z: -14.8 }, BUTIK = { x: 3.2, z: -15.6 };
 export const VILLAGES = [
   { id: 'kust', name: 'Måsvik', area: 'Kusten', x: 60, z: 1330, cols: ['#f4efe2', '#8f2a22', '#e9d9a6', '#9c3b2a', '#9fc3d8'], barn: '#8f2a22' },
   { id: 'fjall', name: 'Snödalen', area: 'Fjällen', x: 102, z: -1400, cols: ['#6b3f2a', '#5a4636', '#7a2a22', '#6b4a34', '#7a2a22'], barn: '#5e3826' },
   { id: 'skog', name: 'Timmerbyn', area: 'Storskogen', x: -1400, z: 40, cols: ['#d2a468', '#b98a55', '#a9b07a', '#bd8b56', '#8fae98'], barn: '#b58450' },
   { id: 'hed', name: 'Ljungtorp', area: 'Heden', x: 1400, z: -40, cols: ['#f4efe2', '#d9b45a', '#f4efe2', '#8f2a22', '#e6c98a'], barn: '#8f2a22' },
 ];
-// Startbyn i mitten av världen, där alla börjar. Det stora röda stallet står redan där, så den har ingen egen stallgrind och är inte
-// med i VILLAGES: marken är redan plan, och områdenas regler för mark, växter och vägar gäller inte här. well är var brunnen står,
-// så att vägarna går fria över planen. free: tjänsterna kostar inget, precis som inne i stallet.
-export const MITT = { id: 'mitt', style: 'kust', name: 'Solbacka', x: 0, z: 6, core: true, free: true, well: [-9, 9], via: { vet: [[25, -42], [25, -16]], farrier: [[25, -31]] }, paths: [[[17.6, -31], [26, -31]]], cols: ['#e9c877', '#8f2a22', '#f4efe2', '#8f2a22', '#a63a2c'], barn: '#8f2a22' };
+// Startbyn i mitten av världen, där alla börjar. Den är inte med i VILLAGES: marken är redan plan, och områdenas regler för mark, växter
+// och vägar gäller inte här. Ladugården är byns stall, med putsplats och butik utanför. well är var brunnen står, så att vägarna går fria
+// över planen. free: tjänsterna kostar inget. Stigarna ligger i MITTLANES och målas i marken av world.js.
+export const MITT = { id: 'mitt', style: 'kust', name: 'Solbacka', x: 0, z: 6, core: true, free: true, well: [-9, 9], cols: ['#e9c877', '#8f2a22', '#f4efe2', '#8f2a22', '#a63a2c'], barn: '#8f2a22' };
 export const ALLVIL = [...VILLAGES, MITT];
 export const TRADES = [['tack', 'Sadelmakare'], ['farrier', 'Hovslagare'], ['vet', 'Veterinär'], ['hay', 'Foderbod'], ['wash', 'Tvättstall']];
 // Halva bredden, halva djupet och väggens höjd för varje sorts hus. Stallet i mitten av världen är 23 gånger 8 i samma mått.
@@ -27,7 +29,7 @@ const LAY = {
   hed: { tack: [40.5, 3.5, 1.521], farrier: [-24.5, 23, -0.05], vet: [-17.5, -24.5, -1.621], hay: [-5.5, 40, -0.05], wash: [25.5, 27.5, 1.521], barn: [17.5, -36, 3.092], gate: [45.1, -24.9, 1.521], bod1: [39, 25.5, -1.621], bod2: [-33, -15.5, -1.621], hage: [10.5, -59, -1.621] },
 };
 const place = (v, [dx, dz, ry]) => { const cs = Math.cos(ry), sn = Math.sin(ry), x = v.x + dx, z = v.z + dz; return { vil: v, x, z, ry, loc: (lx, lz) => ({ x: x + lx * cs + lz * sn, z: z - lx * sn + lz * cs }) }; };
-LAY.mitt = { tack: [18, 33, 0.35], farrier: [40, -38, 2.5], vet: [20, -52, 3.142], hay: [-19, 32, -0.35], wash: [43, 6, 1.571], barn: [-40.5, 7.5, -1.571], bod1: [33, 26, 0.75] };
+LAY.mitt = { tack: [18, 33, 0.35], farrier: [38, -34, 2.2], vet: [-19, 30, -0.35], hay: [-37, 3, -1.571], wash: [43, 6, 1.571], barn: [-6, -33, 3.1416], bod1: [33, 26, 0.75] };
 export const HOUSES = [], VSTATIONS = [], BARNS = [], YARDS = [];
 for (const v of ALLVIL) { const L = LAY[v.id];
   TRADES.forEach(([trade, name], i) => { const h = { id: v.id + i, i, style: v.style || v.id, trade, name, col: v.cols[i], ...place(v, L[trade]) }; [h.hw, h.hd, h.wh] = SIZE[trade];
@@ -35,6 +37,9 @@ for (const v of ALLVIL) { const L = LAY[v.id];
     VSTATIONS.push({ id: trade, name, vil: v.id, house: h, p: h.door, h: { ...h.loc(4.2, -h.hd - 3.4), yaw: h.ry + Math.PI / 2 } }); });
   for (const k of ['barn', 'bod1', 'bod2']) { if (!L[k]) continue; const b = { kind: k, style: v.style || v.id, col: v.barn, i: k === 'bod2' ? 1 : 0, ...place(v, L[k]) }; [b.hw, b.hd, b.wh] = SIZE[k]; BARNS.push(b); }
   if (L.hage) YARDS.push({ hw: 11, hd: 8, ...place(v, L.hage) }); }
+// Startbyns stigar: från varje dörr till planen, och en yta framför husen där hästen står. Var och en är punkter och bredd.
+export const MITTLANES = [...HOUSES.filter(h => h.vil === MITT).flatMap(h => { const d = Math.hypot(h.door.x - MITT.x, h.door.z - MITT.z), end = h.trade === 'farrier' ? [28, -8] : [MITT.x + (h.door.x - MITT.x) / d * 13, MITT.z + (h.door.z - MITT.z) / d * 13], a = h.loc(-1.5, -h.hd - 3.2), b = h.loc(6.2, -h.hd - 3.2);
+  return [[[[h.door.x, h.door.z], end], 2.8], ...(h.trade === 'tack' ? [] : [[[[a.x, a.z], [b.x, b.z]], 4.6]])]; }), [[[-20, -16.5], [8, -16.5]], 6.5], [[[-6, -19], [-4, -4]], 5]];
 // Varje by har också ett stall som går att köpa: en grind mot gårdsplanen och en lång stallänga bakom.
 export const STALLHUS = { z: 12.4, hw: 13.5, hd: 5.2, wh: 3.8 };
 export const SGATES = VILLAGES.map(v => { const g = { id: v.id, name: v.name, ...place(v, LAY[v.id].gate) }; g.spot = { ...g.loc(0, -4.5), yaw: g.ry + Math.PI }; return g; });
@@ -46,7 +51,7 @@ const TREEPOS = {
   skog: [[-6.5, -16.5, 2.1], [-18, -1, 1.7], [20, -63.5, 0.92], [2, -44, 1.03], [31, 4, 1.45], [-18, 61.5, 1.24], [-46, -55, 1.07], [-29, -42, 1.2], [-35, -2, 1.02], [20.5, -46.5, 1.29], [14, 61, 1.24]],
   hed: [[6.5, 19, 2.1], [-1, -15.5, 1.7], [40, -59, 1.4], [-33.5, 37, 1.48], [-57, -43.5, 1.55], [49, 23.5, 1.07], [49, -30.5, 1.36], [-42, -15, 0.95], [-61.5, -25.5, 1.3], [15.5, 59.5, 1.42], [49.5, 34.5, 1.39]],
 };
-TREEPOS.mitt = [[-15, 14, 2.1], [27.5, 15.5, 1.5], [-51, -15, 1.2], [53, -3, 1.25], [4, 46, 1.1], [-30, -48, 1.2], [36, -53, 1.2], [-26, 43, 1.3]];
+TREEPOS.mitt = [[-15, 14, 2.1], [27.5, 15.5, 1.5], [-50, -17, 1.2], [53, -3, 1.25], [4, 46, 1.1], [-27, -52, 1.3], [16, -52, 1.35], [-32, 43, 1.3]];
 export const FARMTREES = ALLVIL.flatMap(v => TREEPOS[v.id].map(([x, z, s]) => ({ x: v.x + x, z: v.z + z, s })));
 // Alla hus som rutor, för väggar man inte kan gå igenom, för kameran och för kartan. top är nockens höjd över marken vid huset.
 const RISE = { tack: 3.2, barn: 4.6, hay: 3.8 }, rise = k => RISE[k] || 2.6;
@@ -66,6 +71,8 @@ export const FARMSEGS = [];
 for (const b of BLDGS) { const p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, d]) => ({ x: b.x + a * b.hw * b.cs + d * b.hd * b.sn, z: b.z - a * b.hw * b.sn + d * b.hd * b.cs })); for (let i = 0; i < 4; i++) { const q = p[(i + 1) % 4]; FARMSEGS.push({ x1: p[i].x, z1: p[i].z, x2: q.x, z2: q.z, r: 0.3 }); } }
 for (const h of HOUSES) if (h.trade === 'tack') { const p = [[-2.3, -h.hd], [-2.3, -h.hd - PORCH], [2.3, -h.hd - PORCH], [2.3, -h.hd]].map(q => h.loc(...q)); for (let i = 0; i < 3; i++) FARMSEGS.push({ x1: p[i].x, z1: p[i].z, x2: p[i + 1].x, z2: p[i + 1].z, r: 0.3 }); }
 for (const f of FARMFENCES) FARMSEGS.push({ x1: f.x1, z1: f.z1, x2: f.x2, z2: f.z2, r: 0.2, fh: f.h });
+
+{ const S = (x1, z1, x2, z2, r) => FARMSEGS.push({ x1, z1, x2, z2, r }), P = PUTS, B = BUTIK; for (const s of [-1, 1]) S(P.x + s * 2.6, P.z - 1.2, P.x + s * 2.6, P.z + 1.2, 0.15); S(B.x - 1.8, B.z, B.x + 1.8, B.z, 0.5); }
 
 // ---- Det som syns ----
 const HAS_DOC = typeof document !== 'undefined';
@@ -118,7 +125,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
   const row = (n, w) => Array.from({ length: n }, (_, i) => (n < 2 ? 0 : -w + (i * 2 * w) / (n - 1)));
   function sign(par, text, o, y, lx, ly, lz, w) { const t = signTexture(text); if (!t) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t })), p = o.loc(lx, lz); m.position.set(p.x - o.vil.x, y + ly, p.z - o.vil.z); m.rotation.y = o.ry + Math.PI; par.add(m); }
 
-  for (const v of ALLVIL) { const y0 = terrainAt(v.x, v.z), st = v.style || v.id, far = new THREE.Group(), near = new THREE.Group(), K = kit(), D = kit(); far.position.set(v.x, 0, v.z); near.position.copy(far.position);
+  for (const v of ALLVIL) { const n0 = lanes.length, y0 = terrainAt(v.x, v.z), st = v.style || v.id, far = new THREE.Group(), near = new THREE.Group(), K = kit(), D = kit(); far.position.set(v.x, 0, v.z); near.position.copy(far.position);
     const T = (o, lx, lz) => { const p = o.loc(lx, lz); return terrainAt(p.x, p.z); };
     // Golvets höjd: marken vid dörren, men aldrig så lågt att huset sjunker ner i en backe bakom.
     const floor = (o, hw, hd, oz = 0) => { const f = T(o, 0, oz - hd - 0.6); let m = f; for (const a of [-1, 0, 1]) for (const b of [-1, 1]) m = Math.max(m, T(o, a * hw, oz + b * hd)); return f + (m - f) * 0.55; };
@@ -160,7 +167,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
         if (c.trade === 'hay') { q.box(1.3, 0.8, 0.9, BM.f2, -2.5, 0.4, 0.4); q.box(1.2, 0.7, 0.85, BM.f2, -2.5, 1.15, 0.45, 0, 0.3); }   // höbalar
         if (c.trade === 'wash') { q.cyl(0.32, 0.27, 0.5, BM.iron, 2.3, 0.25, 0.4, 10); q.box(0.1, 1.9, 0.1, BM.iron, 2.9, 0.95, 0.4); q.box(0.5, 0.08, 0.08, BM.iron, 2.7, 1.85, 0.4); }   // hink och vattenpost
         if (c.trade === 'vet') { q.box(0.7, 0.5, 0.45, BM.f3, 2.4, 0.25, 0.3); q.box(0.3, 0.08, 0.1, BM.f4, 2.4, 0.52, 0.07); q.box(0.1, 0.08, 0.3, BM.f4, 2.4, 0.52, 0.07); } });   // väska med rött kors
-      lanes.push(v.via && v.via[c.trade] ? [[[c.door.x, c.door.z], ...v.via[c.trade].map(([a, b]) => [v.x + a, v.z + b])], 3, false] : [[[c.door.x, c.door.z], [v.x + (c.door.x - v.x) * 0.3, v.z + (c.door.z - v.z) * 0.3], [v.x, v.z]], 2.6, false]); if (c.trade !== 'tack') { const a = c.loc(-1.5, -hd - 3.6), b = c.loc(6.5, -hd - 3.6); lanes.push([[[a.x, a.z], [b.x, b.z]], 4.2, false]); } }
+      lanes.push([[[c.door.x, c.door.z], [v.x + (c.door.x - v.x) * 0.3, v.z + (c.door.z - v.z) * 0.3], [v.x, v.z]], 2.6, false]); if (c.trade !== 'tack') { const a = c.loc(-1.5, -hd - 3.6), b = c.loc(6.5, -hd - 3.6); lanes.push([[[a.x, a.z], [b.x, b.z]], 4.2, false]); } }
     for (const c of BARNS) { if (c.vil !== v) continue; const { hw, hd, wh } = c, big = c.kind === 'barn', rs = big ? rise('barn') : 1.8, y = floor(c, hw, hd), f = -hd - 0.012;
       inn(c, y, () => { const wall = body(K, st, big ? 'barn' : 'bod', c.col, y, hw, hd, wh, rs); roof(K, st, big ? 'barn' : 'bod', 0, wh, hd, rs, hw * 2 + (big ? 1.4 : 1), { small: !big });
         if (big) {   // ladugården: stor port mitt på långsidan, boxdörrar åt båda håll, höloft i gavlarna och två takryttare med vindflöjel
@@ -170,6 +177,13 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
           for (const [a, q, r] of [[-13.4, 0.4, 0.05], [-14.9, 0.4, -0.1], [-14.1, 1.15, 0.1]]) D.box(1.35, 0.78, 0.9, BM.f2, a, T(c, a, -hd - 1) - y + q, -hd - 0.9, 0, r);
           { const a = 13.6, g = T(c, a, -hd - 1.6) - y; D.box(2.4, 0.5, 1.1, BM.stone, a, g + 0.28, -hd - 0.8); D.box(2.1, 0.04, 0.8, BM.glass, a, g + 0.54, -hd - 0.8); D.box(0.12, 1.2, 0.12, BM.iron, a - 0.9, g + 0.8, -hd - 0.3); } }   // vattenho
         else { doorAt(K, 0, 0.42, f, F, 1.2, 2.0, BM.door); for (const e of [-1, 1]) windowAt(K, e * (hw + 0.012), 1.8, 0, e * Math.PI / 2, 0.7, 0.7, {}); if (c.i) woodStack(D, 0, 0.1, hd + 0.05, 0, 3.6, 1.6); else { D.cyl(0.42, 0.36, 0.9, BM.wood, 2.2, 0.35, -hd - 0.6, 10); D.box(0.9, 0.7, 0.7, BM.woodL, -2.0, 0.3, -hd - 0.6, 0, 0.2); } } });
+      if (big && v.core) { sign(near, 'Stallet', c, y, 0, 4.4, -hd - 0.75, 4.4); inn(c, y, () => { for (const s of [-1, 1]) D.box(0.08, 0.08, 0.8, BM.iron, s * 1.9, 4.5, -hd - 0.36); });
+        // Putsplatsen: gummimatta, två stolpar med överliggare och en putslåda. Bredvid står butiken, ett litet stånd med tak.
+        const P = PUTS, B = BUTIK, yp = terrainAt(P.x, P.z), yb = terrainAt(B.x, B.z);
+        D.local(P.x - v.x, yp, P.z - v.z, 0, q => { q.box(4.6, 0.1, 2.8, BM.iron, 0, 0.03, 0); for (const s of [-1, 1]) { q.box(0.2, 2.9, 0.2, BM.trim, s * 2.6, 1.4, -1.2); q.box(0.16, 1.3, 0.16, BM.trim, s * 2.6, 0.6, 1.2); q.box(0.1, 0.1, 2.4, BM.trim, s * 2.6, 1.1, 0); } q.box(5.6, 0.2, 0.24, BM.trim, 0, 2.85, -1.2); q.box(0.7, 0.4, 0.45, BM.f4, -1.9, 0.28, -0.95); q.cyl(0.24, 0.2, 0.36, BM.iron, 1.9, 0.26, -0.95, 10); });
+        D.local(B.x - v.x, yb, B.z - v.z, 0, q => { q.box(3.6, 1.0, 0.8, BM.wall('#8f2a22', yb, true), 0, 0.5, 0); q.box(3.9, 0.1, 1.05, BM.woodL, 0, 1.04, 0); for (const s of [-1, 1]) for (const z of [-1.7, 0.45]) q.box(0.14, z < 0 ? 2.5 : 2.9, 0.14, BM.trim, s * 1.85, z < 0 ? 1.25 : 1.45, z); q.box(4.3, 0.12, 3.0, BM.shingle, 0, 2.78, -0.6, -0.18); q.box(4.0, 0.16, 0.12, BM.trim, 0, 2.86, 0.5);
+          for (const [x, m] of [[-1.2, BM.f1], [-0.35, BM.f2]]) { q.box(0.72, 0.26, 0.55, BM.wood, x, 1.2, 0); for (let i = 0; i < 6; i++) q.box(0.13, 0.13, 0.3, m, x - 0.2 + (i % 3) * 0.2, 1.37, -0.12 + (i / 3 | 0) * 0.24, 0, i); } q.cyl(0.16, 0.16, 0.34, BM.f2, 0.6, 1.26, 0, 10); q.box(0.6, 0.55, 0.45, BM.woodL, 1.25, 1.36, 0); });
+        const at = (o, dz) => ({ loc: (a, b) => ({ x: o.x + a, z: o.z + dz - b }), ry: Math.PI, vil: v }); sign(near, 'Putsplats', at(P, -1.05), yp, 0, 2.45, 0, 2.4); sign(near, 'Butik', at(B, 0.6), yb, 0, 2.5, 0, 2.0); }
       if (big) { const a = c.loc(0, -hd - 1), b = c.loc(0, -hd - 7), e = c.loc(-hw + 1, -hd - 2.4), g = c.loc(hw - 1, -hd - 2.4); lanes.push([[[a.x, a.z], [b.x, b.z], [v.x, v.z]], 4.4, false], [[[e.x, e.z], [g.x, g.z]], 4.4, false]); } }
     // Stallet som går att köpa: grind med ortens namn och en stallänga med sju boxdörrar bakom.
     for (const g of SGATES) { if (g.vil !== v) continue; const yg = terrainAt(g.x, g.z), S = STALLHUS, o = { loc: (a, b) => g.loc(a, b + S.z), x: g.loc(0, S.z).x, z: g.loc(0, S.z).z, ry: g.ry, vil: v }, y = floor(o, S.hw, S.hd), f = -S.hd - 0.012;
@@ -192,9 +206,9 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
       for (const s of [-1, 1]) q.box(0.12, 2.6, 0.12, BM.wood, s * 1.05, 1.0, 0); q.box(2.7, 0.12, 1.6, BM.dark, 0, 2.3, 0, 0.12); q.cyl(0.2, 0.17, 0.3, BM.wood, 0.3, 1.05, 0.9, 8);
       q.box(2.2, 0.1, 0.5, BM.woodL, 5, 0.5, 4); for (const s of [-1, 1]) q.box(0.12, 0.9, 0.45, BM.wood, 5 + s * 0.9, 0.05, 4); });
     for (const s of [0, 1]) sign(near, v.name, { loc: (a, b) => ({ x: v.x + wx + a, z: v.z + wz + b }), ry: s ? Math.PI : 0, vil: v }, y0, -5, 2.6, -5 + (s ? 0.02 : -0.02), 3);
-    for (const p of v.paths || []) lanes.push([p.map(([a, b]) => [v.x + a, v.z + b]), 5, false]);
+    if (v.core) lanes.length = n0;   // målas i marken i stället
     K.build(far); D.build(near); for (const m of far.children) m.userData.keep = true; scene.add(far, near); shown.push({ x: v.x, z: v.z, far, near }); }
   // Stigarna in mot mitten slutar strax innanför grusplanens kant, så att deras gröna mittsträng inte ligger ovanpå planen.
-  for (const L of lanes) for (const v of ALLVIL) { const p = L[0], n = p.length - 1; if (n < 1 || p[n][0] !== v.x || p[n][1] !== v.z) continue; const R = v.core ? 15.5 : 12.6; let i = n; while (i > 1 && Math.hypot(p[i - 1][0] - v.x, p[i - 1][1] - v.z) < R) i--; const [a, b] = p[i - 1], d = Math.hypot(a - v.x, b - v.z); L[0] = [...p.slice(0, i), [v.x + (a - v.x) / d * R, v.z + (b - v.z) / d * R]]; }
+  for (const L of lanes) for (const v of VILLAGES) { const p = L[0], n = p.length - 1; if (n < 1 || p[n][0] !== v.x || p[n][1] !== v.z) continue; const R = 12.6; let i = n; while (i > 1 && Math.hypot(p[i - 1][0] - v.x, p[i - 1][1] - v.z) < R) i--; const [a, b] = p[i - 1], d = Math.hypot(a - v.x, b - v.z); L[0] = [...p.slice(0, i), [v.x + (a - v.x) / d * R, v.z + (b - v.z) / d * R]]; }
   return { lanes, update(x, z) { for (const s of shown) { const d = Math.hypot(x - s.x, z - s.z); s.far.visible = d < vis[0]; s.near.visible = d < vis[1]; } } };
 }

@@ -1,14 +1,14 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798721345';
-import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798721345';
-import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798721345';
-import { NIGHT } from './build.js?v=1798721345';
-import { dynHit } from './life.js?v=1798721345';
-import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, inStable, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798721345';
-import { STRAND, SKOG, trackAway } from './tracks.js?v=1798721345';
-import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798721345';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798721345';
+import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798722999';
+import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798722999';
+import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798722999';
+import { NIGHT } from './build.js?v=1798722999';
+import { dynHit } from './life.js?v=1798722999';
+import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798722999';
+import { STRAND, SKOG, trackAway } from './tracks.js?v=1798722999';
+import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798722999';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798722999';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -33,13 +33,13 @@ export function createGame(save, cb) {
   function syncCare() { if (st.clean > careN + 0.02) setClean(care, st.clean); careN = st.clean = cleanOf(care); }
   function tickCare(dt, moving, g, surf) { careT0 += dt; if (careT0 < 0.25) return; const d = careT0; careT0 = 0; syncCare(); if (S.mode !== 'ride' && !care.wet) return;
     const wet = S.wetF = S.mode === 'ride' && (S.swim || surf === 'water'), mire = moving && inMyr(S.x, S.z) && spangDist(S.x, S.z) >= 1.6, w = care.wet;
-    grow(care, d, { gait: moving ? g : 0, surf, rain: S.cave || inStable(S.x, S.z) ? 0 : S.rain || 0, wood: S.wood, mire, depth: S.swim ? 1.35 : wet ? Math.max(0.2, depthAt(S.x, S.z, S.y)) : 0 });
+    grow(care, d, { gait: moving ? g : 0, surf, rain: S.cave ? 0 : S.rain || 0, wood: S.wood, mire, depth: S.swim ? 1.35 : wet ? Math.max(0.2, depthAt(S.x, S.z, S.y)) : 0 });
     careRev += d; if (careRev > (care.wet > w || wet ? 0.7 : 4)) { careRev = 0; care.rev++; } careN = st.clean = cleanOf(care); }
   { // Startplatsen måste vara giltig, annars börjar vi vid stallet.
     const p = { x: S.x, z: S.z }, glow = (x, z) => Math.hypot(x - VOLC.x, z - VOLC.z) < VOLC.rim + 6;
-    if (!(Math.hypot(S.x, S.z) < LIMIT - 5) || depthAt(S.x, S.z, heightAt(S.x, S.z)) > 0.5 || glow(S.x, S.z) || collide(p, 0.8)) {
-      // Den som sparade där det nu är vatten, sten eller träd flyttas till närmaste torra mark. Hittas ingen börjar man vid stallet.
-      let ok = null; if (Math.hypot(S.x, S.z) < LIMIT - 5) for (let r = 2; r < 160 && !ok; r += 2) for (let a = 0; a < 6.28 && !ok; a += 0.4) { const q = { x: S.x + Math.cos(a) * r, z: S.z + Math.sin(a) * r }; const h = heightAt(q.x, q.z); if (Math.hypot(q.x, q.z) < LIMIT - 5 && h > 0.2 && !glow(q.x, q.z) && depthAt(q.x, q.z, h) < 0.05 && !collide({ ...q }, 0.9) && Math.abs(heightAt(q.x + 2, q.z) - h) < 1.4 && Math.abs(heightAt(q.x, q.z + 2) - h) < 1.4) ok = q; }
+    if (!(Math.hypot(S.x, S.z) < LIMIT - 5) || depthAt(S.x, S.z, heightAt(S.x, S.z)) > 0.5 || glow(S.x, S.z) || houseAt(S.x, S.z, 0.6) || collide(p, 0.8)) {
+      // Den som sparade där det nu är vatten, sten, träd eller ett hus flyttas till närmaste torra mark. Hittas ingen börjar man vid stallet.
+      let ok = null; if (Math.hypot(S.x, S.z) < LIMIT - 5) for (let r = 2; r < 160 && !ok; r += 2) for (let a = 0; a < 6.28 && !ok; a += 0.4) { const q = { x: S.x + Math.cos(a) * r, z: S.z + Math.sin(a) * r }; const h = heightAt(q.x, q.z); if (Math.hypot(q.x, q.z) < LIMIT - 5 && h > 0.2 && !glow(q.x, q.z) && depthAt(q.x, q.z, h) < 0.05 && !houseAt(q.x, q.z, 1) && !collide({ ...q }, 0.9) && Math.abs(heightAt(q.x + 2, q.z) - h) < 1.4 && Math.abs(heightAt(q.x, q.z + 2) - h) < 1.4) ok = q; }
       if (ok) { S.x = ok.x; S.z = ok.z; } else { S.x = 2; S.z = 9; S.yaw = 0.4; } }
     S.y = heightAt(S.x, S.z);
     if (Date.now() - save.lastSeen > 8 * 3600e3) { st.energy = 100; st.mood = Math.max(40, st.mood - 10); }
@@ -71,13 +71,13 @@ export function createGame(save, cb) {
     if (S.inside) return Math.hypot(S.fx - S.inside.ox, S.fz - (S.inside.oz - S.inside.hd + 0.6)) < 2 ? S.inside : null;
     return ROOMS.find(r => !r.open && Math.hypot(S.fx - r.out.x, S.fz - r.out.z) < 2.4) || null;
   };
-  const nearStation = () => (S.mode !== 'foot' || S.inside ? null : inStable(S.fx, S.fz) ? STATIONS.find(s => Math.hypot(S.fx - s.p.x, S.fz - s.p.z) < 2.4) || null : VSTATIONS.find(s => Math.hypot(S.fx - s.p.x, S.fz - s.p.z) < 2.8) || null);
-  // Hästen går själv till en station i stallet, och sedan händer det som hör till stationen.
+  const nearStation = () => (S.mode !== 'foot' || S.inside ? null : [...STATIONS, ...VSTATIONS].find(s => Math.hypot(S.fx - s.p.x, S.fz - s.p.z) < 2.8) || null);
+  // Hästen går själv till en station, och sedan händer det som hör till stationen.
   function sendHorse(st, then) { if (Math.hypot(S.x - S.fx, S.z - S.fz) > 45) { say('nohorse', 'Din häst är för långt bort. Ropa på den eller rid in i stallet.', 3); return false; } S.hmove = { ...st.h, then }; S.react = null; return true; }
   function pickHooves() { syncCare(); care.hoof.fill(0); care.stone = 0; care.rev++; careN = st.clean = cleanOf(care); }
   const vcostOf = stn => (stn.house && stn.house.vil.free ? 0 : VCOST[stn.id] || 0);   // i startbyn är tjänsterna gratis
   const VCOST = { wash: 1, hay: 1, farrier: 2, vet: 2 }; let sendHorseV = null;
-  const nearShop = () => S.mode === 'foot' && !S.inside && Math.hypot(S.fx - ROOMS[0].shop.x, S.fz - ROOMS[0].shop.z) < 2.4;
+  const nearShop = () => S.mode === 'foot' && !S.inside && Math.hypot(S.fx - BUTIK.x, S.fz - BUTIK.z - 1.5) < 2.4;
   const nearNpc = () => (S.mode === 'foot' && !S.inside ? NPCS.find(n => Math.hypot(S.fx - n.x, S.fz - n.z) < 2.8) || null : null);
   // Dagens uppdrag: ett från varje person. Räknarna börjar om varje dag.
   const QUESTS = {
@@ -356,7 +356,7 @@ export function createGame(save, cb) {
   }
   // Utrustningen som sitter på hästen är st.tk (siffrorna finns i tackmesh.js). Sitter man upp på en osadlad häst sadlas den i samma stund.
   const FULL = 55; if (st.tk === undefined) st.tk = FULL;
-  const atHome = () => inStable(S.x, S.z) || (Math.abs(S.x - HOME.x) < HOME.hw && Math.abs(S.z - HOME.z) < HOME.hd);
+  const atHome = () => atStable(S.x, S.z) || (Math.abs(S.x - HOME.x) < HOME.hw && Math.abs(S.z - HOME.z) < HOME.hd);
   let tackT = 0, girthT = 0;
   function tickTack(dt, moving, g) { tackT += dt; if (S.mode === 'ride') { if (moving) { st.td = Math.min(1, (st.td || 0) + (dt * g) / 5400); if (st.gl) { girthT += dt; if (girthT > 14 && girthT < 900) { girthT = 1000; S.girth = true; cb.sfx('leather'); say('gjord', `${save.horseName} blåste upp sig när du sadlade. Spänn gjorden ett hål till.`, 0); } } } return; }
     S.girth = false; if (tackT < 1) return; tackT = 0;   // går man ifrån hästen hemma sadlas den av och får vila
@@ -617,7 +617,7 @@ export function createGame(save, cb) {
         if (stn.id === 'hay') return (sendHorseV || (t => sendHorse(stn, t)))(() => { S.react = { kind: 'hay', t: 0, dur: 4 }; st.energy = 100; st.mood = clamp(st.mood + 4, 0, 100); cb.sfx('crunch'); cb.care('feed'); cb.saveSoon(); say('hay', `${save.horseName} äter hö och får tillbaka all energi.`, 0); });
       }
       if (kind === 'hoof') {
-        if (!inStable(S.x, S.z) || !nearHorse() || S.react || S.hmove) return false;
+        if (!atStable(S.x, S.z) || !nearHorse() || S.react || S.hmove) return false;
         save.cares++;
         S.react = { kind: 'hoof', t: 0, dur: 3.2 };
         const f = { x: Math.sin(S.yaw), z: Math.cos(S.yaw) }, l = { x: Math.cos(S.yaw), z: -Math.sin(S.yaw) }, x = S.x + f.x * 0.5 + l.x * 0.8, z = S.z + f.z * 0.5 + l.z * 0.8;

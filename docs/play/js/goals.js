@@ -1,4 +1,4 @@
-import { bondLevel, riderLevel } from './data.js?v=1798721345';
+import { bondLevel, riderLevel } from './data.js?v=1798722999';
 // Dagens uppdrag och dagar i rad. Tre små uppdrag väljs varje dag, lika för alla, och räknas på det man ändå gör i spelet.
 const POOL = [
   { id: 'hopp5', t: 'Hoppa över 5 hinder', k: 'jumps', n: 5, pay: 6 }, { id: 'hopp12', t: 'Hoppa över 12 hinder', k: 'jumps', n: 12, pay: 10 },
@@ -64,7 +64,7 @@ export function achNext(save) { let best = null; for (const a of achList(save)) 
 const TIPS = {
   jumps: 'Hinder finns på hinderbanan vid stallet och längs lederna. Rid i trav eller galopp och tryck Hoppa strax före hindret.',
   km: 'All ridning räknas. Titta på kartan och välj en plats långt bort.', dist: 'All ridning räknas. Titta på kartan och välj en plats långt bort.',
-  cares: 'Sitt av bredvid din häst och välj Borsta, Mata eller Klappa i hjulet nere i hörnet. Inne i stallet finns fler sätt att sköta om den.',
+  cares: 'Sitt av bredvid din häst och välj Borsta, Mata eller Klappa i hjulet nere i hörnet. Vid husen i startbyn finns fler sätt att sköta om den.',
   talks: 'Välj Prata i hjulet när du sitter på hästen eller står bredvid den, och svara på det den säger.',
   drinks: 'Rid ner till en sjö eller en å och stanna vid vattenkanten. Då dyker Drick upp i hjulet.',
   shoes: 'Hästskor svävar och glittrar ute i världen. Titta noga längs stigar och i gläntor.',
