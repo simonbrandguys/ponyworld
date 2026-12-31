@@ -1,5 +1,5 @@
 // Ponyrias server.
-//  - World:   en värld med högst 40 ryttare. Skickar lägen vidare, rensar chatten och avgör vem som hann plocka en hästsko.
+//  - World:   en värld med högst 200 ryttare. Skickar lägen vidare (ofta för dem i närheten, glest för resten), rensar chatten och avgör vem som hann plocka en hästsko.
 //  - Account: ett konto per användarnamn, med lösenord och hästens sparade data.
 //  - Stats:   listan över spelare och mejlen om nya konton, se stats.js.
 //  - Lobby:   håller reda på vilken värld varje ryttare är i, så att stallkompisar kan hitta varandra.
@@ -9,7 +9,10 @@ import { Stats, statsPage, touchPlay, prunePlay, newPlay } from './stats.js';   
 export { Stats };
 import { buildTalkPrompt } from './talkprompt.js';   // kopia av js/talkprompt.js: samtalet med hästen   // kopia av js/filter.js, så att servern klarar sig själv
 
-const MAX_RIDERS = 40, MAX_BYTES = 2400, MAX_PER_SEC = 12, ROUND_MS = 900e3, PICK_WINDOW = 9500;
+const MAX_RIDERS = 200, MAX_BYTES = 2400, MAX_PER_SEC = 12, ROUND_MS = 900e3, PICK_WINDOW = 9500;
+// Vem får veta vad: de NEAR_N närmaste ryttarna inom NEAR_R meter skickas i full takt med allt om häst och ryttare.
+// Alla andra skickas som en kort rad (namn och plats) högst var FAR_MS millisekund. Annars växer trafiken med antalet i kvadrat.
+const NEAR_N = 24, NEAR_R = 420, FAR_MS = 2500, FLUSH_MS = 130;
 const NAME = /^[A-Za-z0-9_åäöÅÄÖ]{3,16}$/;
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization, x-name', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS', 'access-control-max-age': '86400' };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...CORS } });
@@ -24,27 +27,65 @@ async function hashPass(pass, salt) {
 export class World extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.last = new Map();    // senaste läget per ryttare, för den som just kommit in
-    this.info = new WeakMap(); // per anslutning: takt, plockade skor, senast anmäld till lobbyn
+    this.riders = new Map();  // id -> senaste läget: { v, full, slim, x, z, hm }. v ökar bara när något har ändrats
+    this.info = new WeakMap(); // per anslutning: takt, plockade skor, senast anmäld till lobbyn, och vad den redan har fått
     this.picks = new Map();   // omgång:sko -> när den först plockades
+    this.timer = 0; this.late = 0;
+  }
+  conn(ws) {
+    let r = this.info.get(ws);
+    if (!r) { r = { t: Date.now(), n: 0, st: 0, picked: new Set(), lobby: 0, att: ws.deserializeAttachment(), sent: new Map() }; this.info.set(ws, r); }
+    return r;
   }
   async fetch(req) {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Här ansluter spelet med WebSocket.', { status: 426 });
-    const pair = new WebSocketPair(), server = pair[1];
+    const pair = new WebSocketPair(), server = pair[1], q = new URL(req.url).searchParams;
+    // Den som just har nekats plats räknas inte, därför räknas bara anslutningar som har fått ett id.
+    const count = this.ctx.getWebSockets().filter(w => this.conn(w).att).length;
     this.ctx.acceptWebSocket(server);
-    if (this.ctx.getWebSockets().length > MAX_RIDERS) { server.send('{"t":"full"}'); server.close(4001, 'full'); return new Response(null, { status: 101, webSocket: pair[0] }); }
-    server.serializeAttachment({ id: crypto.randomUUID().slice(0, 8), world: new URL(req.url).searchParams.get('world') || '' });
-    for (const [pid, d] of this.last) server.send(`{"t":"p","id":"${pid}","d":${d}}`);
+    if (count >= MAX_RIDERS) { server.send('{"t":"full"}'); server.close(4001, 'full'); return new Response(null, { status: 101, webSocket: pair[0] }); }
+    // b=1: spelet förstår samlade meddelanden. Äldre flikar som fortfarande är öppna får ett meddelande per ryttare, som förut.
+    server.serializeAttachment({ id: crypto.randomUUID().slice(0, 8), world: q.get('world') || '', b: q.get('b') === '1' ? 1 : 0 });
+    this.schedule();
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
   others(ws, text) { for (const o of this.ctx.getWebSockets()) if (o !== ws) { try { o.send(text); } catch (e) { /* stängd */ } } }
+  schedule() { if (!this.timer) this.timer = setTimeout(() => { this.timer = 0; this.flush(); }, FLUSH_MS); }
+  // Skickar till var och en det som är nytt sedan sist, samlat i ett meddelande.
+  flush() {
+    const now = Date.now(); let wait = false;
+    for (const ws of this.ctx.getWebSockets()) {
+      const c = this.conn(ws); if (!c.att) continue;
+      const me = this.riders.get(c.att.id), near = [], full = [], far = [];
+      if (me) {
+        for (const [id, o] of this.riders) { if (o === me || o.hm !== me.hm) continue;
+          const s = c.sent.get(id), d = Math.hypot(o.x - me.x, o.z - me.z) * (s && s.near ? 0.85 : 1);   // den som redan är nära får vara kvar lite längre, så att det inte växlar fram och tillbaka
+          if (d < NEAR_R) near.push([d, id]); }
+        if (near.length > NEAR_N) { near.sort((a, b) => a[0] - b[0]); near.length = NEAR_N; }
+      }
+      const close = new Set(near.map(n => n[1]));
+      for (const [id, o] of this.riders) { if (o === me) continue;
+        const s = c.sent.get(id), isNear = close.has(id);
+        if (s && s.v === o.v && s.near === isNear) continue;
+        if (!isNear && s && !s.near && now - s.t < FAR_MS) { wait = true; continue; }
+        c.sent.set(id, { v: o.v, near: isNear, t: now });
+        (isNear ? full : far).push([id, o]);
+      }
+      if (!full.length && !far.length) continue;
+      try {
+        if (c.att.b) ws.send(`{"t":"b","p":[${full.map(([id, o]) => `["${id}",${o.full}]`).join()}],"f":[${far.map(([id, o]) => `["${id}",${o.slim}]`).join()}]}`);
+        else for (const [id, o] of full.concat(far)) ws.send(`{"t":"p","id":"${id}","d":${o.full}}`);
+      } catch (e) { /* stängd */ }
+    }
+    // Något väntar på sin glesa takt. Rör sig någon kommer nästa omgång av sig själv, annars behövs en till.
+    if (wait && !this.late) this.late = setTimeout(() => { this.late = 0; this.schedule(); }, 1000);
+  }
   webSocketMessage(ws, msg) {
     if (typeof msg !== 'string' || msg.length > MAX_BYTES) return;
-    const now = Date.now(), r = this.info.get(ws) || { t: now, n: 0, st: 0, picked: new Set(), lobby: 0 };
-    this.info.set(ws, r);
+    const now = Date.now(), r = this.conn(ws);
     if (now - r.t > 1000) { r.t = now; r.n = 0; }
     if (++r.n > MAX_PER_SEC) return;
-    const att = ws.deserializeAttachment(); if (!att) return;
+    const att = r.att; if (!att) return;
     let d; try { d = JSON.parse(msg); } catch (e) { return; }
     if (!d || typeof d !== 'object' || typeof d.x !== 'number' || typeof d.z !== 'number') return;
     if (typeof d.n === 'string') d.n = d.n.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16);
@@ -59,11 +100,13 @@ export class World extends DurableObject {
     }
     // Berätta för lobbyn var ryttaren är, högst var tjugonde sekund.
     if (d.n && !att.world.startsWith('h-') && now - r.lobby > 20000) { r.lobby = now; this.ctx.waitUntil(this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).fetch('https://lobby/seen?n=' + encodeURIComponent(d.n) + '&w=' + encodeURIComponent(att.world)).catch(() => {})); }
-    const out = JSON.stringify(d);
-    this.last.set(att.id, out);
-    this.others(ws, `{"t":"p","id":"${att.id}","d":${out}}`);
+    const full = JSON.stringify(d), old = this.riders.get(att.id);
+    if (old && old.full === full) return;
+    const at = v => (typeof v === 'number' && isFinite(v) ? v : 0), foot = !d.m && typeof d.fx === 'number' && typeof d.fz === 'number';
+    this.riders.set(att.id, { v: old ? old.v + 1 : 1, full, slim: JSON.stringify({ x: d.x, y: d.y, z: d.z, fx: d.fx, fz: d.fz, yaw: d.yaw, m: d.m, n: d.n, lv: d.lv, hm: d.hm }), x: at(foot ? d.fx : d.x), z: at(foot ? d.fz : d.z), hm: typeof d.hm === 'string' ? d.hm : '' });
+    this.schedule();
   }
-  leave(ws) { const att = ws.deserializeAttachment(); if (!att) return; this.last.delete(att.id); this.others(ws, `{"t":"l","id":"${att.id}"}`); }
+  leave(ws) { const att = this.conn(ws).att; if (!att || !this.riders.delete(att.id)) return; for (const o of this.ctx.getWebSockets()) this.conn(o).sent.delete(att.id); this.others(ws, `{"t":"l","id":"${att.id}"}`); }
   webSocketClose(ws) { this.leave(ws); }
   webSocketError(ws) { this.leave(ws); }
 }
