@@ -80,6 +80,7 @@ T = {
 e = html.escape
 import site_more, site_pages, site_privacy
 T.update(site_more.MORE)
+T = {'en': T.pop('en'), **T}   # engelskan är standardspråket och står först
 # De gemensamma undersidorna läggs till efter språkets egna sidor. Varje sida har en nyckel, så att samma sida på olika språk hittar varandra.
 OLD = ['online', 'free', 'gaits']
 for L in T:
@@ -88,7 +89,8 @@ def pageOf(l, key):
     if key == 'privacy': return site_privacy.PRIVACY.get(l)   # ligger utanför listorna över undersidor, och länkas från sidfoten
     return next((p for p in T[l]['pages'] if p[5] == key), None)
 NAMES = {'sv': 'Svenska', 'en': 'English', 'de': 'Deutsch', 'nl': 'Nederlands', 'no': 'Norsk', 'da': 'Dansk', 'fi': 'Suomi', 'fr': 'Français'}
-D = lambda l: '' if l == 'sv' else l + '/'
+# Engelskan ligger i roten av sajten, de andra språken i var sin mapp.
+D = lambda l: '' if l == 'en' else l + '/'
 # Varje sida pekar ut samma sida på de andra språken (hreflang), och engelskan är den som visas för övriga länder. Ingen skickas vidare automatiskt.
 def head(L, title, desc, path, slot):
     def url(l): return f'{SITE}/{D(l)}' + ('' if not slot else pageOf(l, slot)[0])
@@ -104,9 +106,9 @@ GO = "pwGo()"
 def logo(home): return f'<a class="logo" href="{home}"><img src="/img/emblem.svg" alt="" width="40" height="40">Ponyria</a>'
 # Varje sida på hemsidan märker att besökaren har varit här, och sparar en inbjudan som följde med länken.
 # Spelet får samma språk som hemsidan. Den som trycker på ett språk på hemsidan har valt det, och då byter spelet också.
-# Den som trycker på Spela på en sida på ett annat språk än förra gången får det språket. Den svenska startsidan är den som alla hamnar på,
+# Den som trycker på Spela på en sida på ett annat språk än förra gången får det språket. Den engelska startsidan är den som alla hamnar på,
 # så där gäller det språk som redan är sparat. Har man bytt språk inne i spelet ligger det kvar så länge man inte väljer ett nytt på hemsidan.
-SEEN = "function pwL(l){try{localStorage.setItem('ponyworld.lang',l);localStorage.setItem('ponyworld.site',l)}catch(e){}}function pwGo(){try{sessionStorage.setItem('pw.go','1');var l=document.documentElement.lang,s=localStorage;if(!s.getItem('ponyworld.lang')||(l!='sv'&&s.getItem('ponyworld.site')!=l))pwL(l)}catch(e){}}try{sessionStorage.setItem('pw.go','1');var i=new URLSearchParams(location.search).get('inv');if(i&&/^[^<>\\s]{3,16}$/.test(i))localStorage.setItem('ponyworld.inv',i)}catch(e){}"
+SEEN = "function pwL(l){try{localStorage.setItem('ponyworld.lang',l);localStorage.setItem('ponyworld.site',l)}catch(e){}}function pwGo(){try{sessionStorage.setItem('pw.go','1');var l=document.documentElement.lang,s=localStorage;if(!s.getItem('ponyworld.lang')||(l!='en'&&s.getItem('ponyworld.site')!=l))pwL(l)}catch(e){}}try{sessionStorage.setItem('pw.go','1');var i=new URLSearchParams(location.search).get('inv');if(i&&/^[^<>\\s]{3,16}$/.test(i))localStorage.setItem('ponyworld.inv',i)}catch(e){}"
 def playBtn(t): return f'<a class="play" href="{PLAY}" onclick="{GO}" aria-label="{e(t["playSub"])}">{ICON}{e(t["play"])}</a>'
 def footer(L, t):
     d = '/' + D(L)
@@ -136,5 +138,16 @@ for L, t in T.items():
 open(OUT + '/sitemap.xml', 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'  <url><loc>{SITE}/{u}</loc></url>\n' for u in urls) + '</urlset>\n')
 open(OUT + '/robots.txt', 'w').write(''.join(f'User-agent: {a}\nAllow: /\n\n' for a in ['*', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-User', 'PerplexityBot', 'Google-Extended']) + f'Sitemap: {SITE}/sitemap.xml\n')
 en = T['en']
-open(OUT + '/llms.txt', 'w').write(f'# Ponyria\n\n> {en["desc"]}\n\nPonyria is a free 3D horse game played in the web browser on phone, tablet and computer, for ages 10 and up. No download and no real-money purchases. Available in ' + ', '.join(NAMES[l] for l in T) + f'.\n\n## Facts\n\n' + ''.join(f'- {q} {a}\n' for q, a in en['faq']) + '\n## Pages\n\n' + f'- [Play]({SITE}/play/)\n' + ''.join(f'- [{p[1]}]({SITE}/en/{p[0]}): {p[3]}\n' for p in en['pages']))
+open(OUT + '/llms.txt', 'w').write(f'# Ponyria\n\n> {en["desc"]}\n\nPonyria is a free 3D horse game played in the web browser on phone, tablet and computer, for ages 10 and up. No download and no real-money purchases. Available in ' + ', '.join(NAMES[l] for l in T) + f'.\n\n## Facts\n\n' + ''.join(f'- {q} {a}\n' for q, a in en['faq']) + '\n## Pages\n\n' + f'- [Play]({SITE}/play/)\n' + ''.join(f'- [{p[1]}]({SITE}/{D('en')}{p[0]}): {p[3]}\n' for p in en['pages']))
+# Gamla adresser: svenskan låg i roten och engelskan under /en/ fram till 31/12 2026. GitHub Pages kan inte skicka vidare på riktigt,
+# så varje gammal adress har en liten sida som leder till den nya och tar med det som står efter ? (till exempel en inbjudan).
+def moved(old, new):
+    to = '/' + new
+    os.makedirs(os.path.dirname(f'{OUT}/{old}') or OUT, exist_ok=True)
+    assert old not in urls, old
+    open(f'{OUT}/{old}', 'w').write(f'<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>Ponyria</title><link rel="canonical" href="{SITE}{to}"><script>location.replace("{to}"+location.search+location.hash)</script><meta http-equiv="refresh" content="0; url={to}"></head><body><a href="{to}">Ponyria</a></body></html>\n')
+def files(l): return [p[0] for p in T[l]['pages']] + ([site_privacy.PRIVACY[l][0]] if l in site_privacy.PRIVACY else [])
+moved('en/index.html', '')
+for fn in files('en'): moved('en/' + fn, fn)
+for fn in files('sv'): moved(fn, 'sv/' + fn)
 print(len(urls), 'pages')

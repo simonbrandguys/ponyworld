@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="sv">
-<head><script>try{if(!sessionStorage.getItem('pw.go'))location.replace('../'+location.search)}catch(e){}</script>
+<head><script>try{if(!sessionStorage.getItem('pw.go')){var l=localStorage.getItem('ponyworld.lang');location.replace('../'+(/^(sv|de|nl|no|da|fi|fr)$/.test(l)?l+'/':'')+location.search)}}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Ponyria</title>
@@ -71,7 +71,7 @@ input,select{font:inherit;color:inherit}
       <div id="horseRow"><label for="inHorse">Vad heter din häst?</label>
       <input id="inHorse" maxlength="16" placeholder="Stjärna" spellcheck="false"></div>
       <label id="okRow" class="okRow" for="inOk"><input id="inOk" type="checkbox"><span>Jag är 13 år eller äldre, eller har en förälders godkännande att spela.</span></label>
-      <p class="pv"><a class="pvSv" href="https://ponyria.com/integritet.html" target="_blank" rel="noopener">Så hanterar vi dina uppgifter</a><a class="pvEn" lang="en" href="https://ponyria.com/en/privacy.html" target="_blank" rel="noopener">How we handle your information</a></p>
+      <p class="pv"><a class="pvSv" href="https://ponyria.com/sv/integritet.html" target="_blank" rel="noopener">Så hanterar vi dina uppgifter</a><a class="pvEn" lang="en" href="https://ponyria.com/privacy.html" target="_blank" rel="noopener">How we handle your information</a></p>
       <style>#card .pv{margin:8px 0;font-size:14px}#card .pv a{color:inherit;text-decoration:underline}html[lang=sv] .pvEn,html:not([lang=sv]) .pvSv{display:none}</style>
       <button class="big" id="btnCreate" type="submit">Skapa konto</button>
     </form>
@@ -409,6 +409,6 @@ body.wheel-open #btnGate,body.boxing #btnGate{display:none}
   <div id="panel"></div>
 </div>
 
-<script type="module" src="js/main.js?v=1798710949"></script>
+<script type="module" src="js/main.js?v=1798715624"></script>
 </body>
 </html>
