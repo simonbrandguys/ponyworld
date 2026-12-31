@@ -1,21 +1,22 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798720824';
-import { buildGrass, GRASS_CLR } from './grass.js?v=1798720824';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798720824';
-import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798720824';
-import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798720824';
-import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798720824';
-import { SKOG, WILDJUMPS } from './tracks.js?v=1798720824';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798721153';
+import { tr, getLang } from './i18n.js?v=1798721153';
+import { buildGrass, GRASS_CLR } from './grass.js?v=1798721153';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798721153';
+import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798721153';
+import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798721153';
+import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798721153';
+import { SKOG, WILDJUMPS } from './tracks.js?v=1798721153';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
-import { buildLand } from './landview.js?v=1798720824';
-import { SPOTS } from './spots.js?v=1798720824';
-import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798720824';
-import { buildWild, spruceModel } from './wildview.js?v=1798720824';
-import { buildSites } from './sitesview.js?v=1798720824';
-import { rampAt } from './land.js?v=1798720824';
-import { VILLAGES, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798720824';
-import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798720824';
+import { buildLand } from './landview.js?v=1798721153';
+import { SPOTS } from './spots.js?v=1798721153';
+import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798721153';
+import { buildWild, spruceModel } from './wildview.js?v=1798721153';
+import { buildSites } from './sitesview.js?v=1798721153';
+import { rampAt } from './land.js?v=1798721153';
+import { VILLAGES, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798721153';
+import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798721153';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
@@ -1114,7 +1115,7 @@ function buildExtras(scene, waterMat) {
     woodStack(K, 0, 0.1, hd + 0.02, 0, 1.5, 0.95); flowerTub(K, 0.25, 0.3, -hd - 0.5, c.z & 3);
     K.build(cab); scene.add(cab);
   }
-  const farms = buildFarms(scene, BM, { terrainAt, signTexture, roads: ROADS, vis: LITE ? [900, 120] : [1500, 210] }); ribbons(scene, [...ROADS.map(r => [r, 3.4, true]), ...HAYS.flatMap(f => [...(f.lane ? [[f.lane, 2, false]] : []), [f.lane2, 1.3, false]]), ...farms.lanes]);
+  const farms = buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads: ROADS, vis: LITE ? [900, 120] : [1500, 210] }); ribbons(scene, [...ROADS.map(r => [r, 3.4, true]), ...HAYS.flatMap(f => [...(f.lane ? [[f.lane, 2, false]] : []), [f.lane2, 1.3, false]]), ...farms.lanes]);
   const pole = MOB(new THREE.CylinderGeometry(0.06, 0.08, 7, 6), white, scene); pole.position.set(Z.mount.x + 6, terrainAt(Z.mount.x + 6, Z.mount.z - 4) + 3.5, Z.mount.z - 4);
   const flag = MOB(new THREE.BoxGeometry(1.8, 1.1, 0.04), new THREE.MeshLambertMaterial({ color: '#e0a92b' }), scene); flag.position.set(Z.mount.x + 6.95, pole.position.y + 2.9, Z.mount.z - 4);
   // Vattenfallet vid bäckens källa, med en grotta bakom
@@ -1184,16 +1185,23 @@ function ribbons(scene, lines) { const pos = [], idx = [], rd = [], LIFT = 0.13;
       const k = pos.length / 3; for (const s of [1, 0, -1]) { pos.push(x + nx * s, terrainAt(x + nx * s, z + nz * s) + LIFT, z + nz * s); rd.push(plain ? 0 : s, plain ? 1.3 : wd / 2); } if (prev >= 0) for (const q of [0, 1]) idx.push(prev + q, k + q, prev + 1 + q, prev + 1 + q, k + q, k + 1 + q); prev = k; } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aRd', new THREE.Float32BufferAttribute(rd, 2)); g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, roadMat()); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
-export function signTexture(text) {
+// Skyltar i världen, på spelarens språk. Texten är den svenska, eller en funktion som ger texten. Byts språket ritas alla om.
+const liveSigns = new Set();
+export function redrawSigns() { for (const draw of liveSigns) draw(); }
+export function signTexture(text, { h = 128, size = 76, line = 10, upper = false } = {}) {
   if (typeof document === 'undefined') return null;
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
-  const c = cv.getContext('2d');
-  c.fillStyle = '#f3efe6'; c.fillRect(0, 0, 512, 128); c.strokeStyle = '#3a2a1c'; c.lineWidth = 10; c.strokeRect(5, 5, 502, 118);
-  c.fillStyle = '#3a2a1c'; c.font = '900 76px Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  { const w = c.measureText(text).width; if (w > 480) c.font = `900 ${Math.floor((76 * 480) / w)}px Nunito, sans-serif`; } c.fillText(text, 256, 68);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = h;
+  const c = cv.getContext('2d'), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const draw = () => { let s = typeof text === 'function' ? text() : tr(text); if (upper) s = s.toUpperCase();
+    c.fillStyle = '#f3efe6'; c.fillRect(0, 0, 512, h); c.strokeStyle = '#3a2a1c'; c.lineWidth = line; c.strokeRect(line / 2, line / 2, 512 - line, h - line);
+    c.fillStyle = '#3a2a1c'; c.font = `900 ${size}px Nunito, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const w = c.measureText(s).width; if (w > 480) c.font = `900 ${Math.floor((size * 480) / w)}px Nunito, sans-serif`;
+    c.fillText(s, 256, h / 2 + 4); t.needsUpdate = true; };
+  draw(); liveSigns.add(draw); t.addEventListener('dispose', () => liveSigns.delete(draw));
   return t;
 }
+// "Annas stall" på svenska, och samma sak på de andra språken.
+export const stallOf = name => (getLang() === 'sv' ? name + (/[sxz]$/i.test(name) ? '' : 's') + ' stall' : tr(`Stallet hos ${name}`));
 function buildStable(scene) {
   const y = Z.stable.h;
   const hay = new THREE.MeshLambertMaterial({ color: '#d9b65a' });

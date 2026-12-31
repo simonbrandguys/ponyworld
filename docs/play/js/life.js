@@ -1,10 +1,10 @@
 // Livet i områdena: djur, vilda flockar, vagnen, fiskebåtarna, marknaden och vädret i varje område.
 // Allt räknas fram ur klockan, så att alla spelare ser samma sak på samma plats utan att servern behöver skicka något.
 // Den här filen rör inte skärmen, så den går att testa för sig. Det som ritas finns i lifeview.js.
-import { clamp, lerp, smooth, angDiff } from './util.js?v=1798720824';
-import { SEGS, heightAt, terrainAt, waterAt, depthAt, collide, biomeAt } from './world.js?v=1798720824';
-import { ISLES, LIGHT, TIDE, tideAt } from './land.js?v=1798720824';
-import { ROAM, WAGON, WAGON_STOPS } from './routes.js?v=1798720824';
+import { clamp, lerp, smooth, angDiff } from './util.js?v=1798721153';
+import { SEGS, heightAt, terrainAt, waterAt, depthAt, collide, biomeAt } from './world.js?v=1798721153';
+import { ISLES, LIGHT, TIDE, tideAt } from './land.js?v=1798721153';
+import { ROAM, WAGON, WAGON_STOPS } from './routes.js?v=1798721153';
 
 const h = n => { let x = Math.imul(n ^ 0x51ed270b, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
 
