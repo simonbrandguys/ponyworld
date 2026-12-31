@@ -1,10 +1,10 @@
 // Ryktläget: kameran går nära, putslådan öppnas och man drar redskapet över hästen med fingret eller musen.
 // Reglerna för smuts och redskap finns i care.js. Här finns kameran, redskapen i handen, hovarna, dammet och knapparna.
 import * as THREE from 'three';
-import { sweep, status, cleanOf, setClean, zoneAt, toolFor, dirtiest, TOOLS } from './care.js?v=1798733415';
-import { buildHand } from './hand.js?v=1798733415';
-import { icon } from './icons.js?v=1798733415';
-import { clamp, lerp, rng } from './util.js?v=1798733415';
+import { sweep, status, cleanOf, setClean, zoneAt, toolFor, dirtiest, TOOLS } from './care.js?v=1798735843';
+import { buildHand } from './hand.js?v=1798735843';
+import { icon } from './icons.js?v=1798735843';
+import { clamp, lerp, rng } from './util.js?v=1798735843';
 
 const NAMES = { skrapa: 'Skrapa', rotborste: 'Rotborste', mjuk: 'Mjuk borste', svamp: 'Svamp', kam: 'Mankam', hov: 'Hovkrats' };
 // Tre moment: pälsen, håret och hovarna. Rätt borste hamnar i handen av sig själv, beroende på vad som sitter i pälsen just där.
@@ -22,7 +22,7 @@ export function createGroom(o) {
   // Hästens yta räknas ut i den ställning den står i just nu och läggs i ett vanligt nät. Det går mycket fortare att träffa än modellen med skelett.
   let hitMesh = null;
   function bake() { const m = horse.skin; if (!m) return false; horse.root.updateMatrixWorld(true); const P = m.geometry.attributes.position;
-    if (!hitMesh) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P.count * 3), 3)); g.setIndex(m.geometry.index); hitMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.FrontSide })); hitMesh.matrixAutoUpdate = false; }
+    if (!hitMesh) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P.count * 3), 3)); g.setIndex(m.geometry.userData.hit || m.geometry.index); hitMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.FrontSide })); hitMesh.matrixAutoUpdate = false; }
     m.skeleton.update(); const A = hitMesh.geometry.attributes.position; for (let i = 0; i < P.count; i++) { m.getVertexPosition(i, v1); A.setXYZ(i, v1.x, v1.y, v1.z); }
     hitMesh.matrixWorld.copy(m.matrixWorld); hitMesh.geometry.computeBoundingSphere(); G.bakeT = 0.4; return true; }
   function aim(x, y) { const r = canvas.getBoundingClientRect(); ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); }
@@ -84,15 +84,16 @@ export function createGroom(o) {
       for (let r = 0; r < NR; r++) for (let a = 0; a < NA; a++) { const p = r * NA + a, q = r * NA + ((a + 1) % NA), p1 = p + NA, q1 = q + NA; I2.push(p, p1, q1, p, q1, q); }
       const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); ge.setAttribute('color', new THREE.Float32BufferAttribute(C2, 3)); ge.setIndex(I2); ge.computeVertexNormals(); const q = new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, emissive: '#7a6248', emissiveIntensity: 0.1 })); q.receiveShadow = true; root.add(q); }
     // Skon: fasade kanter, en spårad rand och sömmar.
+    const shoeG = new THREE.Group(); let shoeM = null; root.add(shoeG);
     { const ring = (k, a0, a1, n = 72) => Array.from({ length: n + 1 }, (_, j) => { const a = a0 + ((a1 - a0) * j) / n; return new THREE.Vector2(Math.cos(a) * k * rx, Math.sin(a) * k * rz); }), A0 = -0.98, A1 = Math.PI + 0.98, plate = (k0, k1, a0, a1, z, d, b, c, r, m) => { const q = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape([...ring(k1, a0, a1), ...ring(k0, a0, a1).reverse()]), { depth: d, bevelEnabled: b > 0, bevelThickness: b, bevelSize: b, bevelSegments: 3 }), std(c, r, m)); q.position.z = z; q.receiveShadow = true; root.add(q); return q; };
-      plate(0.785, 0.975, A0, A1, 0.009, 0.004, 0.0018, '#b3a999', 0.36, 0.35); for (const [a, b] of [[0, 1.12], [2.02, Math.PI]]) plate(0.872, 0.9, a, b, 0.0145, 0.0006, 0, '#6b6259', 0.6, 0.2);
+      const main = plate(0.785, 0.975, A0, A1, 0.009, 0.004, 0.0018, '#b3a999', 0.36, 0.35); shoeG.add(main); shoeM = main.material; for (const [a, b] of [[0, 1.12], [2.02, Math.PI]]) plate(0.872, 0.9, a, b, 0.0145, 0.0006, 0, '#6b6259', 0.6, 0.2);
       for (const a of [0.14, 0.56, 0.98, 2.16, 2.58, 3.0]) { const n = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 10, 8), std('#8d847a', 0.4, 0.3)); n.scale.set(1, 1, 0.5); n.position.set(Math.cos(a) * 0.886 * rx, Math.sin(a) * 0.886 * rz, 0.0152); root.add(n); } }
     const clods = [], soil = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, emissive: '#4a3018', emissiveIntensity: 0.16 }), straw = new THREE.MeshStandardMaterial({ color: '#a8a05a', roughness: 0.9, side: THREE.DoubleSide, emissive: '#6d6a35', emissiveIntensity: 0.12 });
     // Lerklumpar: runda och knöliga, ljusare på topparna där de har torkat, med ett halmstrå här och där.
     [[-0.45, -0.36, 1.55], [0.45, -0.36, 1.55], [-0.4, 0.24, 1.5], [0.4, 0.24, 1.5], [0, 0.52, 1.4], [0, -0.03, 1.3]].forEach(([a, b, s], ci) => { const ge = new THREE.SphereGeometry(1, 40, 26), q = ge.attributes.position, C2 = [], sd = R() * 20, lo = new THREE.Color('#38220f'), hi = new THREE.Color('#7d5a35'), cc = new THREE.Color(); for (let n = 0; n < q.count; n++) { const x = q.getX(n), y = q.getY(n), z = q.getZ(n), f = Math.sin(x * 3.1 + sd) * Math.sin(y * 3.7 - sd) * Math.cos(z * 2.3 + sd), f2 = Math.sin(x * 9 + y * 5 + sd) * Math.sin(y * 10 - z * 6 + sd * 2), m = 1 + f * 0.2 + f2 * 0.06; q.setXYZ(n, x * m, y * m, z * m); cc.copy(lo).lerp(hi, clamp(0.38 + f * 0.7 + f2 * 0.35 + z * 0.16, 0, 1)); C2.push(cc.r, cc.g, cc.b); } ge.setAttribute('color', new THREE.Float32BufferAttribute(C2, 3)); ge.computeVertexNormals();
       const c = new THREE.Mesh(ge, soil); c.scale.set(rx * 0.29 * s, rz * 0.26 * s, 0.015); c.position.set(a * rx, b * rz, 0.013); c.rotation.z = R() * 6; c.castShadow = c.receiveShadow = true; if (ci % 2 === 0) { const g2 = new THREE.PlaneGeometry(0.05, 1.5, 1, 8), p = g2.attributes.position; for (let n = 0; n < p.count; n++) { const y = p.getY(n) / 0.75; p.setXYZ(n, p.getX(n) * (1.2 - Math.abs(y)) + y * y * 0.25, y * 0.75, 1.12 - y * y * 0.45); } g2.computeVertexNormals(); const st = new THREE.Mesh(g2, straw); st.rotation.z = R() * 3; c.add(st); } root.add(c); clods.push({ m: c, u: a * rx, v: b * rz, hp: 0, on: false }); });
     { const c = new THREE.Mesh(new THREE.SphereGeometry(0.015, 20, 14), std('#8b857b', 0.7)); c.scale.set(1.15, 0.85, 0.7); c.position.set(-0.3 * rx, -0.2 * rz, 0.018); c.castShadow = true; root.add(c); clods.push({ m: c, u: -0.3 * rx, v: -0.2 * rz, hp: 0, on: false, stone: true }); }
-    const S = soles[i] = { g, root, clods, rx, rz, amount: 0 }; if (!horse.onHoofBone(i, g)) soles[i] = null; return soles[i]; }
+    const S = soles[i] = { g, root, shoe: shoeG, shoeM, clods, rx, rz, amount: 0 }; if (!horse.onHoofBone(i, g)) soles[i] = null; return soles[i]; }
   // Lägger ut så mycket lera i hoven som hästen har samlat på sig.
   function fillSole(i) { const s = sole(i), c = o.care(); if (!s) return; const n = Math.round(clamp(c.hoof[i], 0, 1) * 6); s.n = n; s.amount = c.hoof[i]; s.clods.forEach((q, k) => { q.on = q.stone ? !!(c.stone & (1 << i)) : k < n; q.hp = q.stone ? 0.04 : 0.018; q.m.visible = q.on; }); }
   function legAt(h) { return h.y < 0.98 && !h.hair ? (h.z > 0 ? 0 : 2) + (h.x > 0 ? 0 : 1) : -1; }
@@ -182,7 +183,7 @@ export function createGroom(o) {
     quick() { if (!G.on || G.scr || G.nextT > 0) return; const c = o.care(); if (G.hoof >= 0) { G.hoof = -1; } setClean(c, 100); c.sweat = 0; for (let i = 0; i < c.G.length; i++) c.G[i] = Math.max(c.G[i], 0.5); c.rev++; G.quick = true; G.all = true; api.end(); },
     key(k) { if (!G.on) return false; if (k === 'escape' || k === 'u' || k === 'enter' || k === ' ' || k === (G.scr ? 'f' : 'b')) { if (G.hoof >= 0 && k === 'escape') dropHoof(); else api.end(); return true; } if (G.scr && k !== 'q' && k !== 'e') return true; if (k >= '1' && k <= '3') { pickTool(TABS[+k - 1], true); return true; } if (k === 'q' || k === 'e' || k === 'arrowleft' || k === 'arrowright') { if (G.hoof >= 0) dropHoof(); setSide(-G.side); return true; } return true; },
     update(dt) { G.t += dt; G.sndT -= dt; if (G.scr) { G.lipT -= dt; G.warmT -= dt; if (!(G.warmT > 0) || G.warm < G.itch) G.itch = Math.max(0, G.itch - dt * (G.warmT > 0 ? 0.5 : 0.28)); } updateParts(dt); for (let i = fly.length - 1; i >= 0; i--) { const f = fly[i]; f.t += dt; f.v.y -= 6 * dt; f.f.position.addScaledVector(f.v, dt); f.f.rotation.x += f.r * dt; const y = o.ground() + 0.012; if (f.f.position.y < y) { f.f.position.y = y; f.v.set(0, 0, 0); f.r = 0; } if (f.t > 6) { scene.remove(f.f); fly.splice(i, 1); } }
-      G.k = clamp(G.k + (G.on ? dt * 2.4 : -dt * 3), 0, 1); if (G.on) { moveHand(dt); demo(dt); } if (!G.on) { for (const s of soles) if (s && G.k <= 0) s.g.visible = false; return; } for (let i = 0; i < 4; i++) if (soles[i]) soles[i].g.visible = true;
+      G.k = clamp(G.k + (G.on ? dt * 2.4 : -dt * 3), 0, 1); if (G.on) { moveHand(dt); demo(dt); } if (!G.on) { G.keepSole = (G.keepSole || 0) - dt; for (const s of soles) if (s && G.k <= 0 && G.keepSole <= 0) s.g.visible = false; return; } for (let i = 0; i < 4; i++) if (soles[i]) soles[i].g.visible = true;
       G.bakeT -= dt; if (G.hoof < 0 && G.bakeT <= 0 && (G.ptr || G.hover)) bake(); if (G.ptr && G.path.length) flushPath(); else if (!G.ptr && G.hover && G.k > 0.9) { const [x, y] = G.hover; if (G.hoof >= 0) scrape(x, y); else { const h = hitAt(x, y); if (h) place(h); else hand.visible = false; } }
       // Bilden glider mot stället man borstar, så att man når hela hästen utan att flytta kameran själv.
       if (G.ptr && G.ptr.brush && G.at && G.hoof < 0 && !G.scr) { const m = o.aspect() < 1 ? 1.15 : 0.6; G.fz = lerp(G.fz, clamp(G.at.z * (o.aspect() < 1 ? 1 : 0.75), -1.05, 1.35), Math.min(1, dt * m)); G.fy = lerp(G.fy, clamp(G.at.y, 0.55, 1.6), Math.min(1, dt * 0.6)); }
@@ -199,6 +200,7 @@ export function createGroom(o) {
       // Vilar fingret glider kameran till det ställe som är smutsigast.
       G.idle = G.ptr ? 0 : (G.idle || 0) + dt; if ((G.idle > 0.8 || (G.ptr && G.ptr.brush && G.t - (G.hitD || 0) > 0.7)) && G.t > 1.6 && G.tab === 'borste' && !G.scr && G.need && G.hoof < 0) { const k = Math.min(1, dt * 1.9); G.fz = lerp(G.fz, clamp(G.need.z * (o.aspect() < 1 ? 1 : 0.6), -0.9, 1.1), k); G.fy = lerp(G.fy, clamp(G.need.y + 0.1, 0.72, 1.45), k); } },
     // Kameran läggs ovanpå spelets egen, med mjuk övergång in och ut.
+    sole(i) { const s = sole(i); if (s && G.hoof < 0) { fillSole(i); s.g.visible = true; G.keepSole = 0.4; } return s; },
     camera(S, tgtNow, clampTo) { if (G.k <= 0) return; const e = G.k * G.k * (3 - 2 * G.k), dt = o.dt(); G.yaw = lerp(G.yaw, G.yawT, Math.min(1, dt * 5)); const s = G.hoof >= 0 && G.hoofT > 0.15 ? soles[G.hoof] : null; G.hk = lerp(G.hk || 0, s ? 1 : 0, Math.min(1, dt * 5));
       const tall = o.aspect() < 1, dist = (tall ? 3.0 : 2.75) * G.zoom, a = S.yaw + G.yaw, cp = Math.cos(G.pitch); tgt.set(S.x + Math.sin(S.yaw) * G.fz, S.y + G.fy - (tall ? 0.12 : 0.08), S.z + Math.cos(S.yaw) * G.fz); want.set(tgt.x + Math.sin(a) * dist * cp, tgt.y + 0.12 + Math.sin(G.pitch) * dist, tgt.z + Math.cos(a) * dist * cp);
       if (s) G.hs = s; if (G.hk > 0.01 && G.hs) { const r = G.hs.root; r.updateWorldMatrix(true, false); v1.set(0, 0, 1).transformDirection(r.matrixWorld); v2.setFromMatrixPosition(r.matrixWorld); const d = tall ? 0.56 : 0.41; v3.copy(v2).addScaledVector(v1, d); v3.y += 0.1; tgt.lerp(v2, G.hk); want.lerp(v3, G.hk); }

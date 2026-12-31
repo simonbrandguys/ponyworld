@@ -13,14 +13,46 @@ uniform vec4 uReg; uniform vec2 uFit;
 float regionOf(vec3 p){
   if (abs(p.x) > uReg.w) return 4.0;
   if (uFit.x > 0.5 && abs(p.x) > uFit.y && p.y > uReg.y) return 0.0;   // herrmodellen: pikétröja med kort ärm
-  if (p.y > uReg.x + 0.05 || (p.y > uReg.x - 0.012 && length(p.xz - vec2(0.0, -0.03)) < 0.078)) return 0.0;
+  if (p.y > uReg.x + 0.05 || (p.y > uReg.x - 0.012 && length(p.xz - vec2(0.0, -0.03)) < 0.078) || (p.y > uReg.x + 0.012 && p.z > 0.035)) return 0.0;   // sista ledet är hakan
   if (p.y > uReg.y) return 1.0;
   if (p.y > uReg.z) return 2.0;
   return 3.0;
 }`;
-function bodyMaterial(skinTex, reg, tube, fit) {
+// Tygets veck, sömmar och dragkedja som en höjd i meter. Ljuset räknas ur hur höjden ändras, så att kläderna inte ser släta ut.
+// uJ: armbågens x, knäts y och fotledens y i viloläget.
+const CLOTH = `
+uniform vec3 uJ;
+float ridge(float a){ a = 0.5 + 0.5 * sin(a); return a * a * (1.6 - 0.6 * a); }
+float line(float d, float w){ float f = fwidth(d) * 0.8; float k = w / max(w, f); w = max(w, f); return k * smoothstep(w, w * 0.3, abs(d)); }
+float clothH(vec3 p, float rg){
+  float ax = abs(p.x), s = sign(p.x), h = 0.0;
+  if (rg > 0.5 && rg < 1.5) {
+    float sh = uReg.x - 0.055, an = atan(p.z + 0.03, p.y - sh), arm = smoothstep(0.15, 0.2, ax);
+    // Ärmen: täta veck i armbågen, glesare upp mot axeln och lite tyg som samlas vid handleden.
+    float el = exp(-pow((ax - uJ.x) / 0.05, 2.0)), wr = exp(-pow((ax - uReg.w + 0.055) / 0.035, 2.0)), up = exp(-pow((ax - 0.2) / 0.07, 2.0));
+    h += arm * (el * 0.0062 * ridge(ax * 98.0 + 2.2 * sin(an * 1.0 + 0.6) + 0.7 * sin(an * 3.0)) + wr * 0.003 * ridge(ax * 150.0 + 1.6 * sin(an * 2.0 + 1.0)) + 0.0022 * ridge(ax * 74.0 + an * 1.4 + 1.5 * sin(ax * 23.0)));
+    h += up * 0.0045 * ridge((p.y - sh) * 92.0 + s * p.x * 66.0 + 0.8 * sin(p.z * 40.0));
+    // Bålen: diagonala veck från armhålan och mjuka vågor ner mot midjan.
+    float bo = 1.0 - arm, lo = smoothstep(uReg.y + 0.2, uReg.y + 0.03, p.y);
+    h += bo * (lo * 0.0055 * ridge(p.y * 105.0 + 1.9 * sin(p.x * 17.0 + p.z * 9.0) + 1.1 * sin(p.x * 41.0 - p.z * 23.0)) + 0.0035 * smoothstep(0.03, 0.13, ax) * ridge(p.y * 48.0 + ax * 62.0 + 0.9 * sin(p.z * 30.0)));
+    h -= 0.0005 * line(ax - 0.163, 0.003);                                                    // axelsöm
+    h -= 0.0004 * line(p.y - (uReg.x - 0.115) - 0.012 * cos(p.x * 14.0), 0.0025) * bo;          // ok över bröst och rygg
+    if (uFit.x < 0.5) { h -= 0.0022 * line(p.y - uReg.y - 0.03, 0.003); if (p.z > 0.0) h += 0.0022 * line(p.x, 0.007) - 0.0015 * line(ax - 0.0095, 0.002) + 0.0008 * line(p.x, 0.0035) * step(0.5, fract(p.y * 230.0)); h -= 0.0014 * line(ax - uReg.w + 0.03, 0.0025); if (p.y < uReg.y + 0.03 || ax > uReg.w - 0.03) h += 0.0009 * sin((ax > uReg.w - 0.03 ? an * 34.0 : atan(p.x, p.z) * 90.0)); }   // dragkedja och resår
+  } else if (rg > 1.5 && rg < 2.5) {
+    float an = atan(p.z, ax - 0.1), kn = exp(-pow((p.y - uJ.y - 0.01) / 0.055, 2.0)), gr = exp(-pow((p.y - uReg.y + 0.09) / 0.06, 2.0));
+    h += kn * 0.0034 * ridge(p.y * 205.0 + 1.8 * sin(an + 0.7) + 0.6 * sin(an * 3.0)) + gr * 0.0042 * ridge((p.y - uReg.y) * 88.0 + ax * 74.0 + sin(an * 2.0)) + 0.0014 * ridge(p.y * 52.0 + an * 1.7);
+    h -= 0.0015 * line(ax - (0.085 + 0.045 * smoothstep(uReg.z, uReg.y, p.y)), 0.0025) * step(abs(p.z), 0.05);
+  } else if (rg > 2.5 && rg < 3.5) {
+    float an = atan(p.z, ax - 0.11), kl = exp(-pow((p.y - uJ.z - 0.03) / 0.035, 2.0));
+    h += kl * 0.0042 * ridge(p.y * 185.0 + 1.6 * sin(an * 1.0 + 1.3)) + 0.0008 * ridge(p.y * 60.0 + an * 2.0);
+    h -= 0.0016 * line(p.z + 0.055 + 0.02 * smoothstep(0.1, 0.4, p.y), 0.0022) * step(0.05, p.y);
+    h += 0.003 * smoothstep(0.03, 0.026, p.y) + 0.002 * smoothstep(uReg.z - 0.026, uReg.z - 0.022, p.y);
+  } else if (rg > 3.5) h -= 0.0012 * line(ax - uReg.w - 0.03, 0.002) + 0.0009 * line(ax - uReg.w - 0.075, 0.002);
+  return h;
+}`;
+function bodyMaterial(skinTex, reg, tube, fit, jo) {
   const m = new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.8 });
-  const U = { uReg: { value: reg }, uTube: { value: tube }, uFit: { value: fit || new THREE.Vector2(0, 9) }, uSkin: { value: new THREE.Color(1, 1, 1) }, uTop: { value: new THREE.Color() }, uPants: { value: new THREE.Color() }, uBoots: { value: new THREE.Color() }, uGlove: { value: new THREE.Color('#2a2422') } };
+  const U = { uReg: { value: reg }, uTube: { value: tube }, uFit: { value: fit || new THREE.Vector2(0, 9) }, uSkin: { value: new THREE.Color(1, 1, 1) }, uTop: { value: new THREE.Color() }, uPants: { value: new THREE.Color() }, uBoots: { value: new THREE.Color() }, uGlove: { value: new THREE.Color('#2a2422') }, uJ: { value: jo || new THREE.Vector3(0.42, 0.5, 0.09) } };
   m.userData.U = U;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
@@ -38,7 +70,7 @@ function bodyMaterial(skinTex, reg, tube, fit) {
         float fw = smoothstep(0.045, 0.07, position.z) * (1.0 - smoothstep(0.075, 0.1, position.y));
         vec2 fc = vec2(sign(position.x) * 0.113, 0.045), fn = normalize(position.xz - fc + vec2(1e-5, 0.0));
         objectNormal = normalize(mix(objectNormal, normalize(vec3(fn.x, 0.9, fn.y)), fw));`)
-      .replace('#include <begin_vertex>', `vec3 transformed = position + normal * (rg < 0.5 ? 0.0 : rg < 1.5 ? 0.011 * (1.0 - tw) : rg < 2.5 ? (uFit.x > 0.5 ? 0.011 : 0.004) : rg < 3.5 ? 0.012 : 0.004);   // herrmodellen har rakare, ledigare byxor
+      .replace('#include <begin_vertex>', `vec3 transformed = position + normal * (rg < 0.5 ? 0.0 : rg < 1.5 ? (uFit.x > 0.5 ? 0.011 : 0.013 + 0.007 * smoothstep(0.2, 0.3, abs(position.x)) * smoothstep(uReg.w, uReg.w - 0.06, abs(position.x))) * (1.0 - tw) : rg < 2.5 ? (uFit.x > 0.5 ? 0.011 : 0.004) : rg < 3.5 ? 0.012 : 0.004);   // herrmodellen har rakare, ledigare byxor
         transformed.xz = mix(transformed.xz, vec2(0.0, -0.008) + td / sqrt(dot(td * td, 1.0 / (tr2 * tr2))), tw);
         if (fw > 0.0) {
           vec2 fd = position.xz - fc + vec2(1e-5, 0.0);
@@ -47,9 +79,9 @@ function bodyMaterial(skinTex, reg, tube, fit) {
           transformed.y = mix(transformed.y, clamp(transformed.y, 0.0, 0.05 + 0.03 * smoothstep(0.15, 0.05, position.z)), fw);
         }
         vRest = position;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform vec3 uSkin, uTop, uPants, uBoots, uGlove;' + REGION)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform vec3 uSkin, uTop, uPants, uBoots, uGlove;' + REGION + CLOTH)
       .replace('#include <map_fragment>', `#include <map_fragment>
-        float rg = regionOf(vRest);
+        float rg = regionOf(vRest), clH = 0.0;
         vec3 cl = rg < 0.5 ? diffuseColor.rgb * uSkin : rg < 1.5 ? uTop : rg < 2.5 ? uPants : rg < 3.5 ? uBoots : uGlove;
         if (rg > 0.5 && rg < 1.5) {
           if (uFit.x < 0.5 && (vRest.y < uReg.y + 0.03 || abs(vRest.x) > uReg.w - 0.03)) cl *= 0.8;          // mudd i midja och ärmslut
@@ -66,7 +98,20 @@ function bodyMaterial(skinTex, reg, tube, fit) {
         }
         if (rg > 3.5 && abs(vRest.x) < uReg.w + 0.02) cl *= 0.7;                                // handskens kant
         if (rg > 2.5 && rg < 3.5 && (vRest.y < 0.028 || vRest.y > uReg.z - 0.018)) cl *= 0.55; // sula och stövelkant
+        if (rg > 0.5) {
+          cl = min(cl, vec3(0.66, 0.655, 0.64));   // rent vitt tyg finns inte, och ljusare än så syns inga veck
+          float wx = rg < 1.5 ? 1.0 : 0.0; vec3 q = vRest * (rg < 1.5 ? 1500.0 : 2100.0); float wv = sin(q.x) * sin(q.y) * sin(q.z + q.x * 0.5), nk = smoothstep(1.6, 0.5, length(vViewPosition));
+          if (rg < 2.5) cl *= 1.0 + 0.09 * wv * nk;
+          if (uFit.x < 0.5 && rg < 1.5 && vRest.z > 0.0) { if (abs(vRest.x) < 0.0042 && vRest.y < uReg.x) cl = vec3(0.5, 0.51, 0.53); vec2 lg = vec2(vRest.x - 0.068, vRest.y - uReg.x + 0.165); float lr = length(lg * vec2(1.12, 1.0)); if (abs(lr - 0.0125) < 0.0034 && lg.y > -0.0085) cl = dot(cl, vec3(0.33)) > 0.35 ? vec3(0.12, 0.16, 0.3) : vec3(0.82, 0.7, 0.42); }   // dragkedja och en broderad hästsko
+          if (rg > 1.5 && rg < 2.5) { float inn = smoothstep(0.1, 0.08, abs(vRest.x)) * smoothstep(0.03, 0.0, vRest.z - 0.02); cl *= 1.0 - 0.16 * inn; }   // skinnförstärkning på insidan
+          if (rg < 1.5) cl *= 1.0 - 0.3 * max(line(abs(vRest.x) - 0.163, 0.0022), line(vRest.y - (uReg.x - 0.115) - 0.012 * cos(vRest.x * 14.0), 0.002) * step(abs(vRest.x), 0.163));
+          clH = clothH(vRest, rg); cl *= 0.8 + 0.2 * smoothstep(-0.001, 0.0045, clH);
+        } else { float fz = smoothstep(0.05, 0.1, vRest.z) * step(uReg.x + 0.05, vRest.y); cl *= mix(vec3(1.0), vec3(1.04, 0.985, 0.96), fz); }
         diffuseColor.rgb = cl;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (rg > 0.5) { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1); vec2 dh = vec2(dFdx(clH), dFdy(clH)); dh *= smoothstep(9.0, 3.0, length(vViewPosition)) * step(fwidth(clH), 0.006); normal = normalize(abs(dt) * normal - sign(dt) * (dh.x * r1 + dh.y * r2)); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { float rim = pow(1.0 - max(dot(normalize(vViewPosition), normal), 0.0), 3.0); if (rg > 0.5 && rg < 2.5) totalEmissiveRadiance += diffuseColor.rgb * rim * 0.12; if (rg < 0.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(0.16, 0.05, 0.03) * (0.35 + rim); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (rg > 2.5 && rg < 3.5) roughnessFactor = 0.38;');
   };
   return m;
@@ -93,7 +138,7 @@ export function loadRiderModels() {
       const tube = new THREE.Vector3(ta, tb, pos('neck_01').y - (male ? 0.215 : 0.165));
       const reg = new THREE.Vector4(pos('neck_01').y + 0.012, pos('pelvis').y + (male ? -0.045 : 0.012), male ? pos('foot_l').y + 0.11 : pos('calf_l').y - 0.055, pos('hand_l').x - 0.012);
       const elbow = sc.getObjectByName('lowerarm_l'), fit = new THREE.Vector2(male ? 1 : 0, male ? (elbow ? elbow.getWorldPosition(new THREE.Vector3()).x - 0.035 : pos('hand_l').x * 0.55) : 9);
-      return { scene: sc, rest, reg, tube, fit, skin, avg: new THREE.Color(avg), head: pos('Head'), headInv: sc.getObjectByName('Head').matrixWorld.clone().invert(),
+      return { scene: sc, rest, reg, tube, fit, jo: new THREE.Vector3(elbow ? elbow.getWorldPosition(new THREE.Vector3()).x : 0.42, pos('calf_l').y, pos('foot_l').y), skin, avg: new THREE.Color(avg), head: pos('Head'), headInv: sc.getObjectByName('Head').matrixWorld.clone().invert(),
         handInv: { 1: sc.getObjectByName('hand_l').matrixWorld.clone().invert(), '-1': sc.getObjectByName('hand_r').matrixWorld.clone().invert() }, handPos: pos('hand_l') };
     };
     const hair = (g, home) => { let geo = null; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh && !geo) { geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); geo.computeVertexNormals(); } }); return { geo, home }; };
@@ -115,6 +160,9 @@ function geos() {
     uarm: cyl(0.046, 0.04, 0.28), larm: cyl(0.04, 0.034, 0.26), thigh: cyl(0.078, 0.06, 0.42), shin: cyl(0.056, 0.046, 0.4), tail: cyl(0.035, 0.02, 0.26) };
   return G;
 }
+let VG = null;
+function visorGeo() { if (VG) return VG; const p = [], ix = [], N = 18; for (let i = 0; i <= N; i++) { const a = -1.05 + 2.1 * i / N, s = Math.sin(a), c = Math.cos(a), k = Math.pow(Math.max(0, Math.cos(a * 1.42)), 0.7); for (const [q, y] of [[0, 0.004], [1, -0.004], [1, -0.009], [0, -0.004]]) p.push(s * (0.111 + 0.014 * k * q), y - 0.012 * q * s * s, c * (0.133 + 0.052 * k * q)); if (i) { const b = i * 4; for (let j = 0; j < 4; j++) { const m = (j + 1) % 4; ix.push(b - 4 + j, b + m, b + j, b - 4 + j, b - 4 + m, b + m); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); const n = g.toNonIndexed(); n.computeVertexNormals(); return VG = n; }
 export const HIP = 0.9; // höfternas höjd över marken när ryttaren står
 
 export function buildRider() {
@@ -167,14 +215,19 @@ export function buildRider() {
       if (rig) root.remove(rig.obj);
       const b = MD.B[kind], obj = cloneSkinned(b.scene); obj.scale.setScalar(SCALE); obj.position.y = FEET; root.add(obj);
       const bones = {}; obj.traverse(o => { if (o.isBone) bones[o.name] = o; });
-      const bm = bodyMaterial(b.skin, b.reg, b.tube, b.fit), eyeMat = new THREE.MeshStandardMaterial({ map: MD.eye, roughness: 0.4 });
+      const bm = bodyMaterial(b.skin, b.reg, b.tube, b.fit, b.jo), eyeMat = new THREE.MeshStandardMaterial({ map: MD.eye, roughness: 0.4 });
       let big = 0, bodyMesh = null; obj.traverse(o => { if (o.isSkinnedMesh) { o.frustumCulled = false; o.castShadow = true; const n = o.geometry.attributes.position.count; if (n > big) { big = n; bodyMesh = o; } } });
       obj.traverse(o => { if (o.isSkinnedMesh) o.material = o === bodyMesh ? bm : o.geometry.attributes.position.count === 556 ? eyeMat : browMat; });
       // Hjälm och hår följer huvudet, det ryttaren håller följer handen.
       const headH = new THREE.Group(); b.headInv.decompose(headH.position, headH.quaternion, headH.scale); bones.Head.add(headH);
       const hy = b.head.y, hz = b.head.z;
-      const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.54), helmMat); shell.scale.set(0.109, 0.104, 0.132); shell.position.set(0, hy + 0.142, hz + 0.004); shell.rotation.x = -0.16; shell.castShadow = true;
-      const visor = new THREE.Mesh(g.box, helmMat); visor.scale.set(0.125, 0.01, 0.05); visor.position.set(0, hy + 0.158, hz + 0.135); visor.rotation.x = 0.2;
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.54), helmMat); shell.scale.set(0.113, 0.107, 0.137); shell.position.set(0, hy + 0.142, hz + 0.004); shell.rotation.x = -0.16; shell.castShadow = true;
+      // Skärmen är en böjd skiva som följer hjälmens framkant. Runt kanten går en list, över hjässan en matt strimma med luftspringor, och under hakan en rem med spänne.
+      const visor = new THREE.Mesh(visorGeo(), helmMat);  visor.position.set(0, hy + 0.152, hz + 0.012); visor.rotation.x = 0.13; visor.castShadow = true;
+      const darkM = mat({ color: '#17181b', roughness: 0.75, side: THREE.DoubleSide }), rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 6, 36), darkM); rim.rotation.x = Math.PI / 2 - 0.16; rim.scale.set(0.1125, 0.136, 0.11); rim.position.set(0, hy + 0.131, hz + 0.005);
+      const band = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 18, Math.PI / 2 - 0.2, 0.4, 0, Math.PI), darkM); band.scale.set(0.1105, 0.1335, 0.1055); band.geometry.rotateX(-Math.PI / 2); band.scale.set(0.1142, 0.1083, 0.1384); band.position.copy(shell.position); band.rotation.x = -0.16;
+      const strap = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.093, 0.135, 0.0], [-0.083, 0.07, 0.022], [-0.052, 0.0, 0.052], [0, -0.024, 0.066], [0.052, 0.0, 0.052], [0.083, 0.07, 0.022], [0.093, 0.135, 0.0]].map(([x, y, z]) => new THREE.Vector3(x, y, z))), 24, 0.0045, 4), darkM); strap.position.set(0, hy, hz); strap.scale.set(1, 1, 1);
+      headH.add(rim, band, strap);
       const hairMesh = new THREE.Mesh(g.box, hairMat); hairMesh.castShadow = true;
       headH.add(shell, visor, hairMesh);
       const handH = new THREE.Group(); b.handInv[1].decompose(handH.position, handH.quaternion, handH.scale); bones.hand_l.add(handH);
@@ -192,19 +245,22 @@ export function buildRider() {
   }
   loadRiderModels().then(m => { MD = m; attach(); });
   const drive = (name, D) => { const b = rig.bones[name], r = rig.b.rest[name]; if (b) b.quaternion.copy(r.q).multiply(r.Wi).multiply(D).multiply(r.W); };
+  let grip = 0.5, waving = false; 
   function pose() {
     drive('spine_01', _q.setFromEuler(torso.rotation));
     for (const a of arms) {
       const sd = a.s === 1 ? '_l' : '_r';
       drive('upperarm' + sd, _d.setFromEuler(a.ua.rotation).multiply(DOWN[a.s]));
       drive('lowerarm' + sd, _d.copy(UP[a.s]).multiply(_q.setFromEuler(a.la.rotation)).multiply(DOWN[a.s]));
-      _d.setFromAxisAngle(AXZ, -a.s * 0.5);
+      _d.setFromAxisAngle(AXZ, -a.s * grip);
       for (const f of FINGERS) for (const n of ['_01', '_02', '_03']) drive(f + n + sd, _d);
     }
     for (const l of legs) { const sd = l.s === 1 ? '_l' : '_r'; drive('thigh' + sd, _q.setFromEuler(l.th.rotation)); drive('calf' + sd, _q.setFromEuler(l.sh.rotation)); }
   }
   const set = (o, x, y, z, k) => { o.rotation.x = lerp(o.rotation.x, x, k); o.rotation.y = lerp(o.rotation.y, y, k); o.rotation.z = lerp(o.rotation.z, z, k); };
   return { root,
+    // Var handen är i världen (0 = vänster), så att tyglarna når fram till den.
+    hand(i, out) { const b = rig && rig.bones[i ? 'middle_01_r' : 'middle_01_l']; if (!b || waving) return null; b.updateWorldMatrix(true, false); return out.setFromMatrixPosition(b.matrixWorld); },
     setLook(l) {
       M.skin.color.set(colorOf('skin', l.skin)); M.top.color.set(colorOf('top', l.top)); M.pants.color.set(colorOf('pants', l.pants));
       M.boots.color.set(colorOf('boots', l.boots)); M.helmet.color.set(colorOf('helmet', l.helmet)); M.hair.color.set(colorOf('hair', l.hair));
@@ -215,11 +271,12 @@ export function buildRider() {
     update(dt, st) {
       const k = Math.min(1, dt * 12), T = performance.now() / 1000;
       let waveArm = st.wave >= 0 ? Math.sin(Math.PI * clamp(st.wave, 0, 1)) : 0;
+      waving = waveArm > 0.05; grip = st.mounted && !waveArm ? 1.15 : 0.5;
       if (st.mounted) {
         const post = st.gait === 2 ? Math.max(0, Math.sin(st.stride * Math.PI * 4)) * 0.055 : 0, jm = st.jump >= 0 ? Math.sin(Math.PI * st.jump) : 0;
         root.position.y = lerp(root.position.y, post + jm * 0.08, k);
         set(torso, 0.06 + st.gait * 0.045 + jm * 0.45, 0, 0, k);
-        for (const a of arms) { set(a.ua, -0.5 - jm * 0.4, 0, -a.s * 0.12, k); set(a.la, -1.0, 0, 0, k); }
+        for (const a of arms) { set(a.ua, -0.34 - jm * 0.5, 0, -a.s * 0.1, k); set(a.la, -0.92, 0, -a.s * 0.42, k); }
         for (const l of legs) { set(l.th, -0.78 + jm * 0.15, 0, l.s * 0.62, k); set(l.sh, 1.05 + jm * 0.2, 0, -l.s * 0.5, k); }
       } else {
         const sp = st.speed || 0;

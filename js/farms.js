@@ -2,7 +2,7 @@
 // foderlada, smedja, veterinär, bodar och en hage. Överst ligger lägen och mått (utan något som ritas), därunder det som syns.
 // Lägena är framtagna med en sökning som håller husen borta från vägar, vagnens spår, uträknade stigar, hinder och hästskornas platser.
 import * as THREE from 'three';
-import { kit, gableRoof, leanRoof, windowAt, roundWindow, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, benchAt, vaneAt } from './build.js';
+import { kit, gableRoof, leanRoof, windowAt, roundWindow, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, benchAt, wellAt, vaneAt, bale, bucket } from './build.js';
 
 // Putsplatsen och butiken framför stallet i startbyn.
 export const PUTS = { x: -14.5, z: -14.8 }, BUTIK = { x: 3.2, z: -15.6 };
@@ -119,7 +119,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
   // Stor dubbelport med vita brädor.
   const port = (K, x, y, z, ry, w, h, mat) => { for (const s of [-1, 1]) K.local(x, y, z, ry, q => doorAt(q, s * w / 4, 0, 0, 0, w / 2 - 0.03, h, mat, { ledge: BM.trim, casing: false })); K.local(x, y, z, ry, q => { for (const s of [-1, 1]) q.box(0.2, h + 0.1, 0.13, BM.trim, s * (w / 2 + 0.1), h / 2, 0.03); q.box(w + 0.6, 0.24, 0.16, BM.trim, 0, h + 0.14, 0.04); q.box(w + 0.5, 0.5, 1.5, BM.stone, 0, -0.27, 0.7, 0.07); }); };
   // Halvdörr till en box: nederdörren stängd, överdörren öppen.
-  const halfDoor = (K, x, z, ry, mat) => K.local(x, 0, z, ry, q => { q.box(1.5, 2.5, 0.05, BM.dark, 0, 1.65, 0); doorAt(q, 0, 0.42, 0.03, 0, 1.46, 1.25, mat, { ledge: BM.trim, casing: false }); for (const s of [-1, 1]) q.box(0.13, 2.6, 0.1, BM.trim, s * 0.8, 1.7, 0.03); q.box(1.8, 0.15, 0.12, BM.trim, 0, 3.0, 0.03); for (const s of [-1, 1]) q.box(0.05, 1.15, 0.66, mat, s * 0.98, 2.35, 0.27, 0, s * 0.95); });
+  const halfDoor = (K, x, z, ry, mat) => K.local(x, 0, z, ry, q => { q.box(1.5, 2.5, 0.05, BM.box, 0, 1.65, 0); doorAt(q, 0, 0.42, 0.03, 0, 1.46, 1.25, mat, { ledge: BM.trim, casing: false }); for (const s of [-1, 1]) q.box(0.13, 2.6, 0.1, BM.trim, s * 0.8, 1.7, 0.03); q.box(1.8, 0.15, 0.12, BM.trim, 0, 3.0, 0.03); for (const s of [-1, 1]) q.box(0.05, 1.15, 0.66, mat, s * 0.98, 2.35, 0.27, 0, s * 0.95); });
   // Takryttare med luftspjäll på nocken.
   const cupola = (K, x, y, st) => { K.box(1.2, 1.5, 1.2, BM.trim, x, y + 0.35, 0); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { K.box(0.85, 0.07, 0.06, BM.dark, x, y + 0.45 + i * 0.16, s * 0.61); K.box(0.06, 0.07, 0.85, BM.dark, x + s * 0.61, y + 0.45 + i * 0.16, 0); } K.add(new THREE.ConeGeometry(1.15, 0.95, 4), st === 'fjall' ? EX.snow : BM.dark, x, y + 1.55, 0, 0, Math.PI / 4); };
   const row = (n, w) => Array.from({ length: n }, (_, i) => (n < 2 ? 0 : -w + (i * 2 * w) / (n - 1)));
@@ -154,7 +154,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
         if (c.trade === 'hay') {   // foderladan: hög port, loftlucka med hissbom och höbalar innanför
           port(K, 0, 0.42, f, F, 4.0, 3.5, wall); for (const s of [-1, 1]) for (const x of [4.2, 7]) W(s * x, 2.9, 1.0, 0.9, {}); back(4, 2.9, 1.0, 0.9);
           for (const e of [-1, 1]) { doorAt(K, e * (hw + 0.012), wh - 0.3, 0, e * Math.PI / 2, 1.9, 2.1, wall, { ledge: BM.trim }); K.box(1.6, 0.2, 0.2, BM.wood, e * (hw + 0.8), wh + 2.6, 0); K.box(0.04, 0.9, 0.04, BM.iron, e * (hw + 1.45), wh + 2.1, 0); }
-          cupola(K, 0, wh + rs - 0.1, st); for (const [a, b, q, r] of [[-3.6, -1.1, 0.4, 0], [-5.1, -1.2, 0.4, 0.2], [-4.3, -1.1, 1.15, 0.1], [6.8, -0.9, 0.4, 0.1]]) D.box(1.35, 0.78, 0.9, BM.f2, a, T(c, a, -hd + b) - y + q, -hd + b, 0, r); }
+          cupola(K, 0, wh + rs - 0.1, st); for (const [a, b, q, r] of [[-3.6, -1.1, 0.4, 0], [-5.1, -1.2, 0.4, 0.2], [-4.3, -1.1, 1.15, 0.1], [6.8, -0.9, 0.4, 0.1]]) bale(D, a, T(c, a, -hd + b) - y + q, -hd + b, r, 1.35, 0.78, 0.9); }
         if (c.trade === 'wash') {   // tvättstallet: en stallänga med halvdörrar och en öppen spolplats
           doorAt(K, 0, 0.42, f, F, 1.35, 2.25, BM.door); for (const x of [-9, -6.4, -3.6, 3.6, 6.4, 9]) halfDoor(K, x, f, F, BM.door); for (const x of [-2, 2]) W(x, 2.1, 0.8, 1.1, {}); back(7, 2.3, 1.0, 0.8); ends(2.2); cupola(K, 0, wh + rs - 0.1, st); for (const e of [-1, 1]) windowAt(K, e * (hw + 0.012), wh + 0.9, 0, e * Math.PI / 2, 0.9, 0.9, {});
           for (const x of [-7.7, 7.7]) D.box(0.5, 0.45, 0.35, BM.iron, x, 1.05, -hd - 0.2); }
@@ -164,8 +164,8 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
       // Bindbommen framför huset: här ställer sig hästen när man använder huset, så att man ser var det händer.
       if (c.trade !== 'tack') D.local(c.hitch.x - v.x, terrainAt(c.hitch.x, c.hitch.z), c.hitch.z - v.z, c.ry, q => { for (const s of [-1, 1]) q.box(0.16, 1.3, 0.16, BM.wood, s * 1.5, 0.55, 0); q.box(3.3, 0.14, 0.14, BM.wood, 0, 1.15, 0);
         if (c.trade === 'farrier') { q.box(0.5, 0.55, 0.5, BM.wood, 2.4, 0.27, 0.3); q.box(0.75, 0.22, 0.3, BM.iron, 2.4, 0.66, 0.3); }   // städ på en stubbe
-        if (c.trade === 'hay') { q.box(1.3, 0.8, 0.9, BM.f2, -2.5, 0.4, 0.4); q.box(1.2, 0.7, 0.85, BM.f2, -2.5, 1.15, 0.45, 0, 0.3); }   // höbalar
-        if (c.trade === 'wash') { q.cyl(0.32, 0.27, 0.5, BM.iron, 2.3, 0.25, 0.4, 10); q.box(0.1, 1.9, 0.1, BM.iron, 2.9, 0.95, 0.4); q.box(0.5, 0.08, 0.08, BM.iron, 2.7, 1.85, 0.4); }   // hink och vattenpost
+        if (c.trade === 'hay') { bale(q, -2.5, 0.4, 0.4, 0, 1.3, 0.8, 0.9); bale(q, -2.5, 1.15, 0.45, 0.3, 1.2, 0.7, 0.85); }   // höbalar
+        if (c.trade === 'wash') { bucket(q, 2.3, 0, 0.4, 0.24, 0.38); q.box(0.1, 1.9, 0.1, BM.iron, 2.9, 0.95, 0.4); q.box(0.5, 0.08, 0.08, BM.iron, 2.7, 1.85, 0.4); }   // hink och vattenpost
         if (c.trade === 'vet') { q.box(0.7, 0.5, 0.45, BM.f3, 2.4, 0.25, 0.3); q.box(0.3, 0.08, 0.1, BM.f4, 2.4, 0.52, 0.07); q.box(0.1, 0.08, 0.3, BM.f4, 2.4, 0.52, 0.07); } });   // väska med rött kors
       lanes.push([[[c.door.x, c.door.z], [v.x + (c.door.x - v.x) * 0.3, v.z + (c.door.z - v.z) * 0.3], [v.x, v.z]], 2.6, false]); if (c.trade !== 'tack') { const a = c.loc(-1.5, -hd - 3.6), b = c.loc(6.5, -hd - 3.6); lanes.push([[[a.x, a.z], [b.x, b.z]], 4.2, false]); } }
     for (const c of BARNS) { if (c.vil !== v) continue; const { hw, hd, wh } = c, big = c.kind === 'barn', rs = big ? rise('barn') : 1.8, y = floor(c, hw, hd), f = -hd - 0.012;
@@ -174,7 +174,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
           port(K, 0, 0.42, f, F, 4.6, 3.9, wall); for (const s of [-1, 1]) { for (const x of [5, 8.2, 11.4]) halfDoor(K, s * x, f, F, wall); for (const x of [6.6, 9.8, 13.6]) windowAt(K, s * x, 2.6, f, F, 0.9, 0.9, {}); lanternAt(D, s * 2.9, 3.4, f, F);
             port(K, s * (hw + 0.012), 0.42, 0, s * Math.PI / 2, 3.4, 3.4, wall); for (const z of [-4.2, 4.2]) windowAt(K, s * (hw + 0.012), 2.5, z, s * Math.PI / 2, 1.1, 1.0, {}); doorAt(K, s * (hw + 0.012), wh + 0.3, 0, s * Math.PI / 2, 1.9, 2.0, wall, { ledge: BM.trim }); K.box(1.7, 0.22, 0.22, BM.wood, s * (hw + 0.85), wh + 3.0, 0); K.box(0.04, 0.8, 0.04, BM.iron, s * (hw + 1.55), wh + 2.5, 0); cupola(K, s * 7, wh + rs - 0.1, st); }
           for (const x of row(8, hw - 2)) windowAt(K, x, 2.6, hd + 0.012, 0, 1.0, 0.9, {}); vaneAt(K, 7, wh + rs + 1.7, 0);
-          for (const [a, q, r] of [[-13.4, 0.4, 0.05], [-14.9, 0.4, -0.1], [-14.1, 1.15, 0.1]]) D.box(1.35, 0.78, 0.9, BM.f2, a, T(c, a, -hd - 1) - y + q, -hd - 0.9, 0, r);
+          for (const [a, q, r] of [[-13.4, 0.4, 0.05], [-14.9, 0.4, -0.1], [-14.1, 1.15, 0.1]]) bale(D, a, T(c, a, -hd - 1) - y + q, -hd - 0.9, r, 1.35, 0.78, 0.9);
           { const a = 13.6, g = T(c, a, -hd - 1.6) - y; D.box(2.4, 0.5, 1.1, BM.stone, a, g + 0.28, -hd - 0.8); D.box(2.1, 0.04, 0.8, BM.glass, a, g + 0.54, -hd - 0.8); D.box(0.12, 1.2, 0.12, BM.iron, a - 0.9, g + 0.8, -hd - 0.3); } }   // vattenho
         else { doorAt(K, 0, 0.42, f, F, 1.2, 2.0, BM.door); for (const e of [-1, 1]) windowAt(K, e * (hw + 0.012), 1.8, 0, e * Math.PI / 2, 0.7, 0.7, {}); if (c.i) woodStack(D, 0, 0.1, hd + 0.05, 0, 3.6, 1.6); else { D.cyl(0.42, 0.36, 0.9, BM.wood, 2.2, 0.35, -hd - 0.6, 10); D.box(0.9, 0.7, 0.7, BM.woodL, -2.0, 0.3, -hd - 0.6, 0, 0.2); } } });
       if (big && v.core) { sign(near, 'Stallet', c, y, 0, 4.4, -hd - 0.75, 4.4); inn(c, y, () => { for (const s of [-1, 1]) D.box(0.08, 0.08, 0.8, BM.iron, s * 1.9, 4.5, -hd - 0.36); });
@@ -201,8 +201,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads =
     if (!v.core) { let e = null; for (const r of roads) for (const q of [r[0], r[r.length - 1]]) if (!e || Math.hypot(q[0] - v.x, q[1] - v.z) < Math.hypot(e[0] - v.x, e[1] - v.z)) e = q; lanes.push([[e, [v.x, v.z]], 3.4, false, false, true]); }   // vägen går ända fram till planen
     // Gårdsplanen: brunnen i mitten, bänk, kärra och flaggstång.
     const [wx, wz] = v.well || [0, 0]; D.local(wx, y0, wz, 0, q => { for (const s of [-1, 1]) q.box(0.16, 3.2, 0.16, BM.trim, s * 1.5 - 5, 1.4, -5);
-      for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; q.box(0.62, 1.3, 0.34, BM.stone, Math.cos(a) * 0.95, 0.25, Math.sin(a) * 0.95, 0, -a + Math.PI / 2); }
-      for (const s of [-1, 1]) q.box(0.12, 2.6, 0.12, BM.wood, s * 1.05, 1.0, 0); q.box(2.7, 0.12, 1.6, BM.dark, 0, 2.3, 0, 0.12); q.cyl(0.2, 0.17, 0.3, BM.wood, 0.3, 1.05, 0.9, 8);
+      wellAt(q, 0, 0, 0, 0.35);
       q.box(2.2, 0.1, 0.5, BM.woodL, 5, 0.5, 4); for (const s of [-1, 1]) q.box(0.12, 0.9, 0.45, BM.wood, 5 + s * 0.9, 0.05, 4); });
     for (const s of [0, 1]) sign(near, v.name, { loc: (a, b) => ({ x: v.x + wx + a, z: v.z + wz + b }), ry: s ? Math.PI : 0, vil: v }, y0, -5, 2.6, -5 + (s ? 0.02 : -0.02), 3);
     // Stigarna och planen målas i ett enda lager per by (startbyns målas i marken). Bara vägen in till byn är ett vanligt vägband.
