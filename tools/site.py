@@ -92,12 +92,14 @@ def head(L, title, desc, path, slot):
     def url(l): return f'{SITE}/{D(l)}' + ('' if not slot else pageOf(l, slot)[0])
     ls = [l for l in T if not slot or pageOf(l, slot)]
     alt = ''.join(f'<link rel="alternate" hreflang="{l}" href="{url(l)}">' for l in ls) + f'<link rel="alternate" hreflang="x-default" href="{url("en")}">'
-    return f'<!DOCTYPE html>\n<html lang="{L}"><head><script>{SEEN}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{SITE}/{path}">{alt}<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:image" content="{SITE}/img/hero.jpg">{FONTS}<link rel="stylesheet" href="/css/site.css">'
+    return f'<!DOCTYPE html>\n<html lang="{L}"><head><script>{SEEN}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{SITE}/{path}">{alt}<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:image" content="{SITE}/img/hero.jpg"><meta name="theme-color" content="#04321D"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{FONTS}<link rel="stylesheet" href="/css/site.css">'
 # Språkväljaren: en liten lista i sidhuvudet (så att åtta språk får plats även på mobilen) och alla namn utskrivna i sidfoten.
 def langs(L, short):
     if not short: return ''.join(f'<a href="/{D(l)}" hreflang="{l}" lang="{l}" onclick="pwL(\'{l}\')">{NAMES[l]}</a>' for l in T if l != L)
     return f'<details class="lang"><summary>{NAMES[L]}</summary><div>' + ''.join(f'<a href="/{D(l)}" hreflang="{l}" lang="{l}" onclick="pwL(\'{l}\')">{NAMES[l]}</a>' for l in T if l != L) + '</div></details>'
 GO = "pwGo()"
+# Logotypen: emblemet bredvid namnet. Används i sidhuvudet och sidfoten.
+def logo(home): return f'<a class="logo" href="{home}"><img src="/img/emblem.svg" alt="" width="40" height="40">Ponyria</a>'
 # Varje sida på hemsidan märker att besökaren har varit här, och sparar en inbjudan som följde med länken.
 # Spelet får samma språk som hemsidan. Den som trycker på ett språk på hemsidan har valt det, och då byter spelet också.
 # Den som trycker på Spela på en sida på ett annat språk än förra gången får det språket. Den svenska startsidan är den som alla hamnar på,
@@ -107,7 +109,7 @@ def playBtn(t): return f'<a class="play" href="{PLAY}" onclick="{GO}" aria-label
 def footer(L, t):
     d = '/' + D(L)
     g = ''.join(f'<a href="{d}{p[0]}">{e(p[1])}</a>' for p in t['pages'] if p[5] != 'gaits'); gu = ''.join(f'<a href="{d}{p[0]}">{e(p[1])}</a>' for p in t['pages'] if p[5] == 'gaits')
-    return f'<footer><div class="wrap"><div class="cols"><div><h3>Ponyria</h3><a href="{d}">Ponyria</a><a href="{PLAY}" onclick="{GO}">{e(t["play"])}</a></div><div><h3>{e(t["fGames"])}</h3>{g}</div>' + (f'<div><h3>{e(t["fGuides"])}</h3>{gu}</div>' if gu else '') + f'<div><h3>{e(t["fLang"])}</h3>{langs(L, False)}</div></div><small>{e(t["rights"])} {e(t["pilot"])} <a href="{site_privacy.link(L)}">{e(site_privacy.LABEL[L])}</a></small></div></footer></body></html>'
+    return f'<footer><div class="wrap"><div class="cols"><div>{logo(d)}<a href="{PLAY}" onclick="{GO}">{e(t["play"])}</a></div><div><h3>{e(t["fGames"])}</h3>{g}</div>' + (f'<div><h3>{e(t["fGuides"])}</h3>{gu}</div>' if gu else '') + f'<div><h3>{e(t["fLang"])}</h3>{langs(L, False)}</div></div><small>{e(t["rights"])} {e(t["pilot"])} <a href="{site_privacy.link(L)}">{e(site_privacy.LABEL[L])}</a></small></div></footer></body></html>'
 for L, t in T.items(): t['L'] = L
 urls = []
 for L, t in T.items():
@@ -118,7 +120,7 @@ for L, t in T.items():
     shoes = ''.join(f'<div class="shoe" style="--c:{c}"><i></i><b>{v}</b><span>{e(n)}</span></div>' for v, n, c in t['shoes'])
     faq = ''.join(f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in t['faq'])
     page = head(L, t['title'], t['desc'], d, None) + f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script><script type="application/ld+json">{json.dumps(fq, ensure_ascii=False)}</script></head><body>' \
-      + f'<header class="hero"><div class="top"><a class="logo" href="{home}">Ponyria</a><nav class="langs"><a class="hide-s" href="{home}{t["pages"][0][0]}">{e(t["pages"][0][1])}</a>{langs(L, True)}</nav></div><video autoplay muted loop playsinline preload="metadata" poster="/img/hero.jpg" width="1280" height="720" aria-hidden="true"><source src="/img/hero.mp4" type="video/mp4"></video><div class="in"><h1>{e(t["h1"])}</h1>{playBtn(t)}</div></header>' \
+      + f'<div class="sub"><div class="top">{logo(home)}<nav class="langs"><a class="hide-s" href="{home}{t["pages"][0][0]}">{e(t["pages"][0][1])}</a>{langs(L, True)}</nav></div></div><header class="hero"><video autoplay muted loop playsinline preload="metadata" poster="/img/hero.jpg" width="1280" height="720" aria-hidden="true"><source src="/img/hero.mp4" type="video/mp4"></video><div class="in"><h1>{e(t["h1"])}</h1>{playBtn(t)}</div></header>' \
       + f'<main><section><div class="wrap rows">{rows}</div></section><section style="padding-top:0"><div class="wrap"><h2 class="sec">{e(t["shoesH"])}</h2><p class="lead">{e(t["shoesP"])}</p><div class="shoes">{shoes}</div></div></section>' \
       + f'<section class="band"><div class="wrap"><h2>{e(t["bandH"])}</h2>{playBtn(t)}</div></section><section style="padding-bottom:0"><div class="wrap"><nav class="more" aria-label="{e(t["fGames"])}">{"".join(f'<a href="{home}{p[0]}">{e(p[1])}</a>' for p in t["pages"])}</nav></div></section><section><div class="wrap"><h2 class="sec">{e(t["faqH"])}</h2><div class="faq">{faq}</div><span class="note">{e(t["pilot"])}</span></div></section></main>' + footer(L, t)
     open(f'{OUT}/{d}index.html', 'w').write(page); urls.append(d)
@@ -127,7 +129,7 @@ for L, t in T.items():
         b = ''
         for kind, c in body:
             b += playBtn(t) if kind == 'play' else '<ul>' + ''.join(f'<li>{e(i)}</li>' for i in c) + '</ul>' if kind == 'ul' else f'<{kind}>{e(c)}</{kind}>'
-        pg = head(L, title, desc, d + fn, slot) + f'</head><body><div class="sub"><div class="top"><a class="logo" href="{home}">Ponyria</a><nav><a href="{PLAY}" onclick="{GO}">{e(t["play"])}</a></nav></div></div><main><article style="padding-top:48px">{b}<p><a href="{home}">← Ponyria</a></p></article></main>' + footer(L, t)
+        pg = head(L, title, desc, d + fn, slot) + f'</head><body><div class="sub"><div class="top">{logo(home)}<nav><a href="{PLAY}" onclick="{GO}">{e(t["play"])}</a></nav></div></div><main><article style="padding-top:48px">{b}<p><a href="{home}">← Ponyria</a></p></article></main>' + footer(L, t)
         open(f'{OUT}/{d}{fn}', 'w').write(pg); urls.append(d + fn)
 open(OUT + '/sitemap.xml', 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'  <url><loc>{SITE}/{u}</loc></url>\n' for u in urls) + '</urlset>\n')
 open(OUT + '/robots.txt', 'w').write(''.join(f'User-agent: {a}\nAllow: /\n\n' for a in ['*', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-User', 'PerplexityBot', 'Google-Extended']) + f'Sitemap: {SITE}/sitemap.xml\n')
