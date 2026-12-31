@@ -49,6 +49,8 @@ npx serve .
 | `js/interiors.js` | Inredningen i stallet och stugorna |
 | `js/birds.js` | Fåglar som lyfter när man kommer nära |
 | `js/horse.js` | Hästens modell och gångarter |
+| `js/care.js` | Hästens skötsel: smuts, lera, glans, tovor och hovar, bara regler |
+| `js/groom.js` | Ryktläget: närkamera, putslåda, redskap och hovar |
 | `js/rider.js` | Ryttarens modell, kläder och rörelser |
 | `js/social.js` | Emotes, hälsningar och chatt med ordfilter |
 | `js/i18n.js` | Språk: svenska och engelska |

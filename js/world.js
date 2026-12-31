@@ -1,7 +1,7 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
 import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js';
-import { buildGrass } from './grass.js';
+import { buildGrass, GRASS_CLR } from './grass.js';
 import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js';
 import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js';
 import { farTree, shadeCrown, treeShadeMap } from './fartrees.js';
@@ -1474,9 +1474,9 @@ function buildTall(scene, count) {
   geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   const mat = new THREE.MeshLambertMaterial(), uni = { uT: { value: 0 }, uP: { value: new THREE.Vector3() } };
   mat.onBeforeCompile = s => {
-    s.uniforms.uT = uni.uT; s.uniforms.uP = uni.uP;
-    s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float uT; uniform vec3 uP; varying float vTy;\nvoid main() { vTy = position.y;').replace('#include <begin_vertex>',
-      'vec3 transformed = vec3( position );\n#ifdef USE_INSTANCING\n vec3 ip = instanceMatrix[3].xyz; float sc = length( instanceMatrix[0].xyz ); float hh = position.y;\n float wv = sin( uT * 1.7 + ip.x * 0.35 + ip.z * 0.27 ) * 0.10 + sin( uT * 3.1 + ip.x * 1.3 ) * 0.04 + 0.3 * smoothstep( 0.35, 1.0, sin( dot( ip.xz, vec2( 0.052, 0.031 ) ) - uT * 1.25 + 2.2 * sin( ip.z * 0.019 + uT * 0.17 ) ) );\n vec2 away = ip.xz + position.xz * sc - uP.xz; float dd = max( length( away ), 0.05 ); float push = ( 1.0 - smoothstep( 0.5, 2.0, dd ) ) * 0.8;\n transformed.x += hh * ( wv + push * away.x / dd ); transformed.z += hh * ( wv * 0.6 + push * away.y / dd ); transformed.y -= hh * push * 0.5;\n#endif');
+    s.uniforms.uT = uni.uT; s.uniforms.uP = uni.uP; s.uniforms.uClr = GRASS_CLR;
+    s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float uT; uniform vec3 uP, uClr; varying float vTy;\nvoid main() { vTy = position.y;').replace('#include <begin_vertex>',
+      'vec3 transformed = vec3( position );\n#ifdef USE_INSTANCING\n vec3 ip = instanceMatrix[3].xyz; float sc = length( instanceMatrix[0].xyz ); float hh = position.y;\n float wv = sin( uT * 1.7 + ip.x * 0.35 + ip.z * 0.27 ) * 0.10 + sin( uT * 3.1 + ip.x * 1.3 ) * 0.04 + 0.3 * smoothstep( 0.35, 1.0, sin( dot( ip.xz, vec2( 0.052, 0.031 ) ) - uT * 1.25 + 2.2 * sin( ip.z * 0.019 + uT * 0.17 ) ) );\n vec2 away = ip.xz + position.xz * sc - uP.xz; float dd = max( length( away ), 0.05 ); float push = ( 1.0 - smoothstep( 0.5, 2.0, dd ) ) * 0.8;\n transformed.x += hh * ( wv + push * away.x / dd ); transformed.z += hh * ( wv * 0.6 + push * away.y / dd ); transformed.y -= hh * push * 0.5; transformed *= smoothstep( uClr.z * 0.8, uClr.z + 0.01, length( ip.xz - uClr.xy ) );\n#endif');
     s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vTy;\nvoid main() {').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(0.42, 1.12, smoothstep(0.0, 0.85, vTy));').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');   // mörkt nere vid roten, ljust i topparna
   };
   const im = new THREE.InstancedMesh(geo, mat, count), base = [], col = new THREE.Color();

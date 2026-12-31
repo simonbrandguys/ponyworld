@@ -1,9 +1,10 @@
 // Hästen: byggd av enkla former i kod, med kodade gångarter.
 // Hela modellen ligger bakom buildHorse() så att den kan bytas mot en köpt modell senare.
 import * as THREE from 'three';
-import { backlit } from './fx.js?v=1798718040';
-import { clamp, lerp, smooth, rng } from './util.js?v=1798718040';
-import { colorOf } from './data.js?v=1798718040';
+import { CW, CH, paint } from './care.js?v=1798718554';
+import { backlit } from './fx.js?v=1798718554';
+import { clamp, lerp, smooth, rng } from './util.js?v=1798718554';
+import { colorOf } from './data.js?v=1798718554';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -67,21 +68,27 @@ float vn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
 const HAIR_T = { value: 0 };   // tiden som får man och svans att röra sig
+// Skötselns bild för hästar som inte har någon egen: helt ren.
+let _nc = null; const noCare = () => { if (!_nc) { _nc = new THREE.DataTexture(new Uint8Array(4), 1, 1); _nc.needsUpdate = true; } return _nc; };
 function horseMaterial(detail) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.02 });
   const U = { uCoat: { value: new THREE.Color() }, uMane: { value: new THREE.Color() }, uPatCol: { value: new THREE.Color() }, uPat: { value: 0 }, uLegs: { value: 0 }, uBlaze: { value: 0 },
-    uWrap: { value: new THREE.Vector4(1, 1, 1, 0) }, uBridle: { value: new THREE.Vector4(0.1, 0.05, 0.03, 0) }, uDirt: { value: 0 }, uFx: { value: new THREE.Vector2(0, 0) }, uDet: { value: detail || null }, uHasDet: { value: detail ? 1 : 0 }, uHT: HAIR_T, uFlow: { value: 0 } };
+    uWrap: { value: new THREE.Vector4(1, 1, 1, 0) }, uBridle: { value: new THREE.Vector4(0.1, 0.05, 0.03, 0) }, uDirt: { value: 0 }, uFx: { value: new THREE.Vector2(0, 0) }, uDet: { value: detail || null }, uHasDet: { value: detail ? 1 : 0 }, uHT: HAIR_T, uFlow: { value: 0 },
+    uCare: { value: noCare() }, uSeed: { value: 0 }, uWet: { value: 0 }, uTang: { value: new THREE.Vector2(0, 0) }, uHoof: { value: new THREE.Vector4(0, 0, 0, 0) } };
   m.userData.U = U;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; varying vec3 vRest; varying vec3 vRN; varying float vPart; varying vec2 vDuv; uniform float uHT, uFlow;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; varying vec3 vRest; varying vec3 vRN; varying float vPart; varying vec2 vDuv; uniform float uHT, uFlow; uniform vec2 uTang;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vRest = position; vRN = normal; vPart = part; vDuv = uv;
  // Man och svans: topparna vajar lite, och i fart stryks de bakåt.
  float hairTip = clamp((part - 1.0) / 0.42, 0.0, 1.0) * step(0.5, part) * step(part, 1.5);
  transformed.x += sin(uHT * 2.3 + position.z * 9.0 + position.y * 5.0) * 0.018 * hairTip * (1.0 + 1.5 * uFlow);
- transformed.z -= uFlow * 0.11 * hairTip; transformed.y += uFlow * 0.07 * hairTip * (0.6 + 0.4 * sin(uHT * 9.0 + position.z * 14.0));`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec3 vRN; varying float vPart;\nuniform vec3 uCoat, uMane, uPatCol; uniform float uPat, uLegs, uBlaze, uDirt; uniform vec4 uWrap, uBridle; uniform vec2 uFx; uniform sampler2D uDet; uniform float uHasDet; varying vec2 vDuv;' + NOISE3)
+ transformed.z -= uFlow * 0.11 * hairTip; transformed.y += uFlow * 0.07 * hairTip * (0.6 + 0.4 * sin(uHT * 9.0 + position.z * 14.0));
+ // Tovor: håret spretar i klumpar tills det reds ut.
+ float tng = (position.z > 0.0 ? uTang.x : uTang.y) * smoothstep(0.1, 0.8, hairTip);
+ transformed += tng * vec3(0.045 * sin(position.y * 41.0 + position.z * 23.0), 0.03 * sin(position.z * 57.0 + position.y * 19.0), 0.04 * sin(position.y * 33.0 - position.z * 31.0));`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec3 vRN; varying float vPart;\nuniform vec3 uCoat, uMane, uPatCol; uniform float uPat, uLegs, uBlaze, uDirt; uniform vec4 uWrap, uBridle; uniform vec2 uFx; uniform sampler2D uDet; uniform float uHasDet; varying vec2 vDuv; uniform sampler2D uCare; uniform float uSeed, uWet; uniform vec4 uHoof; float cMud, cDull, cGloss;' + NOISE3)
       .replace('#include <map_fragment>', `
         vec3 p = vRest, cl = uCoat;
         if (uPat > 4.5) cl = mix(cl, vec3(1.0), smoothstep(0.8, 0.84, vn3(p * 24.0)));
@@ -109,10 +116,9 @@ vRest = position; vRN = normal; vPart = part; vDuv = uv;
           float mule = smoothstep(0.36, 0.5, ht + 0.04 * vn3(p * 30.0)) * step(1.15, p.z) * step(1.3, p.y);
           cl = mix(cl, vec3(0.055, 0.045, 0.045), mule * 0.82 * (1.0 - step(0.5, uBlaze) * 0.0));
         }
-        if (uDirt > 0.01) cl = mix(cl, vec3(0.1, 0.075, 0.045), clamp(uDirt, 0.0, 1.0) * 0.6 * smoothstep(1.5, 0.4, p.y) * smoothstep(0.3, 0.7, vn3(p * 7.0)));
         if (uWrap.a > 0.5 && p.y > 0.14 && p.y < 0.43) cl = uWrap.rgb;
         if (uFx.y > 0.5) cl = mix(cl, vec3(1.0, 0.82, 0.35), 0.4 * smoothstep(0.55, 0.9, vn3(p * 32.0)));
-        float prt = vPart; if (uHasDet > 0.5 && p.y < 0.16 && prt > 0.5) prt = 2.0;
+        float prt = vPart; if (uHasDet > 0.5 && p.y < 0.16 && p.z > -0.8 && prt > 0.5) prt = 2.0;
         // Man och svans tunnas ut mot topparna: enskilda strån i stället för en rak kant.
         if (uHasDet > 0.5 && prt > 1.0 && prt < 1.5) { float tip = clamp((prt - 1.0) / 0.42, 0.0, 1.0), strand = vn3(p * vec3(85.0, 3.0, 85.0)) * 0.7 + vn3(p * vec3(31.0, 2.0, 31.0)) * 0.3; if (strand < (tip - 0.5) * 0.95) discard; }
         if (prt > 0.5 && prt < 1.5) cl = (uFx.x > 0.5 ? 0.5 + 0.5 * cos(6.283 * (p.z * 0.9 + p.y * 0.7 + vec3(0.0, 0.33, 0.67))) : uMane) * (0.85 + 0.3 * vn3(p * vec3(30.0, 6.0, 30.0))) * (uHasDet > 0.5 ? 0.8 + 0.5 * vn3(p * vec3(90.0, 4.0, 90.0)) : 1.0);
@@ -125,9 +131,30 @@ vRest = position; vRN = normal; vPart = part; vDuv = uv;
           if (band > 0.5) cl = uBridle.rgb;
         }
         if (uHasDet > 0.5 && vPart < 0.5) cl *= 0.42 + 0.9 * texture2D(uDet, vDuv).g;   // muskler, veck och pälsstruktur
+        // Skötseln (se care.js): lortfläckar som växer, löst damm, lera och glans. Varje sida av hästen har sin halva av bilden.
+        cMud = 0.0; cDull = 0.0; cGloss = 0.0;
+        if (vPart < 0.5) {
+          vec2 cu = vec2(clamp((p.z + 1.14) / 2.8 * 24.0, 0.5, 23.5) / 48.0, clamp(p.y / 2.16, 0.03, 0.97));
+          vec4 ca = mix(texture2D(uCare, cu + vec2(0.5, 0.0)), texture2D(uCare, cu), smoothstep(-0.05, 0.05, p.x));
+          float dS = max(ca.r, uDirt * mix(0.6, 1.0, smoothstep(1.6, 1.2, p.y)));
+          float light = dot(cl, vec3(0.3, 0.6, 0.1));
+          if (dS > 0.01 || ca.g > 0.01 || ca.b > 0.01) {
+            vec3 q = p + uSeed; float n1 = vn3(q * 5.5) * 0.62 + vn3(q * 14.0) * 0.28 + vn3(q * 47.0) * 0.1, fine = vn3(p * 95.0);
+            float th = mix(0.73, 0.36, dS), spot = smoothstep(th, th + 0.09, n1) * smoothstep(0.02, 0.16, dS);
+            vec3 stain = mix(vec3(0.2, 0.135, 0.075), vec3(0.18, 0.105, 0.045), smoothstep(0.05, 0.3, light));
+            cl = mix(cl, stain * (0.75 + 0.5 * fine), spot * (0.5 + 0.34 * smoothstep(th + 0.05, th + 0.2, n1)));
+            cl = mix(cl, vec3(0.31, 0.225, 0.135), clamp(ca.b, 0.0, 1.0) * (0.12 + 0.75 * fine) * (0.35 + 0.9 * smoothstep(0.3, 0.65, n1)) * 0.8);
+            float n2 = vn3(q * vec3(8.0, 6.0, 8.0)) * 0.6 + vn3(q * 21.0) * 0.4, tm = 0.92 - ca.g * 1.05; cMud = smoothstep(tm, tm + 0.12, n2) * step(0.02, ca.g);
+            vec3 mud = mix(vec3(0.23, 0.15, 0.078), mix(vec3(0.085, 0.053, 0.028), vec3(0.052, 0.032, 0.016), smoothstep(0.02, 0.12, light)), uWet) * (0.7 + 0.6 * vn3(p * 34.0));
+            cl = mix(cl, mud, cMud * 0.96); cDull = max(spot * 0.7, ca.b);
+          }
+          cGloss = ca.a * (1.0 - cMud) * (1.0 - cDull); cDull = max(cDull, dS * 0.6);
+          cl = mix(cl, cl * cl * 0.35 + cl * 0.86, cGloss * 0.7);   // välryktad päls är lite djupare i färgen
+        } else if (prt > 1.5 && prt < 2.5) { float hf = p.x > 0.0 ? (p.z > 0.0 ? uHoof.x : uHoof.z) : (p.z > 0.0 ? uHoof.y : uHoof.w);
+          cMud = smoothstep(1.0 - hf * 0.9, 1.15 - hf * 0.9, vn3(p * 26.0) * 0.8 + smoothstep(0.12, 0.0, p.y) * 0.35) * step(0.02, hf); cl = mix(cl, mix(vec3(0.23, 0.15, 0.078), vec3(0.055, 0.034, 0.018), uWet), cMud); }
         diffuseColor.rgb = cl;`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n if (uHasDet > 0.5 && vPart < 0.5) reflectedLight.directDiffuse *= 1.0 + 0.55 * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.5);   // pälsens lyster i släpljus')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (vPart > 2.5) roughnessFactor = 0.15; else if (vPart > 1.5) roughnessFactor = 0.32; else if (uHasDet > 0.5 && vPart < 0.5) roughnessFactor = 0.47; else if (uFx.y > 0.5 && vPart < 0.5) roughnessFactor = 0.3; else if (vPart > 0.5 && vPart < 1.5) roughnessFactor = 0.85;');
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n if (uHasDet > 0.5 && vPart < 0.5) reflectedLight.directDiffuse *= 1.0 + (0.55 + 0.35 * cGloss) * (1.0 - max(cMud, cDull)) * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.5);   // pälsens lyster i släpljus')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (vPart > 2.5) roughnessFactor = 0.15; else if (vPart > 1.5) roughnessFactor = 0.32; else if (uHasDet > 0.5 && vPart < 0.5) roughnessFactor = 0.47; else if (uFx.y > 0.5 && vPart < 0.5) roughnessFactor = 0.3; else if (vPart > 0.5 && vPart < 1.5) roughnessFactor = 0.85;\n if (vPart < 0.5) { roughnessFactor = mix(roughnessFactor, 0.33, cGloss); roughnessFactor = mix(roughnessFactor, 0.92, max(cDull, cMud * (1.0 - uWet))); } if (cMud > 0.01) roughnessFactor = mix(roughnessFactor, mix(0.95, 0.28, uWet), cMud);');
   };
   return m;
 }
@@ -136,6 +163,7 @@ const EYE = { ball: new THREE.MeshStandardMaterial({ color: '#170d08', roughness
 let _bg = null, _bm = null;
 // Den runda skuggfläcken under hästen används bara när riktiga skuggor är avstängda.
 export const HORSE_OPT = { blob: true };
+export const HORSE_LIFT = { f: [['upper_arm', -0.45], ['forefoot', 1.85], ['f_toe', 0.45]], h: [['thigh', -0.28], ['lower_leg', 0.5], ['hind_foot', 0.95], ['r_toe', 0.5]] };
 const blobGeo = () => _bg || (_bg = new THREE.CircleGeometry(1, 20));
 function blobMat() {
   if (_bm) return _bm;
@@ -297,6 +325,15 @@ export function buildHorse() {
     rig = { bitRings, MD, obj, bones, mesh, U: mesh.material.userData.U, mixer, act, w: { idle: 1, walk: 0, run: 0 } };
     if (lookNow) api.setLook(lookNow.l, lookNow.t, lookNow.h);
   }
+  // Löv och strån som fastnar i man och svans. De sitter på skelettet och följer med håret. En i taget faller ur när man reder.
+  let lit = null;
+  function litter(m, t, seed) { if (!lit) { if (m < 0.12 && t < 0.12) return; lit = []; const R = rng(11 + Math.floor(seed * 97));
+      const cols = ['#a8642a', '#c9a24a', '#8a8f3c', '#d8c07a'], leaf = new THREE.CircleGeometry(0.03, 5), straw = new THREE.BoxGeometry(0.006, 0.13, 0.006), P = rig.mesh.geometry.attributes.position, K = rig.mesh.geometry.attributes.part, si = rig.mesh.geometry.attributes.skinIndex, sw = rig.mesh.geometry.attributes.skinWeight, v = new THREE.Vector3();
+      for (let k = 0; k < 11; k++) { const tail = k >= 6; let i = 0; for (let g2 = 0; g2 < 4000; g2++) { i = Math.floor(R() * P.count); const kk = K.getX(i); if (kk > 1.05 && kk < 1.4 && (P.getZ(i) < -0.6) === tail && Math.abs(P.getX(i)) > (tail ? 0.02 : 0.05)) break; }
+        let b = 0; for (let q = 1; q < 4; q++) if (sw.getComponent(i, q) > sw.getComponent(i, b)) b = q; const bi = si.getComponent(i, b), bone = rig.mesh.skeleton.bones[bi]; if (!bone) continue;
+        const me = new THREE.Mesh(R() < 0.55 ? leaf : straw, new THREE.MeshStandardMaterial({ color: cols[Math.floor(R() * 4)], roughness: 0.9, side: THREE.DoubleSide })); v.fromBufferAttribute(P, i); v.x += Math.sign(v.x) * 0.012; me.position.copy(v).applyMatrix4(rig.mesh.bindMatrix).applyMatrix4(rig.mesh.skeleton.boneInverses[bi]);
+        me.rotation.set(R() * 3, Math.PI / 2 + (R() - 0.5), R() * 3); bone.add(me); lit.push({ me, tail, at: tail ? 0.14 + (k - 6) * 0.14 : 0.14 + k * 0.13 }); } }
+    for (const q of lit) q.me.visible = (q.tail ? t : m) > q.at; }
   // Tillägg ovanpå animationen. Animationen skriver bara om ben vars värde ändrats, så varje ben som fått
   // ett tillägg återställs först nästa bildruta. Annars skulle tilläggen läggas på hög.
   const dirty = [];
@@ -327,11 +364,13 @@ export function buildHorse() {
     // Hals och huvud följer samma hållning som förut: beta, äta, bli klappad.
     const dn = graze ? 0 : S.neckX - 0.82, dh = graze ? 0 : S.headX - 1.05, steer = -(st.steer || 0) * 0.07;
     let earBack = 0, earFwd = 0, shake = 0, toss = 0, lift = Math.min(0.5, sp * 0.045);
+    if (st.calm) { earBack += 0.22 * st.calm; }
     if (emo.t < 1) {
       emo.t += dt / emo.dur; const e = Math.sin(Math.PI * clamp(emo.t, 0, 1));
       if (emo.kind === 'proud') { earFwd = e; toss = -0.22 * e * Math.abs(Math.sin(emo.t * 9)); lift += 0.7 * e; }
       else if (emo.kind === 'happy') { earFwd = e; toss = 0.1 * e * Math.sin(emo.t * 16); tailSw += 0.25 * e; }
       else if (emo.kind === 'annoyed') { earBack = e; shake = 0.3 * e * Math.sin(emo.t * 22); tailSw += 0.9 * e; }
+      else if (emo.kind === 'pinned') { earBack = e * 0.85; toss = -0.05 * e; tailSw += 0.5 * e; }   // ogillar något: lägger öronen bakåt, men utan att bli arg
       else if (emo.kind === 'alert') { earFwd = e; toss = -0.12 * e; }
     }
     S.look = lerp(S.look || 0, graze ? 0 : st.look || 0, Math.min(1, dt * 3));   // hästen vänder huvudet mot den den ser på
@@ -340,9 +379,16 @@ export function buildHorse() {
     const flick = Math.max(0, Math.sin(S.t * 1.3 + 2) - 0.9) * 5, flick2 = Math.max(0, Math.sin(S.t * 0.9) - 0.93) * 6;
     rx('earL', -1.05 * earBack + 0.3 * earFwd - flick * 0.35); rx('earR', -1.05 * earBack + 0.3 * earFwd - flick2 * 0.35);
     rx('tail001', lift * 0.8);
+    // Ett ben lyfts när hoven kratsas: framhoven viks bakåt under armbågen, bakhoven dras upp och bakåt. 0 = vänster fram, 1 = höger fram, 2 = vänster bak, 3 = höger bak.
+    { const tl = st.lift ? st.lift.k : 0; S.liftK = lerp(S.liftK || 0, tl, Math.min(1, dt * 6)); if (st.lift) S.liftI = st.lift.i;
+      if (S.liftK > 0.01) { const e = S.liftK, sd = S.liftI % 2 ? 'R' : 'L', LP = HORSE_LIFT; if (S.liftI < 2) for (const [n, a] of LP.f) rx(n + sd, a * e); else for (const [n, a] of LP.h) rx(n + sd, a * e); } }
     ['tail001', 'tail002', 'tail003', 'tail004'].forEach((n, i) => ryz(n, 0, Math.sin(S.t * 2.3 - i * 0.7) * tailSw * 0.55));
   }
-  const api = { root, body, seat, head, onHoof: null, state: S, headPos(v) { return (rig && rig.bones.head ? rig.bones.head : head).getWorldPosition(v); },
+  const api = { root, body, seat, head,
+    // För ryktläget: modellens nät och skelett, och ett sätt att fästa saker på en hov. Det som fästs anges i modellens egna mått, som om hästen stod still.
+    get skin() { return rig ? rig.mesh : null; },
+    onHoofBone(i, obj) { if (!rig) return false; const b = rig.bones[(i < 2 ? 'f_hoof' : 'r_hoof') + (i % 2 ? 'R' : 'L')], k = rig.mesh.skeleton.bones.indexOf(b); if (k < 0) return false;
+      const m = rig.mesh.skeleton.boneInverses[k].clone().multiply(rig.mesh.bindMatrix); obj.matrixAutoUpdate = false; obj.matrix.copy(m); b.add(obj); return true; }, onHoof: null, state: S, headPos(v) { return (rig && rig.bones.head ? rig.bones.head : head).getWorldPosition(v); },
     // Var mulen och ögonen är just nu, i världen. Används när kameran ska visa hästens ansikte.
     mouthPos(v) { if (rig && rig.MD.bits) { v.copy(rig.MD.bits[0]).add(rig.MD.bits[1]).multiplyScalar(0.5); return rig.bones.head.localToWorld(v); } v.set(0, 0.4, 0.04); return head.localToWorld(v); },
     eyePos(v) { if (rig && rig.MD.eyes) { v.copy(rig.MD.eyes[0].p).add(rig.MD.eyes[1].p).multiplyScalar(0.5); return rig.bones.head.localToWorld(v); } v.set(0, 0.13, -0.035); return head.localToWorld(v); },
@@ -382,7 +428,11 @@ export function buildHorse() {
       }
       api.setDirt(S.dirt);
     },
-    setDirt(d) { S.dirt = d; if (rig) rig.U.uDirt.value = d; if (coatTex) M.coat.color.set('#ffffff').lerp(mudTint, clamp(d, 0, 1) * 0.55); else M.coat.color.copy(coatBase).lerp(mud, clamp(d, 0, 1) * 0.4); },
+    // Den egna hästens skötsel, ruta för ruta (c från care.js). Bilden målas bara om när något har ändrats.
+    setCare(c, seed = 0) { S.care = c; S.careSeed = seed; const T = S.careTex || (S.careTex = (() => { const t = new THREE.DataTexture(new Uint8Array(CW * 2 * CH * 4), CW * 2, CH); t.magFilter = t.minFilter = THREE.LinearFilter; return t; })());
+      if (S.careRev !== c.rev || S.careFor !== c) { S.careRev = c.rev; S.careFor = c; paint(c, T.image.data); T.needsUpdate = true; }
+      if (!rig) return; const U = rig.U; U.uCare.value = T; U.uSeed.value = seed; U.uWet.value = c.wet; U.uTang.value.set(c.mane, c.tail); U.uHoof.value.set(c.hoof[0], c.hoof[1], c.hoof[2], c.hoof[3]); litter(c.mane, c.tail, seed); },
+    setDirt(d, seed) { S.dirt = d; if (rig) { rig.U.uDirt.value = d; if (seed !== undefined) rig.U.uSeed.value = seed; } if (coatTex) M.coat.color.set('#ffffff').lerp(mudTint, clamp(d, 0, 1) * 0.55); else M.coat.color.copy(coatBase).lerp(mud, clamp(d, 0, 1) * 0.4); },
     // st: { speed, steer, jump (0..1 eller -1), mode: 'ride' | 'idle' | 'graze', react: {kind, t} | null, slope, mounted }
     update(dt, st) {
       if (rig) { HAIR_T.value = performance.now() / 1000; rig.U.uFlow.value += (clamp((st.speed || 0) / 9, 0, 1) - rig.U.uFlow.value) * Math.min(1, dt * 3); }

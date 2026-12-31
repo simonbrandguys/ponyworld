@@ -13,7 +13,7 @@ function clean(p) {
     n: typeof p.n === 'string' ? p.n.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16) : '',
     fj: num(p.fj, -1, 1, -1), rt: (typeof performance !== 'undefined' ? performance.now() : Date.now()),
     jt: num(p.jt, -1, 1, -1), jp: num(p.jp, 0, 4), jd: num(p.jd, 0, 2), cn: typeof p.cn === 'string' ? p.cn.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16) : '', ck: Number.isInteger(p.ck) ? clamp(p.ck, 0, 2) : 0, cs: num(p.cs, 0, 1e15),
-    lv: Number.isInteger(p.lv) ? clamp(p.lv, 1, 999) : 0,
+    dr: num(p.dr, 0, 1), lv: Number.isInteger(p.lv) ? clamp(p.lv, 1, 999) : 0,
     hn: typeof p.hn === 'string' ? cleanChat(p.hn.replace(/[^A-Za-z0-9åäöÅÄÖéü \-]/g, '')).slice(0, 16) : '',   // hästens namn, tvättat som chatten
     e: Number.isInteger(p.e) ? clamp(p.e, 0, 7) : 0, et: num(p.et, 0, 1e15), q: Number.isInteger(p.q) ? clamp(p.q, -1, 7) : -1, c: p.q >= 0 ? '' : cleanChat(typeof p.c === 'string' ? p.c : ''), ct: num(p.ct, 0, 1e15),
     bx: num(p.bx, 0, 1e15), bt: Number.isInteger(p.bt) ? clamp(p.bt, 0, 4) : 0, bl: typeof p.bl === 'string' ? p.bl.replace(/[^A-Za-z0-9åäöÅÄÖéü :\-]/g, '').slice(0, 30) : '', bc: typeof p.bc === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.bc) ? p.bc : '',
