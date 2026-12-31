@@ -53,6 +53,7 @@ npx serve .
 | `js/care.js` | Hästens skötsel: smuts, lera, glans, tovor och hovar, bara regler |
 | `js/groom.js` | Ryktläget: närkamera, putslåda, redskap och hovar |
 | `js/har.js` | Hästens hår och träns: man, lugg och svans av hårkort, tränset som riktiga remmar |
+| `js/narbild.js` | Närbilderna när hästen får morot, hö, dusch, nya skor eller undersöks |
 | `js/signs.js` | Hästens språk och vanor: kliställe, vila, oro, gäspning |
 | `js/hand.js` | Ryttarens handske, som håller i redskap och utrustning |
 | `js/finale.js` | Avslutet när hästen är färdigryktad eller sadlad |

@@ -1,14 +1,15 @@
 // Stallgården: varje spelares egna stall. Samma plats i världen för alla, men det som står där inne
 // byggs upp efter den vars stall man tittar på: stallplatser, färger, inredning, hage, ridbana och hästarna som är hemma.
 import * as THREE from 'three';
-import { createSigns, natureOf } from './signs.js?v=1798731976';
-import { tr } from './i18n.js?v=1798731976';
-import { HOME, heightAt, setHomeSegs, signTexture, stallOf, JUMPS, weatherWood } from './world.js?v=1798731976';
-import { STALL } from './data.js?v=1798731976';
-import { buildHorse } from './horse.js?v=1798731976';
-import { unpack } from './care.js?v=1798731976';
-import { seedOf } from './data.js?v=1798731976';
-import { rng, clamp, angDiff } from './util.js?v=1798731976';
+import { createSigns, natureOf } from './signs.js?v=1798733316';
+import { tr } from './i18n.js?v=1798733316';
+import { HOME, heightAt, setHomeSegs, signTexture, stallOf, JUMPS, weatherWood } from './world.js?v=1798733316';
+import { STALL } from './data.js?v=1798733316';
+import { buildHorse } from './horse.js?v=1798733316';
+import { unpack } from './care.js?v=1798733316';
+import { seedOf } from './data.js?v=1798733316';
+import { rng, clamp, angDiff } from './util.js?v=1798733316';
+import { mats, roundBale } from './build.js?v=1798733316';
 
 // Mått inne på gården, räknat från gårdens mitt. +z är söderut, mot grinden.
 // Lösa saker på gården och var de står från början (mitt på saken).
@@ -178,7 +179,7 @@ export function buildHome(scene) {
       for (let k = 0; k < 9; k++) { const x = -3.6 + k * 0.9, f = add(new THREE.ConeGeometry(0.2, 0.42, 3), new THREE.MeshBasicMaterial({ color: cols[k % 5], side: THREE.DoubleSide }), x, 3.95, HOME.hd, D); f.rotation.x = Math.PI; f.scale.z = 0.12; } }
     if (on('ho')) { const G = slot('ho'); add(new THREE.BoxGeometry(2.4, 0.7, 1), M({ color: '#7d8388' }), -11, 0.35, -8, G).castShadow = true; add(new THREE.BoxGeometry(2.1, 0.06, 0.74), M({ color: '#5aa0d0' }), -11, 0.68, -8, G); }
     if (on('bank')) { const G = slot('bank'); add(new THREE.BoxGeometry(2.2, 0.1, 0.5), wood, 11, 0.5, -21.5, G); add(new THREE.BoxGeometry(2.2, 0.5, 0.08), wood, 11, 0.85, -21.75, G); for (const s of [-0.95, 0.95]) add(new THREE.BoxGeometry(0.1, 0.5, 0.45), wood, 11 + s, 0.25, -21.5, G); }
-    if (on('hobal')) { const G = slot('hobal'); const hay = M({ color: '#d6b85a' }); for (const [x, y, z] of [[-14, 0.6, -22], [-15.4, 0.6, -22.4], [-14.7, 1.75, -22.2]]) { const b = add(new THREE.CylinderGeometry(0.62, 0.62, 1.2, 14), hay, x, y, z, G); b.rotation.z = Math.PI / 2; b.rotation.y = 0.3; b.castShadow = true; } }
+    if (on('hobal')) { const G = slot('hobal'); const hay = mats().hay; for (const [x, y, z] of [[-14, 0.6, -22], [-15.4, 0.6, -22.4], [-14.7, 1.75, -22.2]]) { const b = add(roundBale(), hay, x, y, z, G); b.rotation.z = Math.PI / 2; b.rotation.y = 0.3; b.castShadow = true; } }
     if (on('flagga')) { const G = slot('flagga'); add(new THREE.CylinderGeometry(0.06, 0.09, 8, 8), white, 9, 4, 22, G); add(new THREE.SphereGeometry(0.13, 8, 6), M({ color: '#e0a92b' }), 9, 8.05, 22, G); const fl = add(new THREE.PlaneGeometry(2, 1.2), new THREE.MeshBasicMaterial({ color: colOf('wall', hm.wall), side: THREE.DoubleSide }), 10.05, 7.3, 22, G); fl.userData.flag = true; add(new THREE.PlaneGeometry(2, 0.28), new THREE.MeshBasicMaterial({ color: '#fff3c4', side: THREE.DoubleSide }), 10.05, 7.3, 22.01, G); }
     // Egna staketdelar: fyra meter långa, ställs ut en och en så att man kan bygga hagar i vilken form man vill.
     (Array.isArray(hm.items) ? hm.items : []).forEach((it, i) => { if (it.k !== 'staket') return; const o = new THREE.Group(), c = Math.cos(it.r), s = Math.sin(it.r); o.position.set(it.x, 0, it.z); o.rotation.y = it.r; D.add(o); movers['i' + i] = { o, item: i };

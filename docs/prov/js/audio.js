@@ -94,6 +94,11 @@ export function sfx(name) {
   else if (name === 'soft') tone(520, 0, 0.2, 0.1);
   else if (name === 'snort') { burst(500, 0.8, 0.35, 0.3, 'lowpass'); burst(180, 2, 0.25, 0.25); }
   else if (name === 'land') burst(90, 1, 0.16, 0.9);
+  else if (name === 'crunch1') { burst(1300 + Math.random() * 400, 2, 0.07, 0.42); burst(480, 2, 0.06, 0.26); }
+  else if (name === 'spray') { burst(3000 + Math.random() * 1500, 0.5, 0.36, 0.12, 'highpass'); burst(900, 0.6, 0.3, 0.05); }
+  else if (name === 'hiss') { for (let i = 0; i < 7; i++) after(name, () => burst(4200 + Math.random() * 1500, 0.5, 0.35, 0.13 - i * 0.014, 'highpass'), i * 190); }
+  else if (name === 'tap') { tone(1950, 0, 0.16, 0.1, 'triangle', 0.98); tone(2900, 0, 0.11, 0.05, 'triangle', 0.98); burst(2300, 2, 0.03, 0.2); }
+  else if (name === 'heart') { tone(62, 0, 0.13, 0.34, 'sine', 0.8); tone(54, 0.2, 0.15, 0.24, 'sine', 0.8); }
   else if (name === 'crunch') { for (let i = 0; i < 4; i++) after(name, () => { burst(1400, 2, 0.06, 0.5); burst(500, 2, 0.05, 0.3); }, 700 + i * 330); }
   else if (name === 'brush') { for (let i = 0; i < 6; i++) after(name, () => burst(3200, 0.8, 0.16, 0.22, 'highpass'), 300 + i * 420); }
   // Ryktlådan: borstens svep, skrapans raspande, svampen, kammen och hovkratsen.

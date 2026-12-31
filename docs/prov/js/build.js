@@ -33,6 +33,14 @@ const stoneTex = () => canvasTex(256, 256, (c, W, H) => {
     for (let k = 0; k < 14; k++) { c.fillStyle = `rgba(${R() > 0.5 ? '0,0,0' : '255,255,255'},0.07)`; c.fillRect(x + 4 + R() * (w - 10), row * 64 + 4 + R() * 52, 3 + R() * 9, 2 + R() * 5); }
     x += w; } }
 });
+// Trä med ådring längs brädan. Grått, så att materialets egen färg styr.
+const grainTex = () => canvasTex(512, 256, (c, W, H) => { const R = rnd(91); c.fillStyle = '#dcdcdc'; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 150; i++) { const y = R() * H, a = 1.5 + R() * 5, f = 6.2832 / W * (1 + (R() * 2 | 0)), p = R() * 6; c.strokeStyle = `rgba(${R() > 0.38 ? '30,26,22' : '255,250,240'},${0.06 + R() * 0.2})`; c.lineWidth = 0.6 + R() * 2.2; c.beginPath(); for (let x = 0; x <= W; x += 8) c.lineTo(x, y + Math.sin(x * f + p) * a); c.stroke(); }
+  for (let i = 0; i < 5; i++) { const x = R() * W, y = R() * H, r = 4 + R() * 5; for (let k = 4; k > 0; k--) { c.strokeStyle = `rgba(40,28,20,${0.35 - k * 0.05})`; c.lineWidth = 1.6; c.beginPath(); c.ellipse(x, y, r * k * 0.62, r * k * 0.28, 0, 0, 6.29); c.stroke(); } c.fillStyle = 'rgba(40,26,18,0.6)'; c.beginPath(); c.ellipse(x, y, r * 0.5, r * 0.3, 0, 0, 6.29); c.fill(); }
+  for (let i = 0; i < 16; i++) { c.fillStyle = 'rgba(20,14,10,0.4)'; c.fillRect(R() * W, R() * H, 20 + R() * 90, 1); } });
+// Packat hö: tusentals korta strån kors och tvärs.
+const hayTex = () => canvasTex(512, 512, (c, W, H) => { const R = rnd(57); c.fillStyle = '#7d6c38'; c.fillRect(0, 0, W, H); const cols = ['#5f5229', '#8d7b41', '#b39e57', '#c9b56c', '#ddcb86', '#a2a059', '#ead9a0'];
+  for (let i = 0; i < 5200; i++) { const x = R() * W, y = R() * H, a = (R() - 0.5) * 1.7 + (R() < 0.16 ? 1.5 : 0), l = 14 + R() * 40; c.strokeStyle = cols[Math.min(6, (R() * 3 + i / 5200 * 4.4) | 0)]; c.globalAlpha = 0.5 + R() * 0.5; c.lineWidth = 0.9 + R() * 1.8; const dx = Math.cos(a) * l, dy = Math.sin(a) * l; for (const ox of [0, x + dx > W ? -W : 0]) { c.beginPath(); c.moveTo(x + ox, y); c.quadraticCurveTo(x + ox + dx * 0.5, y + dy * 0.5 + (R() - 0.5) * 8, x + ox + dx, y + dy); c.stroke(); } } c.globalAlpha = 1; });
 const brickTex = () => canvasTex(256, 256, (c, W, H) => {
   const R = rnd(33); c.fillStyle = '#b9ad9c'; c.fillRect(0, 0, W, H);
   for (let row = 0; row < 8; row++) for (let i = -1; i < 4; i++) { const x = i * 64 + (row % 2) * 32, v = R();
@@ -76,17 +84,17 @@ export function mats() {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNt;').replace('#include <map_fragment>', `#include <map_fragment>
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.25, 0.9, 0.46) * (0.7 + 0.5 * diffuseColor.g), smoothstep(0.15, 0.7, uNt));`); };
   const glow = new THREE.MeshBasicMaterial({ color: '#ffd98a' }); glow.userData.noCast = true;
-  const walls = new Map();
+  const walls = new Map(), gt = grainTex(), W = (c, o = {}) => { const m = uv(L(c, { map: gt, ...o }), 1 / 1.3); m.userData.grain = true; return m; };
   M = { trim: L('#f3efe6'), iron: L('#2b2a2c'), roof, under: L('#4a3a2c'), stone: uv(L('#ffffff', { map: stoneTex() }), 1 / 1.7), brick: uv(L('#ffffff', { map: brickTex() }), 1 / 1.1), glass, glow,
-    wood: L('#7a5634'), door: L('#2f4a3a'), dark: L('#3a2f2a'), woodL: L('#b08a5c'), leaf: L('#3f8a3a'), f1: L('#e58fb0'), f2: L('#f2c230'), f3: L('#f4f1ea'), f4: L('#c93a2e'), cloth: L('#e6dfcf', { side: THREE.DoubleSide }), shingle: L('#77706a', { map: tileTex() }),
+    wood: W('#8f6640'), door: W('#38573f'), dark: L('#3a2f2a'), woodL: W('#c79c69'), hay: uv(L('#ffffff', { map: hayTex() }), 1 / 1.1), twine: L('#c8553a'), steel: new THREE.MeshStandardMaterial({ color: '#a4abb0', roughness: 0.38, metalness: 0.75 }), water: new THREE.MeshStandardMaterial({ color: '#2b3f45', roughness: 0.05 }), leaf: L('#3f8a3a'), f1: L('#e58fb0'), f2: L('#f2c230'), f3: L('#f4f1ea'), f4: L('#c93a2e'), cloth: L('#e6dfcf', { side: THREE.DoubleSide }), shingle: L('#77706a', { map: tileTex() }),
     wall(col, base = 0, flat = false, around = 0) { const key = col + '|' + base + '|' + flat + '|' + around; if (!walls.has(key)) walls.set(key, panelWood(L(col, flat ? { side: THREE.DoubleSide } : {}), base, 0.2, around)); return walls.get(key); } };
   return M;
 }
 // En låda vars textur mäts i meter (s varv per meter). Med s = 0 täcker texturen varje sida en gång.
-function mbox(w, h, d, s = 0) {
+function mbox(w, h, d, s = 0, grain = false) {
   const g = new THREE.BoxGeometry(w, h, d); if (!s) return g;
   const uv = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * dims[f][0] * s, uv.getY(k) * dims[f][1] * s); }
+  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i, a = uv.getX(k) * dims[f][0] * s, b = uv.getY(k) * dims[f][1] * s; if (grain) { const o = (w * 7.3 + h * 3.1 + d * 5.7 + f * 0.37) % 1; if (dims[f][1] > dims[f][0]) uv.setXY(k, b + o, a * 2 + o); else uv.setXY(k, a + o, b * 2 + o); } else uv.setXY(k, a, b); }
   return g;
 }
 // Samlar delar per material och slår ihop dem när huset är klart.
@@ -98,7 +106,7 @@ export function kit() {
       for (const a of Object.keys(geo.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') geo.deleteAttribute(a);
       _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s); if (k.M) _m.premultiply(k.M); geo.applyMatrix4(_m);
       if (!bins.has(mat)) bins.set(mat, []); bins.get(mat).push(geo); return k; },
-    box(w, h, d, mat, x, y, z, rx, ry, rz) { return k.add(mbox(w, h, d, mat.userData.uv || 0), mat, x, y, z, rx, ry, rz); },
+    box(w, h, d, mat, x, y, z, rx, ry, rz) { return k.add(mbox(w, h, d, mat.userData.uv || 0, mat.userData.grain), mat, x, y, z, rx, ry, rz); },
     cyl(rt, rb, h, mat, x, y, z, seg = 10, rx, ry, rz) { const g = new THREE.CylinderGeometry(rt, rb, h, seg), s = mat.userData.uv;
       if (s) { const uv = g.attributes.uv, n = (seg + 1) * 2; for (let i = 0; i < n; i++) uv.setXY(i, uv.getX(i) * Math.PI * (rt + rb) * s, uv.getY(i) * h * s); }
       return k.add(g, mat, x, y, z, rx, ry, rz); },
@@ -109,6 +117,17 @@ export function kit() {
       bins.clear(); return out; } };
   return k;
 }
+// En höbal: lite knölig, med två snören runt och strån som sticker ut.
+export function bale(k, x, y, z, ry = 0, w = 1.3, h = 0.75, d = 0.9) { const m = mats(), R = rnd(Math.abs(Math.round(x * 991 + y * 373 + z * 577)) + 11);
+  k.local(x, y, z, ry, q => { const g = new THREE.BoxGeometry(w, h, d, 6, 4, 4), p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, s = m.hay.userData.uv; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)); u.setXY(i, (ax > 0.5 ? Z : X) * s + 0.3, (ay > 0.5 ? Z : Y) * s + 0.1);
+      const e = (Math.abs(X) > w * 0.49) + (Math.abs(Y) > h * 0.49) + (Math.abs(Z) > d * 0.49), c = e > 1 ? 0.955 : 1, j = 0.014 * Math.sin(X * 9 + Y * 13) * Math.sin(Z * 11 + X * 5); p.setXYZ(i, X * c + j, Y * c + j, Z * c + j); if (e > 1) { const L = Math.hypot(X / w, Y / h, Z / d); n.setXYZ(i, n.getX(i) * 0.6 + X / w / L * 0.6, n.getY(i) * 0.6 + Y / h / L * 0.6, n.getZ(i) * 0.6 + Z / d / L * 0.6); } }
+    q.add(g, m.hay, 0, 0, 0); for (const e of [-1, 1]) for (const t of [-1, 1]) { q.box(0.012, h + 0.012, 0.012, m.twine, e * w * 0.24, 0, t * (d / 2 + 0.003)); q.box(0.012, 0.012, d + 0.012, m.twine, e * w * 0.24, t * (h / 2 + 0.003), 0); }
+    const T = [], N = []; for (let i = 0; i < 90; i++) { const f = (R() * 5) | 0, a = R() - 0.5, b = R() - 0.5, P = f < 2 ? [a * w, h / 2, b * d] : f < 4 ? [a * w, b * h, (f === 2 ? 1 : -1) * d / 2] : [(R() > 0.5 ? 1 : -1) * w / 2, a * h, b * d], D = f < 2 ? [R() - 0.5, 0.5, R() - 0.5] : f < 4 ? [R() - 0.5, R() - 0.6, f === 2 ? 0.5 : -0.5] : [Math.sign(P[0]) * 0.5, R() - 0.6, R() - 0.5], l = 0.07 + R() * 0.13; T.push(P[0] - 0.004, P[1], P[2], P[0] + 0.004, P[1], P[2] + 0.003, P[0] + D[0] * l, P[1] + D[1] * l, P[2] + D[2] * l); for (let r = 0; r < 3; r++) N.push(0, 1, 0); }
+    const t = new THREE.BufferGeometry(); t.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); t.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); t.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: T.length / 3 * 2 }, () => R()), 2)); q.add(t, m.hay, 0, 0, 0); }); return k; }
+// En rundbal på sidan, med snurran synlig i gaveln.
+export function roundBale(r = 0.62, l = 1.2) { const g = new THREE.CylinderGeometry(r, r, l, 28, 1), u = g.attributes.uv, n = g.attributes.normal; for (let i = 0; i < u.count; i++) if (Math.abs(n.getY(i)) < 0.5) u.setXY(i, u.getX(i) * 3.5, u.getY(i)); return g; }
+// En plåthink med vatten, band och handtag.
+export function bucket(k, x, y, z, r = 0.2, h = 0.34) { const m = mats(); k.local(x, y, z, 0.6, q => { q.cyl(r, r * 0.76, h, m.steel, 0, h / 2, 0, 24); for (const t of [0.12, 0.98]) q.add(new THREE.TorusGeometry(r * (0.77 + 0.235 * t), 0.008, 6, 28), m.steel, 0, h * t, 0, Math.PI / 2); q.add(new THREE.CircleGeometry(r * 0.96, 24), m.water, 0, h + 0.002, 0, -Math.PI / 2); q.add(new THREE.TorusGeometry(r, 0.007, 6, 20, Math.PI), m.steel, 0, h * 0.96, 0, -1.15); q.add(new THREE.CylinderGeometry(0.014, 0.014, 0.1, 10), m.woodL, 0, h * 0.96 + r * Math.cos(1.15), -r * Math.sin(1.15), 0, 0, Math.PI / 2); }); return k; }
 // En rad pannor: tunn skiva vars ovansida visar en rad ur tegelmönstret.
 function tileRow(len, depth, flip) {
   const g = new THREE.BoxGeometry(len, 0.05, depth), uv = g.attributes.uv, rep = len / 2.4;
