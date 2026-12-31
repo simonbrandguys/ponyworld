@@ -78,7 +78,7 @@ function extra() { if (X) return X; const L = (c, map, s) => { const m = new THR
   return X; }
 // En gavelspets vars mönster följer väggen under.
 function gableGeo(hd, rise, s, y0) { const sh = new THREE.Shape(); sh.moveTo(-hd, 0); sh.lineTo(hd, 0); sh.lineTo(0, rise); sh.lineTo(-hd, 0); const g = new THREE.ShapeGeometry(sh); if (s) { const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * s, (p.getY(i) + y0) * s); } return g; }
-export function buildFarms(scene, BM, { terrainAt, signTexture, roads = [], vis = [1300, 190] }) {
+export function buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads = [], vis = [1300, 190] }) {
   const EX = extra(), lanes = [], shown = [];
   // Taket efter ort: tegel, torv, snö eller halm.
   function roof(K, st, kind, cx, wh, hd, rs, len, o = {}) { const big = kind !== 'barn' && kind !== 'hay';
@@ -145,7 +145,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, roads = [], vis 
           doorAt(K, 0, 0.42, f, F, 1.35, 2.25, BM.door); for (const x of [-9, -6.4, -3.6, 3.6, 6.4, 9]) halfDoor(K, x, f, F, BM.door); for (const x of [-2, 2]) W(x, 2.1, 0.8, 1.1, {}); back(7, 2.3, 1.0, 0.8); ends(2.2); cupola(K, 0, wh + rs - 0.1, st); for (const e of [-1, 1]) windowAt(K, e * (hw + 0.012), wh + 0.9, 0, e * Math.PI / 2, 0.9, 0.9, {});
           for (const x of [-7.7, 7.7]) D.box(0.5, 0.45, 0.35, BM.iron, x, 1.05, -hd - 0.2); }
         if (c.trade !== 'tack') { lanternAt(D, -1.25, 2.3, f, F); flowerTub(D, 1.35, T(c, 1.35, -hd - 0.9) - y, -hd - 0.7, c.i); } });
-      sign(near, c.name, c, y, 0, c.trade === 'tack' ? 3.4 : c.trade === 'hay' ? 4.35 : 3.1, -hd - (c.trade === 'tack' ? PORCH + 0.1 : c.trade === 'vet' ? 1.5 : 0.14), 2.6);
+      sign(near, c.name, c, y, 0, c.trade === 'tack' ? 3.4 : c.trade === 'hay' ? 4.35 : 3.1, -hd - (c.trade === 'tack' ? PORCH + 0.1 : c.trade === 'vet' ? 1.8 : 0.14), 2.6);
       // Bindbommen framför huset: här ställer sig hästen när man använder huset, så att man ser var det händer.
       if (c.trade !== 'tack') D.local(c.hitch.x - v.x, terrainAt(c.hitch.x, c.hitch.z), c.hitch.z - v.z, c.ry, q => { for (const s of [-1, 1]) q.box(0.16, 1.3, 0.16, BM.wood, s * 1.5, 0.55, 0); q.box(3.3, 0.14, 0.14, BM.wood, 0, 1.15, 0);
         if (c.trade === 'farrier') { q.box(0.5, 0.55, 0.5, BM.wood, 2.4, 0.27, 0.3); q.box(0.75, 0.22, 0.3, BM.iron, 2.4, 0.66, 0.3); }   // städ på en stubbe
@@ -168,7 +168,7 @@ export function buildFarms(scene, BM, { terrainAt, signTexture, roads = [], vis 
       D.local(g.x - v.x, yg, g.z - v.z, g.ry, q => { for (const s of [-1, 1]) q.box(0.34, 4.2, 0.34, mossy, s * 2.3, 1.5, 0); q.box(5.6, 0.34, 0.38, mossy, 0, 3.5, 0); q.box(6.0, 0.12, 0.7, BM.dark, 0, 3.74, 0); });
       inn(o, y, () => { body(K, st, 'stall', v.barn, y, S.hw, S.hd, S.wh, 2.6); roof(K, st, 'stall', 0, S.wh, S.hd, 2.6, S.hw * 2 + 1.2); for (const x of [-11.4, -8, -4.6, 4.6, 8, 11.4]) halfDoor(K, x, f, F, BM.door); port(K, 0, 0.42, f, F, 3.2, 2.9, BM.door); for (const x of [-9.7, -6.3, -2.7, 2.7, 6.3, 9.7]) windowAt(K, x, 2.4, f, F, 0.7, 0.8, {}); for (const x of row(8, S.hw - 1.6)) windowAt(K, x, 2.4, S.hd + 0.012, 0, 1.0, 0.8, {});
         for (const e of [-1, 1]) { doorAt(K, e * (S.hw + 0.012), 0.42, 0, e * Math.PI / 2, 1.5, 2.3, BM.door); windowAt(K, e * (S.hw + 0.012), S.wh + 0.9, 0, e * Math.PI / 2, 0.9, 0.9, {}); lanternAt(D, e * 1.9, 2.9, f, F); cupola(K, e * 6, S.wh + 2.5, st); } });
-      const name = g.name + (/[sxz]$/i.test(g.name) ? '' : 's') + ' stall'; sign(near, name, g, yg, 0, 4.35, -0.03, 4.4); sign(near, name, { ...g, ry: g.ry + Math.PI }, yg, 0, 4.35, 0.03, 4.4);
+      const name = () => stallOf(g.name); sign(near, name, g, yg, 0, 4.35, -0.03, 4.4); sign(near, name, { ...g, ry: g.ry + Math.PI }, yg, 0, 4.35, 0.03, 4.4);
       lanes.push([[[g.x, g.z], [v.x + (g.x - v.x) * 0.5, v.z + (g.z - v.z) * 0.5], [v.x, v.z]], 3, false]); const b = g.loc(0, S.z - S.hd - 0.8), l = g.loc(-12, 4), r = g.loc(12, 4); lanes.push([[[g.x, g.z], [b.x, b.z]], 4.4, false], [[[l.x, l.z], [r.x, r.z]], 5, false]); }
     // Staketen följer marken.
     for (const w of FARMFENCES) { if (w.vil !== v) continue; const L = Math.hypot(w.x2 - w.x1, w.z2 - w.z1), sp = w.kind === 'spjal' ? 1.6 : 2.4, n = Math.max(1, Math.round(L / sp)), yaw = Math.atan2(w.x2 - w.x1, w.z2 - w.z1), m = w.kind === 'spjal' ? BM.trim : st === 'kust' || st === 'hed' ? BM.trim : BM.wood;

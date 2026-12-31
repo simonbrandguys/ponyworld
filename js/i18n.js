@@ -335,7 +335,11 @@ const EN = [
   ["Rykta", "Groom"],
   ["Rykta för hand", "Groom by hand"],
   ["{} är ren och blank. Ert band växte.", "{1} is clean and shiny. Your bond grew."],
-  ["{} tyckte om att bli ryktad. Ert band växte.", "{1} enjoyed being groomed. Your bond grew."]
+  ["{} tyckte om att bli ryktad. Ert band växte.", "{1} enjoyed being groomed. Your bond grew."],
+  // Hur många som är online
+  ["{} online", "{1} online"], ["Online just nu: {}", "Online right now: {1}"],
+  // Skyltar i världen och kontobyte
+  ["Ledig", "Free"], ["Putsplats", "Grooming"], ["Sadelkammare", "Tack room"], ["Foder", "Feed"], ["Spolspilta", "Wash bay"], ["Styling", "Styling"], ["Stallet hos {}", "{1}'s stable"], ["Byt konto", "Switch account"]
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };

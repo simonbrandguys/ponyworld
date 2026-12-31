@@ -56,7 +56,7 @@ npx serve .
 | `js/i18n.js` | Språk: svenska och engelska |
 | `js/data.js` | Allt som går att välja och låsa upp, samt sparningens innehåll |
 | `js/save.js` | Konto och sparning |
-| `js/net.js` | Samridning |
+| `js/net.js` | Samridning, och hur många som är online |
 | `js/audio.js` | Ljud |
 | `js/util.js` | Matematik och slumptal |
 
