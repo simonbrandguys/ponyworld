@@ -91,12 +91,13 @@ def pageOf(l, key):
 NAMES = {'sv': 'Svenska', 'en': 'English', 'de': 'Deutsch', 'nl': 'Nederlands', 'no': 'Norsk', 'da': 'Dansk', 'fi': 'Suomi', 'fr': 'Français'}
 # Engelskan ligger i roten av sajten, de andra språken i var sin mapp.
 D = lambda l: '' if l == 'en' else l + '/'
-# Varje sida pekar ut samma sida på de andra språken (hreflang), och engelskan är den som visas för övriga länder. Ingen skickas vidare automatiskt.
+# Varje sida pekar ut samma sida på de andra språken (hreflang), och engelskan är den som visas för övriga länder.
+# Bara den engelska startsidan skickar vidare: se AUTO.
 def head(L, title, desc, path, slot):
     def url(l): return f'{SITE}/{D(l)}' + ('' if not slot else pageOf(l, slot)[0])
     ls = [l for l in T if not slot or pageOf(l, slot)]
     alt = ''.join(f'<link rel="alternate" hreflang="{l}" href="{url(l)}">' for l in ls) + f'<link rel="alternate" hreflang="x-default" href="{url("en")}">'
-    return f'<!DOCTYPE html>\n<html lang="{L}"><head><script>{SEEN}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{SITE}/{path}">{alt}<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:image" content="{SITE}/img/hero.jpg"><meta name="theme-color" content="#04321D"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{FONTS}<link rel="stylesheet" href="/css/site.css?v={CSSV}">'
+    return f'<!DOCTYPE html>\n<html lang="{L}"><head><script>{SEEN}{AUTO if not path else ''}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{SITE}/{path}">{alt}<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:image" content="{SITE}/img/hero.jpg"><meta name="theme-color" content="#04321D"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{FONTS}<link rel="stylesheet" href="/css/site.css?v={CSSV}">'
 # Språkväljaren: en liten lista i sidhuvudet (så att åtta språk får plats även på mobilen) och alla namn utskrivna i sidfoten.
 def langs(L, short):
     if not short: return ''.join(f'<a href="/{D(l)}" hreflang="{l}" lang="{l}" onclick="pwL(\'{l}\')">{NAMES[l]}</a>' for l in T if l != L)
@@ -109,6 +110,9 @@ def logo(home): return f'<a class="logo" href="{home}"><img src="/img/emblem.svg
 # Den som trycker på Spela på en sida på ett annat språk än förra gången får det språket. Den engelska startsidan är den som alla hamnar på,
 # så där gäller det språk som redan är sparat. Har man bytt språk inne i spelet ligger det kvar så länge man inte väljer ett nytt på hemsidan.
 SEEN = "function pwL(l){try{localStorage.setItem('ponyworld.lang',l);localStorage.setItem('ponyworld.site',l)}catch(e){}}function pwGo(){try{sessionStorage.setItem('pw.go','1');var l=document.documentElement.lang,s=localStorage;if(!s.getItem('ponyworld.lang')||(l!='en'&&s.getItem('ponyworld.site')!=l))pwL(l)}catch(e){}}try{sessionStorage.setItem('pw.go','1');var i=new URLSearchParams(location.search).get('inv');if(i&&/^[^<>\\s]{3,16}$/.test(i))localStorage.setItem('ponyworld.inv',i)}catch(e){}"
+# Den som kommer utifrån till ponyria.com hamnar på sitt eget språk: det man valt tidigare, annars webbläsarens. Engelska om språket inte finns.
+# Den som kommer från en annan sida på sajten (till exempel genom att välja English) får stanna på engelskan. Undersidorna skickar aldrig vidare.
+AUTO = "try{if(document.referrer.indexOf(location.origin+'/')!=0){var l=localStorage.getItem('ponyworld.lang')||(navigator.language||'en').toLowerCase().slice(0,2);if(l=='nb'||l=='nn')l='no';if(/^(" + '|'.join(l for l in T if l != 'en') + ")$/.test(l))location.replace('/'+l+'/'+location.search+location.hash)}}catch(e){}"
 def playBtn(t): return f'<a class="play" href="{PLAY}" onclick="{GO}" aria-label="{e(t["playSub"])}">{ICON}{e(t["play"])}</a>'
 def footer(L, t):
     d = '/' + D(L)

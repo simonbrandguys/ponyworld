@@ -103,6 +103,7 @@ sitemap, hreflang och strukturerad data. Lägg hemsidan i roten på domänen och
 Nya språk läggs till som en ny post i tabellen `T` överst i skriptet.
 
 Engelska är standardspråket och ligger i roten (`/`). De andra språken ligger i var sin mapp, till exempel `/sv/`.
+Den som öppnar `/` utifrån skickas till sitt valda språk eller webbläsarens språk, om det finns.
 Gamla adresser (`/en/…` och de svenska sidorna i roten) har små sidor som leder vidare till de nya.
 
 ## Publicera med GitHub Pages

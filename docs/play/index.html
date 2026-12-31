@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="sv">
-<head><script>try{if(!sessionStorage.getItem('pw.go')){var l=localStorage.getItem('ponyworld.lang');location.replace('../'+(/^(sv|de|nl|no|da|fi|fr)$/.test(l)?l+'/':'')+location.search)}}catch(e){}</script>
+<head><script>try{if(!sessionStorage.getItem('pw.go')){var l=localStorage.getItem('ponyworld.lang')||(navigator.language||'en').toLowerCase().slice(0,2);if(l=='nb'||l=='nn')l='no';location.replace('../'+(/^(sv|de|nl|no|da|fi|fr)$/.test(l)?l+'/':'')+location.search)}}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Ponyria</title>
@@ -409,6 +409,6 @@ body.wheel-open #btnGate,body.boxing #btnGate{display:none}
   <div id="panel"></div>
 </div>
 
-<script type="module" src="js/main.js?v=1798715624"></script>
+<script type="module" src="js/main.js?v=1798716065"></script>
 </body>
 </html>
