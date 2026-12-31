@@ -1,9 +1,9 @@
 // Det som syns av de levande ytorna: granarna, gärdsgårdarna, höladorna, hässjorna och stenmurarna. Formen och reglerna finns i wild.js och world.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { kit, mats } from './build.js?v=1798718013';
-import { backlit, ditherLod } from './fx.js?v=1798718013';
-import { rng, lerp } from './util.js?v=1798718013';
+import { kit, mats } from './build.js?v=1798718040';
+import { backlit, ditherLod } from './fx.js?v=1798718040';
+import { rng, lerp } from './util.js?v=1798718040';
 
 // ---------- Granen ----------
 // Kjolar av grenar som hänger ner över varandra. Varje kjol är en kon vars kant är målad som barr, så att silhuetten blir taggig och mjuk.
