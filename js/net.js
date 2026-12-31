@@ -18,6 +18,7 @@ function clean(p) {
     e: Number.isInteger(p.e) ? clamp(p.e, 0, 7) : 0, et: num(p.et, 0, 1e15), q: Number.isInteger(p.q) ? clamp(p.q, -1, 7) : -1, c: p.q >= 0 ? '' : cleanChat(typeof p.c === 'string' ? p.c : ''), ct: num(p.ct, 0, 1e15),
     bx: num(p.bx, 0, 1e15), bt: Number.isInteger(p.bt) ? clamp(p.bt, 0, 4) : 0, bl: typeof p.bl === 'string' ? p.bl.replace(/[^A-Za-z0-9åäöÅÄÖéü :\-]/g, '').slice(0, 30) : '', bc: typeof p.bc === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.bc) ? p.bc : '',
     hm: typeof p.hm === 'string' ? p.hm.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16).toLowerCase() : '',
+    hv: Number.isInteger(p.hv) ? clamp(p.hv, 0, 4294967295) : 0,   // hur ryttarens eget stall ser ut just nu, se homeSig
     sh: Number.isInteger(p.sh) ? clamp(p.sh, 0, 99) : 0, sr: num(p.sr, 0, 1e9), st: num(p.st, 0, 1e15),
     look: normalizeSave({ look: p.l && typeof p.l === 'object' ? p.l : {} }).look };
 }
@@ -52,7 +53,10 @@ function wsRoom(base, opts = {}) {
     onEvent(fn) { evt = fn; }, online: () => (ws && ws.readyState === 1 ? Math.max(1, total) : 0), world: () => world || lang + '-' + n,
     // Var är mina stallkompisar? Svaret är { namn: värld } för dem som är inne just nu.
     async where(names) { try { const r = await fetch(api + '/api/where?names=' + encodeURIComponent(names.join(','))); return r.ok ? await r.json() : {}; } catch (e) { return {}; } },
-    join(w) { world = w; try { ws.close(); } catch (e) { /* redan stängd */ } } };
+    // Byter värld direkt. Webbläsaren kan vänta flera sekunder på att servern bekräftar att den gamla anslutningen är stängd,
+    // och under tiden syns ingen, så den gamla släpps och den nya öppnas genast.
+    join(w) { world = w; const old = ws; if (!old || old.readyState > 1) return;   // redan stängd: den nya öppnas av sig själv om en stund
+      old.onopen = old.onmessage = old.onclose = old.onerror = null; try { old.close(); } catch (e) { /* redan stängd */ } known = new Set(); wait = 1000; open(); } };
 }
 // Utanför Claude och utan egen server: för test kopplas webbläsarna då direkt till varandra med biblioteket Trystero,
 // som hittar de andra via öppna reläer. Det räcker för att några testare ska se varandra, men är ingen lösning
