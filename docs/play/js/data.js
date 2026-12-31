@@ -1,4 +1,4 @@
-import { normalizeCare } from './care.js?v=1798719857';
+import { normalizeCare } from './care.js?v=1798720713';
 // Allt som går att välja på häst, utrustning och ryttare. cost = pris i hästskor (0 = ingår).
 // mkt = säljs bara på marknaden i Ljungtorp, den veckan i tur (1 till 3).
 export const OPTIONS = {
@@ -123,7 +123,7 @@ export function normalizeHome(raw) {
     on: Array.isArray(r.on) ? r.on.filter(s => typeof s === 'string' && HEX.test(s) && own.includes('decor:' + s)).slice(0, 20) : [] };
 }
 // Smutsen på hästens kropp. Saknas den i en äldre sparning räknas den fram ur renheten när hästen visas.
-const careIn = st => { const c = normalizeCare(st && st.care); const f = (v, b) => (typeof v === 'number' && isFinite(v) ? Math.min(b, Math.max(0, v)) : 0), o = c ? { care: c } : {}; if (st && Number.isInteger(st.tk)) o.tk = st.tk & 63; if (st && st.td) o.td = f(st.td, 1); if (st && st.gl) o.gl = 1; return o; };
+const careIn = st => { const c = normalizeCare(st && st.care); const f = (v, b) => (typeof v === 'number' && isFinite(v) ? Math.min(b, Math.max(0, v)) : 0), o = c ? { care: c } : {}; if (st && Number.isInteger(st.tk)) o.tk = st.tk & 63; if (st && st.td) o.td = f(st.td, 1); if (st && st.gl) o.gl = 1; if (st && st.spot) o.spot = 1; return o; };
 export function normalizeHerd(raw, max) {
   if (!Array.isArray(raw)) return [];
   const d = defaultSave0.look;
@@ -163,7 +163,7 @@ export function normalizeSave(raw) {
   if (!Number.isFinite(raw.rxp)) out.rxp = Math.max(0, Math.round((+raw.bondXp || 0) + (Array.isArray(raw.herd) ? raw.herd.reduce((s, h) => s + (+(h && h.bondXp) || 0), 0) : 0)));
   out.look = { ...d.look, ...(raw.look || {}) };
   for (const k of Object.keys(d.look)) if (!OPTIONS[k].items.some(i => i.id === out.look[k])) out.look[k] = d.look[k];
-  out.stats = { ...d.stats, ...(raw.stats || {}) }; for (const k of ['care', 'tk', 'td', 'gl']) delete out.stats[k]; Object.assign(out.stats, careIn(raw.stats));
+  out.stats = { ...d.stats, ...(raw.stats || {}) }; for (const k of ['care', 'tk', 'td', 'gl', 'spot']) delete out.stats[k]; Object.assign(out.stats, careIn(raw.stats));
   out.best = { ...d.best, ...(raw.best || {}) };
   out.pos = { ...d.pos, ...(raw.pos || {}) };
   out.settings = { ...d.settings, ...(raw.settings || {}) };
