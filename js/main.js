@@ -4,6 +4,7 @@ import { clamp, lerp, angDiff, rng, smooth } from './util.js';
 import { HOME, HOME as YARDPOS } from './world.js';
 import { buildHome, YARD, MOVE, BIG } from './home.js';
 import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, MITT, ALLVIL, HOUSES, BLDGS, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, SEGS, collectList, inStable, collide, redrawSigns } from './world.js';
+import { findPath } from './pathfind.js';
 import { buildHorse, HORSE_OPT } from './horse.js';
 import { GRASS_CLR } from './grass.js';
 import { createGroom } from './groom.js';
@@ -829,8 +830,14 @@ function routeTo(fx, fz, tx, tz) {
   for (;;) { let u = -1; for (let i = 0; i < NODES.length; i++) if (!done.has(i) && dist[i] < 1e9 && (u < 0 || dist[i] < dist[u])) u = i; if (u < 0 || u === b) break; done.add(u); for (const [v, d] of ADJ[u]) if (dist[u] + d < dist[v]) { dist[v] = dist[u] + d; prev[v] = u; } }
   const pts = []; for (let u = b; u >= 0; u = prev[u]) pts.unshift(NODES[u]); pts.push({ x: tx, z: tz }); return pts;
 }
+// Till en ryttare: vägarna så långt de räcker, och sedan över öppen mark. Är det nära tas marken direkt.
+function routeToRider(fx, fz, tx, tz) {
+  if (Math.hypot(tx - fx, tz - fz) < 220) { const p = findPath(fx, fz, tx, tz); if (p.pts.length) return p.pts; }
+  const road = routeTo(fx, fz, tx, tz), a = road[0]; road.pop(); const e = road[road.length - 1];
+  return [...(Math.hypot(a.x - fx, a.z - fz) > 8 ? findPath(fx, fz, a.x, a.z).pts : []), ...road, ...(Math.hypot(tx - e.x, tz - e.z) > 5 ? findPath(e.x, e.z, tx, tz).pts : [])];
+}
 let auto = null, pendingTravel = null;
-function startTravel(t) { const S = game.S; if (S.mode !== 'ride') { toast('Sitt upp på hästen först.'); return; } follow = null; auto = { name: t[0], pts: routeTo(S.x, S.z, t[1], t[2]), i: 0, stuck: 0 }; closeMenu(); toast(`${save.horseName} rider till ${t[0]}. Styr själv för att avbryta.`); }
+function startTravel(t) { const S = game.S; if (S.mode !== 'ride') { toast('Sitt upp på hästen först.'); return; } follow = null; auto = { name: t[0], pts: (t[3] ? routeToRider : routeTo)(S.x, S.z, t[1], t[2]), i: 0, tx: t[1], tz: t[2], stuck: 0, peer: t[3] || null }; closeMenu(); toast(`${save.horseName} rider till ${t[0]}. Styr själv för att avbryta.`); }
 // Små föremål långt bort ritas inte alls. Världen har många hundra små delar (staketstolpar, bommar, skyltar),
 // och var och en kostar en egen ritning även när den bara är någon bildpunkt stor. De flyttas till ett eget lager
 // som kameran inte ser, i stället för att göras osynliga, så att annan kod som visar och gömmer saker inte störs.
@@ -872,13 +879,21 @@ function houseCam(w, t) { for (const b of BLDGS) { if (Math.abs(b.x - t.x) > 45 
 function driveAuto() {
   const S = game.S; if (!auto) return;
   if (S.mode !== 'ride' || Math.abs(input.steer) > 0.3) { auto = null; toast('Du styr själv igen.'); return; }
+  // På väg till en annan ryttare: den flyttar på sig, så vägen räknas om när den har kommit en bit bort från målet.
+  if (auto.peer) { const p = riderAt(auto.peer);
+    if (!p) { toast(`${auto.name} är inte kvar här.`); auto = null; S.gait = 0; return; }
+    const near = Math.hypot(p.x - S.x, p.z - S.z), moved = Math.hypot(p.x - auto.tx, p.z - auto.tz);
+    if (near < 12) { S.gait = 0; toast(`Framme vid ${auto.name}.`); sfx('good'); auto = null; return; }
+    auto.peerT = (auto.peerT || 0) + 1 / 60;
+    if (auto.peerT > 2.5 && moved > Math.min(40, 5 + near * 0.15)) { const t0 = performance.now(); auto.i = 0; auto.tx = p.x; auto.tz = p.z; auto.pts = routeToRider(S.x, S.z, p.x, p.z); auto.peerT = (t0 - performance.now()) * 0.05;   // tog sökningen lång tid dröjer det längre till nästa
+      } }
   let t = auto.pts[auto.i]; const last = () => auto.i >= auto.pts.length - 1;
-  while (!last() && Math.hypot(t.x - S.x, t.z - S.z) < 7) t = auto.pts[++auto.i];
+  while (!last() && Math.hypot(t.x - S.x, t.z - S.z) < (t.fine ? 3 : 7)) t = auto.pts[++auto.i];
   const dx = t.x - S.x, dz = t.z - S.z, d = Math.hypot(dx, dz), ang = angDiff(S.yaw, Math.atan2(dx, dz));
-  if (last() && d < 5) { S.gait = 0; toast(`Framme vid ${auto.name}.`); sfx('good'); auto = null; return; }
+  if (last() && d < 5) { S.gait = 0; if (auto.peer) toast(`Hästen kommer inte närmare ${auto.name} än så här.`); else { toast(`Framme vid ${auto.name}.`); sfx('good'); } auto = null; return; }
   // Står något i vägen? Hästen känner av en bit framför sig och väljer den närmaste fria riktningen runt hindret.
   let go = ang, blocked = false, tight = false;
-  if (!S.jump) { const want = S.yaw + ang, free = a => { for (const L of (S.speed > 6 ? [2.2, 4.4, 6.6, 9, 11.5] : [2.2, 4.4, 6.6])) { _ap.x = S.x + Math.sin(a) * L; _ap.z = S.z + Math.cos(a) * L; if (collide(_ap, 0.75, S.speed > 4.2)) return false; } return true; };   // i låg fart går hästen runt hinder i stället för att hoppa
+  if (!S.jump) { const want = S.yaw + ang, free = a => { for (const L of (S.speed > 6 ? [2.2, 4.4, 6.6, 9, 11.5] : [2.2, 4.4, 6.6])) { if (t.fine && L > Math.max(2.2, d)) break; _ap.x = S.x + Math.sin(a) * L; _ap.z = S.z + Math.cos(a) * L; if (collide(_ap, 0.75, S.speed > 4.2)) return false; } return true; };   // i låg fart går hästen runt hinder i stället för att hoppa
     if (!free(want)) { blocked = true; const first = auto.side || 1; let found = false;
       for (const k of [0.25, 0.5, 0.8, 1.1, 1.5, 1.9]) { for (const s of [first, -first]) if (free(want + s * k)) { go = ang + s * k; auto.side = s; auto.sideT = 1.2; found = true; tight = k > 0.8; break; } if (found) break; }
       if (!found) { go = ang + (auto.side || 1) * 2.2; tight = true; } }
@@ -887,7 +902,7 @@ function driveAuto() {
   if (auto.back > 0) { auto.back -= 1 / 60; go = auto.backDir * 1.6; }
   input.steer = clamp(-go * 1.7, -1, 1);
   // Jämn galopp hela vägen. Hästen saktar bara in för tvära svängar, trånga passager och de sista metrarna.
-  if (!S.jump) { const want = auto.back > 0 ? 1 : (t.wild && narrowAt(S.x, S.z)) || tight || Math.abs(go) > 1.25 ? 2 : last() && d < 9 ? 1 : last() && d < 22 ? 2 : 3;
+  if (!S.jump) { const want = auto.back > 0 ? 1 : (t.wild && narrowAt(S.x, S.z)) || tight || Math.abs(go) > (t.fine ? 0.6 : 1.25) || (t.fine && d < 12) ? 2 : last() && d < 9 ? 1 : last() && d < 22 ? 2 : 3;
     if (want < 3) auto.slowT = 0.5; else if (auto.slowT > 0) auto.slowT -= 1 / 60;
     S.gait = want < 3 ? want : auto.slowT > 0 && S.gait < 3 ? S.gait : 3; }
   // Hinder på vägen hoppar hästen själv.
@@ -1258,9 +1273,9 @@ function openMenu(tab) {
   renderPanel();
 }
 function closeMenu() { menuOpen = false; studioOn = false; cam.free = false; if (pendingBuy) { pendingBuy = null; applyLook(); } $('#menu').classList.add('hide'); $('#spinHint').classList.add('hide'); canvas.focus(); }
-let mapZoom = 2.5, mapCells = null, mapT = 0;
+let mapZoom = 2.5, mapCells = null, mapT = 0, ridersT = 0, pickRiders = null;
 // Rider man med kartan öppen ritas den om då och då, så att pilen följer med.
-function updateMapLive(dt) { if (!menuOpen || curTab !== 'map' || !game || game.S.speed < 0.5) return; mapT += dt; if (mapT < 1.2) return; mapT = 0; const cv = $('#mapC'); if (cv) drawMap(cv); }
+function updateMapLive(dt) { if (!menuOpen || curTab !== 'map' || !game) return; if ((ridersT += dt) > 0.5) { ridersT = 0; const rv = $('#mapR'); if (rv) drawRiders(rv); } if (game.S.speed < 0.5) return; mapT += dt; if (mapT < 1.2) return; mapT = 0; const cv = $('#mapC'); if (cv) drawMap(cv); }
 function drawMap(cv) {
   const N = (cv.width = cv.height = 1080), c = cv.getContext('2d'), X = v => (v / MAPW + 0.5) * N, S = v => (v / MAPW) * N, T = Z.track;
   c.fillStyle = '#8fb561'; c.fillRect(0, 0, N, N);
@@ -1314,8 +1329,24 @@ function drawMap(cv) {
     const x = X(MARKET.x), y = X(MARKET.z), on = marketOpen(lifeMs()); c.strokeStyle = '#3a2a1c'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x, y + 8); c.lineTo(x, y - 12); c.stroke(); c.fillStyle = on ? '#e0a92b' : '#b9ad9a'; c.beginPath(); c.moveTo(x, y - 12); c.lineTo(x + 15, y - 7); c.lineTo(x, y - 2); c.fill(); c.stroke(); }
   for (const t of TOWERS) if ((save.fog[fogCell(t.z)] || 0) & (1 << fogCell(t.x))) { const x = X(t.x), y = X(t.z); c.fillStyle = save.towers.includes(t.id) ? '#8f2a22' : '#7d776c'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 6, y + 9); c.lineTo(x - 4, y - 5); c.lineTo(x - 7, y - 5); c.lineTo(x, y - 14); c.lineTo(x + 7, y - 5); c.lineTo(x + 4, y - 5); c.lineTo(x + 6, y + 9); c.closePath(); c.stroke(); c.fill(); }
   c.font = '900 22px Nunito, sans-serif'; c.textAlign = 'center'; for (const [x, z] of spotted()) { c.fillStyle = '#f2c230'; c.strokeStyle = '#3a2a1c'; c.lineWidth = 2.5; c.beginPath(); c.arc(X(x), X(z), 13, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#3a2a1c'; c.fillText('?', X(x), X(z) + 8); }
-  const G = game.S, px = X(G.mode === 'ride' ? G.x : G.fx), pz = X(G.mode === 'ride' ? G.z : G.fz), yaw = G.mode === 'ride' ? G.yaw : G.fyaw;
-  c.save(); c.translate(px, pz); c.rotate(-yaw + Math.PI); c.fillStyle = '#c93a2e'; c.strokeStyle = '#fff'; c.lineWidth = 2.5;
+}
+// Var en annan ryttare är, om den är i samma värld och på samma ställe (ute, eller i samma stall).
+function riderAt(id) { const d = net && net.peers.get(id); return d && d.n && d.hm === myHm() ? { id, n: d.n, x: d.m ? d.x : d.fx, z: d.m ? d.z : d.fz, pal: save.friends.includes(d.n) } : null; }
+const ridersHere = () => (net ? [...net.peers.keys()].map(riderAt).filter(Boolean) : []);
+// Ryttarna och du själv ligger i ett eget lager ovanpå kartan. Det är billigt att rita om, så de rör sig även när kartan inte ritas om.
+// Prickarna är lika stora hur mycket man än zoomar. Står många tätt blir de en prick med en siffra i.
+function drawRiders(cv) {
+  const N = 1080; if (cv.width !== N) cv.width = cv.height = N;
+  const c = cv.getContext('2d'), X = v => (v / MAPW + 0.5) * N, k = N / Math.max(1, cv.getBoundingClientRect().width), groups = [], used = [];   // k: bildpunkter på lagret per bildpunkt på skärmen
+  c.clearRect(0, 0, N, N); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  for (const p of ridersHere().sort((a, b) => b.pal - a.pal)) { const x = X(p.x), y = X(p.z), g = groups.find(g => Math.hypot(g.x - x, g.y - y) < 15 * k); if (g) { g.n++; g.pal = g.pal || p.pal; } else groups.push({ x, y, n: 1, pal: p.pal, name: p.n }); }
+  for (const g of [...groups].reverse()) { const R = (g.n > 1 ? 10 : 6.5) * k; c.beginPath(); c.arc(g.x, g.y, R, 0, 7); c.fillStyle = g.pal ? '#f2c230' : '#2f62b8'; c.strokeStyle = '#fff'; c.lineWidth = 2 * k; c.fill(); c.stroke();
+    if (g.n > 1) { c.font = `900 ${(g.n > 99 ? 9 : 12) * k}px Nunito, sans-serif`; c.fillStyle = g.pal ? '#3a2a1c' : '#fff'; c.fillText(String(g.n), g.x, g.y + 0.5 * k); } }
+  // Namnen: stallkompisar alltid, andra bara när kartan är inzoomad, och bara där de får plats.
+  for (const g of groups) { if (g.n > 1 || (!g.pal && mapZoom < 2.4)) continue; c.font = `800 ${12 * k}px Nunito, sans-serif`; const w = c.measureText(g.name).width / 2 + 3 * k, y = g.y - 15 * k;
+    if (used.some(u => Math.abs(u.x - g.x) < u.w + w && Math.abs(u.y - y) < 14 * k)) continue; used.push({ x: g.x, y, w });
+    c.strokeStyle = 'rgba(255,250,240,.92)'; c.lineWidth = 3.5 * k; c.strokeText(g.name, g.x, y); c.fillStyle = '#3a2a1c'; c.fillText(g.name, g.x, y); }
+  const G = game.S, ride = G.mode === 'ride', q = 0.62 * k; c.save(); c.translate(X(ride ? G.x : G.fx), X(ride ? G.z : G.fz)); c.rotate(-(ride ? G.yaw : G.fyaw) + Math.PI); c.scale(q, q); c.fillStyle = '#c93a2e'; c.strokeStyle = '#fff'; c.lineWidth = 2.5;
   c.beginPath(); c.moveTo(0, -17); c.lineTo(12, 13); c.lineTo(0, 6); c.lineTo(-12, 13); c.closePath(); c.fill(); c.stroke(); c.restore();
 }
 function row(a, b) { const r = el('div', 'row'); r.append(el('span', '', a), el('span', '', b)); return r; }
@@ -1543,20 +1574,27 @@ function renderPanel() {
   } else if (curTab === 'map') {
     if (pendingTravel) { const t = pendingTravel, box = el('div'), btns = el('div'); box.id = 'buy'; box.append(el('span', '', `Rida till ${t[0]}?`));
       const y = el('button', 'sm', 'Ja, rid dit'); y.addEventListener('click', () => { pendingTravel = null; startTravel(t); }); const n = el('button', 'sm alt', 'Nej'); n.addEventListener('click', () => { pendingTravel = null; renderPanel(); }); btns.append(y, n); box.append(btns); kids.push(box); }
-    const cv = el('canvas'); cv.id = 'mapC';
+    // Flera ryttare på samma ställe: välj vem.
+    if (pickRiders) { const list = pickRiders.map(riderAt).filter(Boolean); if (list.length) { const box = el('div'), btns = el('div'); box.id = 'buy'; btns.style.flexWrap = 'wrap'; box.append(el('span', '', 'Vem vill du rida till?'));
+      for (const p of list) { const b = el('button', 'sm'); b.textContent = p.n; b.addEventListener('click', () => { pickRiders = null; startTravel([p.n, p.x, p.z, p.id]); }); btns.append(b); }
+      const n = el('button', 'sm alt', 'Nej'); n.addEventListener('click', () => { pickRiders = null; renderPanel(); }); btns.append(n); box.append(btns); kids.push(box); } else pickRiders = null; }
+    const cv = el('canvas'), rv = el('canvas'); cv.id = 'mapC'; rv.id = 'mapR';
     // Kartan kan zoomas. Inzoomad ligger den med dig i mitten, så att stigar och platser nära dig syns ordentligt.
     { const box = el('div', 'mapBox'), zb = el('div', 'mapZoom'), S = game.S, px = S.mode === 'foot' && !S.inside ? S.fx : S.x, pz = S.mode === 'foot' && !S.inside ? S.fz : S.z;
-      const set = z => { mapZoom = clamp(z, 1, 6); const u = clamp(px / MAPW + 0.5, 0.5 / mapZoom, 1 - 0.5 / mapZoom), v = clamp(pz / MAPW + 0.5, 0.5 / mapZoom, 1 - 0.5 / mapZoom); cv.style.transformOrigin = '0 0'; cv.style.transform = `translate(${(0.5 - u * mapZoom) * 100}%, ${(0.5 - v * mapZoom) * 100}%) scale(${mapZoom})`; };
+      const set = z => { mapZoom = clamp(z, 1, 6); const u = clamp(px / MAPW + 0.5, 0.5 / mapZoom, 1 - 0.5 / mapZoom), v = clamp(pz / MAPW + 0.5, 0.5 / mapZoom, 1 - 0.5 / mapZoom); cv.style.transformOrigin = '0 0'; rv.style.transformOrigin = '0 0'; rv.style.transform = cv.style.transform = `translate(${(0.5 - u * mapZoom) * 100}%, ${(0.5 - v * mapZoom) * 100}%) scale(${mapZoom})`; if (rv.isConnected) drawRiders(rv); };
       for (const [t, f, lab] of [['+', () => set(mapZoom * 1.6), 'Zooma in'], ['−', () => set(mapZoom / 1.6), 'Zooma ut']]) { const b = el('button', 'sm', t); b.setAttribute('aria-label', tr(lab)); b.addEventListener('click', e => { e.stopPropagation(); f(); }); zb.append(b); }
-      box.append(cv, zb); kids.push(box); set(mapZoom); }
+      box.append(cv, rv, zb); kids.push(box); set(mapZoom); }
     cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(), wx = ((e.clientX - r.left) / r.width - 0.5) * MAPW, wz = ((e.clientY - r.top) / r.height - 0.5) * MAPW; let best = null, bd = 190;
+      const hit = ridersHere().map(p => [p, Math.hypot(p.x - wx, p.z - wz) * r.width / MAPW]).filter(h => h[1] < 20).sort((a, b) => b[0].pal - a[0].pal || a[1] - b[1]).slice(0, 12).map(h => h[0]);
+      if (hit.length) { const p = hit[0]; pendingTravel = hit.length > 1 ? null : [p.n, p.x, p.z, p.id]; pickRiders = hit.length > 1 ? hit.map(h => h.id) : null; renderPanel(); $('#panel').scrollTop = 0; return; }
       for (const t of TRAVEL) { if (t[0] !== 'Stallet' && !save.seen.includes(t[0])) continue; const d = Math.hypot(t[1] - wx, t[2] - wz); if (d < bd) { bd = d; best = t; } }
-      if (best) { pendingTravel = best; renderPanel(); $('#panel').scrollTop = 0; } });
+      if (best) { pickRiders = null; pendingTravel = best; renderPanel(); $('#panel').scrollTop = 0; } });
     kids.push(el('p', 'note', 'Tryck på en plats du har varit på, så rider hästen dit på vägarna.'));
+    if (net && !homeS.in) kids.push(el('p', 'note', 'Prickarna är andra ryttare i din värld, och de gula är dina stallkompisar. Tryck på en prick, så rider hästen dit.'));
     kids.push(el('p', 'note', `Den röda pilen är du. ${game.S.shoes.length} hästskor ligger ute just nu. De flyttar sig var femtonde minut.`));
     kids.push(el('p', 'note', marketOpen(lifeMs()) ? `Marknaden i Ljungtorp är öppen i ${marketMin(lifeMs())} minuter till.` : `Marknaden i Ljungtorp öppnar om ${marketMin(lifeMs())} minuter.`));
     kids.push(row('Utforskat', explored() + ' %')); kids.push(el('p', 'note', 'Kartan tänds där du har ridit. Det mörka har du inte sett än.'));
-    setTimeout(() => drawMap(cv), 0);
+    setTimeout(() => { drawMap(cv); drawRiders(rv); }, 0);
   } else if (curTab === 'book') {
     kids.push(el('h3', '', 'Ridleder'));
     for (const t of TRAILS) kids.push(row(`${t.name} · ${t.pts.length} skyltar`, save.stamps[t.id] ? `${save.stamps[t.id]} stämpl${save.stamps[t.id] > 1 ? 'ar' : 'el'}` : 'Inte riden än'));

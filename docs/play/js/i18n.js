@@ -343,7 +343,12 @@ const EN = [
   // Hur många som är online
   ["{} online", "{1} online"], ["Online just nu: {}", "Online right now: {1}"],
   // Skyltar i världen och kontobyte
-  ["Ledig", "Free"], ["Putsplats", "Grooming"], ["Sadelkammare", "Tack room"], ["Foder", "Feed"], ["Spolspilta", "Wash bay"], ["Styling", "Styling"], ["Stallet hos {}", "{1}'s stable"], ["Byt konto", "Switch account"]
+  ["Ledig", "Free"], ["Putsplats", "Grooming"], ["Sadelkammare", "Tack room"], ["Foder", "Feed"], ["Spolspilta", "Wash bay"], ["Styling", "Styling"], ["Stallet hos {}", "{1}'s stable"], ["Byt konto", "Switch account"],
+  // Andra ryttare på kartan
+  ["{} är inte kvar här.", "{1} is no longer here."],
+  ["Vem vill du rida till?", "Who do you want to ride to?"],
+  ["Prickarna är andra ryttare i din värld, och de gula är dina stallkompisar. Tryck på en prick, så rider hästen dit.", "The dots are other riders in your world, and the yellow ones are your stable friends. Tap a dot and your horse rides there."],
+  ["Hästen kommer inte närmare {} än så här.", "The horse can't get any closer to {1}."]
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };
