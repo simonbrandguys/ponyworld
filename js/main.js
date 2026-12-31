@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp, lerp, angDiff, rng, smooth } from './util.js';
 import { HOME, HOME as YARDPOS } from './world.js';
 import { buildHome, YARD, MOVE, BIG } from './home.js';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, MITT, ALLVIL, HOUSES, BLDGS, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, SEGS, collectList, inStable, collide } from './world.js';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, MITT, ALLVIL, HOUSES, BLDGS, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, SEGS, collectList, inStable, collide, redrawSigns } from './world.js';
 import { buildHorse, HORSE_OPT } from './horse.js';
 import { GRASS_CLR } from './grass.js';
 import { createGroom } from './groom.js';
@@ -157,7 +157,7 @@ const siteHome = () => location.pathname.replace(/play\/(index\.html)?$/, '') + 
 const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ingen lagring */ } };
 // Språket: det man valt, annars svenska för svenska webbläsare och engelska för övriga.
 { const L0 = pref('ponyworld.lang', autoLang()); setLang(L0 === 'sv' ? 'sv' : 'en'); trDom(document.body);
-  if (L0 !== 'sv' && L0 !== 'en') loadLang(L0).then(ok => { if (!ok) return; setLang(L0); trDom(document.body); try { buildKeys(); social.build(chatOn); hudT = 0; } catch (e) { /* spelet har inte hunnit starta än */ } }); }
+  if (L0 !== 'sv' && L0 !== 'en') loadLang(L0).then(ok => { if (!ok) return; setLang(L0); trDom(document.body); redrawSigns(); try { buildKeys(); social.build(chatOn); hudT = 0; } catch (e) { /* spelet har inte hunnit starta än */ } }); }
 
 // ---------- Grafiknivå ----------
 const QUAL = {
@@ -247,6 +247,8 @@ const applyLook = (lk = save.look) => { if (!nearOn()) dress(lk); rider.setLook(
 const studio = { yaw: 0.75, pitch: 0.12, k: 0, ox: 0, oy: 0 }, STUDIO_TABS = ['horse', 'tack', 'rider'];
 // Kameran vrids mot hästen eller ryttaren först när man faktiskt provar eller byter något. Att bara öppna menyn rör inte kameran.
 let studioOn = false;
+// Hästen rider vidare med menyn och kartan öppna. Den stannar bara när man provar utseende eller bygger på sin gård, för då visar bilden något annat.
+const menuStill = () => menuOpen && (studioOn || curTab === 'home');
 const inStudio = () => menuOpen && studioOn && STUDIO_TABS.includes(curTab);
 // Fågelvy över den egna stallgården när man bygger och inreder: snett uppifrån, och man kan vrida och zooma.
 const birdS = { yaw: 0.55, pitch: 0.72, dist: 88, was: false, keep: 0 };
@@ -1023,11 +1025,12 @@ addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; if (e.key ==
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function readInput() {
   const kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), ky = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
-  if (menuOpen || nearOn()) { input.steer = input.mx = input.my = 0; input.run = false; return; }
-  input.steer = input.mx = clamp(kx + joy.x, -1, 1); input.my = clamp(ky - joy.y, -1, 1);
+  if (menuStill() || nearOn()) { input.steer = input.mx = input.my = 0; input.run = false; return; }
+  const hands = !menuOpen;   // med menyn öppen styr man inte själv, men följa efter och rida till en plats fortsätter
+  input.steer = input.mx = hands ? clamp(kx + joy.x, -1, 1) : 0; input.my = hands ? clamp(ky - joy.y, -1, 1) : 0;
   // På pekskärm bestämmer spaken farten: lite är skritt, mer är trav och ända ut i kanten är galopp. Släpper man stannar hästen.
   driveAuto(); game.S.auto = !!auto;
-  if (touch && game.S.mode === 'ride' && !game.S.jump && !follow && !auto) {
+  if (hands && touch && game.S.mode === 'ride' && !game.S.jump && !follow && !auto) {
     const mag = Math.hypot(joy.x, joy.y);
     game.S.gait = joy.id == null ? 0 : joy.y > 0.55 && Math.abs(joy.x) < 0.5 ? 0 : mag > 0.85 ? 3 : mag > 0.5 ? 2 : mag > 0.18 ? 1 : 0;
   }
@@ -1039,6 +1042,7 @@ function readInput() {
     input.steer = dist > 3 ? clamp(-angDiff(S.yaw, Math.atan2(dx, dz)) * 1.6, -1, 1) : 0;
     if (!S.jump) S.gait = dist > 26 ? 3 : dist > 11 ? 2 : dist > 4.5 ? 1 : 0;
   }
+  if (!hands) { input.run = false; input.runK = 0; return; }
   { const jl = Math.hypot(joy.x, joy.y); input.runK = keys.shift ? 1 : clamp((jl - 0.5) / 0.4, 0, 1); input.run = input.runK > 0.5; }   // Shift springer; på mobil springer man när spaken dras långt
   if (game.S.mode === 'ride') {
     if (joy.y < -0.75 && !joy.up) { joy.up = true; game.gaitUp(); } else if (joy.y > -0.4) joy.up = false;
@@ -1245,7 +1249,7 @@ function openMenu(tab) {
   if (!playing) return;
   menuOpen = true; wheel.close(); if (tab === 'tack') { tab = 'horse'; catSel.horse = 'saddle'; }
   if (tab === 'style') { shop.on = false; tab = shop.side; } else if (tab === 'horse' || tab === 'rider') { shop.on = false; shop.side = tab; } else if (tab === 'shop') { shop.on = true; shop.page = 'front'; } else if (tab === 'box') shop.on = true; else if (tab) shop.on = false;
-  if (tab) curTab = tab; if (curTab !== 'map') game.halt();   // på kartan rider hästen vidare i samma fart, i alla andra flikar stannar den
+  if (tab) curTab = tab; if (menuStill()) game.halt();   // annars rider hästen vidare i samma fart
   if (pendingBuy) applyLook(); pendingBuy = null;
   $('#spinHint').classList.toggle('hide', !STUDIO_TABS.includes(curTab));
   $('#menu').classList.remove('hide');
@@ -1424,7 +1428,7 @@ function renderPanel() {
       if (poor) { const pb = el('span', 'need'), bb = el('b'); bb.style.width = Math.round((save.shoes / it.cost) * 100) + '%'; pb.append(bb); b.append(pb, el('span', 'xp', `${it.cost - save.shoes} ${tr('kvar att samla')}`)); } else b.append(el('span', 'xp', `+${xpOf(it.cost)} XP`)); }
     b.addEventListener('click', () => {
       if (mode === 'buy' && it.box) { boxRes = null; openMenu('box'); return; }
-      studioOn = true;
+      studioOn = true; game.halt();
       if (has) { save.look[key] = it.id; pendingBuy = null; applyLook(); sfx('soft'); cb.saveSoon(); } else { pendingBuy = { key, it }; applyLook({ ...save.look, [key]: it.id }); sfx('soft'); }
       renderPanel(); });
     return b; };
@@ -1481,6 +1485,7 @@ function renderPanel() {
     // Var man är uppkopplad, så att två som inte ser varandra kan jämföra.
     kids.push(el('p', 'note', `Version ${BUILD}`));
     kids.push(el('p', 'note', !net ? 'Du är inte uppkopplad mot andra spelare just nu.' : net.kind === 'claude' ? `Du spelar inne i Claude. Här syns bara de som har öppnat samma sida i Claude. Ryttare här nu: ${net.peers.size}.` : `Du är i värld ${net.world() || '1'} på spelets server. Ryttare här nu: ${net.peers.size}.`));
+    if (net && net.online()) kids.push(el('p', 'note', `Online just nu: ${net.online()}`));
     const here = net ? [...net.peers.entries()].filter(([, d]) => d.n) : [];
     kids.push(el('h3', '', 'Här just nu'));
     if (!here.length) kids.push(el('p', 'note', 'Ingen annan är inne just nu. När någon är det syns de här och ute i världen.'));
@@ -1568,7 +1573,7 @@ function renderPanel() {
     // Språket ligger allra först, så att den som inte förstår menyn ändå hittar det.
     { const lf = el('div', 'field'), ls = el('select'); for (const [v, t] of LANGS) { const o = document.createElement('option'); o.textContent = t; o.value = v; ls.append(o); }
       ls.value = getLang(); ls.setAttribute('aria-label', tr('Språk'));
-      ls.addEventListener('change', async () => { setPref('ponyworld.lang', ls.value); await loadLang(ls.value); setLang(ls.value); trDom(document.body); buildKeys(); social.build(chatOn); hudT = 0; openMenu('more'); toast('Språket är bytt.'); });
+      ls.addEventListener('change', async () => { setPref('ponyworld.lang', ls.value); await loadLang(ls.value); setLang(ls.value); trDom(document.body); redrawSigns(); buildKeys(); social.build(chatOn); hudT = 0; openMenu('more'); toast('Språket är bytt.'); });
       lf.append(ls); lf.style.marginBottom = '12px'; kids.push(el('h3', '', 'Språk'), lf); }
     if (/\/play\/(index\.html)?$/.test(location.pathname)) { const lv = el('button', 'sm alt leave', tr('Lämna spelet')); lv.addEventListener('click', () => { saveNow(); setTimeout(() => { location.href = siteHome(); }, 350); }); kids.push(lv); }
     // Knapparna står här i menyn, så att de inte behöver ligga på spelskärmen.
@@ -1613,6 +1618,7 @@ function renderPanel() {
   }
   p.replaceChildren(...kids); p.scrollTop = sc;
 }
+$('#online').addEventListener('click', () => openMenu('friends'));
 $('#btnMenu').addEventListener('click', () => (menuOpen ? closeMenu() : openMenu()));
 // Om helskärmen inte gick igång vid start, eller har lämnats, försöker spelet igen vid nästa tryck på skärmen.
 if (touch) canvas.addEventListener('pointerup', () => { const de = document.documentElement; if (playing && de.requestFullscreen && !document.fullscreenElement && !(navigator.standalone || matchMedia('(display-mode: fullscreen)').matches)) { try { const pr = de.requestFullscreen({ navigationUI: 'hide' }); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* stöds inte */ } } });
@@ -1797,8 +1803,14 @@ function updateGhosts(dt) {
     g.tag.position.set(d.m ? g.x : g.fx, (d.m ? y : heightAt(g.fx, g.fz, d.y)) + (d.m ? 3.1 : 2.2), d.m ? g.z : g.fz);
   }
 }
-let waveStamp = 0;
+let waveStamp = 0, onlineKey = '';
+// Hur många som är online, uppe till höger. Syns bara när man är uppkopplad.
+function showOnline() {
+  const n = net ? net.online() : 0, key = n + getLang(); if (key === onlineKey) return; onlineKey = key;
+  $('#online').classList.toggle('hide', !n); $('#nOnline').textContent = tr(`${n} online`); $('#online').setAttribute('aria-label', tr(`Online just nu: ${n}`));
+}
 function sendPresence() {
+  showOnline();
   if (!net) return;
   const S = game.S, r = v => Math.round(v * 100) / 100;
   if (S.wave >= 0 && S.wave < 0.1) waveStamp = Math.floor(S.time * 10);
@@ -2033,14 +2045,18 @@ async function boot(hotData) {
   if (hot && hot.snapshot) hot.snapshot(() => ({ n: inName.value, h: inHorse.value }));
   const acct = await initAccount();
   $('#acctLoading').classList.add('hide');
-  note.textContent = acct.mode === 'cloud' ? 'Din häst och allt du gör sparas på ditt konto.' : 'Du är inte inloggad. Spelet sparas därför bara i den här webbläsaren.';
+  // Med egen server sparas allt på kontot. Den som inte har valt konto än behöver ingen text.
+  note.textContent = acct.mode === 'server' && !(acct.data && acct.data.username) ? '' : tr(acct.mode === 'local' ? 'Du är inte inloggad. Spelet sparas därför bara i den här webbläsaren.' : 'Din häst och allt du gör sparas på ditt konto.');
   if (acct.data && acct.data.username) {
     $('#acctBack').classList.remove('hide');
     $('#welcome').textContent = tr(`Välkommen tillbaka, ${acct.data.username}!`);
     $('#btnContinue').addEventListener('click', () => begin(acct.data));
-    return;
-  }
-  $('#acctNew').classList.remove('hide');
+    if (acct.mode !== 'server') return;
+    // Byt konto: samma formulär som för den som är ny. Det gamla kontot är kvar tills man har loggat in på ett annat.
+    const swap = on => { $('#acctBack').classList.toggle('hide', on); $('#acctNew').classList.toggle('hide', !on); msg.textContent = ''; if (on) $('#tabLogin').click(); };
+    $('#btnSwap').classList.remove('hide'); $('#btnSwap').addEventListener('click', () => swap(true));
+    $('#btnSwapBack').classList.remove('hide'); $('#btnSwapBack').addEventListener('click', () => swap(false));
+  } else $('#acctNew').classList.remove('hide');
   // Med egen server: konto med användarnamn och lösenord, så att hästen följer med mellan enheter.
   let loginMode = false; const srv = acct.mode === 'server', inPass = $('#inPass');
   // Två tydliga lägen: nytt konto eller logga in. Rubriker, fält och knapp byts efter läget.

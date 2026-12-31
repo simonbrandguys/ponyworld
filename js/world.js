@@ -1,6 +1,7 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
 import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js';
+import { tr, getLang } from './i18n.js';
 import { buildGrass, GRASS_CLR } from './grass.js';
 import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js';
 import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js';
@@ -1114,7 +1115,7 @@ function buildExtras(scene, waterMat) {
     woodStack(K, 0, 0.1, hd + 0.02, 0, 1.5, 0.95); flowerTub(K, 0.25, 0.3, -hd - 0.5, c.z & 3);
     K.build(cab); scene.add(cab);
   }
-  const nearMid = l => Math.hypot(...l[0][0]) < 200, farms = buildFarms(scene, BM, { terrainAt, signTexture, roads: ROADS, vis: LITE ? [900, 120] : [1500, 210] }); ribbons(scene, [...ROADS.map(r => [r, 3.4, true]), ...HAYS.flatMap(f => [...(f.lane ? [[f.lane, 2, false]] : []), [f.lane2, 1.3, false]]), ...farms.lanes.filter(l => !nearMid(l))]); ribbons(scene, farms.lanes.filter(nearMid), '#786450');   // startbyns grus har samma färg som de målade vägarna där
+  const nearMid = l => Math.hypot(...l[0][0]) < 200, farms = buildFarms(scene, BM, { terrainAt, signTexture, stallOf, roads: ROADS, vis: LITE ? [900, 120] : [1500, 210] }); ribbons(scene, [...ROADS.map(r => [r, 3.4, true]), ...HAYS.flatMap(f => [...(f.lane ? [[f.lane, 2, false]] : []), [f.lane2, 1.3, false]]), ...farms.lanes.filter(l => !nearMid(l))]); ribbons(scene, farms.lanes.filter(nearMid), '#786450');   // startbyns grus har samma färg som de målade vägarna där
   const pole = MOB(new THREE.CylinderGeometry(0.06, 0.08, 7, 6), white, scene); pole.position.set(Z.mount.x + 6, terrainAt(Z.mount.x + 6, Z.mount.z - 4) + 3.5, Z.mount.z - 4);
   const flag = MOB(new THREE.BoxGeometry(1.8, 1.1, 0.04), new THREE.MeshLambertMaterial({ color: '#e0a92b' }), scene); flag.position.set(Z.mount.x + 6.95, pole.position.y + 2.9, Z.mount.z - 4);
   // Vattenfallet vid bäckens källa, med en grotta bakom
@@ -1184,16 +1185,23 @@ function ribbons(scene, lines, col) { const pos = [], idx = [], rd = [], LIFT = 
       const k = pos.length / 3; for (const s of [1, 0, -1]) { pos.push(x + nx * s, terrainAt(x + nx * s, z + nz * s) + LIFT + (plain ? 0.03 : 0), z + nz * s); rd.push(plain ? 0 : s, plain ? 1.3 : wd / 2); } if (prev >= 0) for (const q of [0, 1]) idx.push(prev + q, k + q, prev + 1 + q, prev + 1 + q, k + q, k + 1 + q); prev = k; } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aRd', new THREE.Float32BufferAttribute(rd, 2)); g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, roadMat(col)); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
-export function signTexture(text) {
+// Skyltar i världen, på spelarens språk. Texten är den svenska, eller en funktion som ger texten. Byts språket ritas alla om.
+const liveSigns = new Set();
+export function redrawSigns() { for (const draw of liveSigns) draw(); }
+export function signTexture(text, { h = 128, size = 76, line = 10, upper = false } = {}) {
   if (typeof document === 'undefined') return null;
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
-  const c = cv.getContext('2d');
-  c.fillStyle = '#f3efe6'; c.fillRect(0, 0, 512, 128); c.strokeStyle = '#3a2a1c'; c.lineWidth = 10; c.strokeRect(5, 5, 502, 118);
-  c.fillStyle = '#3a2a1c'; c.font = '900 76px Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  { const w = c.measureText(text).width; if (w > 480) c.font = `900 ${Math.floor((76 * 480) / w)}px Nunito, sans-serif`; } c.fillText(text, 256, 68);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = h;
+  const c = cv.getContext('2d'), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const draw = () => { let s = typeof text === 'function' ? text() : tr(text); if (upper) s = s.toUpperCase();
+    c.fillStyle = '#f3efe6'; c.fillRect(0, 0, 512, h); c.strokeStyle = '#3a2a1c'; c.lineWidth = line; c.strokeRect(line / 2, line / 2, 512 - line, h - line);
+    c.fillStyle = '#3a2a1c'; c.font = `900 ${size}px Nunito, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const w = c.measureText(s).width; if (w > 480) c.font = `900 ${Math.floor((size * 480) / w)}px Nunito, sans-serif`;
+    c.fillText(s, 256, h / 2 + 4); t.needsUpdate = true; };
+  draw(); liveSigns.add(draw); t.addEventListener('dispose', () => liveSigns.delete(draw));
   return t;
 }
+// "Annas stall" på svenska, och samma sak på de andra språken.
+export const stallOf = name => (getLang() === 'sv' ? name + (/[sxz]$/i.test(name) ? '' : 's') + ' stall' : tr(`Stallet hos ${name}`));
 function buildStable(scene) {
   const y = Z.stable.h;
   const hay = new THREE.MeshLambertMaterial({ color: '#d9b65a' });
