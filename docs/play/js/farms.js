@@ -2,7 +2,7 @@
 // foderlada, smedja, veterinär, bodar och en hage. Överst ligger lägen och mått (utan något som ritas), därunder det som syns.
 // Lägena är framtagna med en sökning som håller husen borta från vägar, vagnens spår, uträknade stigar, hinder och hästskornas platser.
 import * as THREE from 'three';
-import { kit, gableRoof, leanRoof, windowAt, roundWindow, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, benchAt, vaneAt } from './build.js?v=1798722571';
+import { kit, gableRoof, leanRoof, windowAt, roundWindow, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, benchAt, vaneAt } from './build.js?v=1798723049';
 
 export const VILLAGES = [
   { id: 'kust', name: 'Måsvik', area: 'Kusten', x: 60, z: 1330, cols: ['#f4efe2', '#8f2a22', '#e9d9a6', '#9c3b2a', '#9fc3d8'], barn: '#8f2a22' },

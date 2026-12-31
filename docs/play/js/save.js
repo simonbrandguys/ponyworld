@@ -1,8 +1,8 @@
 // Konto och sparning.
 // Kontot är spelarens Claude-inloggning plus ett unikt användarnamn. All speldata ligger i spelarens
 // egen, privata del av databasen. Utan inloggning sparas spelet i webbläsaren i stället.
-import { normalizeSave } from './data.js?v=1798722571';
-import { SERVER } from './config.js?v=1798722571';
+import { normalizeSave } from './data.js?v=1798723049';
+import { SERVER } from './config.js?v=1798723049';
 
 // Konto på spelets egen server: användarnamn och lösenord. Inloggningen sparas i webbläsaren som en nyckel,
 // aldrig som lösenord.
