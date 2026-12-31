@@ -61,7 +61,7 @@ function inviteCard() {
   a.append(icon('friends')); t.append(el('b', '', 'Bjud in en vän'), el('span', '', `${tr('Skicka din länk. När din vän går med får ni båda')} ${INVITE.xp} XP ${tr('och')} ${INVITE.shoes} ${tr('hästskor')}. ${tr('Du kan bjuda in hur många du vill.')}`));
   const rw = el('span', 'irw'); rw.append(el('u', '', `+${INVITE.xp} XP`)); { const u = el('u'); u.append(document.createTextNode('+' + INVITE.shoes), ic('shoe')); rw.append(u); } if (n) rw.append(el('i', '', `${tr('Vänner som gått med')}: ${n}`)); t.append(rw);
   const b = el('button', 'sm go', ok ? 'Dela min länk' : 'Logga in för att bjuda in'); b.disabled = !ok;
-  b.addEventListener('click', async () => { const url = `${location.origin}${location.pathname.replace(/play\/(index\.html)?$/, '')}?inv=${encodeURIComponent(save.username)}`   // länken går till hemsidan, där Spela nu finns, text = tr('Kom och rid med mig i Ponyria!');
+  b.addEventListener('click', async () => { const url = `${location.origin}${siteHome()}?inv=${encodeURIComponent(save.username)}`, text = tr('Kom och rid med mig i Ponyria!');   // länken går till hemsidan, där Spela nu finns
     try { if (navigator.share) { await navigator.share({ title: 'Ponyria', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(url); toast('Länken är kopierad. Skicka den till en vän!', 4000); } catch (e) { b.textContent = url; b.style.fontSize = '13px'; b.style.userSelect = 'text'; } });
   c.append(a, t, b); return c;
@@ -147,6 +147,8 @@ function celebrate(xp, from, name) {
   setTimeout(() => { f.remove(); const l = $('#lvl'); l.classList.add('pop'); setTimeout(() => l.classList.remove('pop'), 500); }, 850);
 }
 const pref = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
+// Hemsidans startsida på spelets språk: engelskan ligger i roten, de andra i var sin mapp.
+const siteHome = () => location.pathname.replace(/play\/(index\.html)?$/, '') + (/\/play\/(index\.html)?$/.test(location.pathname) && getLang() !== 'en' ? getLang() + '/' : '');
 const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ingen lagring */ } };
 // Språket: det man valt, annars svenska för svenska webbläsare och engelska för övriga.
 { const L0 = pref('ponyworld.lang', autoLang()); setLang(L0 === 'sv' ? 'sv' : 'en'); trDom(document.body);
@@ -1528,7 +1530,7 @@ function renderPanel() {
       ls.value = getLang(); ls.setAttribute('aria-label', tr('Språk'));
       ls.addEventListener('change', async () => { setPref('ponyworld.lang', ls.value); await loadLang(ls.value); setLang(ls.value); trDom(document.body); buildKeys(); social.build(chatOn); hudT = 0; openMenu('more'); toast('Språket är bytt.'); });
       lf.append(ls); lf.style.marginBottom = '12px'; kids.push(el('h3', '', 'Språk'), lf); }
-    if (/\/play\/(index\.html)?$/.test(location.pathname)) { const lv = el('button', 'sm alt leave', tr('Lämna spelet')); lv.addEventListener('click', () => { saveNow(); setTimeout(() => { location.href = location.pathname.replace(/play\/(index\.html)?$/, ''); }, 350); }); kids.push(lv); }
+    if (/\/play\/(index\.html)?$/.test(location.pathname)) { const lv = el('button', 'sm alt leave', tr('Lämna spelet')); lv.addEventListener('click', () => { saveNow(); setTimeout(() => { location.href = siteHome(); }, 350); }); kids.push(lv); }
     // Knapparna står här i menyn, så att de inte behöver ligga på spelskärmen.
     if (!touch) { kids.push(el('h3', '', 'Knappar'));
       for (const [k, t] of [['W / S', 'Fortare och saktare'], ['A / D', 'Styr'], ['Mellanslag', 'Håll in och släpp för att hoppa'], ['X', 'Stanna hästen'], ['Z', 'Avbryt en bana eller ett varv'], ['E', 'Sitt av och sitt upp'], ['F', 'Klappa'], ['G', 'Mata'], ['B', 'Borsta'], ['H', 'Kratsa hovarna'],
