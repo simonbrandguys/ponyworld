@@ -1,23 +1,24 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub } from './build.js?v=1798733415';
-import { tr, getLang } from './i18n.js?v=1798733415';
-import { buildGrass, GRASS_CLR } from './grass.js?v=1798733415';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798733415';
-import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798733415';
-import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798733415';
-import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798733415';
-import { SKOG, WILDJUMPS } from './tracks.js?v=1798733415';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js?v=1798735843';
+import { tr, getLang } from './i18n.js?v=1798735843';
+import { buildGrass, GRASS_CLR } from './grass.js?v=1798735843';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798735843';
+import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798735843';
+import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798735843';
+import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798735843';
+import { SKOG, WILDJUMPS } from './tracks.js?v=1798735843';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
-import { buildLand } from './landview.js?v=1798733415';
-import { SPOTS } from './spots.js?v=1798733415';
-import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798733415';
-import { buildWild } from './wildview.js?v=1798733415';
-import { loadTrees, treeField, nearFade } from './trad.js?v=1798733415';
-import { buildSites } from './sitesview.js?v=1798733415';
-import { rampAt } from './land.js?v=1798733415';
-import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798733415';
-import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798733415';
+import { buildLand } from './landview.js?v=1798735843';
+import { buildSky, waterMat } from './himmel.js?v=1798735843';
+import { SPOTS } from './spots.js?v=1798735843';
+import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798735843';
+import { buildWild } from './wildview.js?v=1798735843';
+import { loadTrees, treeField, nearFade } from './trad.js?v=1798735843';
+import { buildSites } from './sitesview.js?v=1798735843';
+import { rampAt } from './land.js?v=1798735843';
+import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798735843';
+import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798735843';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
@@ -745,12 +746,12 @@ function buildTerrain(q) {
     mat.onBeforeCompile = s => {
       s.uniforms.uDet = { value: det }; s.uniforms.uCl = WIND; Object.assign(s.uniforms, SHADE);
       // Snön: den ligger i fjällen ovanför byn när det har snöat. Samma formel finns i snowMask i life.js.
-      s.uniforms.uSnow = SNOW; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnw = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
+      s.uniforms.uSnow = SNOW; s.uniforms.uWet = WET; s.uniforms.uWetH = WU.uHor; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnw = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
       s.fragmentShader = s.fragmentShader
         .replace('#include <alphatest_fragment>', `if ( uSnow > 0.004 && vSnw.z < -800.0 ) { float sr = length( vSnw.xz ), sm = max( smoothstep( 1430.0, 1560.0, -vSnw.z ), smoothstep( 36.0, 58.0, vSnw.y ) ) * smoothstep( 0.55, 0.8, -vSnw.z / sr ) * smoothstep( 830.0, 980.0, sr );
   float sn = texture2D( uDet, vMapUv * 61.0 ).b * 0.6 + texture2D( uDet, vMapUv * 9.0 ).b * 0.4, sk = smoothstep( 0.0, 0.35, sm * uSnow * 1.35 - sn * 0.6 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.47, 0.53, 0.63 ) * ( 0.84 + 0.3 * sn ), sk * 0.95 ); }
 #include <alphatest_fragment>`)
-        .replace('void main() {', 'uniform sampler2D uDet; uniform float uCl, uSnow; varying vec3 vSnw; vec3 gBump;\n' + SHADE_GLSL(OUT, LITE) + '\nvoid main() {')
+        .replace('void main() {', 'uniform sampler2D uDet; uniform float uCl, uSnow, uWet; uniform vec3 uWetH; varying vec3 vSnw; vec3 gBump; float gPud;\n' + SHADE_GLSL(OUT, LITE) + '\nvoid main() {')
         .replace('#include <map_fragment>', `#include <map_fragment>
  // Vad är det för mark här? Grönt är gräs, resten är jord, grus och sand. Varje sort får sitt eget mönster och sin egen relief.
  float grassy = smoothstep(0.015, 0.09, diffuseColor.g - max(diffuseColor.r, diffuseColor.b) * 0.96);
@@ -780,7 +781,11 @@ ${LITE ? ' gBump = vec3(0.0);   // på svagare enheter hoppas reliefen över, de
  diffuseColor.rgb = mix(diffuseColor.rgb, forna, cano * 0.8);
  diffuseColor.rgb *= 1.0 + 0.7 * cano;
  diffuseColor.rgb *= mix(1.0, 0.55 + 0.45 * jl, (1.0 - grassy) * smoothstep(70.0, 15.0, gDist));   // vägar och stigar får korn och småsten
- diffuseColor.rgb *= treeShade(vSnw.xz, gDist);`)
+ diffuseColor.rgb *= treeShade(vSnw.xz, gDist);
+ // Regnet gör marken mörk och lägger pölar i stigarnas sänkor. Pölarna speglar himlen.
+ gPud = 0.0; if (uWet > 0.01) { gPud = smoothstep(0.57, 0.64, texture2D( uDet, vMapUv * 143.0 ).b * 0.7 + (1.0 - hS) * 0.3 + (uWet - 1.0) * 0.12) * (1.0 - smoothstep(0.2, 0.7, grassy)) * smoothstep(0.35, 0.9, uWet) * smoothstep(0.985, 0.998, normalize(vNormal * mat3(viewMatrix)).y) * smoothstep(1.3, 1.7, diffuseColor.r / max(diffuseColor.b, 0.01)); gBump *= 1.0 - gPud; diffuseColor.rgb *= mix(1.0, mix(0.55, 0.8, grassy), uWet) * (1.0 - 0.45 * gPud); }`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+ if (uWet > 0.01) { float wf = pow(1.0 - max(dot(normalize(vViewPosition), normal), 0.0), 4.0); totalEmissiveRadiance += uWetH * (gPud * (0.12 + 0.75 * wf) + (1.0 - grassy) * 0.12 * wf * uWet); }`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(gBump, 0.0)).xyz);');
     };
   }
@@ -1030,15 +1035,16 @@ function buildJumps(scene) {
 // Bäcken som ett band av vatten, bron över den, kvarnen och stugan på fjället.
 function buildExtras(scene, waterMat) {
   for (const [SRC, hwid] of [[RS, 4.8], [RS2, 3.4]]) {
-  const pos = [], idx = [];
+  const pos = [], idx = [], dep = [], U5 = [-1, -0.6, 0, 0.6, 1];
   SRC.forEach((p, i) => {
     const a = SRC[Math.max(0, i - 1)], b = SRC[Math.min(SRC.length - 1, i + 1)], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
-    pos.push(p.x + nx * hwid, p.bed - 0.05, p.z + nz * hwid, p.x - nx * hwid, p.bed - 0.05, p.z - nz * hwid);
-    if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+    // Djupet i varje punkt ger en mjuk strandkant. Där ån rinner ut tonar den bort, så att sjöns yta tar över.
+    for (const u of U5) { const x = p.x + nx * hwid * u, z = p.z + nz * hwid * u, y = p.bed - 0.05, in_ = Math.hypot(x - Z.lake.x, z - Z.lake.z) < Z.lake.r + 30 && terrainAt(x, z) < WATER_Y - 0.02 && y < WATER_Y + 0.4; pos.push(x, y, z); dep.push(in_ ? -0.6 : Math.min(y - terrainAt(x, z), (1 - Math.abs(u)) * 1.4 - 0.03)); }
+    if (i) for (let j = 0; j < 4; j++) { const k = i * 5 + j; idx.push(k - 5, k, k - 4, k - 4, k, k + 1); }
   });
   const rg = new THREE.BufferGeometry();
-  rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setIndex(idx); rg.computeVertexNormals();
-  const rm = waterMaterial(1); rm.side = THREE.DoubleSide;
+  rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute('aDepth', new THREE.Float32BufferAttribute(dep, 1)); rg.setIndex(idx); rg.computeVertexNormals();
+  const rm = waterMaterial(0); rm.side = THREE.DoubleSide;
   { const rmesh = new THREE.Mesh(rg, rm); scene.add(rmesh); MIRRORS.push({ river: true, mat: rm, mesh: rmesh }); }
   }
   const wood = new THREE.MeshLambertMaterial({ color: '#7a5634' }), B = BRIDGE;
@@ -1149,16 +1155,19 @@ function buildExtras(scene, waterMat) {
 // Ett band av grus som följer marken: stigarna mellan husen i byarna och vägarna ut till dem.
 // Vägar och stigar: grus med mjuka, ojämna kanter där gräset växer in, två hjulspår och en grön sträng i mitten på de breda.
 function roadMat() { const m = new THREE.MeshLambertMaterial({ color: '#b39c78', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), det = GROUND.det; if (!det) return m;
-  m.onBeforeCompile = s => { s.uniforms.uDet = { value: det }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRd; varying vec2 vRd; varying vec3 vRw;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vRd = aRd; vRw = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; varying vec2 vRd; varying vec3 vRw;').replace('#include <map_fragment>', `#include <map_fragment>
+  m.onBeforeCompile = s => { s.uniforms.uDet = { value: det }; s.uniforms.uWet = WET; s.uniforms.uWetH = WU.uHor; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRd; varying vec2 vRd; varying vec3 vRw;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vRd = aRd; vRw = position;').replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 mq = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 - min( 0.4, 0.17 / max( 0.5, -mvPosition.z ) + 0.004 ) ), 1.0 ); gl_Position.z = mq.z / mq.w * gl_Position.w; }');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; uniform float uWet; uniform vec3 uWetH; float gWet = 0.0; varying vec2 vRd; varying vec3 vRw;').replace('#include <map_fragment>', `#include <map_fragment>
  vec3 r1 = texture2D(uDet, vRw.xz * 0.38).rgb, r2 = texture2D(uDet, vRw.xz * 0.071).rgb; float e = (1.0 - abs(vRd.x)) * vRd.y, wob = (r2.b - 0.5) * 0.9 + (r1.g - 0.5) * 0.5;   // e: meter in från kanten
  if (e + wob * 0.55 < 0.16) discard;
  diffuseColor.rgb *= 0.66 + 0.62 * r1.g; diffuseColor.rgb *= 0.86 + 0.28 * r2.b;
  float wide = smoothstep(1.4, 1.65, vRd.y), off = abs(vRd.x) * vRd.y, rut = smoothstep(0.42, 0.12, abs(off - 0.78)), mid = smoothstep(0.42, 0.1, off + wob * 0.35);
  diffuseColor.rgb *= 1.0 - 0.2 * rut * wide; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.24, 0.07) * (0.6 + 0.8 * r1.r), mid * wide * 0.75);
- diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.23, 0.08) * (0.6 + 0.8 * r1.r), smoothstep(0.6, 0.15, e + wob * 0.6) * 0.8);`); };
+ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.23, 0.08) * (0.6 + 0.8 * r1.r), smoothstep(0.6, 0.15, e + wob * 0.6) * 0.8);
+ if (uWet > 0.01) { float pd = smoothstep(0.52, 0.6, r2.b * 0.75 + (1.0 - r1.g) * 0.25) * smoothstep(0.3, 0.9, uWet); diffuseColor.rgb *= mix(1.0, 0.52, uWet) * (1.0 - 0.4 * pd); gWet = pd; }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+ if (uWet > 0.01) { float wf = pow(1.0 - max(dot(normalize(vViewPosition), normal), 0.0), 4.0); totalEmissiveRadiance += uWetH * uWet * (gWet * (0.12 + 0.75 * wf) + 0.12 * wf); }`); };
   return m; }
-function ribbons(scene, lines) { const pos = [], idx = [], rd = [], LIFT = 0.13;
+function ribbons(scene, lines) { const pos = [], idx = [], rd = [], LIFT = 0.075;
   let ln = 0; for (const [pts, wd0, clip, plain] of lines) { const up = clip ? 0 : (ln++ % 6) * 0.008; if (!clip) addLane(pts, wd0); const wd = wd0 + 0.7, P = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3)); for (let k = i ? 1 : 0; k <= n; k++) P.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
     let prev = -1; for (let i = 0; i < P.length; i++) { const [x, z] = P[i], a = P[Math.max(i - 1, 0)], b = P[Math.min(i + 1, P.length - 1)], dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz) || 1, nx = -dz / d * wd / 2, nz = dx / d * wd / 2;
       if (clip && Math.max(Math.abs(x), Math.abs(z)) < 975) { prev = -1; continue; }
@@ -1166,11 +1175,14 @@ function ribbons(scene, lines) { const pos = [], idx = [], rd = [], LIFT = 0.13;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aRd', new THREE.Float32BufferAttribute(rd, 2)); g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, roadMat()); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
 function yardMat(map) { const m = new THREE.MeshLambertMaterial({ map, color: '#b39c78', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), det = GROUND.det; if (!det) return m;
-  m.onBeforeCompile = s => { s.uniforms.uDet = { value: det }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRw;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vRw = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; varying vec3 vRw;').replace('#include <map_fragment>', `
+  m.onBeforeCompile = s => { s.uniforms.uDet = { value: det }; s.uniforms.uWet = WET; s.uniforms.uWetH = WU.uHor; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRw;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vRw = position;').replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 mq = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 - min( 0.4, 0.17 / max( 0.5, -mvPosition.z ) + 0.004 ) ), 1.0 ); gl_Position.z = mq.z / mq.w * gl_Position.w; }');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; uniform float uWet; uniform vec3 uWetH; float gWet = 0.0; varying vec3 vRw;').replace('#include <map_fragment>', `
  vec3 r1 = texture2D(uDet, vRw.xz * 0.38).rgb, r2 = texture2D(uDet, vRw.xz * 0.071).rgb; float k = texture2D(map, vMapUv).r + ((r2.b - 0.5) * 0.7 + (r1.g - 0.5) * 0.5) * 0.55;
  float ed = smoothstep(0.3, 0.62, k); if (ed < 0.01) discard;
- diffuseColor.rgb *= (0.66 + 0.62 * r1.g) * (0.86 + 0.28 * r2.b); diffuseColor.rgb = mix(vec3(0.2, 0.23, 0.08) * (0.6 + 0.8 * r1.r), diffuseColor.rgb, smoothstep(0.4, 0.85, k)); diffuseColor.a *= ed;`); };
+ diffuseColor.rgb *= (0.66 + 0.62 * r1.g) * (0.86 + 0.28 * r2.b); diffuseColor.rgb = mix(vec3(0.2, 0.23, 0.08) * (0.6 + 0.8 * r1.r), diffuseColor.rgb, smoothstep(0.4, 0.85, k)); diffuseColor.a *= ed;
+ if (uWet > 0.01) { float pd = smoothstep(0.52, 0.6, r2.b * 0.75 + (1.0 - r1.g) * 0.25) * smoothstep(0.3, 0.9, uWet); diffuseColor.rgb *= mix(1.0, 0.52, uWet) * (1.0 - 0.4 * pd); gWet = pd; }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+ if (uWet > 0.01) { float wf = pow(1.0 - max(dot(normalize(vViewPosition), normal), 0.0), 4.0); totalEmissiveRadiance += uWetH * uWet * (gWet * (0.12 + 0.75 * wf) + 0.12 * wf); }`); };
   return m; }
 // Byarnas gårdsplan och stigar: allt målas i en gemensam mask och läggs som ett enda lager på marken, så att inget överlappar eller flimrar.
 function paintYard(scene, { v, R, lanes }) {
@@ -1183,7 +1195,7 @@ function paintYard(scene, { v, R, lanes }) {
     for (const [p, w] of lanes) { c.lineWidth = (w + ex) * S; c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(X(q[0]), Y(q[1])) : c.moveTo(X(q[0]), Y(q[1])))); c.stroke(); }
     c.beginPath(); c.arc(X(v.x), Y(v.z), (R + ex / 2) * S, 0, 7); c.fill(); }
   const img = c.getImageData(0, 0, N, N).data, G = Math.ceil(half * 2 / 2.5), st = half * 2 / G, pos = [], uv = [], idx = [], id = new Map();
-  const vert = (i, j) => { const q = i * 1000 + j; if (!id.has(q)) { const x = v.x - half + i * st, z = v.z - half + j * st; id.set(q, pos.length / 3); pos.push(x, terrainAt(x, z) + 0.15, z); uv.push(i / G, j / G); } return id.get(q); };
+  const vert = (i, j) => { const q = i * 1000 + j; if (!id.has(q)) { const x = v.x - half + i * st, z = v.z - half + j * st; id.set(q, pos.length / 3); pos.push(x, terrainAt(x, z) + 0.085, z); uv.push(i / G, j / G); } return id.get(q); };
   const used = (i, j) => { const a = Math.max(0, Math.floor(i * N / G) - 1), b = Math.min(N - 1, Math.ceil((i + 1) * N / G) + 1), e = Math.max(0, Math.floor(j * N / G) - 1), f = Math.min(N - 1, Math.ceil((j + 1) * N / G) + 1); for (let y = e; y <= f; y += 2) for (let x = a; x <= b; x += 2) if (img[(y * N + x) * 4]) return true; return false; };
   for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) if (used(i, j)) { const a = vert(i, j), b = vert(i + 1, j), d = vert(i, j + 1), e = vert(i + 1, j + 1); idx.push(a, d, b, b, d, e); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
@@ -1208,9 +1220,9 @@ export function signTexture(text, { h = 128, size = 76, line = 10, upper = false
 export const stallOf = name => (getLang() === 'sv' ? name + (/[sxz]$/i.test(name) ? '' : 's') + ' stall' : tr(`Stallet hos ${name}`));
 function buildFeed(scene) {
   const y = Z.stable.h;
-  const hay = new THREE.MeshLambertMaterial({ color: '#d9b65a' });
+  const hay = mats().hay;
   for (const [dx, dz, dy, rot] of [[0, 0, 0.6, 0], [1.5, 0.3, 0.6, 0.4], [0.7, 0.2, 1.75, 1.2]]) {
-    const h = MOB(new THREE.CylinderGeometry(0.62, 0.62, 1.2, 14), hay, scene);
+    const h = MOB(roundBale(), hay, scene);
     h.rotation.z = Math.PI / 2; h.rotation.y = rot; h.position.set(Z.feed.x + dx, y + dy, Z.feed.z + dz); h.castShadow = true;
   }
   const crate = MOB(new THREE.BoxGeometry(0.8, 0.5, 0.6), new THREE.MeshLambertMaterial({ color: '#8a5a30' }), scene);
@@ -1236,38 +1248,10 @@ const WIND = { value: 0 };
 const IMP_WAIT = [];   // trädbilder som väntar på att trädens egna bilder ska läsas in   // tiden som driver vinden i löven
 // Vatten som speglar himlen: färgen blandas mellan djupet och himlen beroende på vinkeln man ser det ur,
 // små vågor rör ytan, solen glittrar och kanten mot stranden tonas ut.
-export const SNOW = { value: 0 }, SEAWIND = { value: 0 };   // snön på marken och blåsten till havs
-const WU = { uWind: SEAWIND, uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 }, uFog: { value: new THREE.Color('#a9c6e6') }, uReflTex: { value: null }, uReflVP: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } };
+export const SNOW = { value: 0 }, SEAWIND = { value: 0 }, WET = { value: 0 }, RAIN = { value: 0 };   // snön på marken och blåsten till havs
+const WU = { uWind: SEAWIND, uRain: RAIN, uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 }, uFog: { value: new THREE.Color('#a9c6e6') }, uReflTex: { value: null }, uReflVP: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } };
 const MIRRORS = [];   // allt vatten som kan spegla: sjön, dammarna och ån
-function waterMaterial(flat, mirror) {
-  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...WU, uFlat: { value: flat }, uDy: { value: 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uMirror: { value: mirror ? 1 : 0 } },
-    vertexShader: 'attribute float aDepth; uniform float uFlat, uDy; varying vec3 vWp; varying float vDepth; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; vDepth = uFlat > 0.5 ? 1.2 : aDepth + uDy; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol; uniform vec4 uTint; uniform float uTime, uReflOn, uMirror, uWind; uniform sampler2D uReflTex; uniform mat4 uReflVP; varying vec3 vWp; varying float vDepth;
-float wh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1.0, 0.0)), f.x), mix(wh(i + vec2(0.0, 1.0)), wh(i + vec2(1.0, 1.0)), f.x), f.y); }
-void main(){
-  if (vDepth < 0.0) discard;
-  vec3 V = normalize(cameraPosition - vWp); vec2 p = vWp.xz * 0.9; float t = uTime;
-  vec2 g = vec2(wn(p + vec2(t * 0.5, 0.0)) - wn(p + vec2(-t * 0.4, 3.0)), wn(p.yx * 1.4 + vec2(0.0, t * 0.6)) - wn(p.yx * 1.4 + vec2(5.0, -t * 0.35)));
-  g += 0.5 * vec2(wn(p * 3.1 + vec2(t, 2.0)) - 0.5, wn(p.yx * 3.3 - vec2(4.0, t)) - 0.5);
-  float ws = uWind * smoothstep(1200.0, 1400.0, vWp.z), swell = 0.0;
-  if (ws > 0.01) { float q1 = vWp.z * 0.24 + vWp.x * 0.05 + 2.6 * wn(vWp.xz * 0.035) - t * 1.5; swell = cos(q1) * ws; g.y += swell * 2.4; g += (vec2(wn(p * 0.45 + t * 0.9), wn(p.yx * 0.5 - t * 0.8)) - 0.5) * ws * 2.6; }
-  vec3 N = normalize(vec3(g.x * 0.11, 1.0, g.y * 0.11));
-  float fres = 0.05 + 0.95 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
-  vec3 R = reflect(-V, N); float h = max(R.y, 0.0);
-  vec3 sky = mix(uHor, uTop, 1.0 - exp(-h * 3.4));
-  if (uReflOn * uMirror > 0.5) { vec4 rc = uReflVP * vec4(vWp + vec3(N.x, 0.0, N.z) * 2.2, 1.0); vec2 ru = rc.xy / rc.w * 0.5 + 0.5; if (rc.w > 0.0 && ru.x > 0.0 && ru.x < 1.0 && ru.y > 0.0 && ru.y < 1.0) sky = mix(sky, texture2D(uReflTex, ru).rgb, 0.9); }   // spegelbilden av världen
-  vec3 deep = mix(vec3(0.16, 0.36, 0.34), vec3(0.03, 0.14, 0.2), smoothstep(0.0, 2.6, vDepth)); deep = mix(deep, uTint.rgb, uTint.a);
-  float sr = max(dot(R, uSun), 0.0);
-  vec3 col = mix(deep, sky, fres) + uSunCol * (pow(sr, 180.0) * 1.4 + pow(sr, 28.0) * 0.22 * step(0.55, wn(p * 6.0 + t * 1.5)));   // solgata med glitter
-  col = mix(col, vec3(0.92), smoothstep(0.22, 0.03, vDepth) * 0.3 * (0.6 + 0.4 * sin(vDepth * 46.0 - t * 2.0)));
-  if (ws > 0.01) col = mix(col, vec3(0.88, 0.92, 0.94) * (0.35 + 0.65 * uHor.b), smoothstep(0.62, 0.95, sin(vWp.z * 0.24 + vWp.x * 0.05 + 2.6 * wn(vWp.xz * 0.035) - t * 1.5) * 0.6 + wn(vWp.xz * vec2(0.5, 1.4) + t * 0.3) * 0.62) * ws * 0.75);   // vita kammar på vågorna
-  col = mix(col, uHor, smoothstep(250.0, 1300.0, length(cameraPosition - vWp)) * 0.8);
-  gl_FragColor = vec4(col, smoothstep(0.0, 0.3, vDepth) * mix(0.74, 0.98, fres));
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
-}` });
-}
+const waterMaterial = (flat, mirror) => waterMat(WU, flat, mirror, LITE);
 const APPLES = [];   // äpplena ritas bara på nära håll
 // Platser att upptäcka: Hästskoporten på en kulle och Äppellunden med röda äpplen.
 function buildLandmarks(scene) {
@@ -1363,51 +1347,6 @@ void main(){
 
 // Himlen ritas helt i en shader: en mjuk övergång från horisont till zenit, sol med dis runt, och moln
 // som byggs av brus, driver långsamt och får ljus från solens håll.
-function buildSky(scene, detail) {
-  const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, defines: { OCT: detail ? 5 : 3 },
-    uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
-      uLit: { value: new THREE.Color() }, uDark: { value: new THREE.Color() }, uTime: { value: 0 }, uCover: { value: 0.5 }, uNight: { value: 0 } },
-    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol, uLit, uDark; uniform float uTime, uCover, uNight; varying vec3 vDir;
-float hash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
-float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < OCT; i++){ s += a * vnoise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; } return s; }
-void main(){
-  vec3 d = normalize(vDir); float h = max(d.y, 0.0), s = max(dot(d, uSun), 0.0);
-  vec3 c = mix(uHor, uTop, 1.0 - exp(-h * 3.4));
-  c = mix(c, uHor * 1.04, exp(-h * 14.0) * 0.6);                          // dis vid horisonten
-  c += uSunCol * (pow(s, 900.0) * 3.0 + pow(s, 60.0) * 0.28 + pow(s, 6.0) * 0.16);
-  float starA = 0.0;
-  if (uNight > 0.01 && d.y > 0.0) {   // stjärnor, och ibland ett stjärnfall
-    vec2 su = d.xz / (d.y + 0.35) * 150.0, cell = floor(su); float hs = hash(cell);
-    starA = step(0.985, hs) * smoothstep(0.45, 0.1, length(fract(su) - 0.5)) * (0.6 + 0.4 * sin(uTime * 2.0 + hs * 90.0)) * smoothstep(0.03, 0.3, d.y);
-    float ft = fract(uTime / 27.0), fk = floor(uTime / 27.0); vec2 fa = vec2(hash(vec2(fk, 1.0)) - 0.5, hash(vec2(fk, 7.0)) - 0.5) * 1.6, sv = d.xz / (d.y + 0.35);
-    if (ft < 0.035) { float q = ft / 0.035; for (int i = 0; i < 6; i++) { vec2 sp = fa + vec2(0.9, 0.35) * (q - float(i) * 0.02); starA += smoothstep(0.022, 0.0, length(sv - sp)) * (1.0 - float(i) * 0.15) * 1.6; } }
-  }
-  if (d.y > 0.0) {
-    vec2 uv = d.xz / (d.y + 0.14) * 0.9 + uTime * vec2(0.008, 0.003);
-    float n = fbm(uv) + 0.22 * fbm(uv * 3.7 - uTime * 0.006) - 0.11;
-    float cov = smoothstep(uCover, uCover + 0.2, n);
-    float n2 = fbm(uv + normalize(uSun.xz + vec2(1e-4)) * 0.16);
-    float lit = clamp(0.62 + (n - n2) * 2.6, 0.0, 1.0) * (1.0 - 0.35 * smoothstep(uCover + 0.1, uCover + 0.45, n));
-    vec3 cc = mix(uDark, uLit, lit) + uSunCol * pow(s, 5.0) * 0.22;
-    cc += uSunCol * cov * (1.0 - cov) * pow(s, 3.0) * 1.5;                // molnens kanter lyser upp mot solen
-    cc = mix(uHor, cc, smoothstep(0.0, 0.22, d.y));                        // molnen bleknar bort mot horisonten
-    c = mix(c, cc, cov * smoothstep(0.015, 0.1, d.y) * 0.94);
-    starA *= 1.0 - cov;
-  }
-  c += vec3(0.9, 0.93, 1.0) * starA * uNight;
-  gl_FragColor = vec4(c, 1.0);
-#include <colorspace_fragment>
-}`,
-  });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(1900, 32, 20), mat);
-  sky.renderOrder = -10; sky.frustumCulled = false;
-  scene.add(sky);
-  return { sky, mat };
-}
 function buildTufts(scene, count, dense) {
   if (!count) return null;
   const v = [], R = rng(3);
@@ -1531,7 +1470,7 @@ export function buildWorld(scene, q) {
   treeShadeMap([[TREES, t => 2.8 * t.s], [EDGE_TREES, (t, i) => (t.sp ? 2.4 : 2.9) * t.s], [BIOME_TREES, t => (t.sp ? 2.4 : 2.9) * t.s]].map(([l, f], i) => [LITE && i ? l.filter((t, k) => k % 2 === 0) : l, f]), OUT, LITE ? 1024 : q.shadow >= 4096 ? 4096 : 2048);
   loadModels(scene, treeBase, treeChunks, treeFields, q);
   const wild = buildWild(scene, { terrainAt, lite: LITE, FENCEP, WALLP, HAYS, dist: q.treeDist }); buildFences(scene); buildFeed(scene); buildReeds(scene); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
-  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 2048), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { fancy: q.shadow >= 4096, petals: q.shadow >= 2048, map: GROUND.map, det: GROUND.det, cover: coverAt, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], bl: q.blade, ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
+  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 4096 ? 2 : q.shadow >= 2048 ? 1 : 0), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { fancy: q.shadow >= 4096, petals: q.shadow >= 2048, map: GROUND.map, det: GROUND.det, cover: coverAt, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], bl: q.blade, ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
   const hemi = new THREE.HemisphereLight('#a9c8ff', '#8f8a5a', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
   scene.add(hemi, sun, sun.target);
   if (q.shadow) {
@@ -1614,9 +1553,8 @@ export function buildWorld(scene, q) {
       // Natten: en kort stund mellan skymning och gryning med månljus, stjärnor och mörkblå himmel.
       const night = clamp(smooth(0.955, 0.985, tod) + smooth(0.035, 0.008, tod), 0, 1);
       if (night > 0) {
-        sun.color.lerp(_c.set('#9db4ff'), night); sun.intensity *= 1 - 0.6 * night; hemi.color.lerp(_c.set('#5570b8'), night); hemi.intensity = lerp(hemi.intensity, 1.25, night);
+        sun.color.lerp(_c.set('#9db4ff'), night); sun.intensity *= 1 - 0.48 * night; hemi.color.lerp(_c.set('#5570b8'), night); hemi.intensity = lerp(hemi.intensity, 2.2, night);
         u.uTop.value.lerp(_c.set('#040817'), night); u.uHor.value.lerp(_c.set('#1a2748'), night); u.uSunCol.value.lerp(_c.set('#cfdcff'), night);
-        u.uLit.value.lerp(_c.set('#3b4668'), night); u.uDark.value.lerp(_c.set('#141a30'), night);
       }
       u.uNight.value = night; NIGHT.value = night;
       if (IMP_WAIT.length) for (let k = IMP_WAIT.length - 1; k >= 0; k--) if (IMP_WAIT[k]()) IMP_WAIT.splice(k, 1); WIND.value += dt;
@@ -1625,7 +1563,8 @@ export function buildWorld(scene, q) {
       // Morgondimma som lättar under förmiddagen.
       { const mist = smooth(0.15, 0.03, tod); scene.fog.near = lerp(170, 25, mist); scene.fog.far = lerp(q.fog, 230, mist); { const cy = camPos.y, up = Math.max(smooth(32, 130, cy), 0.55 * smooth(7, 13, cy - terrainAt(camPos.x, camPos.z))) * (1 - mist); scene.fog.near *= 1 + 1.9 * up; scene.fog.far *= 1 + (LITE ? 0.5 : 1.0) * up; }   // uppe på höjden är luften klarare och sikten längre
         const my = land.myr(focus.x, focus.z); if (my > 0) { scene.fog.near = lerp(scene.fog.near, 18, my); scene.fog.far = Math.min(scene.fog.far, lerp(scene.fog.far, lerp(260, 150, mist), my)); } }
-      C('#ffffff', '#ffd9b0', warm, u.uLit.value); C('#9fb2cc', '#b98f8c', warm, u.uDark.value);
+      C('#ffffff', '#ffd9b0', warm, u.uLit.value); C('#8fa6c6', '#a5868f', warm, u.uDark.value);
+      if (night > 0) { u.uLit.value.lerp(_c.set('#4a5880'), night); u.uDark.value.lerp(_c.set('#10162a'), night); }   // molnen i månljus
       u.uTime.value += dt;
       // Vädret: moln som kommer och går, och ibland ett mjukt dis som lägger sig över landskapet och ger djup.
       { const cv = wx.cover, over = smooth(0.55, 0.95, cv), hz = wx.haze || 0;
@@ -1635,6 +1574,7 @@ export function buildWorld(scene, q) {
         u.uLit.value.lerp(_c.set('#d3d8de').multiplyScalar(1 - 0.7 * night), over * 0.5); u.uDark.value.lerp(_c.set('#7b8490').multiplyScalar(1 - 0.7 * night), over * 0.45); u.uSunCol.value.multiplyScalar(1 - 0.6 * over);
         // Diset: ljust och lite varmt i solen, tätare ju längre bort man tittar.
         u.uHor.value.lerp(_c.copy(u.uSunCol.value).lerp(_c2.set('#e8eef2'), 0.75).multiplyScalar(1 - 0.8 * night), hz * 0.55); u.uTop.value.lerp(u.uHor.value, hz * 0.3);
+        { const rn = RAIN.value; if (rn > 0.01) { sun.intensity *= 1 - 0.45 * rn; hemi.intensity *= 1 - 0.14 * rn; for (const k of ['uTop', 'uHor', 'uLit', 'uDark']) u[k].value.multiplyScalar(1 - 0.3 * rn); } }   // mörkare och mulnare i regnet
         scene.fog.color.lerp(u.uHor.value, Math.max(over * 0.8, hz)); scene.fog.near = lerp(scene.fog.near, 12, hz * 0.9); scene.fog.far = lerp(scene.fog.far, 520, hz * 0.85);
         { const v = wx.veil || 0; if (v > 0.001) { scene.fog.near = lerp(scene.fog.near, 5, v); scene.fog.far = lerp(scene.fog.far, wx.veilFar, v); } }
         WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSunCol.value.copy(u.uSunCol.value); }

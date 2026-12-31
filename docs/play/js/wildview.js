@@ -1,9 +1,9 @@
 // Det som syns av de levande ytorna: gärdsgårdarna, höladorna, hässjorna och stenmurarna. Formen och reglerna finns i wild.js och world.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { kit, mats } from './build.js?v=1798733415';
-import { ditherLod } from './fx.js?v=1798733415';
-import { rng } from './util.js?v=1798733415';
+import { kit, mats } from './build.js?v=1798735843';
+import { ditherLod } from './fx.js?v=1798735843';
+import { rng } from './util.js?v=1798735843';
 
 // ---------- Gärdsgårdar och stenmurar ----------
 // Många likadana delar ritas ihop, ruta för ruta. Nära används den fina delen, längre bort en enkel, och de tonas över i varandra.
@@ -39,7 +39,7 @@ export function buildWild(scene, W) {
   up.push(pieces(scene, wallPiece(false), wallPiece(true), mat, W.WALLP.map(piece), lite ? 38 : 75, lite ? 330 : 700, !lite));
   up.push(pieces(scene, polePiece(false), polePiece(true), matF, W.FENCEP.map(piece), lite ? 38 : 75, lite ? 330 : 600, !lite));
   // Höladorna: grånat timmer med glesa väggar och hö i luckan, och hässjor med hö på tork.
-  const M = mats(), grey = new THREE.MeshLambertMaterial({ color: '#8b8072' }), grey2 = new THREE.MeshLambertMaterial({ color: '#746a5d' }), hay = new THREE.MeshLambertMaterial({ color: '#c2ab5a' }), farms = [];
+  const M = mats(), grey = new THREE.MeshLambertMaterial({ color: '#8b8072' }), grey2 = new THREE.MeshLambertMaterial({ color: '#746a5d' }), hay = mats().hay, farms = [];
   for (const f of W.HAYS) { const g = new THREE.Group(), K = kit(), b = f.barn, p = f.at(b.u, b.v), y0 = terrainAt(p[0], p[1]), hw = b.hw, hd = b.hd, H = 2.5, RISE = 1.6; g.position.set(p[0], y0, p[1]); g.rotation.y = f.ry;
     for (const s of [-1, 1]) for (const t of [-1, 1]) K.box(0.7, 1.7, 0.7, M.stone, s * (hw - 0.3), -0.45, t * (hd - 0.3));
     K.box(hw * 2 - 0.12, H, hd * 2 - 0.12, M.dark, 0, 0.4 + H / 2, 0);
