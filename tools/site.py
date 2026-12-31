@@ -78,7 +78,7 @@ T = {
      ('h2','Canter'),('p','The canter has three beats followed by a moment of suspension. It feels like a rocking motion. A collected canter is about 20 kilometres an hour, and a horse that stretches out can go a good deal faster.'),
      ('h2','Try the gaits yourself'),('p','In Ponyria you change gait whenever you like. The horse needs trot or canter to jump, and gets tired if it canters too long without a rest.'),('play','')])]) }
 e = html.escape
-import site_more, site_pages, site_privacy
+import site_more, site_pages, site_privacy, site_tag
 T.update(site_more.MORE)
 T = {'en': T.pop('en'), **T}   # engelskan är standardspråket och står först
 # De gemensamma undersidorna läggs till efter språkets egna sidor. Varje sida har en nyckel, så att samma sida på olika språk hittar varandra.
@@ -106,10 +106,11 @@ GO = "pwGo()"
 # Logotypen: emblemet bredvid namnet. Används i sidhuvudet och sidfoten.
 def logo(home): return f'<a class="logo" href="{home}"><img src="/img/emblem.svg" alt="" width="40" height="40">Ponyria</a>'
 # Varje sida på hemsidan märker att besökaren har varit här, och sparar en inbjudan som följde med länken.
+# Inbjudan tas sedan bort ur adressen, så att användarnamnet inte följer med till besöksstatistiken.
 # Spelet får samma språk som hemsidan. Den som trycker på ett språk på hemsidan har valt det, och då byter spelet också.
 # Den som trycker på Spela på en sida på ett annat språk än förra gången får det språket. Den engelska startsidan är den som alla hamnar på,
 # så där gäller det språk som redan är sparat. Har man bytt språk inne i spelet ligger det kvar så länge man inte väljer ett nytt på hemsidan.
-SEEN = "function pwL(l){try{localStorage.setItem('ponyworld.lang',l);localStorage.setItem('ponyworld.site',l)}catch(e){}}function pwGo(){try{sessionStorage.setItem('pw.go','1');var l=document.documentElement.lang,s=localStorage;if(!s.getItem('ponyworld.lang')||(l!='en'&&s.getItem('ponyworld.site')!=l))pwL(l)}catch(e){}}try{sessionStorage.setItem('pw.go','1');var i=new URLSearchParams(location.search).get('inv');if(i&&/^[^<>\\s]{3,16}$/.test(i))localStorage.setItem('ponyworld.inv',i)}catch(e){}"
+SEEN = "function pwL(l){try{localStorage.setItem('ponyworld.lang',l);localStorage.setItem('ponyworld.site',l)}catch(e){}}function pwGo(){try{sessionStorage.setItem('pw.go','1');var l=document.documentElement.lang,s=localStorage;if(!s.getItem('ponyworld.lang')||(l!='en'&&s.getItem('ponyworld.site')!=l))pwL(l)}catch(e){}}try{sessionStorage.setItem('pw.go','1');var i=new URLSearchParams(location.search).get('inv');if(i&&/^[^<>\\s]{3,16}$/.test(i)){localStorage.setItem('ponyworld.inv',i);history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}"
 # Den som kommer utifrån till ponyria.com hamnar på sitt eget språk: det man valt tidigare, annars webbläsarens. Engelska om språket inte finns.
 # Den som kommer från en annan sida på sajten (till exempel genom att välja English) får stanna på engelskan. Undersidorna skickar aldrig vidare.
 AUTO = "try{if(document.referrer.indexOf(location.origin+'/')!=0){var l=localStorage.getItem('ponyworld.lang')||(navigator.language||'en').toLowerCase().slice(0,2);if(l=='nb'||l=='nn')l='no';if(/^(" + '|'.join(l for l in T if l != 'en') + ")$/.test(l))location.replace('/'+l+'/'+location.search+location.hash)}}catch(e){}"
@@ -117,7 +118,7 @@ def playBtn(t): return f'<a class="play" href="{PLAY}" onclick="{GO}" aria-label
 def footer(L, t):
     d = '/' + D(L)
     g = ''.join(f'<a href="{d}{p[0]}">{e(p[1])}</a>' for p in t['pages'] if p[5] != 'gaits'); gu = ''.join(f'<a href="{d}{p[0]}">{e(p[1])}</a>' for p in t['pages'] if p[5] == 'gaits')
-    return f'<footer><div class="wrap"><div class="cols"><div>{logo(d)}<a href="{PLAY}" onclick="{GO}">{e(t["play"])}</a></div><div><h3>{e(t["fGames"])}</h3>{g}</div>' + (f'<div><h3>{e(t["fGuides"])}</h3>{gu}</div>' if gu else '') + f'<div><h3>{e(t["fLang"])}</h3>{langs(L, False)}</div></div><small>{e(t["rights"])} {e(t["pilot"])} <a href="{site_privacy.link(L)}">{e(site_privacy.LABEL[L])}</a></small></div></footer></body></html>'
+    return f'<footer><div class="wrap"><div class="cols"><div>{logo(d)}<a href="{PLAY}" onclick="{GO}">{e(t["play"])}</a></div><div><h3>{e(t["fGames"])}</h3>{g}</div>' + (f'<div><h3>{e(t["fGuides"])}</h3>{gu}</div>' if gu else '') + f'<div><h3>{e(t["fLang"])}</h3>{langs(L, False)}</div></div><small>{e(t["rights"])} {e(t["pilot"])} <a href="{site_privacy.link(L)}">{e(site_privacy.LABEL[L])}</a>{site_tag.button(L)}</small></div></footer>{site_tag.box(L, site_privacy.link(L))}</body></html>'
 for L, t in T.items(): t['L'] = L
 urls = []
 for L, t in T.items():
