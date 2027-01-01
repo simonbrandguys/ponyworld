@@ -117,10 +117,14 @@ void main(){
 }
 
 // ---------- Vattnet ----------
-export function waterMat(WU, flat, mirror, lite) {
-  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, defines: lite ? { LITE: 1 } : {}, uniforms: { ...WU, uWv: { value: waveTex(lite) }, uN: { value: cloudTex(lite) }, uFlat: { value: flat }, uDy: { value: 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uMirror: { value: mirror ? 1 : 0 }, uFo: { value: new THREE.Vector4(0, 0, 1, 0) }, uStn: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector3(0, 0, 0)) } },
-    vertexShader: 'attribute float aDepth; uniform float uFlat, uDy; varying vec3 vWp; varying float vDepth; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; vDepth = uFlat > 0.5 ? 1.2 : aDepth + uDy; gl_Position = projectionMatrix * viewMatrix * w; }',
+// flod: rinnande vatten. Det speglar bara himlen och strandens färg, men krusningarna och strimmorna följer strömmen (aFl: meter längs, meter tvärs, riktning).
+export function waterMat(WU, flat, mirror, lite, flod) {
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, defines: { ...(lite ? { LITE: 1 } : {}), ...(flod ? { FLOD: 1 } : {}) }, uniforms: { ...WU, uWv: { value: waveTex(lite) }, uN: { value: cloudTex(lite) }, uFlat: { value: flat }, uDy: { value: 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uMirror: { value: mirror ? 1 : 0 }, uFo: { value: new THREE.Vector4(0, 0, 1, 0) }, uStn: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector3(0, 0, 0)) } },
+    vertexShader: '#ifdef FLOD\nattribute vec4 aFl; varying vec4 vFl;\n#endif\nattribute float aDepth; uniform float uFlat, uDy; varying vec3 vWp; varying float vDepth; void main(){\n#ifdef FLOD\nvFl = aFl;\n#endif\n vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; vDepth = uFlat > 0.5 ? 1.2 : aDepth + uDy; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol; uniform vec4 uTint; uniform float uTime, uReflOn, uMirror, uWind, uRain; uniform vec4 uFo; uniform vec3 uStn[8]; uniform sampler2D uReflTex, uWv, uN; uniform mat4 uReflVP; varying vec3 vWp; varying float vDepth;
+#ifdef FLOD
+varying vec4 vFl;
+#endif
 // Regndroppar på ytan: en ring i varje ruta som växer och dör ut, i två lager med olika takt.
 vec2 drops(vec2 p, float t){ vec2 o = vec2(0.0); for (int i = 0; i < 2; i++) { vec2 q = p * (i == 0 ? 1.5 : 2.3) + float(i) * 7.3, c = floor(q); vec3 h = fract(sin(vec3(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)), dot(c, vec2(419.2, 371.9)))) * 43758.5);
   float a = fract(t * 1.1 + h.z); vec2 d = fract(q) - 0.3 - 0.4 * h.xy; float r = length(d) + 1e-4; o += d / r * sin((r - a * 0.42) * 52.0) * smoothstep(0.07, 0.0, abs(r - a * 0.42)) * (1.0 - a) * smoothstep(0.46, 0.3, r); } return o; }
@@ -136,6 +140,13 @@ void main(){
   g += (texture2D(uWv, p * 0.23 + t * vec2(-0.02, 0.031)).rg - 0.5) * 0.6 * smoothstep(70.0, 6.0, dist);
 #endif
   g *= calm * (0.35 + 0.65 * smoothstep(0.0, 0.8, dep));
+#ifdef FLOD
+  // Strömmen: avlånga krusningar som glider nedströms, fortast i mitten. Två lager med olika fart gör att mönstret aldrig fryser eller upprepas.
+  vec2 fd = normalize(vFl.zw), fl = vec2(vFl.y, vFl.x); float str = smoothstep(0.05, 0.9, dep);
+  vec2 s1f = texture2D(uWv, vec2(fl.x * 0.085, (fl.y - t * 1.5) * 0.034)).rg - 0.5, s2f = texture2D(uWv, vec2(fl.x * 0.19 + 0.4, (fl.y - t * 2.1) * 0.075)).rg - 0.5;
+  vec2 fg = s1f * 1.1 + s2f * 0.6 * smoothstep(70.0, 8.0, dist); g = g * 0.45 + (vec2(-fd.y, fd.x) * fg.x + fd * fg.y) * (0.45 + 0.55 * str);
+  float strim = smoothstep(0.5, 0.78, texture2D(uWv, vec2(fl.x * 0.13, (fl.y - t * 1.9) * 0.02)).b * 0.62 + texture2D(uWv, vec2(fl.x * 0.3, (fl.y - t * 2.2) * 0.045)).a * 0.5);
+#endif
   if (uRain > 0.01 && dist < 45.0) g += drops(p, t) * uRain * 1.5 * smoothstep(45.0, 15.0, dist);
   float ws = uWind * smoothstep(1200.0, 1400.0, vWp.z), crest = 0.0;
   if (ws > 0.01) { float q1 = vWp.z * 0.24 + vWp.x * 0.05 + 4.0 * texture2D(uN, p * 0.0052).a - t * 1.5; g.y += cos(q1) * ws * 0.55; g *= 1.0 + 0.5 * ws; crest = sin(q1); }
@@ -153,6 +164,9 @@ void main(){
   { vec2 q = R.xz / (h + 0.13) * 0.92 + t * vec2(0.008, 0.003); float m = texture2D(uN, q * 0.17, 1.5).r * 0.72 + texture2D(uN, q * 0.047 + 0.31, 1.5).a * 0.5; sky = mix(sky, mix(uHor, vec3(max(uHor.r, max(uHor.g, uHor.b))), 0.6) * 1.05, smoothstep(0.66, 0.9, m) * 0.5 * smoothstep(0.02, 0.2, h)); }   // molnen anas i ytan
   if (uReflOn * uMirror > 0.004) { vec4 rc = uReflVP * vec4(vWp + vec3(N.x, 0.0, N.z) * min(3.4, 0.6 + dist * 0.09), 1.0); vec2 ru = rc.xy / rc.w * 0.5 + 0.5; vec2 rb = smoothstep(vec2(0.0), vec2(0.04), ru) * smoothstep(vec2(1.0), vec2(0.96), ru); if (rc.w > 0.0) sky = mix(sky, texture2D(uReflTex, clamp(ru, 0.002, 0.998)).rgb, 0.92 * uReflOn * rb.x * rb.y); }   // spegelbilden av världen
   float day = clamp(dot(uHor, vec3(0.4)), 0.12, 1.0);
+#ifdef FLOD
+  sky = mix(vec3(0.13, 0.19, 0.1) * day, sky, 0.3 + 0.7 * smoothstep(0.03, 0.3, h + g.y * 0.05)); fres *= 0.8;   // strandens gröna skugga i ytan, utan att världen ritas en gång till
+#endif
   // Ju djupare, desto mer av botten försvinner i vattnets egen färg: klart vid kanten, grönt och sedan djupblått.
   vec3 deep = mix(vec3(0.10, 0.27, 0.24), vec3(0.02, 0.105, 0.15), smoothstep(0.1, 3.0, dep)); deep = mix(deep, uTint.rgb, uTint.a) * day;
   float body = 1.0 - exp(-dep * 1.7);
@@ -167,9 +181,15 @@ void main(){
 #else
   vec3 cl = vec3(0.0);
 #endif
+#ifdef FLOD
+  cl *= 0.35;   // lugnare botten där vattnet rinner
+#endif
   // Skum: en tunn, trasig rand längst ut och en svagare som följer efter.
   float fn = texture2D(uWv, p * 0.16 + t * 0.009).a, fo = smoothstep(0.075, 0.0, dep) * 0.55 + smoothstep(0.05, 0.0, abs(dep - 0.17 - 0.05 * sin(t * 0.7 + edge * 8.0))) * 0.35 * smoothstep(0.2, 0.55, fn);
   fo *= (0.45 + 0.55 * smoothstep(0.15, 0.6, fn)) * (1.0 - 0.6 * uTint.a);
+#ifdef FLOD
+  fo = max(fo, strim * 0.16 * smoothstep(0.1, 0.5, dep) * smoothstep(140.0, 20.0, dist));
+#endif
   if (ws > 0.01) fo = max(fo, smoothstep(0.55, 0.95, crest * 0.6 + texture2D(uWv, p * vec2(0.05, 0.12) + t * 0.03).b * 0.75) * ws * 0.8);   // vita kammar på vågorna
   fo = max(fo, min(fa, 1.0) * 0.96);
   float al = clamp(body * mix(0.92, 1.0, fres) + fres * (1.0 - body), 0.0, 1.0);
