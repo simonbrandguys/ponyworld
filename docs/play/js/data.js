@@ -1,4 +1,4 @@
-import { normalizeCare } from './care.js?v=1798817763';
+import { normalizeCare } from './care.js?v=1798841181';
 // Allt som går att välja på häst, utrustning och ryttare. cost = pris i hästskor (0 = ingår).
 // mkt = säljs bara på marknaden i Ljungtorp, den veckan i tur (1 till 3).
 export const OPTIONS = {
@@ -146,11 +146,12 @@ export function defaultSave() {
     look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
       rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga',
       helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a', body: 'tjej' },
-    owned: [], friends: [], muted: [], seen: [], fog: [...Array(28).fill(0), 2], moons: 0, shoes: 0, carrots: 3,
+    owned: [], friends: [], muted: [], seen: [], fog: [...Array(28).fill(0), 2], moons: 0, shoes: 20, carrots: 3,
     stats: { energy: 100, mood: 80, clean: 90 },
     bondXp: 0, dist: 0, jumps: 0, points: 0, boxes: 0, pity: 0, shoesFound: 0, bestStreak: 0, cleanJumps: 0, cares: 0, q: { day: 0 }, found: [], places: [], towers: [], chests: [], stamps: {}, stampDay: {},
     best: { course: 0, lap: 0, strand: 0, skog: 0 },
-    pos: { x: 2, z: 9, yaw: 0.4 },
+    pos: { x: 1.5, z: -231, yaw: Math.PI },   // en ny spelare börjar hemma på sin egen gård, vänd mot stallet
+    gard: 0, gava: 1,   // gard: hur långt man har kommit i visningen av gården (3 = klar). gava: den första Pony Boxen står kvar och väntar vid stallet.
     day: 0, collected: [], tut: 0,
     lykta: 0, home: { slots: 1, open: 0, own: [], wall: 'rod', roof: 'svart', on: [] }, herd: [], hid: 0, hborn: 0, skills: { hopp: 0, fart: 0, kond: 0, smid: 0 },
     settings: { quality: 'auto', sound: true },
@@ -167,7 +168,8 @@ export function normalizeSave(raw) {
   for (const k of Object.keys(d.look)) if (!OPTIONS[k].items.some(i => i.id === out.look[k])) out.look[k] = d.look[k];
   out.stats = { ...d.stats, ...(raw.stats || {}) }; for (const k of ['care', 'tk', 'td', 'gl', 'spot']) delete out.stats[k]; Object.assign(out.stats, careIn(raw.stats));
   out.best = { ...d.best, ...(raw.best || {}) };
-  out.pos = { ...d.pos, ...(raw.pos || {}) };
+  out.pos = { ...(raw.pos ? d.pos : { x: 2, z: 9, yaw: 0.4 }), ...(raw.pos || {}) };
+  out.gard = [0, 1, 2].includes(raw.gard) ? raw.gard : 3; out.gava = raw.gava === 1 ? 1 : 0;   // den som redan spelade innan gården visades upp behöver ingen visning
   out.settings = { ...d.settings, ...(raw.settings || {}) };
   out.owned = Array.isArray(raw.owned) ? raw.owned.filter(s => typeof s === 'string').slice(0, 400) : [];
   for (const k of ['friends', 'muted']) out[k] = Array.isArray(raw[k]) ? raw[k].filter(s => typeof s === 'string' && /^[A-Za-z0-9_åäöÅÄÖ]{1,16}$/.test(s)).slice(0, 60) : [];

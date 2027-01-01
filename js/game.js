@@ -537,10 +537,11 @@ export function createGame(save, cb) {
     gaitDown() { if (S.mode === 'ride' && !S.jump) S.gait = Math.max(0, S.gait - 1); },
     halt() { if (S.mode === 'ride' && !S.jump) S.gait = 0; },
     // Öppnar en Pony Box. Slumpen avgör nivån, och saker man redan har kommer inte igen.
-    openBox(rnd = Math.random) {
+    openBox(free = false, rnd = Math.random) {
       // Pony Box öppnas med en boxnyckel. Nycklar går bara att tjäna i spelet och kan aldrig köpas, varken för hästskor eller pengar.
-      if (!(save.keys >= 1)) return null;
-      save.keys--; save.boxes++; save.pity++; riderXp(15);
+      // Den allra första är en present och kostar ingen nyckel.
+      if (!free && !(save.keys >= 1)) return null;
+      if (!free) save.keys--; save.boxes++; save.pity++; riderXp(15);
       let r = rnd() * 100, tier = 'c';
       for (const t of BOX.tiers) { if (r < t[2]) { tier = t[0]; break; } r -= t[2]; }
       if (save.pity >= BOX.pity && (tier === 'c' || tier === 'u')) tier = 'r';

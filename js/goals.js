@@ -35,10 +35,11 @@ export const TIERS = ['Lätta', 'Medelsvåra', 'Svåra', 'Mycket svåra'];
 const len = a => (Array.isArray(a) ? a.length : 0), V = {
   jumps: s => +s.jumps || 0, km: s => (+s.dist || 0) / 1000, cares: s => +s.cares || 0, talks: s => +s.talks || 0, drinks: s => +s.drinks || 0, shoes: s => +s.shoesFound || 0, boxes: s => +s.boxes || 0,
   places: s => len(s.places), found: s => len(s.found), owned: s => len(s.owned), friends: s => len(s.friends), streak: s => +s.bestStreak || 0, moons: s => +s.moons || 0, tamed: s => +s.tamed || 0,
-  bond: s => bondLevel(s.bondXp), level: s => riderLevel(s.rxp || 0), herd: s => 1 + len(s.herd), slots: s => (s.home && s.home.slots) || 1, days: s => (s.streak && s.streak.n) || 0,
+  bond: s => bondLevel(s.bondXp), level: s => riderLevel(s.rxp || 0), herd: s => 1 + len(s.herd), slots: s => (s.home && s.home.slots) || 1, mine: s => (s.home && (len(s.home.own) || s.home.slots > 1 || s.home.dog || s.home.fence) ? 1 : 0), days: s => (s.streak && s.streak.n) || 0,
   stamps: s => Object.keys(s.stamps || {}).length, course: s => (s.best && s.best.course > 0 ? 1 : 0), lap: s => (s.best && s.best.lap > 0 ? 1 : 0) };
 const Q = (id, tier, k, n, xp, pay, t) => ({ id, tier, k, n, xp, pay, t });
 export const ACH = [
+  Q('my1', 0, 'mine', 1, 25, 3, 'Gör stallet till ditt'),
   Q('j1', 0, 'jumps', 1, 20, 2, 'Hoppa över ditt första hinder'), Q('j10', 0, 'jumps', 10, 30, 3, 'Hoppa över 10 hinder'), Q('km1', 0, 'km', 1, 25, 3, 'Rid 1 kilometer'), Q('km5', 0, 'km', 5, 40, 4, 'Rid 5 kilometer'),
   Q('c5', 0, 'cares', 5, 30, 3, 'Sköt om din häst 5 gånger'), Q('t3', 0, 'talks', 3, 30, 3, 'Prata med din häst 3 gånger'), Q('d3', 0, 'drinks', 3, 25, 3, 'Låt hästen dricka 3 gånger'), Q('s10', 0, 'shoes', 10, 30, 3, 'Hitta 10 hästskor'),
   Q('b1', 0, 'boxes', 1, 25, 3, 'Öppna din första Pony Box'), Q('p3', 0, 'places', 3, 35, 4, 'Upptäck 3 platser'), Q('o1', 0, 'owned', 1, 25, 3, 'Köp din första sak'), Q('f1', 0, 'friends', 1, 30, 4, 'Lägg till en stallkompis'), Q('l3', 0, 'level', 3, 40, 5, 'Nå ryttarnivå 3'),
@@ -76,6 +77,7 @@ const TIPS = {
   streak: 'Ett hopp är felfritt när hästen inte river. Håll jämn fart och hoppa i rätt ögonblick. River du börjar räkningen om.',
   moons: 'Det sägs att en skimrande häst visar sig för den som har tur, när natten är klar och allt är stilla. Var den håller till får du lista ut själv.',
   bond: 'Bandet växer när du rider, sköter om och pratar med samma häst.',
+  mine: 'Rid fram till stallet på din gård och tryck på Bygg på ditt stall. Måla det, ställ ut blommor eller bygg en box till.',
   slots: 'Rid till ditt eget stall på Stallgården och öppna Stall i menyn. Där kan du bygga fler stallplatser.',
   found: 'Svampar, blommor och annat till samlarboken finns ute i naturen. Rid nära för att plocka dem.',
   days: 'Gå in i spelet varje dag. Missar du en dag börjar räkningen om.',

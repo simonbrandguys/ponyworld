@@ -10,7 +10,7 @@ import { SHAPES, yieldTo, detour } from './krock.js';
 import { unpack } from './care.js';
 import { seedOf } from './data.js';
 import { rng, clamp, angDiff } from './util.js';
-import { mats, roundBale } from './build.js';
+import { mats, roundBale, kit, windowAt, doorAt, lanternAt } from './build.js';
 import { hair, furry, furShader } from './pals.js';
 
 // Mått inne på gården, räknat från gårdens mitt. +z är söderut, mot grinden.
@@ -18,6 +18,7 @@ import { hair, furry, furShader } from './pals.js';
 export const MOVE = { ho: [-11, -8], bank: [11, -21.5], hobal: [-14.7, -22.2], flagga: [9.5, 22], hage: [-27, 2], bana: [27, 3], stall: [0, -27.2] };
 export const BIG = { hage: 'Hagen', bana: 'Ridbanan', stall: 'Stallängan' };
 export const YARD = { rowZ: -27.2, boxW: 4.2, back: -29.6, front: -24.8, hage: { x: -27, z: 2, hw: 11, hd: 20 }, bana: { x: 27, z: 3, hw: 11, hd: 19 } };
+export const GIFT = [3.6, -20];
 const colOf = (kind, id) => (STALL[kind].find(a => a[0] === id) || STALL[kind][0])[2];
 const M = o => new THREE.MeshLambertMaterial(o);
 // Små ritade mönster som läggs sida vid sida: grus, löv och takpannor.
@@ -141,6 +142,12 @@ export function buildHome(scene, lite) {
     { const at = { x: HOME.x + d.x, z: HOME.z + d.z }, p = { ...at }; if (yieldTo(p, at, d.yaw, SHAPES.liten, dt + 0.03, d)) { d.x = p.x - HOME.x; d.z = p.z - HOME.z; } }
     d.g.position.set(d.x, 0, d.z); d.g.rotation.y = d.yaw;
   }
+  // Presenten till en ny spelare: den första Pony Boxen, som står framför stallet tills den öppnas.
+  const gift = (() => { const g = new THREE.Group(), gold = M({ color: '#e0a92b' }), red = M({ color: '#c8452f' }); g.position.set(GIFT[0], 0, GIFT[1]); g.visible = false; root.add(g);
+    add(new THREE.BoxGeometry(1.15, 0.85, 1.15), red, 0, 0.43, 0, g).castShadow = true; add(new THREE.BoxGeometry(1.27, 0.2, 1.27), red, 0, 0.94, 0, g).castShadow = true;
+    for (const [w, d] of [[1.3, 0.24], [0.24, 1.3]]) { add(new THREE.BoxGeometry(w === 1.3 ? 1.19 : w, 0.86, d === 1.3 ? 1.19 : d), gold, 0, 0.44, 0, g); add(new THREE.BoxGeometry(w, 0.22, d), gold, 0, 0.94, 0, g); }
+    for (const s of [-1, 1]) { const b = add(new THREE.TorusGeometry(0.2, 0.065, 8, 20), gold, s * 0.19, 1.18, 0, g); b.scale.set(1.25, 0.8, 1); b.rotation.z = s * 0.5; }
+    const beam = add(new THREE.CylinderGeometry(0.75, 0.75, 7, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), 0, 3.5, 0, g); return { g, beam }; })();
   const baseLayer = gLayer;
   function apply(view) {
     gLayer = baseLayer;   // annars dras ridbanans sand närmare kameran för varje ombyggnad
@@ -175,6 +182,25 @@ export function buildHome(scene, lite) {
       if (on('blommor')) { add(new THREE.BoxGeometry(2.2, 0.28, 0.4), wood, x, 1.0, YARD.front + 0.32, RW); for (let k = 0; k < 6; k++) add(new THREE.SphereGeometry(0.16, 8, 6), M({ color: ['#e5567a', '#f2c230', '#ffffff', '#b06cf0'][(i + k) % 4] }), x - 0.9 + k * 0.36, 1.22, YARD.front + 0.32, RW); } }
     tsegs('stall', [[x0 - YARD.boxW / 2 - 0.2, YARD.back - 0.2, x0 - YARD.boxW / 2 + L + 0.2, YARD.back - 0.2], [x0 - YARD.boxW / 2 - 0.2, YARD.front + 0.1, x0 - YARD.boxW / 2 + L + 0.2, YARD.front + 0.1], [x0 - YARD.boxW / 2 - 0.2, YARD.back, x0 - YARD.boxW / 2 - 0.2, YARD.front], [x0 - YARD.boxW / 2 + L + 0.2, YARD.back, x0 - YARD.boxW / 2 + L + 0.2, YARD.front]]
       .map(([x1, z1, x2, z2]) => ({ x1: HOME.x + x1, z1: HOME.z + z1, x2: HOME.x + x2, z2: HOME.z + z2, r: 0.3 })));
+    // Sadelkammaren: ett litet hus i stallets färger bredvid boxarna. Det flyttar utåt när stallet byggs ut.
+    const fri = (x, z, r) => { const [a, b] = rowT(x, z); return !(hm.items || []).some(q => Math.hypot(q.x - a, q.z - b) < r + 2); };
+    const hx = x0 + L - YARD.boxW / 2 + 7.2, hz = -27.4;
+    if (fri(hx, hz, 3)) { const hw = 2.7, hd = 2.1, wh = 2.6, rise = 1.7, over = 0.4, sl = Math.atan2(rise, hd), len = Math.hypot(rise, hd) + over, m = mats(), k = kit();
+      add(new THREE.BoxGeometry(hw * 2, wh, hd * 2), wall, hx, wh / 2 + 0.1, hz, RW).castShadow = true;
+      { const sh = new THREE.Shape(); sh.moveTo(-hd, 0); sh.lineTo(hd, 0); sh.lineTo(0, rise); const g = new THREE.ExtrudeGeometry(sh, { depth: hw * 2, bevelEnabled: false }), o = add(g, wall, hx - hw, wh + 0.1, hz, RW); o.rotation.y = Math.PI / 2; o.castShadow = true; }
+      for (const s of [-1, 1]) { const r = add(new THREE.BoxGeometry(hw * 2 + 0.8, 0.16, len), roof, hx, wh + 0.18 + rise - (len / 2) * Math.sin(sl), hz + s * (len / 2) * Math.cos(sl), RW); r.rotation.x = s * sl; r.castShadow = true; }
+      k.box(hw * 2 + 0.16, 0.3, hd * 2 + 0.16, m.stone, hx, 0.15, hz); for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(0.18, wh, 0.18, m.trim, hx + a * hw, wh / 2 + 0.1, hz + b * hd);
+      doorAt(k, hx - 1.1, 0.3, hz + hd + 0.03, 0, 1, 2, m.door, { ledge: m.trim }); windowAt(k, hx + 1.1, 1.55, hz + hd + 0.03, 0, 1.05, 1, { flowers: true }); windowAt(k, hx - hw - 0.03, 1.55, hz, -Math.PI / 2, 0.9, 1); lanternAt(k, hx - 0.05, 1.95, hz + hd + 0.03, 0);
+      k.box(1.5, 0.16, 0.7, m.stone, hx - 1.1, 0.08, hz + hd + 0.4); k.build(RW);
+      tsegs('stall', [[-1, -1, 1, -1], [-1, 1, 1, 1], [-1, -1, -1, 1], [1, -1, 1, 1]].map(q => ({ x1: HOME.x + hx + q[0] * hw, z1: HOME.z + hz + q[1] * hd, x2: HOME.x + hx + q[2] * hw, z2: HOME.z + hz + q[3] * hd, r: 0.3 }))); }
+    // Det man inte har byggt än är utpinnat med pålar och rep, med en skylt som säger vad som får plats. Syns bara hemma hos en själv.
+    if (view.own) { const rope = M({ color: '#e9dcb8' }), peg = M({ color: '#a8743f' });
+      const plot = (G, cx, cz, w, d, text, sx, sz, sw) => { const P = [[-w, -d], [w, -d], [w, d], [-w, d]], k = kit();
+        P.forEach(([a, b], i) => { const [c, e] = P[(i + 1) % 4], l = Math.hypot(c - a, e - b), nn = Math.max(1, Math.round(l / 5)); for (let j = 0; j < nn; j++) k.cyl(0.07, 0.05, 0.75, peg, cx + a + ((c - a) * j) / nn, 0.37, cz + b + ((e - b) * j) / nn, 7); k.box(a === c ? 0.045 : l, 0.045, a === c ? l : 0.045, rope, cx + (a + c) / 2, 0.58, cz + (b + e) / 2); });
+        if (sw) { for (const s of [-1, 1]) k.box(0.1, 1.5, 0.1, peg, sx + s * sw * 0.36, 0.75, sz - 0.06); plate(G, text, sx, 1.45, sz, sw); } k.build(G); };
+      if (n < STALL.maxSlots) plot(RW, x0 - YARD.boxW - 0.15, zc, YARD.boxW / 2 - 0.15, depth / 2, () => tr('Plats för en box till'), x0 - YARD.boxW - 0.15, YARD.front + 0.1, 3.4);
+      if (!hm.pos || !hm.pos.stall) for (const [id, text, s] of [['hage', 'Plats för en hage', 1], ['bana', 'Plats för en ridbana', -1]]) { const q = YARD[id]; if (built(id) || (hm.items || []).some(t => Math.abs(t.x - q.x) < q.hw + 2 && Math.abs(t.z - q.z) < q.hd + 2)) continue;
+        const o = new THREE.Group(); D.add(o); plot(o, q.x, q.z, q.hw, q.hd); const sg = new THREE.Group(); sg.position.set(q.x + s * (q.hw - 1.5), 0, q.z - q.hd + 7); sg.rotation.y = s * 0.55; D.add(sg); for (const e of [-1, 1]) add(new THREE.BoxGeometry(0.14, 2.1, 0.14), peg, e * 1.5, 1.05, -0.08, sg); plate(sg, () => tr(text), 0, 1.9, 0, 4.4); } }
     // Rosetterna man har vunnit hänger på en tavla bredvid stallet.
     if (view.ros.length) { const bx = x0 + L - YARD.boxW / 2 + 2.6; add(new THREE.BoxGeometry(2.6, 1.7, 0.1), wood, bx, 1.9, YARD.front - 0.6, RW); for (const s of [-1.1, 1.1]) add(new THREE.BoxGeometry(0.12, 2.8, 0.12), wood, bx + s, 1.4, YARD.front - 0.6, RW);
       view.ros.slice(0, 8).forEach((c, i) => { const rx = bx - 0.9 + (i % 4) * 0.6, ry = 2.3 - Math.floor(i / 4) * 0.75, m = new THREE.MeshBasicMaterial({ color: c }); add(new THREE.CircleGeometry(0.2, 14), m, rx, ry, YARD.front - 0.54, RW); add(new THREE.PlaneGeometry(0.1, 0.34), m, rx - 0.07, ry - 0.3, YARD.front - 0.545, RW); add(new THREE.PlaneGeometry(0.1, 0.34), m, rx + 0.07, ry - 0.3, YARD.front - 0.545, RW);
@@ -236,6 +262,7 @@ export function buildHome(scene, lite) {
       q.h.update(dt, { speed: q.turn ? 0.5 : q.speed, steer: 0, jump: -1, mode: graze ? 'graze' : 'idle', react: q.react || null, slope: 0, look, sign: q.sg.tick(dt, { still: q.speed < 0.1, dist: Math.hypot(px - HOME.x - q.x, pz - HOME.z - q.z), graze, carrots: 0, bond: 1 }) });
     }
     updateDog(dt, px, pz, T);
+    if (gift.g.visible) { gift.g.scale.setScalar(1 + Math.max(0, Math.sin(T * 2.4)) ** 6 * 0.09); gift.beam.material.opacity = 0.13 + 0.06 * Math.sin(T * 2.4); }
     dyn.traverse(o => { if (o.userData.flag) o.rotation.y = Math.sin(T * 1.7) * 0.18; });
   }
   // Vilken av hästarna hemma står man bredvid? Svarar med hästens plats i listan, eller -1.
@@ -245,7 +272,8 @@ export function buildHome(scene, lite) {
     dogNear(x, z) { return dog.g.visible && Math.hypot(root.position.x + dog.x - x, root.position.z + dog.z - z) < 2.6; }, patDog() { dog.pat = 2.2; dog.greet = 6; dog.wait = 3; },
     moveItem(id, x, z, rot) { const q = movers[id]; if (q) { q.o.position.set(x, 0, z); q.o.rotation.y = rot; } },
     pick(x, z) { let best = null, bd = 1; for (const id in movers) { const p = movers[id].o.position, dd = Math.hypot(p.x - x, p.z - z) / (movers[id].big ? 9 : 3.2); if (dd < bd) { bd = dd; best = id; } } return best; },   // de stora sakerna går att ta i en bit från mitten, men en liten sak nära fingret vinner
-    view: null,
+    view: null, gift: on => { gift.g.visible = on; }, nearGift: (x, z) => gift.g.visible && Math.hypot(x - HOME.x - GIFT[0], z - HOME.z - GIFT[1]) < 6.5, giftPos: () => ({ x: HOME.x + GIFT[0], y: Y, z: HOME.z + GIFT[1] }),
+    nearStall: (x, z) => { const [a, b] = rowT(0, -22); return Math.hypot(x - HOME.x - a, z - HOME.z - b) < 9; },
     inside: (x, z) => Math.abs(x - HOME.x) < HOME.hw && Math.abs(z - HOME.z) < HOME.hd,
     nearGate: (x, z) => Math.hypot(x - HOME.gate.x, z - HOME.gate.z) < 7.5,
     spotIn: () => ({ x: HOME.x, z: HOME.gate.z - 6, yaw: Math.PI }), spotOut: () => ({ x: HOME.x, z: HOME.gate.z + 6, yaw: 0 }) };
