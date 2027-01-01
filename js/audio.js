@@ -182,16 +182,21 @@ export function makeBooms(sr) {
     return norm(d, 0.9); };
   return [['smash', () => smash()], ['up', () => up()], ['crackle', () => smash(true)], ['whistle', () => up(true)], ['smash', () => smash()], ['up', () => up()], ['smash', () => smash()], ['crackle', () => smash(true)]];
 }
+// Små olikheter, så att samma ljud aldrig låter likadant två gånger i rad. Går att använda på vilket uppspelat ljud som helst.
+// v: styrkan, från low upp till 1 (aldrig starkare än ljudets vanliga nivå). r: tonhöjden, högst pitch uppåt eller nedåt. Två i rad hamnar alltid en bit ifrån varandra.
+const VARY = {};
+export function vary(key, low = 0.5, pitch = 0.08) { const o = VARY[key] || (VARY[key] = { a: Math.random(), b: Math.random() }); o.a = (o.a + 0.25 + Math.random() * 0.5) % 1; o.b = (o.b + 0.25 + Math.random() * 0.5) % 1; return { v: low + (1 - low) * o.a, r: 1 + pitch * (o.b * 2 - 1) }; }
 export function loadBooms() { if (!ctx || BOOM) return; BOOM = {}; const sr = 11025, Q = makeBooms(sr);
   const next = () => { const q = Q.shift(); if (!q) return; try { const d = q[1](), b = ctx.createBuffer(1, d.length, sr); b.getChannelData(0).set(d); (BOOM[q[0]] ||= []).push(b); setTimeout(next, 250); } catch (e) { /* då blir det tyst */ } }; next(); }
 // k: styrka efter avstånd. pan: -1 vänster, 1 höger. hide: 0 ute, 1 inne.
-function farPlay(name, v, pan, hide) { if (!ctx || !on || ctx.state !== 'running') return;
+function farPlay(name, v, pan, hide, rate) { if (!ctx || !on || ctx.state !== 'running') return;
   loadBooms(); if (!BOOM[name]) return;
-  const L = BOOM[name], s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = L[Math.floor(Math.random() * L.length)]; s.playbackRate.value = 0.9 + Math.random() * 0.2;
+  const L = BOOM[name], s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = L[Math.floor(Math.random() * L.length)]; s.playbackRate.value = rate;
   f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = 560 - 400 * Math.min(1, hide); g.gain.value = v * (1 - 0.55 * Math.min(1, hide)); s.connect(f).connect(g); let o = g;
   if (ctx.createStereoPanner) { o = ctx.createStereoPanner(); o.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(o); } o.connect(BUS.fx); s.start(); }
-export const bang = (crackle, k, pan, hide) => farPlay(crackle ? 'crackle' : 'smash', Math.min(0.75, 0.5 * k) * (0.85 + Math.random() * 0.3), pan, hide);
-export const mortar = (k, pan, hide, whistle) => farPlay(whistle ? 'whistle' : 'up', Math.min(0.4, 0.24 * k), pan, hide);
+// De starkaste är som starkast 0.86. De andra är svagare, ner till en tredjedel, och tonhöjden skiljer lite mellan alla.
+export const bang = (crackle, k, pan, hide) => { const q = vary('bang', 0.33, 0.13); farPlay(crackle ? 'crackle' : 'smash', Math.min(0.75, 0.5 * k) * 1.15 * q.v, pan, hide, q.r); };
+export const mortar = (k, pan, hide, whistle) => { const q = vary('mortar', 0.45, 0.13); farPlay(whistle ? 'whistle' : 'up', Math.min(0.4, 0.24 * k) * q.v, pan, hide, q.r); };
 let birdT = 4, cricketT = 2, gustT = 0;
 // env: { water: 0..1 nära vatten, dusk: 0..1 skymning, forest: sant i skog }
 export function ambience(dt, speed, env = {}) {
