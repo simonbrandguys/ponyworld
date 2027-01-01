@@ -2,7 +2,7 @@
 // undersidor, bulliga toppar, skuggsida och ljusa kanter mot solen. Allt brus ligger färdigräknat i två små bilder som kan
 // upprepas utan skarv. Det är både snabbare och mer detaljerat än att räkna bruset på nytt i varje bildpunkt.
 import * as THREE from 'three';
-import { clamp } from './util.js?v=1798804391';
+import { clamp } from './util.js?v=1798804824';
 
 const h2 = (x, y, s) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 // Mjukt brus och cellbrus med hela perioder, så att bilden går att lägga kant i kant.
@@ -151,7 +151,7 @@ void main(){
   vec3 R = reflect(-V, N); R.y = abs(R.y); float h = R.y;
   vec3 sky = mix(uHor, uTop, 1.0 - exp(-h * 3.0));
   { vec2 q = R.xz / (h + 0.13) * 0.92 + t * vec2(0.008, 0.003); float m = texture2D(uN, q * 0.17, 1.5).r * 0.72 + texture2D(uN, q * 0.047 + 0.31, 1.5).a * 0.5; sky = mix(sky, mix(uHor, vec3(max(uHor.r, max(uHor.g, uHor.b))), 0.6) * 1.05, smoothstep(0.66, 0.9, m) * 0.5 * smoothstep(0.02, 0.2, h)); }   // molnen anas i ytan
-  if (uReflOn * uMirror > 0.5) { vec4 rc = uReflVP * vec4(vWp + vec3(N.x, 0.0, N.z) * min(3.4, 0.6 + dist * 0.09), 1.0); vec2 ru = rc.xy / rc.w * 0.5 + 0.5; vec2 rb = smoothstep(vec2(0.0), vec2(0.04), ru) * smoothstep(vec2(1.0), vec2(0.96), ru); if (rc.w > 0.0) sky = mix(sky, texture2D(uReflTex, clamp(ru, 0.002, 0.998)).rgb, 0.92 * rb.x * rb.y); }   // spegelbilden av världen
+  if (uReflOn * uMirror > 0.004) { vec4 rc = uReflVP * vec4(vWp + vec3(N.x, 0.0, N.z) * min(3.4, 0.6 + dist * 0.09), 1.0); vec2 ru = rc.xy / rc.w * 0.5 + 0.5; vec2 rb = smoothstep(vec2(0.0), vec2(0.04), ru) * smoothstep(vec2(1.0), vec2(0.96), ru); if (rc.w > 0.0) sky = mix(sky, texture2D(uReflTex, clamp(ru, 0.002, 0.998)).rgb, 0.92 * uReflOn * rb.x * rb.y); }   // spegelbilden av världen
   float day = clamp(dot(uHor, vec3(0.4)), 0.12, 1.0);
   // Ju djupare, desto mer av botten försvinner i vattnets egen färg: klart vid kanten, grönt och sedan djupblått.
   vec3 deep = mix(vec3(0.10, 0.27, 0.24), vec3(0.02, 0.105, 0.15), smoothstep(0.1, 3.0, dep)); deep = mix(deep, uTint.rgb, uTint.a) * day;
