@@ -1,4 +1,5 @@
-import { bondLevel, riderLevel } from './data.js?v=1798841181';
+import { touch } from './util.js?v=1798843728';
+import { bondLevel, riderLevel } from './data.js?v=1798843728';
 // Dagens uppdrag och dagar i rad. Tre små uppdrag väljs varje dag, lika för alla, och räknas på det man ändå gör i spelet.
 const POOL = [
   { id: 'hopp5', t: 'Hoppa över 5 hinder', k: 'jumps', n: 5, pay: 6 }, { id: 'hopp12', t: 'Hoppa över 12 hinder', k: 'jumps', n: 12, pay: 10 },
@@ -61,13 +62,13 @@ export function claimAch(save, id) { const a = achList(save).find(x => x.id === 
 // Det uppdrag man är närmast att klara.
 export function achNext(save) { let best = null; for (const a of achList(save)) if (!a.done && (!best || a.have / a.n > best.have / best.n || (a.have / a.n === best.have / best.n && a.tier < best.tier))) best = a; return best; }
 
-// Korta ledtrådar till uppdragen. De hjälper en på traven utan att avslöja allt.
+// Korta ledtrådar till uppdragen, en för telefon och en för dator där knapparna skiljer sig åt. De hjälper en på traven utan att avslöja allt.
 const TIPS = {
-  jumps: 'Hinder finns på hinderbanan vid stallet och längs lederna. Rid i trav eller galopp och tryck Hoppa strax före hindret.',
+  jumps: touch ? 'Hinder finns på hinderbanan vid stallet och längs lederna. Rid i trav eller galopp och tryck Hoppa strax före hindret.' : 'Hinder finns på hinderbanan vid stallet och längs lederna. Rid i trav eller galopp och håll in mellanslag strax före hindret.',
   km: 'All ridning räknas. Titta på kartan och välj en plats långt bort.', dist: 'All ridning räknas. Titta på kartan och välj en plats långt bort.',
-  cares: 'Sitt av bredvid din häst och välj Borsta, Mata eller Klappa i hjulet nere i hörnet. Vid husen i startbyn finns fler sätt att sköta om den.',
-  talks: 'Välj Prata i hjulet när du sitter på hästen eller står bredvid den, och svara på det den säger.',
-  drinks: 'Rid ner till en sjö eller en å och stanna vid vattenkanten. Då dyker Drick upp i hjulet.',
+  cares: touch ? 'Sitt av bredvid din häst, tryck på Mer nere i hörnet och välj Klappa, Mata eller Rykta. Vid husen i startbyn finns fler sätt att sköta om den.' : 'Sitt av bredvid din häst. Tryck F för att klappa, G för att mata och B för att borsta. Vid husen i startbyn finns fler sätt att sköta om den.',
+  talks: touch ? 'Tryck på Prata när du sitter på hästen. Står du bredvid den ligger Prata under Mer. Svara sedan på det den säger.' : 'Tryck N när du sitter på hästen eller står bredvid den, och svara på det den säger.',
+  drinks: touch ? 'Rid ner till en sjö eller en å och stanna vid vattenkanten. Då ligger Drick under Mer.' : 'Rid ner till en sjö eller en å och stanna vid vattenkanten. Tryck sedan J.',
   shoes: 'Hästskor svävar och glittrar ute i världen. Titta noga längs stigar och i gläntor.',
   boxes: 'Pony Box hittar du överst i Butiken. Den öppnas med en boxnyckel, som du får av dagens uppdrag, nya nivåer och regnbågens skatt.',
   places: 'Nya platser upptäcker du genom att rida dit. Kartan visar det du redan har hittat, resten är dolt.',

@@ -22,7 +22,7 @@ h1{font-size:3.4rem} h2{font-size:1.9rem;letter-spacing:-.01em} h3{font-size:1.6
 .tl.y{color:var(--gold);font-weight:700}
 @media (hover:hover){.sm:hover{background:#eef3e6}.sm.alt:hover{background:rgba(13,24,18,.8)}.tl:hover,#tabs button:hover{color:var(--gold)}.rb:hover{background:rgba(13,24,18,.8)}}
 kbd{font:inherit;display:inline-grid;place-items:center;min-width:2.6rem;height:2.6rem;padding:0 .7rem;border-radius:.5rem;background:#fff;color:var(--dark);font-size:1.3rem;font-weight:700;text-shadow:none;white-space:nowrap;flex:0 0 auto}
-body.touch #hud kbd{display:none}
+body.touch kbd{display:none}
 input[type=text],input:not([type]),input[type=password]{height:4.8rem;border:0;border-radius:.6rem;background:#fff;color:var(--dark);padding:0 1.4rem;font-size:max(16px,1.6rem);font-weight:600;min-width:0;user-select:text;-webkit-user-select:text}
 input::placeholder{color:#66736b;font-weight:500;opacity:1}
 .field{display:flex;gap:.8rem} .field input{flex:1}

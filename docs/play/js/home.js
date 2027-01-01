@@ -1,17 +1,17 @@
 // Stallgården: varje spelares egna stall. Samma plats i världen för alla, men det som står där inne
 // byggs upp efter den vars stall man tittar på: stallplatser, färger, inredning, hage, ridbana och hästarna som är hemma.
 import * as THREE from 'three';
-import { createSigns, natureOf } from './signs.js?v=1798841181';
-import { tr } from './i18n.js?v=1798841181';
-import { HOME, heightAt, setHomeSegs, signTexture, stallOf, JUMPS, weatherWood } from './world.js?v=1798841181';
-import { STALL } from './data.js?v=1798841181';
-import { buildHorse } from './horse.js?v=1798841181';
-import { SHAPES, yieldTo, detour } from './krock.js?v=1798841181';
-import { unpack } from './care.js?v=1798841181';
-import { seedOf } from './data.js?v=1798841181';
-import { rng, clamp, angDiff } from './util.js?v=1798841181';
-import { mats, roundBale, kit, windowAt, doorAt, lanternAt } from './build.js?v=1798841181';
-import { hair, furry, furShader } from './pals.js?v=1798841181';
+import { createSigns, natureOf } from './signs.js?v=1798843728';
+import { tr } from './i18n.js?v=1798843728';
+import { HOME, heightAt, setHomeSegs, signTexture, stallOf, JUMPS, weatherWood } from './world.js?v=1798843728';
+import { STALL } from './data.js?v=1798843728';
+import { buildHorse } from './horse.js?v=1798843728';
+import { SHAPES, yieldTo, detour } from './krock.js?v=1798843728';
+import { unpack } from './care.js?v=1798843728';
+import { seedOf } from './data.js?v=1798843728';
+import { rng, clamp, angDiff } from './util.js?v=1798843728';
+import { mats, roundBale, kit, windowAt, doorAt, lanternAt } from './build.js?v=1798843728';
+import { hair, furry, furShader } from './pals.js?v=1798843728';
 
 // Mått inne på gården, räknat från gårdens mitt. +z är söderut, mot grinden.
 // Lösa saker på gården och var de står från början (mitt på saken).
@@ -148,6 +148,7 @@ export function buildHome(scene, lite) {
     for (const [w, d] of [[1.3, 0.24], [0.24, 1.3]]) { add(new THREE.BoxGeometry(w === 1.3 ? 1.19 : w, 0.86, d === 1.3 ? 1.19 : d), gold, 0, 0.44, 0, g); add(new THREE.BoxGeometry(w, 0.22, d), gold, 0, 0.94, 0, g); }
     for (const s of [-1, 1]) { const b = add(new THREE.TorusGeometry(0.2, 0.065, 8, 20), gold, s * 0.19, 1.18, 0, g); b.scale.set(1.25, 0.8, 1); b.rotation.z = s * 0.5; }
     const beam = add(new THREE.CylinderGeometry(0.75, 0.75, 7, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), 0, 3.5, 0, g); return { g, beam }; })();
+  const gateBeam = add(new THREE.CylinderGeometry(2.6, 2.6, 16, 28, 1, true), new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), 0, 8, HOME.hd); gateBeam.visible = false;   // ljuset som visar var man rider ut
   const baseLayer = gLayer;
   function apply(view) {
     gLayer = baseLayer;   // annars dras ridbanans sand närmare kameran för varje ombyggnad
@@ -272,7 +273,8 @@ export function buildHome(scene, lite) {
     dogNear(x, z) { return dog.g.visible && Math.hypot(root.position.x + dog.x - x, root.position.z + dog.z - z) < 2.6; }, patDog() { dog.pat = 2.2; dog.greet = 6; dog.wait = 3; },
     moveItem(id, x, z, rot) { const q = movers[id]; if (q) { q.o.position.set(x, 0, z); q.o.rotation.y = rot; } },
     pick(x, z) { let best = null, bd = 1; for (const id in movers) { const p = movers[id].o.position, dd = Math.hypot(p.x - x, p.z - z) / (movers[id].big ? 9 : 3.2); if (dd < bd) { bd = dd; best = id; } } return best; },   // de stora sakerna går att ta i en bit från mitten, men en liten sak nära fingret vinner
-    view: null, gift: on => { gift.g.visible = on; }, nearGift: (x, z) => gift.g.visible && Math.hypot(x - HOME.x - GIFT[0], z - HOME.z - GIFT[1]) < 6.5, giftPos: () => ({ x: HOME.x + GIFT[0], y: Y, z: HOME.z + GIFT[1] }),
+    view: null, gateLight: on => { gateBeam.visible = on; }, gift: on => { gift.g.visible = on; }, nearGift: (x, z) => gift.g.visible && Math.hypot(x - HOME.x - GIFT[0], z - HOME.z - GIFT[1]) < 6.5, giftPos: () => ({ x: HOME.x + GIFT[0], y: Y, z: HOME.z + GIFT[1] }),
+    facesStall: (x, z, yaw) => { const [a, b] = rowT(0, YARD.back); return Math.abs(angDiff(yaw, Math.atan2(HOME.x + a - x, HOME.z + b - z))) < 1.1; },   // bara när man rider mot stallet, inte på väg därifrån
     nearStall: (x, z) => { const [a, b] = rowT(0, -22); return Math.hypot(x - HOME.x - a, z - HOME.z - b) < 9; },
     inside: (x, z) => Math.abs(x - HOME.x) < HOME.hw && Math.abs(z - HOME.z) < HOME.hd,
     nearGate: (x, z) => Math.hypot(x - HOME.gate.x, z - HOME.gate.z) < 7.5,
