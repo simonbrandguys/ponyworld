@@ -517,7 +517,6 @@ const orig = new WeakMap();
 export function trDom(root) {
   if (!root) return;
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let n = w.nextNode(); n; n = w.nextNode()) { if (!n.nodeValue.trim() || (n.parentElement && /SCRIPT|STYLE/.test(n.parentElement.tagName))) continue; if (!orig.has(n)) orig.set(n, n.nodeValue); const o = orig.get(n), t = o.trim(); n.nodeValue = o.replace(t, tr(t)); }
+  for (let n = w.nextNode(); n; n = w.nextNode()) { if (!n.nodeValue.trim() || (n.parentElement && /SCRIPT|STYLE/.test(n.parentElement.tagName))) continue; if (!orig.has(n)) orig.set(n, n.sv || n.nodeValue); /* .sv: svenskan för texter som index.html redan har översatt */ const o = orig.get(n), t = o.trim(); n.nodeValue = o.replace(t, tr(t)); }
   for (const e of root.querySelectorAll('[aria-label],[title],[placeholder]')) for (const a of ['aria-label', 'title', 'placeholder']) if (e.hasAttribute(a)) { const k = 'data-sv-' + a; if (!e.hasAttribute(k)) e.setAttribute(k, e.getAttribute(a)); e.setAttribute(a, tr(e.getAttribute(k))); }
 }
-setLang('sv');

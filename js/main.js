@@ -165,9 +165,9 @@ const pref = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) 
 // Hemsidans startsida på spelets språk: engelskan ligger i roten, de andra i var sin mapp.
 const siteHome = () => location.pathname.replace(/play\/(index\.html)?$/, '') + (/\/play\/(index\.html)?$/.test(location.pathname) && getLang() !== 'en' ? getLang() + '/' : '');
 const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ingen lagring */ } };
-// Språket: det man valt, annars svenska för svenska webbläsare och engelska för övriga.
-{ const L0 = pref('ponyworld.lang', autoLang()); setLang(L0 === 'sv' ? 'sv' : 'en'); trDom(document.body);
-  if (L0 !== 'sv' && L0 !== 'en') loadLang(L0).then(ok => { if (!ok) return; setLang(L0); trDom(document.body); redrawSigns(); redrawTags(); try { social.build(chatOn); hudT = 0; } catch (e) { /* spelet har inte hunnit starta än */ } }); }
+// Språket: det man valt, annars webbläsarens. Engelska om spelet inte finns på det.
+// Språkfilen hämtas innan något ritas, så att skärmen inte först visar engelska och sedan byter.
+{ const L0 = pref('ponyworld.lang', autoLang()); setLang(await loadLang(L0) ? L0 : 'en'); trDom(document.body); }
 
 // ---------- Grafiknivå ----------
 const QUAL = {
@@ -188,7 +188,7 @@ for (const k of ['music', 'amb', 'horse', 'fx']) { const v = parseFloat(pref('po
 const canvas = $('#c');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: q.aa, stencil: false, powerPreference: 'high-performance' }); }
-catch (e) { $('#acctLoading').textContent = 'Den här enheten kan inte visa 3D-grafik i webbläsaren.'; throw e; }
+catch (e) { $('#acctLoading').textContent = getLang() === 'sv' ? 'Den här enheten kan inte visa 3D-grafik i webbläsaren.' : 'This device can’t show 3D graphics in the browser.'; throw e; }
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = !!q.shadow; renderer.shadowMap.type = q.lite ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
