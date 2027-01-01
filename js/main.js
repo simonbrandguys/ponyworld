@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp, lerp, angDiff, rng, smooth } from './util.js';
 import { HOME, HOME as YARDPOS } from './world.js';
 import { buildHome, YARD, MOVE, BIG } from './home.js';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, MITT, ALLVIL, HOUSES, BLDGS, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, SEGS, collectList, atStable, collide, redrawSigns } from './world.js';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, MITT, HOUSES, BLDGS, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, SEGS, collectList, atStable, collide, redrawSigns } from './world.js';
 import { findPath } from './pathfind.js';
 import { SHAPES, BODIES, ME, inside as bodyAt, yieldTo, detour } from './krock.js';
 import { buildHorse, HORSE_OPT, loadHorseModel } from './horse.js';
@@ -630,7 +630,7 @@ function spawnFx(kind, at) {
 roleTags = [];
 // Personerna i världen står på sina platser med namnskylt över huvudet.
 for (const n of NPCS) {
-  if (n.trade) continue;   // hovslagaren och veterinären är byborna vid sina hus i startbyn, se makeVillagers
+  if (n.trade) continue;   // hovslagaren och veterinären står vid sina hus i startbyn, se makeVillagers
   const r = buildRider(), h = new THREE.Group();
   r.setLook({ ...defaultSave().look, ...n.look }); h.add(r.root); h.position.set(n.x, heightAt(n.x, n.z) + HIP, n.z); h.rotation.y = n.yaw;
   r.update(1, { mounted: false, speed: 0, gait: 0, stride: 0, action: null, wave: -1, jump: -1 });
@@ -639,17 +639,13 @@ for (const n of NPCS) {
   scene.add(h, tag);
 }
 
-// Byborna: en vid varje hus. De skapas först när man kommer nära byn, går mellan sitt hus och torget, och den som hör till huset
-// går fram till bommen och arbetar med hästen när man använder huset.
-const villagers = [], villMade = new Set();
-function makeVillagers(v) { villMade.add(v.id);
-  const LOOKS = [{ top: 'bla', pants: 'gra', hair: 'brun', hairStyle: 'kort', skin: 'b', body: 'kille' }, { top: 'svart', pants: 'marin', hair: 'svart', hairStyle: 'kort', skin: 'c', body: 'kille' }, { top: 'vit', pants: 'marin', hair: 'blond', hairStyle: 'svans', skin: 'b' }, { top: 'gron', pants: 'svart', hair: 'rod', hairStyle: 'flata', skin: 'a' }, { top: 'rod', pants: 'gra', hair: 'brun', hairStyle: 'svans', skin: 'd' }];
-  for (const h of HOUSES) { if (h.vil !== v) continue; const r = buildRider(), g = new THREE.Group(), n = villagers.length;
-    const npc = v === MITT ? NPCS.find(q => q.trade === h.trade) : null; r.setLook({ ...defaultSave().look, ...(npc ? npc.look : LOOKS[h.i % 5]) }); g.add(r.root); const tag = nameTag(tr(npc ? npc.name : h.name)); roleTags.push([tag, npc ? npc.name : h.name]); tag.scale.set(3, 0.75, 1); scene.add(g, tag);
-    const a = h.loc(0, -h.hd - 1.8), b = h.loc(h.hw * 0.75, -h.hd - 5.8), c = h.loc(-h.hw * 0.75, -h.hd - 4.8), d = { x: v.x + (a.x - v.x) * 0.3, z: v.z + (a.z - v.z) * 0.3 };
-    villagers.push({ r, g, tag, v, h, npc, pts: h.i % 2 ? [a, d, a, b] : [a, b, a, c], k: 0, x: a.x, z: a.z, yaw: h.ry + Math.PI, wait: 1 + n % 5, act: null }); } }
+// Hovslagaren och veterinären i startbyn: de ger dagens uppdrag, står vid sin dörr och går bara fram till bommen när hästen blir omskött.
+const villagers = [];
+function makeVillagers() { for (const npc of NPCS) { if (!npc.trade) continue; const h = HOUSES.find(q => q.vil === MITT && q.trade === npc.trade), r = buildRider(), g = new THREE.Group(), tag = nameTag(tr(npc.name));
+  r.setLook({ ...defaultSave().look, ...npc.look }); g.add(r.root); roleTags.push([tag, npc.name]); tag.scale.set(3, 0.75, 1); scene.add(g, tag);
+  const home = h.loc(0, -h.hd - 1.8); villagers.push({ r, g, tag, v: MITT, h, npc, home, x: home.x, z: home.z, yaw: h.ry + Math.PI, wait: 0, act: null }); } }
 function updateVillagers(dt) { if (!game) return; const S = game.S, px = S.mode === 'foot' ? S.fx : S.x, pz = S.mode === 'foot' ? S.fz : S.z;
-  for (const v of ALLVIL) if (!villMade.has(v.id) && Math.hypot(px - v.x, pz - v.z) < 260) makeVillagers(v);
+  if (!villagers.length && Math.hypot(px - MITT.x, pz - MITT.z) < 260) makeVillagers();
   // Vilket hus hästen är på väg till eller står vid just nu.
   const busy = S.hmove || (S.react && S.mode === 'foot'), bx = S.hmove ? S.hmove.x : S.x, bz = S.hmove ? S.hmove.z : S.z;
   for (const V of villagers) { const on = Math.hypot(px - V.v.x, pz - V.v.z) < 230; if (!on) { if (V.g.visible) V.g.visible = V.tag.visible = false; continue; } let sp = 0;
@@ -657,16 +653,16 @@ function updateVillagers(dt) { if (!game) return; const S = game.S, px = S.mode 
     { const d = Math.hypot(px - V.x, pz - V.z), vis = d < 85, sh = d < 32; if (V.g.visible !== vis) V.g.visible = V.tag.visible = vis; if (V.sh !== sh) { V.sh = sh; V.g.traverse(o => { if (!o.isMesh) return; if (o.userData.cs === undefined) o.userData.cs = o.castShadow; o.castShadow = sh && o.userData.cs; }); } }
     // Medan man tvättar hästen går ingen fram till den, och skylten över huvudet är inte i vägen.
     const tv = duscha && duscha.on; V.tag.visible = V.g.visible && !tv; if (tv && V.wait <= 0.5 && Math.hypot(V.x - S.x, V.z - S.z) > 2.6) V.wait = 0.5;
-    const st = busy && !horse.skin && V.h.trade !== 'tack' && Math.hypot(bx - V.h.hitch.x, bz - V.h.hitch.z) < 3.5;
+    const st = busy && !horse.skin && Math.hypot(bx - V.h.hitch.x, bz - V.h.hitch.z) < 3.5;
     if (st) { // gå fram till hästens sida och arbeta medan hästen blir omskött
       const t = V.h.loc(4.2 - 1.3, -V.h.hd - 2.2), dx = t.x - V.x, dz = t.z - V.z, d = Math.hypot(dx, dz);
       if (d > 0.3) { sp = 1.9; V.yaw += angDiff(V.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 7); V.x += (dx / d) * sp * dt; V.z += (dz / d) * sp * dt; V.act = null; }
-      else { V.yaw += angDiff(V.yaw, Math.atan2(S.x - V.x, S.z - V.z)) * Math.min(1, dt * 6); if (S.react) { V.act = V.act || { kind: V.h.trade === 'hay' ? 'feed' : 'brush', t: 0 }; V.act.t += dt / 1.5; if (V.act.t >= 1) V.act.t = 0; } else V.act = null; }
+      else { V.yaw += angDiff(V.yaw, Math.atan2(S.x - V.x, S.z - V.z)) * Math.min(1, dt * 6); if (S.react) { V.act = V.act || { kind: 'brush', t: 0 }; V.act.t += dt / 1.5; if (V.act.t >= 1) V.act.t = 0; } else V.act = null; }
       V.wait = 1.5; }
     else { V.act = null;
-      if (V.wait > 0) { V.wait -= dt; if (V.wait <= 0) V.k = (V.k + 1) % V.pts.length; }
-      else { const t = V.pts[V.k], dx = t.x - V.x, dz = t.z - V.z, d = Math.hypot(dx, dz); if (d < 0.25) V.wait = 4 + ((V.k * 7 + V.x) % 5 + 5) % 5; else { sp = 1.3; V.yaw += angDiff(V.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 6); V.x += (dx / d) * sp * dt; V.z += (dz / d) * sp * dt; } } }
-    if (V.npc) { V.npc.x = V.x; V.npc.z = V.z; }   // man pratar med personen där den går
+      if (V.wait > 0) V.wait -= dt;
+      else { const dx = V.home.x - V.x, dz = V.home.z - V.z, d = Math.hypot(dx, dz), far = d > 0.25; V.yaw += angDiff(V.yaw, far ? Math.atan2(dx, dz) : V.h.ry + Math.PI) * Math.min(1, dt * 6); if (far) { sp = 1.3; V.x += (dx / d) * sp * dt; V.z += (dz / d) * sp * dt; } } }
+    V.npc.x = V.x; V.npc.z = V.z;   // man pratar med personen där den går
     const y = heightAt(V.x, V.z); V.g.position.set(V.x, y + HIP, V.z); V.g.rotation.y = V.yaw; V.tag.position.set(V.x, y + 2.25, V.z);
     V.r.update(dt, { mounted: false, speed: sp, gait: 0, stride: 0, action: V.act, wave: -1, jump: -1 }); } }
 

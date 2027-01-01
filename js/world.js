@@ -324,7 +324,7 @@ export const FENCES = [
 ];
 // Putsplatsen utanför stallet i startbyn. p är var man själv står, h är var hästen ställs. De andra stationerna är husen, se farms.js.
 export const STATIONS = [{ id: 'groom', name: 'Putsplatsen', p: { x: PUTS.x, z: PUTS.z + 2.1 }, h: { x: PUTS.x, z: PUTS.z, yaw: Math.PI / 2 } }];
-// Personerna i världen. De ger var sitt litet uppdrag varje dag. Hovslagaren och veterinären arbetar vid husen i startbyn och rör sig där (trade).
+// Personerna i världen. De ger var sitt litet uppdrag varje dag. Hovslagaren och veterinären arbetar vid sina hus i startbyn (trade).
 const atDoor = t => { const h = HOUSES.find(q => q.vil === MITT && q.trade === t); return { x: h.door.x, z: h.door.z, yaw: h.ry + Math.PI, trade: t }; };
 export const NPCS = [
   { id: 'owner', name: 'Stallägaren', x: BUTIK.x, z: BUTIK.z - 1.1, yaw: 0, look: { top: 'gron', pants: 'gra', hair: 'rod', hairStyle: 'flata', skin: 'a', helmet: 'brun' } },
