@@ -6,6 +6,7 @@ import { tr } from './i18n.js';
 import { HOME, heightAt, setHomeSegs, signTexture, stallOf, JUMPS, weatherWood } from './world.js';
 import { STALL } from './data.js';
 import { buildHorse } from './horse.js';
+import { SHAPES, yieldTo, detour } from './krock.js';
 import { unpack } from './care.js';
 import { seedOf } from './data.js';
 import { rng, clamp, angDiff } from './util.js';
@@ -137,6 +138,7 @@ export function buildHome(scene, lite) {
     if (d.U) { d.U.uPh.value = d.ph; d.U.uSw.value = sw * (run ? 0.85 : 0.5); d.U.uRun.value = run ? 1 : 0; d.U.uWag.value = T * (happy ? 16 : 4); d.U.uWagA.value = happy ? 0.07 : 0.025; d.U.uHead.value += ((still && happy ? 0.35 : 0) + Math.sin(T * 1.3) * 0.04 - d.U.uHead.value) * Math.min(1, dt * 5);
       { const a = d.U.uHead.value, dy = EYE[1] - 0.68, dz = EYE[2] - 0.2, c = Math.cos(a), s = Math.sin(a); for (const e of d.eyes || []) { e.position.y = 0.68 + dy * c + dz * s; e.position.z = 0.2 - dy * s + dz * c; } }   // ögonen vrids med huvudet, som shadern vrider det
       d.mesh.position.y = (d.pat > 0 ? Math.abs(Math.sin(T * 11)) * 0.1 : 0) + Math.abs(Math.sin(d.ph)) * 0.03 * sw + (still && happy ? Math.abs(Math.sin(T * 7)) * 0.03 : 0); d.mesh.rotation.x = run ? Math.sin(d.ph) * 0.06 : 0; }
+    { const at = { x: HOME.x + d.x, z: HOME.z + d.z }, p = { ...at }; if (yieldTo(p, at, d.yaw, SHAPES.liten, dt + 0.03, d)) { d.x = p.x - HOME.x; d.z = p.z - HOME.z; } }
     d.g.position.set(d.x, 0, d.z); d.g.rotation.y = d.yaw;
   }
   const baseLayer = gLayer;
@@ -214,27 +216,32 @@ export function buildHome(scene, lite) {
       if (old) { const q = horses[horses.length - 1]; for (const k of ['x', 'z', 'yaw', 'wait', 'speed', 'tx', 'tz', 'lt', 'patT']) q[k] = old[k]; } });
     api.view = view;
   }
-  function update(dt, px, pz, T) {
+  function update(dt, px, pz, T, foot) {
     if (Math.hypot(px - HOME.x, pz - HOME.z) > 420) return;
     const hg = YARD.hage;
     for (const q of horses) {
+      const dp = Math.hypot(px - HOME.x - q.x, pz - HOME.z - q.z); q.go = Math.max(0, (q.go || 0) - dt);
       if (q.out) {
+        if (q.press > (foot ? 1.6 : 0.6)) { q.press = 0; q.go = 3; q.wait = 0; const k = 5 / (dp || 1); q.tx = q.x + (q.x - px + HOME.x) * k; q.tz = q.z + (q.z - pz + HOME.z) * k; if (!api.inHage(q.tx, q.tz)) [q.tx, q.tz] = hageT(hg.x, hg.z); }   // någon trycker på: flytta sig
+        if (q.react || (foot && dp < 4.5 && !q.go)) q.wait = Math.max(q.wait, 0.8);
         if (q.wait > 0) { q.wait -= dt; q.speed = Math.max(0, q.speed - 3 * dt); if (q.wait <= 0) { [q.tx, q.tz] = hageT(hg.x + (R() - 0.5) * (hg.hw * 2 - 4), hg.z + (R() - 0.5) * (hg.hd * 2 - 4)); } }
-        else { const dx = q.tx - q.x, dz = q.tz - q.z; if (Math.hypot(dx, dz) < 1.4) q.wait = 6 + R() * 14; else { q.yaw += clamp(angDiff(q.yaw, Math.atan2(dx, dz)), -1.6 * dt, 1.6 * dt); q.speed = Math.min(1.4, q.speed + 1.5 * dt); q.x += Math.sin(q.yaw) * q.speed * dt; q.z += Math.cos(q.yaw) * q.speed * dt; } }
+        else { const dx = q.tx - q.x, dz = q.tz - q.z; if (Math.hypot(dx, dz) < 1.4) q.wait = 6 + R() * 14; else { const at = { x: HOME.x + q.x, z: HOME.z + q.z, dodge: q.dodge, side: q.side }; q.yaw += clamp(angDiff(q.yaw, detour(at, Math.atan2(dx, dz), Math.hypot(dx, dz), SHAPES.hast, q)), -1.6 * dt, 1.6 * dt); q.dodge = at.dodge; q.side = at.side; q.speed = Math.min(1.4, q.speed + 1.5 * dt);
+          const p = { x: at.x + Math.sin(q.yaw) * q.speed * dt, z: at.z + Math.cos(q.yaw) * q.speed * dt }; if (yieldTo(p, at, q.yaw, SHAPES.hast, dt, q) && (q.stuck = (q.stuck || 0) + dt) > 2) { q.stuck = 0; q.wait = 4; } q.x = p.x - HOME.x; q.z = p.z - HOME.z; } }
       }
       q.h.root.position.set(HOME.x + q.x, Y, HOME.z + q.z); q.h.root.rotation.y = q.yaw;
       // Hästen i boxen tittar efter den som går förbi.
-      const near = Math.hypot(px - HOME.x - q.x, pz - HOME.z - q.z) < 9;
-      const graze = q.out && q.wait > 0 && q.speed < 0.1 && (q.wait % 16) > 5;   // ibland lyfter den huvudet, står och vilar eller gräver
-      const look = !q.out && near ? clamp(angDiff(q.yaw, Math.atan2(px - HOME.x - q.x, pz - HOME.z - q.z)), -0.9, 0.9) : 0;
-      q.h.update(dt, { speed: q.speed, steer: 0, jump: -1, mode: graze ? 'graze' : 'idle', react: null, slope: 0, look, sign: q.sg.tick(dt, { still: q.speed < 0.1, dist: Math.hypot(px - HOME.x - q.x, pz - HOME.z - q.z), graze, carrots: 0, bond: 1 }) });
+      const near = dp < 9;
+      const graze = q.out && q.wait > 0 && q.speed < 0.1 && (q.wait % 16) > 5 && !q.react && !(foot && dp < 4.5);   // ibland lyfter den huvudet, står och vilar eller gräver
+      const look = (!q.out || (foot && dp < 6)) && near && !q.react ? clamp(angDiff(q.yaw, Math.atan2(px - HOME.x - q.x, pz - HOME.z - q.z)), -0.9, 0.9) : 0;
+      q.h.update(dt, { speed: q.turn ? 0.5 : q.speed, steer: 0, jump: -1, mode: graze ? 'graze' : 'idle', react: q.react || null, slope: 0, look, sign: q.sg.tick(dt, { still: q.speed < 0.1, dist: Math.hypot(px - HOME.x - q.x, pz - HOME.z - q.z), graze, carrots: 0, bond: 1 }) });
     }
     updateDog(dt, px, pz, T);
     dyn.traverse(o => { if (o.userData.flag) o.rotation.y = Math.sin(T * 1.7) * 0.18; });
   }
   // Vilken av hästarna hemma står man bredvid? Svarar med hästens plats i listan, eller -1.
   const nearHorse = (x, z) => { let best = null, bd = 3.4; for (const q of horses) { if (q.idx < 0) continue; const d = Math.hypot(x - HOME.x - q.x, z - HOME.z - q.z); if (d < bd) { bd = d; best = q; } } return best; };
-  const api = { apply, update, nearHorse, horses, dog, movers, root, rowT: (x, z) => rowT(x, z), rowRot: () => rowRot,
+  const inHage = (x, z) => { const [cx, cz] = hageT(YARD.hage.x, YARD.hage.z), [ax, az] = hageT(YARD.hage.x + 1, YARD.hage.z), ux = ax - cx, uz = az - cz, dx = x - cx, dz = z - cz; return Math.abs(dx * ux + dz * uz) < YARD.hage.hw - 1.5 && Math.abs(dz * ux - dx * uz) < YARD.hage.hd - 1.5; };
+  const api = { apply, update, nearHorse, inHage, horses, dog, movers, root, rowT: (x, z) => rowT(x, z), rowRot: () => rowRot,
     dogNear(x, z) { return dog.g.visible && Math.hypot(root.position.x + dog.x - x, root.position.z + dog.z - z) < 2.6; }, patDog() { dog.pat = 2.2; dog.greet = 6; dog.wait = 3; },
     moveItem(id, x, z, rot) { const q = movers[id]; if (q) { q.o.position.set(x, 0, z); q.o.rotation.y = rot; } },
     pick(x, z) { let best = null, bd = 1; for (const id in movers) { const p = movers[id].o.position, dd = Math.hypot(p.x - x, p.z - z) / (movers[id].big ? 9 : 3.2); if (dd < bd) { bd = dd; best = id; } } return best; },   // de stora sakerna går att ta i en bit från mitten, men en liten sak nära fingret vinner

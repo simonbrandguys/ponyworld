@@ -1,7 +1,7 @@
 // Landskapet i områdena runt mitten: floden, fjällsjön, klyftan, myren, klippkusten, öarna, tidvattnet, vulkanen och meteoritkratern.
 // Här finns bara form och regler: hur marken skärs ut, var det är vatten och vad man kan rida på. world.js bygger marken av det, och landview.js ritar resten.
-import { clamp, lerp, smooth, noise, fbm, rng, segDist } from './util.js?v=1798803297';
-import { carve, sitesFine, clearSites, sitesPaint, caveAt, caveHold, towerAt, CAVES } from './sites.js?v=1798803297';
+import { clamp, lerp, smooth, noise, fbm, rng, segDist } from './util.js?v=1798806404';
+import { carve, sitesFine, clearSites, sitesPaint, caveAt, caveHold, towerAt, CAVES } from './sites.js?v=1798806404';
 
 // ---------- Tidvattnet ----------
 // Havet stiger och sjunker en meter åt varje håll. Ett varv tar 20 minuter och räknas ur klockan, så att alla spelare har samma hav.
@@ -29,8 +29,8 @@ export const mereAt = (x, z, pad = 0) => { for (const p of MEREN) if (Math.abs(x
 // ---------- Floden ----------
 // Varje punkt är x, z och vattenytans höjd. Höjden sjunker hela vägen, så att vattnet aldrig rinner uppför.
 const MAIN = [[-250, -1812, 44], [-225, -1735, 42.5], [-175, -1625, 40], [-60, -1500, 35], [15, -1340, 28.5], [70, -1275, 25.5], [150, -1230, 21], [205, -1130, 16], [185, -1040, 12.4], [150, -970, 11]];
-const WEST = [[150, -970, 11], [75, -905, 10.6], [-75, -900, 10.1], [-225, -825, 9.6], [-375, -775, 9.1], [-525, -725, 8.6], [-675, -650, 8], [-800, -500, 7.4], [-830, -350, 6.9], [-850, -200, 6.4], [-858, -50, 5.9], [-925, 80, 5.4], [-1075, 150, 4.9], [-1225, 225, 4.3], [-1318, 360, 3.8], [-1300, 525, 3.3], [-1215, 675, 2.9], [-1190, 825, 2.5], [-1215, 975, 2], [-1125, 1125, 1.5], [-975, 1275, 1], [-825, 1425, 0.5], [-690, 1540, 0.1], [-610, 1630, 0]];
-const EAST = [[150, -970, 11], [230, -905, 10.6], [300, -850, 10.3], [450, -725, 9.6], [600, -625, 9], [725, -475, 8.3], [800, -325, 7.7], [900, -175, 7.1], [1000, -25, 6.5], [1150, 100, 5.8], [1300, 200, 5.2], [1450, 350, 4.6], [1590, 500, 4.1], [1612, 650, 3.6], [1590, 800, 3.1], [1612, 950, 2.6], [1590, 1100, 2.1], [1475, 1250, 1.5], [1325, 1400, 0.9], [1175, 1550, 0.4], [1040, 1650, 0.1], [960, 1730, 0]];
+const WEST = [[150, -970, 11], [75, -905, 10.6], [-75, -900, 10.1], [-225, -825, 9.6], [-375, -775, 9.1], [-525, -725, 8.6], [-675, -650, 8], [-800, -500, 7.4], [-830, -350, 6.9], [-850, -200, 6.4], [-858, -50, 5.9], [-925, 80, 5.4], [-1075, 150, 4.9], [-1225, 225, 4.3], [-1318, 360, 3.8], [-1300, 525, 3.3], [-1215, 675, 2.9], [-1190, 825, 2.5], [-1215, 975, 2], [-1125, 1125, 1.5], [-975, 1275, 1], [-825, 1425, 0.5], [-690, 1540, 0.1], [-610, 1630, 0], [-596, 1646, 0]];
+const EAST = [[150, -970, 11], [230, -905, 10.6], [300, -850, 10.3], [450, -725, 9.6], [600, -625, 9], [725, -475, 8.3], [800, -325, 7.7], [900, -175, 7.1], [1000, -25, 6.5], [1150, 100, 5.8], [1300, 200, 5.2], [1450, 350, 4.6], [1590, 500, 4.1], [1612, 650, 3.6], [1590, 800, 3.1], [1612, 950, 2.6], [1590, 1100, 2.1], [1475, 1250, 1.5], [1325, 1400, 0.9], [1175, 1550, 0.4], [1040, 1650, 0.1], [960, 1730, 0], [888, 1802, 0]];
 export const FORDS = [[60, -1286], [-600, -690], [-1310, 470], [-1200, 900], [-750, 1488], [1150, 100], [1600, 800], [1250, 1475]];
 export const GORGE = { x: -1150, z: 187, half: 175 };
 function course(P, arm) {
@@ -42,6 +42,7 @@ function course(P, arm) {
   const e = P[P.length - 1]; out.push({ x: e[0], z: e[1], y: e[2], s: s + 4, arm });
   out.forEach((p, i) => { const a = out[Math.max(i - 1, 0)], b = out[Math.min(i + 1, out.length - 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; p.dx = (b.x - a.x) / l; p.dz = (b.z - a.z) / l;
     p.hw = 6 + 1.0 * noise(p.s * 0.02 + arm * 9, arm); p.ford = 0; for (const f of FORDS) p.ford = Math.max(p.ford, smooth(20, 9, Math.hypot(p.x - f[0], p.z - f[1])));
+    p.myn = arm ? smooth(arm === 1 ? 130 : 200, arm === 1 ? 30 : 100, out[out.length - 1].s - p.s) : 0;   // 1 ute i mynningen, där ån följer havets nivå när det är ebb
     p.gorge = arm === 1 ? smooth(GORGE.half + 45, GORGE.half - 10, Math.hypot(p.x - GORGE.x, p.z - GORGE.z)) : 0; });
   return out;
 }
@@ -130,11 +131,13 @@ export function shape(x, z, h) {
   // Floden sist, så att den alltid är hel. Dalsidorna är så flacka att de går att rida, utom i klyftan.
   { const f = flowAt(x, z); if (f && f.d < 62 && !(z < FALL.z + 14)) { const p = f.p, g = p.gorge, fl = lerp(p.hw + 3, 13.5, g), sl = lerp(0.5, 3.4, g), jj = g * 3 * (noise(x * 0.12, z * 0.12) - 0.5), e = Math.max(0, f.d - fl + jj), lim = p.y < 0.6 ? lerp(0.35, 1, clamp(p.y / 0.6, 0, 1)) : 1;
       if (g > 0) h = lerp(h, Math.max(h, p.y + 25.5 + 2 * (noise(x * 0.03, z * 0.03) - 0.5)), g * smooth(62, 40, f.d));   // åsen höjs så att klyftan blir djup
-      h = clamp(h, p.y + lim - e * 0.5, p.y + 1 + e * sl);
+      h = clamp(h, p.y + lim - e * 0.5 - 5 * p.myn, p.y + 1 + e * sl);
       const hw = lerp(p.hw, 5, g), dep = lerp(lerp(1.9, 0.6, g), 0.4, p.ford); if (f.d < hw + 1.6) h = Math.min(h, lerp(p.y - dep, p.y + 0.35, smooth(hw * 0.45, hw + 1.6, f.d))); } }
   // Brofästena: banken höjs så att det går att simma och rida under alla broar.
   for (const d of DECKS) { if (d.hang || d.pier) continue; const ax = x - d.x, az = z - d.z; if (Math.abs(ax) > 48 || Math.abs(az) > 48) continue; const u = Math.abs(ax * d.ux + az * d.uz), v = Math.abs(ax * d.uz - az * d.ux); if (u < 10) continue;
     h = Math.max(h, d.top - Math.max(0, 14.5 - u) * 1.3 * (d.hl / 15) - Math.max(0, u - d.hl - 2) * 0.2 - Math.max(0, v - 4) * 0.6); }
+  // Dammen under fallet: ingen vall mellan fallets fot och resten av vattnet, så att skummet kan flyta ut.
+  { const dp = Math.hypot(x - POOL.x, z - POOL.z); if (dp < POOL.r + 1 && z > FALL.z + 8) h = Math.min(h, lerp(POOL.y - 1.5, POOL.y + 0.9, smooth(8.5, POOL.r + 1, dp))); }
   return carve(x, z, h);
 }
 const springY = s => s.y || (s.y = coneAt(Math.hypot(s.x - V.x, s.z - V.z)) - 0.2);
@@ -154,9 +157,11 @@ export function wantsFine(x, z) {
 
 // ---------- Vattnet ----------
 // Vattenytans höjd där det finns vatten i områdena, annars null. Mittens sjö, å och dammar sköts av world.js.
+// Åns yta nära mynningen: vid ebb sjunker den mot havet.
+export const mynY = p => p.y + Math.min(0, TIDE.level - p.y) * p.myn;
 export function levelAt(x, z) {
   if (Math.hypot(x, z) < 822) return null;
-  if (z > 1180) { const p = mereAt(x, z, 4); if (p) return p.y; const f = flowAt(x, z), sea = TIDE.level; if (f && f.d < f.p.hw + 2) return Math.max(f.y, sea); return sea; }
+  if (z > 1180) { const p = mereAt(x, z, 4); if (p) return p.y; const f = flowAt(x, z), sea = TIDE.level; if (f && f.d < f.p.hw + 2) return Math.max(mynY(f.p), sea); return sea; }
   { const f = flowAt(x, z); if (f && f.d < f.p.hw + 2 && z > FALL.z + 8) return f.y; }
   if (Math.hypot(x - TARN.x, z - TARN.z) < TARN.r + 6 || (Math.abs(x - FALL.x) < 5 && z > TARN.z && z < FALL.z)) return TARN.y;
   if (Math.hypot(x - POOL.x, z - POOL.z) < POOL.r + 2 && z > FALL.z + 3) return POOL.y;

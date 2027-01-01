@@ -1,7 +1,8 @@
 // Ryttaren: byggd av enkla former, med poser för ridning, gång och skötsel.
 import * as THREE from 'three';
-import { lerp, clamp } from './util.js?v=1798803297';
-import { colorOf } from './data.js?v=1798803297';
+import { TRAMP } from './mark.js?v=1798806404';
+import { lerp, clamp } from './util.js?v=1798806404';
+import { colorOf } from './data.js?v=1798806404';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -204,7 +205,7 @@ export function buildRider() {
     const sh = grp(th, 0, -0.42, 0); add(g.shin, M.boots, sh); add(g.box, M.boots, sh, 0, -0.42, 0.05, 0.09, 0.075, 0.22);
     legs.push({ th, sh, s });
   }
-  let ph = 0;
+  let ph = 0, stegN = 0, lykK = 0, holdL = false;
   // Den riktiga figuren: läggs på när modellerna är inlästa. De enkla lederna ovan styr fortfarande rörelserna.
   let look = null, rig = null, MD = null;
   const hairMat = mat({ roughness: 0.9, side: THREE.DoubleSide }), browMat = mat({ roughness: 0.9 }), helmMat = mat({ roughness: 0.3 });
@@ -260,7 +261,9 @@ export function buildRider() {
   const set = (o, x, y, z, k) => { o.rotation.x = lerp(o.rotation.x, x, k); o.rotation.y = lerp(o.rotation.y, y, k); o.rotation.z = lerp(o.rotation.z, z, k); };
   return { root,
     // Var handen är i världen (0 = vänster), så att tyglarna når fram till den.
-    hand(i, out) { const b = rig && rig.bones[i ? 'middle_01_r' : 'middle_01_l']; if (!b || waving) return null; b.updateWorldMatrix(true, false); return out.setFromMatrixPosition(b.matrixWorld); },
+    hand(i, out) { const b = rig && rig.bones[i ? 'middle_01_r' : 'middle_01_l']; if (!b || waving || (i === 0 && holdL)) return null; b.updateWorldMatrix(true, false); return out.setFromMatrixPosition(b.matrixWorld); },
+    // Handen som bär lyktan, i världen.
+    lykHand(out) { const b = rig && rig.bones.middle_01_l; if (!b) return null; b.updateWorldMatrix(true, false); return out.setFromMatrixPosition(b.matrixWorld); },
     setLook(l) {
       M.skin.color.set(colorOf('skin', l.skin)); M.top.color.set(colorOf('top', l.top)); M.pants.color.set(colorOf('pants', l.pants));
       M.boots.color.set(colorOf('boots', l.boots)); M.helmet.color.set(colorOf('helmet', l.helmet)); M.hair.color.set(colorOf('hair', l.hair));
@@ -282,6 +285,7 @@ export function buildRider() {
         const sp = st.speed || 0;
         ph += dt * (3 + Math.min(sp, 2.6) * 2.4 + Math.max(0, sp - 2.6) * 0.75);
         const run = clamp((sp - 2.4) / 3, 0, 1), sw = (clamp(sp / 1.6, 0, 1.4) * 0.5 + run * 0.28), s1 = Math.sin(ph), a = st.action, e = a ? Math.sin(Math.PI * clamp(a.t, 0, 1)) : 0;
+        if (sp > 0.3 && TRAMP.fot) { const c = Math.floor(ph / Math.PI); if (c !== stegN) { stegN = c; TRAMP.fot(root, c & 1 ? 1 : -1, sp); } }
         root.position.y = lerp(root.position.y, Math.abs(Math.cos(ph)) * 0.03 * Math.min(1, sp), k);
         set(torso, 0.03 + sp * 0.03 + (a && a.kind === 'feed' ? e * 0.25 : a && a.kind === 'hoof' ? Math.min(1, e * 2) * 0.95 : 0), 0, 0, k);
         legs.forEach((l, i) => { const d = i ? -1 : 1; set(l.th, -s1 * d * sw, 0, 0, k); set(l.sh, Math.max(0, -Math.cos(ph) * d) * sw * 1.5, 0, 0, k); });
@@ -306,6 +310,9 @@ export function buildRider() {
         items.br.visible = !!a && a.kind === 'brush' && a.t > 0.08 && a.t < 0.95;
       }
       if (waveArm > 0.01) { const a = arms[0]; a.ua.rotation.x = lerp(a.ua.rotation.x, -2.7, waveArm); a.ua.rotation.z = -0.3 * waveArm; a.la.rotation.x = -0.4 + Math.sin(T * 11) * 0.5 * waveArm; }
+      // Lyktan hålls i vänster hand, lite ut åt sidan, så att ljuset faller på marken framför.
+      lykK += ((st.lykta && waveArm < 0.05 && !(st.action && !st.mounted) ? 1 : 0) - lykK) * Math.min(1, dt * 5);
+      if (lykK > 0.01) { const a = arms[0], sv = st.mounted ? 0 : Math.sin(ph) * 0.08 * Math.min(1, st.speed || 0); set(a.ua, lerp(a.ua.rotation.x, (st.mounted ? -0.95 : -0.72) + sv, lykK), 0, lerp(a.ua.rotation.z, st.mounted ? 0.62 : 0.34, lykK), 1); set(a.la, lerp(a.la.rotation.x, st.mounted ? -0.5 : -0.95, lykK), 0, lerp(a.la.rotation.z, 0.1, lykK), 1); grip = lerp(grip, 1.3, lykK); } holdL = lykK > 0.3;
       // Emotes: rörelser man kan visa för andra.
       const em = st.emote;
       if (em && em.t < 1) {
