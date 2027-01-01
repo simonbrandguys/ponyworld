@@ -1,10 +1,11 @@
 // Det som syns av livet i områdena: djuren, vagnen, båtarna, marknaden och vädret. Reglerna finns i life.js.
 import * as THREE from 'three';
-import { loft, tint, ball, tube, cone, eyes, join, ear, leg as leg0, hair, furry, furMat } from './pals.js?v=1798802584';
-import { kit, mats } from './build.js?v=1798802584';
-import { clamp, lerp, smooth, rng, noise } from './util.js?v=1798802584';
-import { heightAt, terrainAt, HOUSES, SNOW, SEAWIND, WET, RAIN } from './world.js?v=1798802584';
-import { MARKET, STALLS, FOLD, GULLS } from './life.js?v=1798802584';
+import { TRAMP } from './mark.js?v=1798805400';
+import { loft, tint, ball, tube, cone, eyes, join, ear, leg as leg0, hair, furry, furMat } from './pals.js?v=1798805400';
+import { kit, mats } from './build.js?v=1798805400';
+import { clamp, lerp, smooth, rng, noise } from './util.js?v=1798805400';
+import { heightAt, terrainAt, HOUSES, SNOW, SEAWIND, WET, RAIN } from './world.js?v=1798805400';
+import { MARKET, STALLS, FOLD, GULLS } from './life.js?v=1798805400';
 
 const C = c => new THREE.Color(c);
 const leg = (len, r0, r1, c0, c1, hoof, f = 0.014) => leg0(len, r0, r1, c0, c1, hoof, 0, f);
@@ -44,7 +45,7 @@ export function buildLife(scene, o) {
   function drawHerd(k, list, dt) { const H = herd[k], s = H.s; let c = 0; const any = list.some(a => a.live); if (!any) { if (H.made) H.body.visible = H.head.visible = H.leg.visible = false; return; }
     if (!H.made) { H.made = true; H.body = inst(furry(s.body(), FL, k === 'far' ? 42 : 110), skinM, H.n); H.head = inst(furry(s.head(), FL, k === 'far' ? 55 : 130), skinM, H.n); H.leg = inst(furry(s.leg(), FL, 150), skinM, H.n * 4); }
     for (const a of list) { if (!a.live) continue; const q = H.st[a.i]; const y = heightAt(a.x, a.z), sl = Math.atan2(heightAt(a.x + Math.sin(a.yaw) * 0.6, a.z + Math.cos(a.yaw) * 0.6) - heightAt(a.x - Math.sin(a.yaw) * 0.6, a.z - Math.cos(a.yaw) * 0.6), 1.2), sp = a.speed || 0, run = smooth(3, 6, sp);
-      q.ph += dt * (sp / (s.hip * 1.25)) * lerp(2.9, 2.0, run); const bob = Math.abs(Math.sin(q.ph)) * s.hip * lerp(0.03, 0.16, run) * Math.min(1, sp);
+      q.ph += dt * (sp / (s.hip * 1.25)) * lerp(2.9, 2.0, run); if (sp > 0.25 && TRAMP.klov) { const st = Math.floor(q.ph / (Math.PI / 2)); if (st !== q.st) { q.st = st; const [lx, lz] = s.legs[[0, 3, 1, 2][st & 3]], c = Math.cos(a.yaw), v = Math.sin(a.yaw); TRAMP.klov(a.x + c * lx * q.k + v * lz * q.k, y, a.z - v * lx * q.k + c * lz * q.k, a.yaw, sp, s.hip * q.k); } } const bob = Math.abs(Math.sin(q.ph)) * s.hip * lerp(0.03, 0.16, run) * Math.min(1, sp);
       const eat = a.graze && Math.sin(T * 0.17 + a.i * 2.3) > -0.45 ? 1 : 0; q.down += (eat - q.down) * Math.min(1, dt * 1.6);
       _o.position.set(a.x, y + bob, a.z); _o.rotation.set(-sl, a.yaw, 0, 'YXZ'); _o.scale.setScalar(q.k); _o.updateMatrix(); _p.copy(_o.matrix); H.body.setMatrixAt(c, _p);
       _o.position.set(...s.neck); _o.rotation.set(lerp(run * 0.25 + Math.sin(q.ph * 2) * 0.05 * Math.min(1, sp) + Math.sin(T * 0.7 + a.i) * 0.04 - 0.08, s.down + Math.sin(T * 3 + a.i) * 0.05, q.down), a.look ? Math.sin(T * 0.4) * 0.2 : Math.sin(T * 0.31 + a.i * 1.9) * 0.3 * (1 - run), 0, 'YXZ'); _o.scale.setScalar(1); _o.updateMatrix(); H.head.setMatrixAt(c, _q.multiplyMatrices(_p, _o.matrix));
