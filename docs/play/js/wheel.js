@@ -1,4 +1,4 @@
-import { icon as svgIcon } from './icons.js?v=1798801956';
+import { icon as svgIcon } from './icons.js?v=1798803729';
 // Åtgärdshjulet: en enda rund knapp i hörnet. Håll in och dra mot ett val, eller tryck för att fälla ut valen och tryck sedan på ett.
 // Det ersätter högen av textknappar för att klappa, borsta, mata och allt annat man kan göra just där man står.
 const ICON = { pat: 'pat', gpat: 'pat', hpat: 'pat', brush: 'brush', groom: 'g_skrapa', scratch: 'klia', saddle: 'saddle', rug: 'rug', girth: 'saddle', wipe: 'g_svamp', gbrush: 'brush', feed: 'carrot', gfeed: 'carrot', wfeed: 'carrot', carrots: 'basket', hoof: 'hoof', talk2: 'talk', talk: 'say', drink: 'drink',

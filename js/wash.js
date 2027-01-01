@@ -60,9 +60,10 @@ export function createWash(o) {
       if (G.run && on) { rinse(care, W, G.hit.z, G.hit.y, dt); G.drip += dt * 34; } else G.drip += G.spray > 0 ? dt * 9 * smooth(3, 0, G.idle) : 0;
       // Vatten och skum rinner av under magen och från benen.
       while (G.drip > 1) { G.drip--; at(rnd(-0.2, 0.25), rnd(0.8, 0.98), on ? G.hit.z - 0.08 + rnd(-0.18, 0.18) : rnd(-0.6, 0.6), X); fx.add(X, V(0, -0.2, 0), Math.random() < 0.4 ? FOAM : WATER, { a: 0.5, s: 0.004, st: 0.025, life: 0.6, fl: G.S.y + 0.02 }); }
-      G.left = washLeft(W); const pr = clamp(1 - (G.left - 0.1) / 0.9, 0, 1); fill.style.width = (G.fin ? 100 : pr * 100).toFixed(1) + '%'; at(0, 0, 0.1, pud.position); pud.position.y = G.S.y + 0.02 + G.lift; pud.material.opacity = 0.62 * smooth(0, 0.5, pr); pud.scale.setScalar(0.6 + 0.45 * pr);
+      G.left = washLeft(W); const nog = 0.1 + clamp((G.spray - 18) * 0.012, 0, 0.15), pr = clamp(1 - (G.left - nog) / (1 - nog), 0, 1);   // den som har spolat länge behöver inte leta efter den sista fläcken
+      fill.style.width = (G.fin ? 100 : pr * 100).toFixed(1) + '%'; at(0, 0, 0.1, pud.position); pud.position.y = G.S.y + 0.02 + G.lift; pud.material.opacity = 0.62 * smooth(0, 0.5, pr); pud.scale.setScalar(0.6 + 0.45 * pr);
       // Nästan allt borta: resten rinner av för sig själv, och sedan är hästen klar.
-      if (!G.fin && G.left < 0.1) { G.fin = 0.01; sfx('step'); horse.emote('happy', 1.2); } if (G.fin) { G.fin += dt; const k = Math.exp(-dt * 6); for (let i = 0; i < W.f.length; i++) { W.f[i] *= k; W.w[i] = 1 - (1 - W.w[i]) * k; } W.rev++; }
+      if (!G.fin && G.left < nog) { G.fin = 0.01; sfx('step'); horse.emote('happy', 1.2); } if (G.fin) { G.fin += dt; const k = Math.exp(-dt * 6); for (let i = 0; i < W.f.length; i++) { W.f[i] *= k; W.w[i] = 1 - (1 - W.w[i]) * k; } W.rev++; }
       if (W.rev !== W.shown) { W.shown = W.rev; washPaint(W, tex.image.data); tex.needsUpdate = true; } horse.lather(tex, smooth(0, 0.8, G.t));
       // Bilden glider lugnt dit man spolar, och till löddret som är kvar när man vilar.
       const need = G.idle > 0.9 || (G.run && !on) ? washNeed(W) : null, zt = G.run && on ? G.hit.z : need ? need.z : G.fz, lim = tall ? 0.85 : 0.35; G.fz = lerp(G.fz, clamp(zt * (tall ? 0.9 : 0.5), -lim, lim + 0.15), 1 - Math.exp(-dt * 0.9));
