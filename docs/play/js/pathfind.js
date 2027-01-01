@@ -1,6 +1,6 @@
 // Vägen över öppen mark till en punkt som inte ligger vid någon väg, till exempel en annan ryttare.
 // Söker på ett rutnät runt staket, hus och träd (A*). Kommer man inte ända fram leder vägen så nära det går.
-import { SEGS, collide, heightAt, waterAt } from './world.js?v=1798806806';
+import { SEGS, collide, heightAt, waterAt } from './world.js?v=1798807313';
 
 const C = 2, RAD = 1.1, MARGIN = 140, MAXN = 40000;   // rutans storlek, hästens bredd, hur långt utanför man letar, och högsta antal rutor
 const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
