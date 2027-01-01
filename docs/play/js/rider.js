@@ -1,8 +1,8 @@
 // Ryttaren: byggd av enkla former, med poser för ridning, gång och skötsel.
 import * as THREE from 'three';
-import { TRAMP } from './mark.js?v=1798807313';
-import { lerp, clamp } from './util.js?v=1798807313';
-import { colorOf } from './data.js?v=1798807313';
+import { TRAMP } from './mark.js?v=1798810746';
+import { lerp, clamp } from './util.js?v=1798810746';
+import { colorOf } from './data.js?v=1798810746';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -217,8 +217,10 @@ export function buildRider() {
       const b = MD.B[kind], obj = cloneSkinned(b.scene); obj.scale.setScalar(SCALE); obj.position.y = FEET; root.add(obj);
       const bones = {}; obj.traverse(o => { if (o.isBone) bones[o.name] = o; });
       const bm = bodyMaterial(b.skin, b.reg, b.tube, b.fit, b.jo), eyeMat = new THREE.MeshStandardMaterial({ map: MD.eye, roughness: 0.4 });
-      let big = 0, bodyMesh = null; obj.traverse(o => { if (o.isSkinnedMesh) { o.frustumCulled = false; o.castShadow = true; const n = o.geometry.attributes.position.count; if (n > big) { big = n; bodyMesh = o; } } });
+      let big = 0, bodyMesh = null; obj.traverse(o => { if (o.isSkinnedMesh) { o.castShadow = true; const n = o.geometry.attributes.position.count; if (n > big) { big = n; bodyMesh = o; } } });
       obj.traverse(o => { if (o.isSkinnedMesh) o.material = o === bodyMesh ? bm : o.geometry.attributes.position.count === 556 ? eyeMat : browMat; });
+      // Ryttare utanför bild ritas inte. Klotet räcker för alla ställningar: tre meter runt midjan.
+      root.updateWorldMatrix(true, false); obj.updateMatrixWorld(true); const inv = new THREE.Matrix4(); obj.traverse(o => { if (o.isSkinnedMesh) o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3).applyMatrix4(inv.copy(o.matrixWorld).invert().multiply(root.matrixWorld)); });
       // Hjälm och hår följer huvudet, det ryttaren håller följer handen.
       const headH = new THREE.Group(); b.headInv.decompose(headH.position, headH.quaternion, headH.scale); bones.Head.add(headH);
       const hy = b.head.y, hz = b.head.z;
