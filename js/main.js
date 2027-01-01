@@ -17,8 +17,8 @@ import { buildRider, HIP } from './rider.js';
 import { createGame, fmtTime, CHARGE_T } from './game.js';
 import { buildInteriors } from './interiors.js';
 import { buildBirds, buildAnimals } from './birds.js';
-import { OPTIONS, colorOf, TABS, defaultSave, normalizeSave, normalizeHome, STABLES, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onGift, cheatBonus, onInvite, INVITE } from './save.js';
+import { OPTIONS, colorOf, TABS, defaultSave, normalizeSave, normalizeHome, STABLES, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, homeSig, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onSaved, onGift, cheatBonus, onInvite, INVITE } from './save.js';
 { const q = new URLSearchParams(location.search).get('inv'); if (q && /^[\p{L}\p{N}_]{3,16}$/u.test(q)) { try { localStorage.setItem('ponyworld.inv', q); } catch (e) { /* ingen lagring */ } } }
 onInvite((names, by) => { const fresh = names.filter(n => !(save.inv || []).includes(n)), mine = by && save.invBy !== by ? by : '', k = fresh.length + (mine ? 1 : 0); if (!k) return;
   save.inv = [...(save.inv || []), ...fresh]; if (mine) save.invBy = mine; save.shoes += INVITE.shoes * k; game.riderXp(INVITE.xp * k);
@@ -771,10 +771,25 @@ const ownView = () => ({ name: save.username, own: true, home: save.home, herd: 
 const refreshHome = () => home.apply(homeS.visit || ownView());
 const myHm = () => (homeS.in ? homeS.owner.toLowerCase() : '');
 function movePlayer(p) { const S = game.S; S.x = p.x; S.z = p.z; S.yaw = p.yaw; S.speed = 0; S.gait = 0; S.jump = null; S.y = heightAt(p.x, p.z); S.fx = p.x + 1.7; S.fz = p.z; S.fyaw = p.yaw; S.hmove = null; S.called = false; S.goMount = null; auto = null; if (follow) setFollow(null); cb.enter(); }
+const visitView = (raw, owner) => { const v = normalizeSave(raw); return { name: String(raw.name || owner).slice(0, 16), own: false, home: v.home, herd: v.herd, active: { name: v.horseName, look: v.look }, activeHome: true, ros: rosettes(v), sig: homeSig(v) }; };
+// Stallet live: den som bygger hemma skickar med ett tal för hur stallet ser ut, så fort servern har sparat det.
+// Ser en besökare ett nytt tal hämtas stallet på nytt, och gården byggs om på plats.
+let homeV = 0; onSaved(d => { homeV = homeSig(d); });
+const homeCompany = () => homeS.in && !homeS.visit && !!net && [...net.peers.values()].some(d => d.hm === myHm());
+const liveS = { visit: null, hv: 0, at: 0, busy: false, fails: 0 };
+async function updateVisit(hv) { const L = liveS, cur = homeS.visit;
+  if (L.visit !== cur) { L.visit = cur; L.hv = 0; L.fails = 0; }
+  if (!hv || hv === L.hv || L.busy || Date.now() - L.at < 700 + L.fails * 4000) return;
+  L.busy = true; L.at = Date.now(); const r = await fetchHome(homeS.owner); L.busy = false;
+  if (homeS.visit !== cur) return;                       // besökaren har hunnit gå därifrån
+  if (!r.ok) { if (++L.fails > 3) { L.hv = hv; L.fails = 0; } return; }
+  L.hv = hv; L.fails = 0; const v = visitView(r.view, homeS.owner); if (v.sig === cur.sig) return;
+  v.activeHome = cur.activeHome; homeS.visit = L.visit = v; refreshHome();
+}
 async function enterHome(owner) {
   if (!game || game.S.inside || Date.now() - homeS.ask < 900) return; homeS.ask = Date.now();
   const mine = !owner || owner.toLowerCase() === save.username.toLowerCase();
-  if (!mine) { const r = await fetchHome(owner); if (!r.ok) { toast(r.reason); return; } const v = normalizeSave(r.view); homeS.visit = { name: String(r.view.name || owner).slice(0, 16), own: false, home: v.home, herd: v.herd, active: { name: v.horseName, look: v.look }, activeHome: true, ros: rosettes(v) }; } else homeS.visit = null;
+  if (!mine) { const r = await fetchHome(owner); if (!r.ok) { toast(r.reason); return; } homeS.visit = visitView(r.view, owner); } else homeS.visit = null;
   homeS.in = true; homeS.owner = mine ? save.username : homeS.visit.name; refreshHome(); movePlayer(home.spotIn()); if (menuOpen) closeMenu();
   if (net && accountMode() === 'server') net.join('h-' + homeS.owner.toLowerCase());
   // Att gå in i ett stall är att komma till en egen plats, så där visas titeln varje gång.
@@ -831,7 +846,7 @@ let homeChk = 0;
 function updateHome(dt, px, pz, T) {
   home.update(dt, px, pz, T);
   // På besök: ägarens ridhäst står hemma så länge ägaren själv inte är där.
-  if (homeS.visit && (homeChk += dt) > 2) { homeChk = 0; const here = !!net && [...net.peers.values()].some(d => d.n.toLowerCase() === homeS.owner.toLowerCase() && d.hm === myHm()); if (homeS.visit.activeHome === here) { homeS.visit.activeHome = !here; refreshHome(); } }
+  if (homeS.visit && (homeChk += dt) > 0.25) { homeChk = 0; const boss = net ? [...net.peers.values()].find(d => d.n.toLowerCase() === homeS.owner.toLowerCase() && d.hm === myHm()) : null, here = !!boss; if (boss) updateVisit(boss.hv); if (homeS.visit.activeHome === here) { homeS.visit.activeHome = !here; refreshHome(); } }
 }
 // Rida till en plats via kartan: hästen följer vägarna dit av sig själv. Egen styrning avbryter.
 const TRAVEL = [['Stallet', 10, 14], ['Hinderbanan', Z.arena.x - Z.arena.hw - 7, Z.arena.z], ['Travbanan', -10, 190], ['Hagen', -94, -72], ['Sjön', -198, 122], ['Utsikten', 292, -252], ['Fjället', 430, 424], ['Kvarnen', Z.mill.x + 16, Z.mill.z - 12],
@@ -1001,7 +1016,7 @@ function scratchBegin() { const S = game.S; if (!closeReady()) return; closeTalk
 function tackBegin(mode) { const S = game.S; if (!closeReady()) return; closeTalk(); drinkS.t = 0; S.called = false; S.speed = 0; if (document.pointerLockElement) document.exitPointerLock(); game.syncCare(); if (sad.begin(mode, save.stats.tk ?? 55)) { $('#hud').classList.add('hide'); wheel.close(); sfx('gtool'); } }
 function groomBegin(tab) { const S = game.S; if (nearOn() || S.mode !== 'foot' || S.inside || S.hmove || S.react || photo || wildS.ride || !game.nearHorse() || !horse.skin) return; closeTalk(); drinkS.t = 0; S.called = false; S.speed = 0; if (document.pointerLockElement) document.exitPointerLock();
   const left = (S.fx - S.x) * Math.cos(S.yaw) - (S.fz - S.z) * Math.sin(S.yaw) >= 0; game.syncCare(); if (ryk.begin(left ? 1 : -1, false, tab)) { stripTack(); $('#hud').classList.add('hide'); wheel.close(); sfx('gtool'); } }
-const cb = { toast, groom() { groomBegin(); }, tack() { dress(); }, spook() { horse.emote('alert', 3); horse.scared = 1; camShake = 0.9; auto = null; }, skillUp() { horse.emote('proud', 2.4); camKick = 0.4; }, sfx(n) { sfx(n); if (n === 'boost') camKick = 0.5; if (n === 'whistle') setTimeout(() => sfx('whinny'), 750); if (n === 'snort') { horse.emote('annoyed', 1.6); camShake = 0.5; } }, shoes: showShoes, pick(s) { fades.delete(s.id); startFade(s, true); pickId = s.id; pickStamp = Date.now(); lastPick = { id: s.id, v: s.v }; if (s.v >= 5) spawnFx('brush'); }, saveSoon() { saveSoonT = 1.2; }, points: pop, knock(id) { world.knock(id); horse.emote('annoyed', 1.5); camShake = 1; },
+const cb = { toast, groom() { groomBegin(); }, tack() { dress(); }, spook() { horse.emote('alert', 3); horse.scared = 1; camShake = 0.9; auto = null; }, skillUp() { horse.emote('proud', 2.4); camKick = 0.4; }, sfx(n) { sfx(n); if (n === 'boost') camKick = 0.5; if (n === 'whistle') setTimeout(() => sfx('whinny'), 750); if (n === 'snort') { horse.emote('annoyed', 1.6); camShake = 0.5; } }, shoes: showShoes, pick(s) { fades.delete(s.id); startFade(s, true); pickId = s.id; pickStamp = Date.now(); lastPick = { id: s.id, v: s.v }; if (s.v >= 5) spawnFx('brush'); }, saveSoon() { saveSoonT = homeCompany() ? (saveSoonT > 0 ? Math.min(saveSoonT, 0.5) : 0.5) : 1.2; }, points: pop, knock(id) { world.knock(id); horse.emote('annoyed', 1.5); camShake = 1; },
   care(kind) { if (['farrier', 'vet', 'hay', 'wash', 'feed'].includes(kind) && horse.skin) nbXp = save.bondXp; else spawnFx(kind === 'hay' ? 'feed' : kind === 'vet' ? 'pat' : kind === 'farrier' ? 'brush' : kind); horse.emote('happy', 2.2); if (save.tut === 3) { save.tut = 4; tutT = 0; } },
   jumped() { sfx('hop'); },
   find(id) { world.hideFind(id); },
@@ -1884,7 +1899,7 @@ function sendPresence() {
   if (!net) return;
   const S = game.S, r = v => Math.round(v * 100) / 100;
   if (S.wave >= 0 && S.wave < 0.1) waveStamp = Math.floor(S.time * 10);
-  net.send({ x: r(S.x), y: r(S.mode === 'ride' ? S.y : S.fy), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, jt: S.jump ? r(S.jump.t) : -1, fj: S.mode === 'foot' && S.fj >= 0 ? r(S.fj) : -1, jp: S.jump ? r(S.jump.peak) : 0, jd: S.jump ? r(S.jump.dur) : 0, cn: careOut.to, ck: careOut.k, cs: careOut.s, n: save.username, hn: save.horseName, lv: riderLevel(save.rxp || 0), dr: r(1 - save.stats.clean / 100), tk: save.stats.tk ?? 55, l: save.look, e: Math.max(0, EMOTES.findIndex(e => myEmote && e[0] === myEmote.kind)), et: emoteStamp, q: chatQ, c: chatText, ct: chatStamp, sh: pickId, sr: save.day, st: pickStamp, bx: boxStamp, ...boxSend, hm: myHm() });
+  net.send({ x: r(S.x), y: r(S.mode === 'ride' ? S.y : S.fy), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, jt: S.jump ? r(S.jump.t) : -1, fj: S.mode === 'foot' && S.fj >= 0 ? r(S.fj) : -1, jp: S.jump ? r(S.jump.peak) : 0, jd: S.jump ? r(S.jump.dur) : 0, cn: careOut.to, ck: careOut.k, cs: careOut.s, n: save.username, hn: save.horseName, lv: riderLevel(save.rxp || 0), dr: r(1 - save.stats.clean / 100), tk: save.stats.tk ?? 55, l: save.look, e: Math.max(0, EMOTES.findIndex(e => myEmote && e[0] === myEmote.kind)), et: emoteStamp, q: chatQ, c: chatText, ct: chatStamp, sh: pickId, sr: save.day, st: pickStamp, bx: boxStamp, ...boxSend, hm: myHm(), hv: homeS.in && !homeS.visit ? homeV : 0 });
 }
 
 // ---------- Bildruta för bildruta ----------

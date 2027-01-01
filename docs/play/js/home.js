@@ -1,16 +1,16 @@
 // Stallgården: varje spelares egna stall. Samma plats i världen för alla, men det som står där inne
 // byggs upp efter den vars stall man tittar på: stallplatser, färger, inredning, hage, ridbana och hästarna som är hemma.
 import * as THREE from 'three';
-import { createSigns, natureOf } from './signs.js?v=1798758358';
-import { tr } from './i18n.js?v=1798758358';
-import { HOME, heightAt, setHomeSegs, signTexture, stallOf, JUMPS, weatherWood } from './world.js?v=1798758358';
-import { STALL } from './data.js?v=1798758358';
-import { buildHorse } from './horse.js?v=1798758358';
-import { unpack } from './care.js?v=1798758358';
-import { seedOf } from './data.js?v=1798758358';
-import { rng, clamp, angDiff } from './util.js?v=1798758358';
-import { mats, roundBale } from './build.js?v=1798758358';
-import { hair, furry, furShader } from './pals.js?v=1798758358';
+import { createSigns, natureOf } from './signs.js?v=1798771573';
+import { tr } from './i18n.js?v=1798771573';
+import { HOME, heightAt, setHomeSegs, signTexture, stallOf, JUMPS, weatherWood } from './world.js?v=1798771573';
+import { STALL } from './data.js?v=1798771573';
+import { buildHorse } from './horse.js?v=1798771573';
+import { unpack } from './care.js?v=1798771573';
+import { seedOf } from './data.js?v=1798771573';
+import { rng, clamp, angDiff } from './util.js?v=1798771573';
+import { mats, roundBale } from './build.js?v=1798771573';
+import { hair, furry, furShader } from './pals.js?v=1798771573';
 
 // Mått inne på gården, räknat från gårdens mitt. +z är söderut, mot grinden.
 // Lösa saker på gården och var de står från början (mitt på saken).
@@ -139,10 +139,14 @@ export function buildHome(scene, lite) {
       d.mesh.position.y = (d.pat > 0 ? Math.abs(Math.sin(T * 11)) * 0.1 : 0) + Math.abs(Math.sin(d.ph)) * 0.03 * sw + (still && happy ? Math.abs(Math.sin(T * 7)) * 0.03 : 0); d.mesh.rotation.x = run ? Math.sin(d.ph) * 0.06 : 0; }
     d.g.position.set(d.x, 0, d.z); d.g.rotation.y = d.yaw;
   }
+  const baseLayer = gLayer;
   function apply(view) {
+    gLayer = baseLayer;   // annars dras ridbanans sand närmare kameran för varje ombyggnad
     dog.g.visible = !!(view && view.home && view.home.dog);
     root.remove(dyn); dyn.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); } });
     dyn = new THREE.Group(); root.add(dyn);
+    // Hästar som bor kvar på samma ställe står kvar där de är när gården byggs om.
+    const stay = new Map(horses.map(q => [q.key, q]));
     for (const q of horses) q.h.root.visible = false;
     horses.length = 0;
     const hm = view.home, n = hm.slots, on = id => hm.on.includes(id), built = id => hm.own.includes('build:' + id), segs = [], D = dyn;
@@ -205,7 +209,9 @@ export function buildHome(scene, lite) {
     list.forEach((hd, i) => { if (!pool[i]) { pool[i] = buildHorse(); scene.add(pool[i].root); } const h = pool[i]; h.root.visible = true; h.setLook(hd.look, hd.stats ? (hd.stats.tk || 0) & 8 : 0, false);   // hemma står hästarna osadlade, med täcke om de har fått det på sig
       if (hd.stats) h.setCare(unpack(hd.stats.care, hd.stats.clean), (seedOf(hd.name) % 997) / 40);
       const bx = x0 + hd.box * YARD.boxW, out = hasHage && !hd.isActive;
-      horses.push({ h, name: hd.name, idx: hd.isActive ? -1 : hd.box - 1, ...(([x, z]) => ({ x, z }))(out ? hageT(hg.x + (R() - 0.5) * 14, hg.z + (R() - 0.5) * 30) : rowT(bx, YARD.rowZ)), yaw: out ? R() * 6 : rowRot, out, wait: 1 + R() * 8, speed: 0, tx: 0, tz: 0, look: 0, lt: R() * 5, sg: createSigns(natureOf(hd.seed || seedOf(hd.name))) }); });
+      const key = [view.name, hd.isActive ? 'rid' : hd.id, hd.box, n, out, pose(out ? 'hage' : 'stall')].join(), old = stay.get(key);
+      horses.push({ h, key, name: hd.name, idx: hd.isActive ? -1 : hd.box - 1, ...(([x, z]) => ({ x, z }))(out ? hageT(hg.x + (R() - 0.5) * 14, hg.z + (R() - 0.5) * 30) : rowT(bx, YARD.rowZ)), yaw: out ? R() * 6 : rowRot, out, wait: 1 + R() * 8, speed: 0, tx: 0, tz: 0, look: 0, lt: R() * 5, sg: createSigns(natureOf(hd.seed || seedOf(hd.name))) });
+      if (old) { const q = horses[horses.length - 1]; for (const k of ['x', 'z', 'yaw', 'wait', 'speed', 'tx', 'tz', 'lt', 'patT']) q[k] = old[k]; } });
     api.view = view;
   }
   function update(dt, px, pz, T) {
