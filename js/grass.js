@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { SPAR, SPAR_GLSL } from './mark.js';
 import { SHADE, SHADE_GLSL, backlit } from './fx.js';
+import { VY, upload } from './urval.js';
 
 const WN = 64, WC = 3.125;   // rutans storlek är densamma som i den finaste marken, så att stråna står exakt på den
 function groundWindow(cover) {
@@ -13,7 +14,9 @@ function groundWindow(cover) {
   const tA = new THREE.DataTexture(A, WN, WN, THREE.RGBAFormat, THREE.FloatType); tA.minFilter = tA.magFilter = THREE.NearestFilter;
   const tC = new THREE.DataTexture(C, WN, WN, THREE.RGBAFormat, THREE.UnsignedByteType); tC.minFilter = tC.magFilter = THREE.LinearFilter; tC.wrapS = tC.wrapT = THREE.RepeatWrapping; tC.colorSpace = THREE.SRGBColorSpace;
   let li = NaN, lj = NaN;
-  return { tA, tC, update(x, z) {
+  // Lägsta och högsta mark i en ruta, läst ur rutnätet.
+  const span = (x0, x1, z0, z1, r) => { let a = 1e9, b = -1e9; const i1 = Math.ceil(x1 / WC), j1 = Math.ceil(z1 / WC); for (let j = Math.floor(z0 / WC); j <= j1; j++) for (let i = Math.floor(x0 / WC); i <= i1; i++) { const h = A[((((j % WN) + WN) % WN) * WN + (((i % WN) + WN) % WN)) * 4]; if (h < a) a = h; if (h > b) b = h; } r[0] = a; r[1] = b; };
+  return { tA, tC, span, update(x, z) {
     const i0 = Math.floor(x / WC) - WN / 2 + 1, j0 = Math.floor(z / WC) - WN / 2 + 1; if (i0 === li && j0 === lj) return; li = i0; lj = j0;
     for (let j = j0; j < j0 + WN; j++) for (let i = i0; i < i0 + WN; i++) { const k = (((j % WN) + WN) % WN) * WN + (((i % WN) + WN) % WN), key = (j + 4096) * 8192 + i + 4096; if (id[k] === key) continue; id[k] = key;
       cover(i * WC, j * WC, o); const q = k * 4; A[q] = o.h; A[q + 1] = o.s; A[q + 2] = o.bloom; A[q + 3] = o.hue + (o.force ? 8 : 0) + (o.col ? 16 : 0);
@@ -29,8 +32,10 @@ function layer(scene, o, count, S, blades, bw, bh, spread) {
     v.push(x - wx, 0, z - wz, x + wx, 0, z + wz, x + lx, h, z + lz); tip.push(0, 0, 1); side.push(0, 1, 0); for (let k = 0; k < 3; k++) cen.push(x, z, h, (b * 0.618 + 0.13) % 1); }
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.setAttribute('aTip', new THREE.Float32BufferAttribute(tip, 1)); geo.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 1)); geo.setAttribute('aCen', new THREE.Float32BufferAttribute(cen, 4));
-  const off = new Float32Array(count * 4); for (let i = 0; i < count; i++) { off[i * 4] = R() * S; off[i * 4 + 1] = R() * S; off[i * 4 + 2] = R() * 6.283; off[i * 4 + 3] = R(); }
-  geo.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4)); geo.instanceCount = count;
+  // Tuvorna sorteras i rutor, så att de rutor som är utanför bild kan hoppas över (se pick).
+  const raw = new Float32Array(count * 4), off = new Float32Array(count * 4), B = 14, bs = S / B, bin = new Int32Array(count), st = new Int32Array(B * B + 1); for (let i = 0; i < count; i++) { raw[i * 4] = R() * S; raw[i * 4 + 1] = R() * S; raw[i * 4 + 2] = R() * 6.283; raw[i * 4 + 3] = R(); bin[i] = Math.min(B - 1, Math.floor(raw[i * 4 + 1] / bs)) * B + Math.min(B - 1, Math.floor(raw[i * 4] / bs)); st[bin[i] + 1]++; }
+  for (let k = 0; k < B * B; k++) st[k + 1] += st[k]; { const at = st.slice(), srt = new Float32Array(count * 4); for (let i = 0; i < count; i++) { const t = at[bin[i]]++ * 4; for (let e = 0; e < 4; e++) srt[t + e] = raw[i * 4 + e]; } raw.set(srt); }
+  const aOff = new THREE.InstancedBufferAttribute(off, 4); aOff.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aOff', aOff); geo.instanceCount = 0;
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   const cut = o.fancy || (o.petals && bw < 0.02);   // utskurna kronblad: överallt på hög nivå, bara nära på mellannivå, eftersom det kostar på mobil
   const U = { uS: { value: S }, uCam: o.uCam, uP: o.uP, uT: o.uT, uH: { value: o.win.tA }, uGo: { value: o.win.tC }, uG: { value: o.map }, uFw: { value: (bw < 0.02 ? 0.075 : 0.1) * (cut ? 1.5 : 1) }, uClr: GRASS_CLR, uDetG: { value: o.det }, uNo: o.uNo, uPonds: { value: o.ponds }, uGW: { value: new THREE.Vector3(o.size, WC, o.waterY) } };
@@ -98,6 +103,17 @@ void main() { grassCalc();`)
   };
   const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.receiveShadow = true; scene.add(m);
   backlit(mat, 0.7);
+  // Stråna viks runt kameran, så en ruta i ytterkanten kan ligga på båda sidor. Då räcker det att den ena syns.
+  const on = new Uint8Array(B * B), was = new Uint8Array(B * B).fill(2), hs = new Float32Array(B * B * 2), hk = new Float64Array(B * B * 2).fill(NaN), sp = [0, 0], half = S / 2, lim = (0.49 * S) ** 2, H = 3.2;
+  const look = (k, cx, cz, x0, x1, z0, z1, whole) => { const dx = Math.max(x0 - cx, 0, cx - x1), dz = Math.max(z0 - cz, 0, cz - z1); if (dx * dx + dz * dz > lim) return false; if (VY.all) return true;
+    if (whole) { if (Math.abs(hk[k * 2] - x0) > 0.01 || Math.abs(hk[k * 2 + 1] - z0) > 0.01 || hk[k * 2] !== hk[k * 2]) { o.win.span(x0, x1, z0, z1, sp); hk[k * 2] = x0; hk[k * 2 + 1] = z0; hs[k * 2] = sp[0]; hs[k * 2 + 1] = sp[1]; } sp[0] = hs[k * 2]; sp[1] = hs[k * 2 + 1]; } else o.win.span(x0, x1, z0, z1, sp);
+    const P = VY.P, a = x0 - spread - 1.6, b = x1 + spread + 1.6, c = z0 - spread - 1.6, d = z1 + spread + 1.6, e = sp[0] - 0.5, f = sp[1] + H; for (let i = 0; i < 24; i += 4) if (P[i] * (P[i] > 0 ? b : a) + P[i + 1] * (P[i + 1] > 0 ? f : e) + P[i + 2] * (P[i + 2] > 0 ? d : c) + P[i + 3] < 0) return false; return true; };
+  m.userData.pick = () => { const cx = o.uCam.value.x, cz = o.uCam.value.z; let same = true;
+    for (let j = 0; j < B; j++) { const v = (((j * bs - cz) % S) + S) % S; for (let i = 0; i < B; i++) { const k = j * B + i, u = (((i * bs - cx) % S) + S) % S, uw = u + bs > S, vw = v + bs > S; let s = false;
+      for (let a = 0; a < (uw ? 2 : 1) && !s; a++) for (let b = 0; b < (vw ? 2 : 1) && !s; b++) { const x0 = cx - half + (a ? 0 : u), x1 = cx - half + (a ? u + bs - S : uw ? S : u + bs), z0 = cz - half + (b ? 0 : v), z1 = cz - half + (b ? v + bs - S : vw ? S : v + bs); s = look(k, cx, cz, x0, x1, z0, z1, !uw && !vw); }
+      on[k] = s ? 1 : 0; if (on[k] !== was[k]) { was[k] = on[k]; same = false; } } }
+    if (same) return; let n = 0; for (let k = 0; k < B * B; k++) if (on[k]) { const a = st[k] * 4, b = st[k + 1] * 4; off.set(raw.subarray(a, b), n * 4); n += st[k + 1] - st[k]; }
+    geo.instanceCount = n; m.visible = n > 0; if (n) upload(aOff, n); };
   return m;
 }
 // o: { map, det, cover (vad som växer i en punkt), size, waterY, rng, wind (delad tidsvärde), near, far }
@@ -105,7 +121,7 @@ export function buildGrass(scene, o) {
   const win = groundWindow(o.cover);
   const d = { rng: o.rng, fancy: o.fancy, petals: o.petals, uCam: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uT: o.wind, uNo: { value: [new THREE.Vector4(), new THREE.Vector4()] }, ponds: [0, 1].map(k => (o.ponds && o.ponds[k] ? new THREE.Vector3(o.ponds[k].x, o.ponds[k].z, o.ponds[k].r) : new THREE.Vector3(0, 0, -1))), win, map: o.map, det: o.det, size: o.size, waterY: o.waterY };
   const near = layer(scene, d, o.near, 56, 8, o.bl[0], 0.33, 0.3), far = layer(scene, d, o.far, 190, 5, o.bl[1], 0.42, 0.9), fw = new THREE.Vector3(), mid = new THREE.Vector3(NaN, 0, 0), want = new THREE.Vector3();
-  return { near, far, update(focus, cam, hoof, no) {
+  return { near, far, pick() { near.userData.pick(); far.userData.pick(); }, update(focus, cam, hoof, no) {
     // Gräset ligger mest framför kameran, där man ser det. Stråna står still i världen, det är bara fältets mitt som glider åt sidan man tittar.
     if (cam) { cam.getWorldDirection(fw); fw.y = 0; fw.normalize(); } want.copy(focus).addScaledVector(fw, 7); if (!(mid.distanceTo(want) < 45)) mid.copy(want); else mid.lerp(want, 0.12);
     win.update(mid.x, mid.z); d.uCam.value.copy(mid); d.uP.value.copy(hoof); no.forEach((r, k) => { if (r) d.uNo.value[k].set(r.x, r.z, r.hw, r.hd); else d.uNo.value[k].set(0, 0, 0, 0); }); } };

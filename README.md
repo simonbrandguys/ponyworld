@@ -47,6 +47,7 @@ npx serve .
 | `js/landview.js` | Det som syns av landskapet: vattenytor, vattenfall, broar, spänger, fyr, rök och stenar |
 | `js/wild.js` | Kullarna, åkrarna, blomsterfälten, dammarna och höladornas platser: regler som resten av världen frågar |
 | `js/wildview.js` | Det som syns av dem: gärdsgårdar, stenmurar, hölador och hässjor |
+| `js/urval.js` | Väljer ut det som kan synas i bild, så att telefonen slipper räkna på resten. Stora ytor delas i rutor, och det som står still ses över mer sällan |
 | `js/trad.js` | Träden och buskarna nära: bark, löv, vind och tre detaljnivåer |
 | `js/fartrees.js` | Träden på håll, sedda från alla håll och ovanifrån, och kartan över trädens skuggor |
 | `js/sites.js` | Ruinerna, grottorna, tornen, rastplatserna och de hemliga platserna: form, regler och väggar |

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { backlit, ditherLod } from './fx.js';
 import { shadeCrown } from './fartrees.js';
+import { splitDraw, upload } from './urval.js';
 
 const SORT = {   // bark, löv, hur mycket ljus löven släpper igenom, vindens styrka
   ek: ['bark_ek', 'lov_ek', 1.25, 1], ask: ['bark_ek', 'lov_ask', 1.25, 1.1], bjork: ['bark_bjork', 'lov_bjork', 1.35, 1.3], gran: ['bark_ek', 'lov_gran', 0.5, 0.6], buske: ['bark_ek', 'lov_ask', 1.1, 1.5],
@@ -50,20 +51,23 @@ const BAND = 10, GRID = 32, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(
 // Ett fält av träd av samma sort. dist = var varje nivå slutar, i meter. col(t) = trädets egen färg.
 export function treeField(scene, sort, items, dist, col, shadowR) {
   const n = items.length, L = dist.length, mats = new Float32Array(n * 16), cols = new Float32Array(n * 3), grid = new Map(), c = new THREE.Color(), rad = sort.prims[1].geo; rad.computeBoundingSphere(); const br = rad.boundingSphere;
-  items.forEach((t, i) => { _m.compose(_p.set(t.x, t.h, t.z), _q.setFromAxisAngle(_up, t.rot), _s.setScalar(t.s)); _m.toArray(mats, i * 16); col(t, c); t.col = c.clone(); c.toArray(cols, i * 3); const k = Math.floor(t.x / GRID) + ',' + Math.floor(t.z / GRID); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
+  items.forEach((t, i) => { _m.compose(_p.set(t.x, t.h, t.z), _q.setFromAxisAngle(_up, t.rot), _s.setScalar(t.s)); _m.toArray(mats, i * 16); col(t, c); t.col = c.clone(); c.toArray(cols, i * 3); const k = Math.floor(t.x / GRID) * 4096 + Math.floor(t.z / GRID); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
   const start = 3 - L, lv = dist.map((d, k) => { const li = start + k, fd = new THREE.Vector4(k ? dist[k - 1] : 0, d, BAND, BAND); let cap = 32;
-    const make = (g, m, leaf) => { const im = new THREE.InstancedMesh(g, ditherLod(m, fd), cap); im.frustumCulled = false; im.count = 0; im.visible = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (leaf) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); im.customDepthMaterial = sort.depth; } im.castShadow = shadowR > 0 && k === 0; im.userData.keep = true; scene.add(im); return im; };
-    const b = make(sort.levels[li].bark, sort.bark[li], false), l = make(sort.levels[li].leaf, sort.leaf, true); return { b, l, n: 0, get cap() { return cap; },
-      grow() { cap *= 2; for (const im of [b, l]) { const a = new Float32Array(cap * 16); a.set(im.instanceMatrix.array); im.dispose(); im.instanceMatrix = new THREE.InstancedBufferAttribute(a, 16); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (im.instanceColor) { const q = new Float32Array(cap * 3); q.set(im.instanceColor.array); im.instanceColor = new THREE.InstancedBufferAttribute(q, 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); } } } }; });
-  const far = dist[L - 1] + BAND;
+    const make = (g, m, leaf) => { const im = new THREE.InstancedMesh(g, ditherLod(m, fd), cap); im.frustumCulled = false; im.count = 0; im.visible = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (leaf) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); im.customDepthMaterial = sort.depth; } im.castShadow = shadowR > 0 && k === 0; im.userData.keep = im.userData.still = true; splitDraw(im); scene.add(im); return im; };
+    const b = make(sort.levels[li].bark, sort.bark[li], false), l = make(sort.levels[li].leaf, sort.leaf, true); return { b, l, n: 0, cur: -1, ids: [], get cap() { return cap; },
+      // Trädet k läggs in i listan. Stod det redan på samma plats förra bilden behövs ingenting skickas.
+      put(k) { if (this.n >= cap) this.grow(); const o = this.n++; if (this.ids[o] === k) return; this.ids[o] = k; this.cur = -1; for (let e = 0; e < 16; e++) b.instanceMatrix.array[o * 16 + e] = l.instanceMatrix.array[o * 16 + e] = mats[k * 16 + e]; for (let e = 0; e < 3; e++) l.instanceColor.array[o * 3 + e] = cols[k * 3 + e]; },
+      grow() { cap *= 2; this.cur = -1; for (const im of [b, l]) { const a = new Float32Array(cap * 16); a.set(im.instanceMatrix.array); im.dispose(); im.instanceMatrix = new THREE.InstancedBufferAttribute(a, 16); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (im.instanceColor) { const q = new Float32Array(cap * 3); q.set(im.instanceColor.array); im.instanceColor = new THREE.InstancedBufferAttribute(q, 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); } } } }; });
+  const far = dist[L - 1] + BAND, bak = [];   // bak: träd utanför bild som ändå kastar skugga in i den
   return { update(cam, focus) {
-    for (const l of lv) l.n = 0; const cx = cam.position.x, cz = cam.position.z; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (const l of lv) l.n = 0; bak.length = 0; const cx = cam.position.x, cz = cam.position.z; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const i0 = Math.floor((cx - far) / GRID), i1 = Math.floor((cx + far) / GRID), j0 = Math.floor((cz - far) / GRID), j1 = Math.floor((cz + far) / GRID);
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const a = grid.get(i + ',' + j); if (!a) continue;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const a = grid.get(i * 4096 + j); if (!a) continue;
       for (const k of a) { const t = items[k], d = Math.hypot(t.x - cx, t.z - cz); if (d > far) continue;
         // Träd utanför bild ritas bara om deras skugga kan falla in i bilden.
         _sp.center.set(t.x, t.h + br.center.y * t.s, t.z); _sp.radius = br.radius * t.s + 3; const seen = _f.intersectsSphere(_sp); if (!seen && !(shadowR && Math.hypot(t.x - focus.x, t.z - focus.z) < shadowR)) continue;
-        for (let q = 0; q < L; q++) { if (d > dist[q] + BAND || (q && d < dist[q - 1])) continue; const l = lv[q]; if (!seen && q) continue; if (l.n >= l.cap) l.grow(); const o = l.n++; for (let e = 0; e < 16; e++) l.b.instanceMatrix.array[o * 16 + e] = l.l.instanceMatrix.array[o * 16 + e] = mats[k * 16 + e]; for (let e = 0; e < 3; e++) l.l.instanceColor.array[o * 3 + e] = cols[k * 3 + e]; } } }
-    for (const l of lv) for (const im of [l.b, l.l]) { im.count = l.n; im.visible = l.n > 0; if (l.n) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; } }
+        for (let q = 0; q < L; q++) { if (d > dist[q] + BAND || (q && d < dist[q - 1])) continue; const l = lv[q]; if (seen) l.put(k); else if (!q) bak.push(k); } } }
+    for (const l of lv) l.seen = l.n; for (const k of bak) lv[0].put(k);
+    for (const l of lv) { const ny = l.n > 0 && l.cur !== l.n && (l.cur < 0 || l.n > l.cur); for (const im of [l.b, l.l]) { im.count = im.userData.all = l.n; im.userData.seen = l.seen; im.visible = l.n > 0; if (ny) { upload(im.instanceMatrix, l.n); if (im.instanceColor) upload(im.instanceColor, l.n); } } if (l.n) l.cur = ny ? l.n : l.cur; }
   } };
 }

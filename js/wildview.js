@@ -1,5 +1,6 @@
 // Det som syns av de levande ytorna: gärdsgårdarna, höladorna, hässjorna och stenmurarna. Formen och reglerna finns i wild.js och world.js.
 import * as THREE from 'three';
+import { thin } from './urval.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kit, mats } from './build.js';
 import { ditherLod } from './fx.js';
@@ -12,7 +13,7 @@ function pieces(scene, near, far, mat, items, dn, df, cast) {
   for (const t of items) { const k = Math.floor(t.x / CS) + ',' + Math.floor(t.z / CS); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(t); }
   for (const a of cells.values()) { let cx = 0, cz = 0; const ms = [near, far].map((g, i) => { const m = new THREE.InstancedMesh(g, i ? mf : mn, a.length); m.castShadow = cast && !i; m.receiveShadow = !i; m.visible = false; return m; });
     a.forEach((t, i) => { o.position.set(t.x, t.y, t.z); o.rotation.set(t.pitch || 0, t.ry, 0); o.scale.set(1, t.sy || 1, t.sz || 1); o.updateMatrix(); const v = 0.82 + R() * 0.3; for (const m of ms) { m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.setRGB(v, v, v * 0.98)); } cx += t.x / a.length; cz += t.z / a.length; });
-    let rr = 0; for (const t of a) rr = Math.max(rr, Math.hypot(t.x - cx, t.z - cz)); for (const m of ms) { m.computeBoundingSphere(); scene.add(m); } list.push({ ms, x: cx, z: cz, r: rr + 4 }); }
+    let rr = 0; for (const t of a) rr = Math.max(rr, Math.hypot(t.x - cx, t.z - cz)); ms.forEach((m, i) => { m.computeBoundingSphere(); scene.add(m); thin(m, { far: i ? df + 41 : dn + B + 1, pad: 0.1 }); }); list.push({ ms, x: cx, z: cz, r: rr + 4 }); }
   return (x, z) => { for (const c of list) { const d = Math.hypot(c.x - x, c.z - z); c.ms[0].visible = d - c.r < dn + B; c.ms[1].visible = d + c.r > dn && d - c.r < df + 40; } };
 }
 const paint = (g, r, gg, b) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = r; a[i * 3 + 1] = gg; a[i * 3 + 2] = b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };

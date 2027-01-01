@@ -1,0 +1,69 @@
+// Urvalet: bara det som kan hamna i bild skickas till grafikkortet. Ingenting i bilden ändras, men telefonen slipper räkna på
+// gräs, stenar, blommor och mark som ligger bakom ryttaren. Allt som kastar skugga in i bilden är alltid med.
+import * as THREE from 'three';
+
+const _m = new THREE.Matrix4(), _f = new THREE.Frustum(), _v = new THREE.Vector3(), _u = new THREE.Vector3(0, 1, 0);
+// Vad som syns just nu. all: vattnet speglar världen i den här bilden, och då ser även spegelkameran den. Då är allt med.
+export const VY = { P: new Float64Array(24), x: 0, z: 0, all: true, cam: null, sun: new Float64Array(8) };
+export function setView(cam, sun, all) {
+  cam.updateMatrixWorld(); VY.cam = cam; VY.all = all; VY.x = cam.position.x; VY.z = cam.position.z;
+  _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); _f.planes.forEach((p, i) => { VY.P[i * 4] = p.normal.x; VY.P[i * 4 + 1] = p.normal.y; VY.P[i * 4 + 2] = p.normal.z; VY.P[i * 4 + 3] = p.constant; });
+  // Skuggkartans ruta sedd från solen: två axlar, mitten längs dem och halva bredden.
+  const s = VY.sun; s[7] = 0; if (sun && sun.castShadow) { const d = _v.subVectors(sun.position, sun.target.position).normalize(), l = Math.hypot(d.x, d.z) || 1, ax = d.z / l, az = -d.x / l, bx = d.y * az, by = d.z * ax - d.x * az, bz = -d.y * ax, t = sun.target.position; s[0] = ax; s[1] = az; s[2] = bx; s[3] = by; s[4] = bz; s[5] = t.x * ax + t.z * az; s[6] = t.x * bx + t.y * by + t.z * bz; s[7] = sun.shadow.camera.right; }
+}
+export function seen(x, y, z, r) { const P = VY.P; for (let i = 0; i < 24; i += 4) if (P[i] * x + P[i + 1] * y + P[i + 2] * z + P[i + 3] < -r) return false; return true; }
+export function casts(x, y, z, r) { const s = VY.sun, e = s[7]; return e > 0 && Math.abs(x * s[0] + z * s[1] - s[5]) < e + r && Math.abs(x * s[2] + y * s[3] + z * s[4] - s[6]) < e + r; }
+// De som bara behövs för sin skugga ligger sist i listan: skuggkartan ritar alla, bilden bara de första.
+export function splitDraw(im) {
+  im.userData.seen = 0; im.userData.all = 0;
+  im.onBeforeShadow = () => { im.count = im.userData.all; }; im.onBeforeRender = (r, s, cam) => { im.count = cam === VY.cam ? im.userData.seen : im.userData.all; };
+}
+export function upload(a, n) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
+
+// ---------- Många likadana saker som står stilla ----------
+const LIST = [];
+// far: där materialet redan har tonat bort saken helt. pad: så mycket vinden kan flytta den.
+export function thin(im, { far = 0, pad = 0.6 } = {}) {
+  const n = im.count, geo = im.geometry; if (!geo.boundingSphere) geo.computeBoundingSphere(); if (!im.boundingSphere && im.frustumCulled) im.computeBoundingSphere();
+  const T = { im, n, far, pad, c: geo.boundingSphere.center, r: geo.boundingSphere.radius, S: new Float32Array(n * 4), ids: new Int32Array(n).fill(-1), cur: -1, tmp: new Int32Array(n), sh: new Int32Array(n), at: [] };
+  const own = [im.instanceMatrix, im.instanceColor, ...Object.values(geo.attributes).filter(a => a.isInstancedBufferAttribute)].filter(Boolean); T.at = own.map(a => { a.setUsage(THREE.DynamicDrawUsage); return { a, src: a.array.slice(), k: a.itemSize }; });
+  T.measure = () => { const M = T.at[0].src; for (let i = 0; i < n; i++) { const o = i * 16, c = T.c; T.S[i * 4] = M[o] * c.x + M[o + 4] * c.y + M[o + 8] * c.z + M[o + 12]; T.S[i * 4 + 1] = M[o + 1] * c.x + M[o + 5] * c.y + M[o + 9] * c.z + M[o + 13]; T.S[i * 4 + 2] = M[o + 2] * c.x + M[o + 6] * c.y + M[o + 10] * c.z + M[o + 14];
+      const s = Math.sqrt(Math.max(M[o] ** 2 + M[o + 1] ** 2 + M[o + 2] ** 2, M[o + 4] ** 2 + M[o + 5] ** 2 + M[o + 6] ** 2, M[o + 8] ** 2 + M[o + 9] ** 2 + M[o + 10] ** 2)); T.S[i * 4 + 3] = s < 0.0015 ? -1 : T.r * s + pad; } T.cur = -1; };   // -1: krympt till ingenting, ritas aldrig
+  T.measure(); splitDraw(im); im.userData.still = true; im.userData.seen = im.userData.all = n; LIST.push(T); return T;
+}
+export function thinAll() {
+  for (const T of LIST) { const im = T.im; if (!im.visible || (im.frustumCulled && !im.castShadow && !VY.all && !seen(im.boundingSphere.center.x, im.boundingSphere.center.y, im.boundingSphere.center.z, im.boundingSphere.radius + T.pad))) continue;
+    const S = T.S, L = T.tmp; let a = 0, b = 0;
+    for (let i = 0; i < T.n; i++) { const o = i * 4, r = S[o + 3]; if (r < 0) continue; const x = S[o], y = S[o + 1], z = S[o + 2];
+      if (T.far && (x - VY.x) ** 2 + (z - VY.z) ** 2 > (T.far + r) ** 2) continue;
+      if (VY.all || seen(x, y, z, r)) L[a++] = i; else if (im.castShadow && casts(x, y, z, r)) T.sh[b++] = i; }
+    for (let k = 0; k < b; k++) L[a + k] = T.sh[k]; const n = a + b; im.userData.seen = a; im.userData.all = im.count = n; let same = n === T.cur; for (let k = 0; same && k < n; k++) same = L[k] === T.ids[k];
+    if (same || !n) continue; T.cur = n; T.ids.set(n === T.n ? L : L.subarray(0, n));
+    for (const { a: A, src, k } of T.at) { const d = A.array; for (let q = 0; q < n; q++) { const s = L[q] * k, t = q * k; for (let e = 0; e < k; e++) d[t + e] = src[s + e]; } upload(A, n); } }
+}
+
+// ---------- Stora ytor ----------
+// Delar en stor yta i rutor som väljs bort var för sig. Punkterna och materialet är desamma, så skarvarna syns inte. Ytan själv finns kvar som förälder.
+export function tiles(mesh, size, pad = 1) {
+  const g = mesh.geometry, p = g.attributes.position, ix = g.index.array, cells = new Map();
+  for (let i = 0; i < ix.length; i += 3) { const x = (p.getX(ix[i]) + p.getX(ix[i + 1]) + p.getX(ix[i + 2])) / 3, z = (p.getZ(ix[i]) + p.getZ(ix[i + 1]) + p.getZ(ix[i + 2])) / 3, k = Math.floor(x / size) + ',' + Math.floor(z / size); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(ix[i], ix[i + 1], ix[i + 2]); }
+  const box = new THREE.Box3(), v = new THREE.Vector3();
+  for (const c of cells.values()) { const q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(p.count > 65535 ? new THREE.Uint32BufferAttribute(c, 1) : new THREE.Uint16BufferAttribute(c, 1));
+    box.makeEmpty(); for (const i of c) box.expandByPoint(v.fromBufferAttribute(p, i)); q.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); q.boundingSphere.radius += pad;
+    const m = new THREE.Mesh(q, mesh.material); m.receiveShadow = mesh.receiveShadow; m.castShadow = mesh.castShadow; m.renderOrder = mesh.renderOrder; m.userData.keep = true; mesh.add(m); }
+  mesh.layers.mask = 0; mesh.userData.keep = true; return mesh;
+}
+
+// ---------- Lägen ----------
+// Varje bild räknar three.js om läget för allt i världen, drygt åtta tusen delar, fast nästan alla är hus, staket och stenar som står still.
+// De som har byggts med världen (settle) ses över var sextonde bild, och det som är dolt var åttonde. Rör sig något räknas det genast med varje bild igen.
+// live: sådant som står still länge och sedan rör sig, som bommarna på hindren. Det räknas alltid.
+export function settle(scene, live = []) {
+  scene.updateMatrixWorld(true); for (const c of scene.children) c.userData.still = !live.includes(c);
+  const old = new Float64Array(16), full = scene.updateMatrixWorld; let n = 0;
+  const moved = o => { const m = o.matrix.elements; if (o.matrixAutoUpdate) { for (let i = 0; i < 16; i++) old[i] = m[i]; o.updateMatrix(); for (let i = 0; i < 16; i++) if (old[i] !== m[i]) return true; } for (const c of o.children) if (moved(c)) return true; return false; };
+  scene.updateMatrixWorld = function (force) {
+    if (force) return full.call(this, true); n++; const L = this.children;
+    for (let i = 0; i < L.length; i++) { const c = L[i]; if (c.userData.still) { if ((i + n) & 15) continue; if (moved(c)) c.userData.still = false; } else if (!c.visible && ((i + n) & 7)) continue; c.updateMatrixWorld(); }
+  };
+}
