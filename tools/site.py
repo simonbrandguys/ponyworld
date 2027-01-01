@@ -8,7 +8,7 @@ FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="p
 ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 6 3.5z"/></svg>'
 T = {
  'sv': dict(home='index.html', other='en/index.html', otherName='English', play='Spela nu', playSub='Spela Ponyria gratis',
-  title='Ponyria – Din egen häst. En hel värld att upptäcka.', desc='Gratis hästspel online i 3D. Rid fritt i en öppen värld, hoppa hinder, sköt om din häst och träffa andra ryttare. Ingen nedladdning.',
+  title='Ponyria – Din egen häst. En hel värld att upptäcka.', desc='Gratis hästspel online. Ta hand om din alldeles egna häst, bygg ditt drömstall och utforska en stor öppen värld med vänner. Ingen nedladdning.',
   h1='Din häst. Din värld.', sub='Ett hästspel i 3D som du spelar direkt i webbläsaren. Rid vart du vill, träna din häst, bygg ditt stall och rid tillsammans med dina vänner.',
   facts=['Gratis att spela', 'Ingen nedladdning', 'Mobil och dator', 'Från 10 år'],
   rows=[('jump','Rid, trava, galoppera och hoppa','Håll in hoppknappen och släpp i rätt ögonblick. Ett perfekt hopp ger mest poäng, och flera felfria i rad ger ännu mer. Det finns hinderbana, travbana, terränghinder och staket att flyga över.'),
@@ -43,7 +43,7 @@ T = {
      ('h2','Galopp'),('p','Galoppen är tretaktig med ett svävmoment efter de tre stegen. Den känns som en gungande rörelse. En samlad galopp går i ungefär 20 kilometer i timmen, och en häst som sträcker ut kan gå betydligt fortare.'),
      ('h2','Prova gångarterna själv'),('p','I Ponyria byter du gångart när du vill. Hästen behöver trav eller galopp för att hoppa, och blir trött om den får galoppera för länge utan vila.'),('play','')])]),
  'en': dict(home='index.html', other='../index.html', otherName='Svenska', play='Play now', playSub='Play Ponyria for free',
-  title='Ponyria – Your own horse. A whole world to explore.', desc='Free online horse game in 3D. Ride freely in an open world, jump fences, care for your horse and play with friends. No download needed.',
+  title='Ponyria – Your own horse. A whole world to explore.', desc='Free online horse game. Care for your very own horse, build your dream stable and explore a big open world with friends. No download needed.',
   h1='Your horse. Your world.', sub='A 3D horse game you play right in your browser. Ride wherever you like, train your horse, build your stable and ride with your friends.',
   facts=['Free to play', 'No download', 'Mobile and desktop', 'Ages 10+'],
   rows=[('jump','Walk, trot, canter and jump','Hold the jump button and let go at the right moment. A perfect jump scores the most, and several clear jumps in a row score even more. There is a jumping course, a track, cross-country fences and paddock rails to fly over.'),
