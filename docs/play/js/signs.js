@@ -1,6 +1,6 @@
 // Hästens språk: vad kroppen visar, och de vanor som gör varje häst till sin egen.
 // Naturen räknas ut från hästens frö, så att samma häst alltid är likadan. Inget av detta påverkar fart, ork eller humör.
-import { clamp, lerp } from './util.js?v=1798757999';
+import { clamp, lerp } from './util.js?v=1798771573';
 
 const hash = n => { let h = (n ^ 0x9e3779b9) >>> 0; h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); return (h ^ (h >>> 16)) >>> 0; };
 // Kliställen i hästens egna mått: z framåt, y uppåt, r = hur stort stället är.
