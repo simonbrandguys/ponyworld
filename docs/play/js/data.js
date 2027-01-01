@@ -1,4 +1,4 @@
-import { normalizeCare } from './care.js?v=1798803729';
+import { normalizeCare } from './care.js?v=1798806116';
 // Allt som går att välja på häst, utrustning och ryttare. cost = pris i hästskor (0 = ingår).
 // mkt = säljs bara på marknaden i Ljungtorp, den veckan i tur (1 till 3).
 export const OPTIONS = {
@@ -152,7 +152,7 @@ export function defaultSave() {
     best: { course: 0, lap: 0, strand: 0, skog: 0 },
     pos: { x: 2, z: 9, yaw: 0.4 },
     day: 0, collected: [], tut: 0,
-    home: { slots: 1, open: 0, own: [], wall: 'rod', roof: 'svart', on: [] }, herd: [], hid: 0, hborn: 0, skills: { hopp: 0, fart: 0, kond: 0, smid: 0 },
+    lykta: 0, home: { slots: 1, open: 0, own: [], wall: 'rod', roof: 'svart', on: [] }, herd: [], hid: 0, hborn: 0, skills: { hopp: 0, fart: 0, kond: 0, smid: 0 },
     settings: { quality: 'auto', sound: true },
   };
 }
@@ -182,6 +182,7 @@ export function normalizeSave(raw) {
   out.stampDay = raw.stampDay && typeof raw.stampDay === 'object' ? { sjo: +raw.stampDay.sjo || 0, terrang: +raw.stampDay.terrang || 0, fjall: +raw.stampDay.fjall || 0, fjallstig: +raw.stampDay.fjallstig || 0 } : {};
   out.q = raw.q && typeof raw.q === 'object' ? { day: +raw.q.day || 0, cj: +raw.q.cj || 0, dist: +raw.q.dist || 0, cares: +raw.q.cares || 0, sf: +raw.q.sf || 0, apples: +raw.q.apples || 0, moon: +raw.q.moon || 0, ring: +raw.q.ring || 0, sheep: +raw.q.sheep || 0, fav: +raw.q.fav || 0, done: Array.isArray(raw.q.done) ? raw.q.done.filter(s => typeof s === 'string').slice(0, 8) : [] } : { day: 0 };
   for (const k of ['moons', 'boxes', 'pity', 'shoesFound', 'shoes', 'carrots', 'bondXp', 'dist', 'jumps', 'points', 'bestStreak', 'cleanJumps', 'cares', 'day', 'tut']) out[k] = Number.isFinite(+out[k]) ? +out[k] : d[k];
+  out.lykta = raw.lykta ? 1 : 0;   // den handhållna lyktan: köpt eller inte
   out.username = String(out.username || '').slice(0, 16);
   out.horseName = String(out.horseName || d.horseName).slice(0, 16);
   out.keys = Number.isFinite(raw.keys) ? Math.max(0, Math.min(999, Math.floor(raw.keys))) : 3;   // tre nycklar att börja med

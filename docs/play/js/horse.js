@@ -1,12 +1,13 @@
 // Hästen: byggd av enkla former i kod, med kodade gångarter.
 // Hela modellen ligger bakom buildHorse() så att den kan bytas mot en köpt modell senare.
 import * as THREE from 'three';
-import { buildHair, hairMaterial, hairDepth, splitHair, buildBridle, tidy } from './har.js?v=1798803729';
-import { CW, CH, paint } from './care.js?v=1798803729';
-import { backlit } from './fx.js?v=1798803729';
-import { tackGeos, TK } from './tackmesh.js?v=1798803729';
-import { clamp, lerp, smooth, rng } from './util.js?v=1798803729';
-import { colorOf } from './data.js?v=1798803729';
+import { TRAMP } from './mark.js?v=1798806116';
+import { buildHair, hairMaterial, hairDepth, splitHair, buildBridle, tidy } from './har.js?v=1798806116';
+import { CW, CH, paint } from './care.js?v=1798806116';
+import { backlit } from './fx.js?v=1798806116';
+import { tackGeos, TK } from './tackmesh.js?v=1798806116';
+import { clamp, lerp, smooth, rng } from './util.js?v=1798806116';
+import { colorOf } from './data.js?v=1798806116';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -417,7 +418,9 @@ export function buildHorse() {
     // För ryktläget: modellens nät och skelett, och ett sätt att fästa saker på en hov. Det som fästs anges i modellens egna mått, som om hästen stod still.
     get skin() { return rig ? rig.mesh : null; },
     onHoofBone(i, obj) { if (!rig) return false; const b = rig.bones[(i < 2 ? 'f_hoof' : 'r_hoof') + (i % 2 ? 'R' : 'L')], k = rig.mesh.skeleton.bones.indexOf(b); if (k < 0) return false;
-      const m = rig.mesh.skeleton.boneInverses[k].clone().multiply(rig.mesh.bindMatrix); obj.matrixAutoUpdate = false; obj.matrix.copy(m); b.add(obj); return true; }, onHoof: null, state: S, headPos(v) { return (rig && rig.bones.head ? rig.bones.head : head).getWorldPosition(v); },
+      const m = rig.mesh.skeleton.boneInverses[k].clone().multiply(rig.mesh.bindMatrix); obj.matrixAutoUpdate = false; obj.matrix.copy(m); b.add(obj); return true; }, onHoof: null, state: S,
+    // Var hov nummer i är i världen just nu: 0 och 1 fram, 2 och 3 bak.
+    hoofPos(i, out) { const b = rig && rig.bones[(i < 2 ? 'f_hoof' : 'r_hoof') + (i % 2 ? 'R' : 'L')]; if (!b) return null; b.updateWorldMatrix(true, false); return out.setFromMatrixPosition(b.matrixWorld); }, headPos(v) { return (rig && rig.bones.head ? rig.bones.head : head).getWorldPosition(v); },
     // Var mulen och ögonen är just nu, i världen. Används när kameran ska visa hästens ansikte.
     mouthPos(v) { if (rig && rig.MD.bits) { v.copy(rig.MD.bits[0]).add(rig.MD.bits[1]).multiplyScalar(0.5); return rig.bones.head.localToWorld(v); } v.set(0, 0.4, 0.04); return head.localToWorld(v); },
     eyePos(v) { if (rig && rig.MD.eyes) { v.copy(rig.MD.eyes[0].p).add(rig.MD.eyes[1].p).multiplyScalar(0.5); return rig.bones.head.localToWorld(v); } v.set(0, 0.13, -0.035); return head.localToWorld(v); },
@@ -481,7 +484,7 @@ export function buildHorse() {
       gaitPose(S.gFrom, S.ph, A); gaitPose(S.gTo, S.ph, B);
       const w = S.blend * S.blend * (3 - 2 * S.blend);
       for (let i = 0; i < 11; i++) B[i] = lerp(A[i], B[i], w);
-      if (S.gTo && api.onHoof) for (let i = 0; i < 4; i++) { const p = (S.ph + OFF[S.gTo][i]) % 1; if (p < S.prev[i] && st.jump < 0) api.onHoof(i, S.gTo); S.prev[i] = p; }
+      if (S.gTo && (api.onHoof || TRAMP.hov)) for (let i = 0; i < 4; i++) { const p = (S.ph + OFF[S.gTo][i]) % 1; if (p < S.prev[i] && st.jump < 0) { if (api.onHoof) api.onHoof(i, S.gTo); if (TRAMP.hov) TRAMP.hov(api, i, sp); } S.prev[i] = p; }
       const jt = st.jump, ft = jt >= 0 ? smooth(0, 0.22, jt) * smooth(0.78, 0.5, jt) : 0, ht = jt >= 0 ? smooth(0.28, 0.5, jt) * smooth(1, 0.8, jt) : 0;
       const reach = jt >= 0 ? smooth(0.6, 0.9, jt) : 0, jm = jt >= 0 ? 1 : 0;
       legs.forEach((lg, i) => {
@@ -504,7 +507,7 @@ let rear = 0;
       if (r) {
         const e = r.nb ? smooth(0, 0.16, r.t) * smooth(1, 0.86, r.t) : Math.sin(Math.PI * clamp(r.t, 0, 1));
         if (r.kind === 'pat') { nx -= e * (0.1 + 0.08 * Math.sin(S.t * 7)); hx += e * 0.15; }
-        else if (r.kind === 'feed') { nx += e * 0.5; hx -= e * 0.2 + (r.t > 0.3 ? e * 0.09 * Math.sin(S.t * 13) : 0); }
+        else if (r.kind === 'feed') { nx += e * (r.low || 0.5); hx -= e * 0.2 + (r.t > 0.3 ? e * 0.09 * Math.sin(S.t * 13) : 0); }
         else if (r.kind === 'brush' || r.kind === 'hoof') { nx += e * 0.28; tailSw += e * 0.35; }
         else if (r.kind === 'hay') { nx += e * 0.62; hx -= e * 0.1 + e * 0.07 * Math.sin(S.t * 12); }
         else if (r.kind === 'wash') { nx += e * 0.15 + Math.sin(S.t * 5) * 0.05 * e; tailSw += e * 0.5; }

@@ -5,6 +5,7 @@ import { clamp, lerp, smooth, angDiff } from './util.js';
 import { SEGS, heightAt, terrainAt, waterAt, depthAt, collide, biomeAt } from './world.js';
 import { ISLES, LIGHT, TIDE, tideAt } from './land.js';
 import { ROAM, WAGON, WAGON_STOPS } from './routes.js';
+import { SHAPES, ME, inside, yieldTo, detour } from './krock.js';
 
 const h = n => { let x = Math.imul(n ^ 0x51ed270b, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
 
@@ -77,12 +78,15 @@ export const MOOSE = ['alga', 'alga', 'algb', 'algc'].slice(1).map((k, i) => mak
 // En figur som följer sin plats i klockan. Blir den störd går den sin egen väg en stund och kommer sedan ikapp.
 export const canStand = (x, z, y0, max = 1.1) => { const y = heightAt(x, z); return depthAt(x, z, y) < 0.35 && Math.abs(y - y0) < max; };
 export function walkTo(a, tx, tz, top, dt, turn = 3) {
-  const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz); a.yaw += clamp(angDiff(a.yaw, Math.atan2(dx, dz)), -turn * dt, turn * dt);
+  const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz), want = a.s ? detour(a, Math.atan2(dx, dz), d, a.s, a) : Math.atan2(dx, dz); a.yaw += clamp(angDiff(a.yaw, want), -turn * dt, turn * dt);
   a.speed += clamp(top - a.speed, -6 * dt, 5 * dt); const p = { x: a.x + Math.sin(a.yaw) * a.speed * dt, z: a.z + Math.cos(a.yaw) * a.speed * dt };
-  if (d < a.speed * dt + 0.05) { p.x = tx; p.z = tz; } if (collide(p, 0.5, true, 9)) a.yaw += 1.6 * dt; a.x = p.x; a.z = p.z; return d;
+  if (d < a.speed * dt + 0.05) { p.x = tx; p.z = tz; } if (a.s && yieldTo(p, a, a.yaw, a.s, dt, a) && Math.hypot(p.x - a.x, p.z - a.z) < a.speed * dt * 0.4) a.speed = Math.max(0, a.speed - 12 * dt);
+  if (collide(p, 0.5, true, 9)) a.yaw += 1.6 * dt; a.x = p.x; a.z = p.z; return d;
 }
 export function follow(a, T, dt, top) {
   if (a.off) { const d = Math.hypot(T.x - a.x, T.z - a.z); if (d > 160 || walkTo(a, T.x, T.z, Math.max(T.v, Math.min(top, d * 0.8 + T.v)), dt) < 0.4) a.off = false; else return; }
+  // Står någon i vägen lämnar djuret sitt spår och går runt.
+  if (a.s && a.speed !== undefined && Math.hypot(T.x - a.x, T.z - a.z) < 12 && inside(T.x, T.z, a.yaw, a.s, ME, a)) { a.off = true; walkTo(a, T.x, T.z, Math.max(T.v, 0.8), dt); return; }
   const vx = (T.x - a.x) / Math.max(dt, 1e-3), vz = (T.z - a.z) / Math.max(dt, 1e-3), v = Math.hypot(vx, vz); a.x = T.x; a.z = T.z;
   if (v > 12 || a.speed === undefined) { a.speed = T.v; if (T.v) a.yaw = Math.atan2(T.dx, T.dz); return; }   // nyss kommen hit: ställ dig bara på plats
   a.speed += ((v < 0.06 ? 0 : v) - a.speed) * Math.min(1, dt * 5); if (v > 0.15) a.yaw += clamp(angDiff(a.yaw, Math.atan2(vx, vz)), -2.6 * dt, 2.6 * dt);
@@ -91,7 +95,7 @@ export function follow(a, T, dt, top) {
 export function runAway(a, px, pz, sp, dt, max = 0.35) {
   a.off = true; a.speed += clamp(sp - a.speed, -5 * dt, 7 * dt); const away = Math.atan2(a.x - px, a.z - pz), y = heightAt(a.x, a.z), st = Math.max(0.6, a.speed * 0.25);
   for (const k of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3]) { const q = away + k, x = a.x + Math.sin(q) * st, z = a.z + Math.cos(q) * st; if (Math.abs(heightAt(x, z) - y) > st * 0.9 || depthAt(x, z, heightAt(x, z)) > max || collide({ x, z }, 0.55)) continue; a.yaw += clamp(angDiff(a.yaw, q), -5 * dt, 5 * dt); break; }
-  const p = { x: a.x + Math.sin(a.yaw) * a.speed * dt, z: a.z + Math.cos(a.yaw) * a.speed * dt }; if (Math.abs(heightAt(p.x, p.z) - y) < 1 && depthAt(p.x, p.z, heightAt(p.x, p.z)) < max + 0.1) { collide(p, 0.5); a.x = p.x; a.z = p.z; } else a.speed *= 0.5;
+  const p = { x: a.x + Math.sin(a.yaw) * a.speed * dt, z: a.z + Math.cos(a.yaw) * a.speed * dt }; if (Math.abs(heightAt(p.x, p.z) - y) < 1 && depthAt(p.x, p.z, heightAt(p.x, p.z)) < max + 0.1) { if (a.s) yieldTo(p, a, a.yaw, a.s, dt, a); collide(p, 0.5); a.x = p.x; a.z = p.z; } else a.speed *= 0.5;
 }
 
 // ---------- Fåren och fållan ----------
@@ -145,7 +149,7 @@ export function dynHit(p, rad) { let hit = false; for (const c of DYN) { const d
 // ---------- Allt samlat ----------
 // P = spelaren: x, z, speed, ride (sitter på hästen), carrots. ev = det som händer: fold(antal), herd().
 export function createLife(ev = {}) {
-  const agent = (kind, i) => ({ kind, i, x: 0, z: 0, yaw: 0, speed: undefined, off: false, t: 0, near: 0, live: false });
+  const agent = (kind, i) => ({ kind, i, s: SHAPES[kind], x: 0, z: 0, yaw: 0, speed: undefined, off: false, t: 0, near: 0, live: false });
   const L = { ren: REINDEER.off.map((_, i) => agent('ren', i)), alg: MOOSE.map((_, i) => agent('alg', i)), far: Array.from({ length: 14 }, (_, i) => agent('far', i)), sal: SEALS.map((s, i) => ({ ...agent('sal', i), s, u: 0, hide: 0 })), mas: GULLS.map(g => ({ ...agent('mas', g.i), g, y: 0, fly: g.ring ? 1 : 0, flyT: 0 })),
     sheepLoose: false, penned: 0, wagon: null, lag: 0, boats: [], open: false, herdT: 0, herdCool: 0, D: 240 };
   const roamers = (list, at, ms, dt, P, o) => { let any = false; list.forEach((a, i) => { const T = at(i, ms), pd = Math.hypot(T.x - P.x, T.z - P.z); a.live = Math.min(pd, a.speed === undefined ? 1e9 : Math.hypot(a.x - P.x, a.z - P.z)) < L.D; if (!a.live) { a.off = false; a.speed = undefined; a.t = 0; return; } any = true; if (a.speed === undefined) { a.x = T.x; a.z = T.z; a.speed = T.v; a.yaw = T.v ? Math.atan2(T.dx, T.dz) : i * 2.1; }
@@ -170,11 +174,12 @@ export function createLife(ev = {}) {
             const gx = FOLD.x + FOLD.hw, gd = Math.hypot(gx - a.x, FOLD.z - a.z) || 1; if (!inf && gd < 20 && a.x > gx - 0.5 && Math.abs(a.z - FOLD.z) < 13) { const m = 1.7 * smooth(20, 5, gd); fx += (gx - 3 - a.x) / gd * m; fz += (FOLD.z - a.z) / gd * m * 1.3; } if (inf) { fx += (FOLD.x - 1.5 - a.x) * 0.25; fz += (FOLD.z - a.z) * 0.08; } }
           for (const b of L.far) if (b !== a) { const ex = a.x - b.x, ez = a.z - b.z, e = Math.hypot(ex, ez); if (e < 1.5 && e > 1e-3) { fx += ex / e * (1.5 - e) * 1.6; fz += ez / e * (1.5 - e) * 1.6; } }
           const f = Math.hypot(fx, fz), top = act ? clamp(f * 1.7, 0, 4.4) : f > 0.5 ? 0.6 : 0; a.speed += clamp(top - a.speed, -5 * dt, 6 * dt); if (f > 0.2 && top > 0.1) a.yaw += clamp(angDiff(a.yaw, Math.atan2(fx, fz)), -5 * dt, 5 * dt);
-          const p = { x: a.x + Math.sin(a.yaw) * a.speed * dt, z: a.z + Math.cos(a.yaw) * a.speed * dt }; collide(p, 0.45); const y = heightAt(a.x, a.z); if (depthAt(p.x, p.z, heightAt(p.x, p.z)) < 0.2 && Math.abs(heightAt(p.x, p.z) - y) < 0.8) { a.x = p.x; a.z = p.z; } a.graze = a.speed < 0.2; if (inFold(a.x, a.z)) inn++; }
+          const p = { x: a.x + Math.sin(a.yaw) * a.speed * dt, z: a.z + Math.cos(a.yaw) * a.speed * dt }; yieldTo(p, a, a.yaw, a.s, dt, a, false); collide(p, 0.45); const y = heightAt(a.x, a.z); if (depthAt(p.x, p.z, heightAt(p.x, p.z)) < 0.2 && Math.abs(heightAt(p.x, p.z) - y) < 0.8) { a.x = p.x; a.z = p.z; } a.graze = a.speed < 0.2; if (inFold(a.x, a.z)) inn++; }
         if (inn !== L.penned) { L.penned = inn; if (ev.fold) ev.fold(inn); } } }
     // Sälarna: de glider ner i vattnet när man kommer inom femton meter och är tillbaka efter en minut.
     for (const a of L.sal) { const s = a.s, d = Math.hypot(s.x - P.x, s.z - P.z); a.live = d < L.D + 40; if (!a.live) { a.u = 0; a.hide = 0; } if (d < 15 && a.live) { a.hide = 60; } else a.hide = Math.max(0, a.hide - dt); const to = a.hide > 0 ? 1 : 0; a.dir = to; a.u += clamp(to - a.u, -dt / 9, dt / 4.5);
-      a.x = lerp(s.x, s.wx, a.u); a.z = lerp(s.z, s.wz, a.u); a.yaw = Math.atan2(s.dx, s.dz) + (a.u < 1 && !to && a.u > 0 ? Math.PI : 0) + (a.u === 0 ? [0.5, -0.4, 0.9, -0.8, 0.2, 0.6][a.i] : 0); const l = waterAt(a.x, a.z), g = heightAt(a.x, a.z); a.swim = l !== null && l - g > 0.45; a.y = a.swim ? l - 0.3 : g; }
+      a.x = lerp(s.x, s.wx, a.u); a.z = lerp(s.z, s.wz, a.u); { const ex = a.x - P.x, ez = a.z - P.z, R = P.ride ? 1.9 : 1.1, f = ex * s.dx + ez * s.dz, q = ex * s.dz - ez * s.dx; if (d > 30) a.sd = 0; if (Math.hypot(f, q) < R) { if (!a.sd) a.sd = q < 0 ? -1 : 1; const o = a.sd * Math.sqrt(R * R - f * f) - q; a.x += s.dz * o; a.z -= s.dx * o; } }   // glider förbi den som står i vägen
+      a.yaw = Math.atan2(s.dx, s.dz) + (a.u < 1 && !to && a.u > 0 ? Math.PI : 0) + (a.u === 0 ? [0.5, -0.4, 0.9, -0.8, 0.2, 0.6][a.i] : 0); const l = waterAt(a.x, a.z), g = heightAt(a.x, a.z); a.swim = l !== null && l - g > 0.45; a.y = a.swim ? l - 0.3 : g; }
     // Måsarna: fem cirklar över fyren, resten sitter tills någon kommer nära. Då lyfter de, tar en sväng och landar igen.
     for (const a of L.mas) { const g = a.g, T = ms / 1000; let hx, hz, hy;
       if (g.ring) { const r = 13 + g.i * 3.2, w = (g.i % 2 ? -1 : 1) * (0.34 - g.i * 0.02), an = T * w + g.i * 1.7; hx = LIGHT.x + Math.cos(an) * r; hz = LIGHT.z + Math.sin(an) * r; hy = terrainAt(LIGHT.x, LIGHT.z) + 17 + g.i * 1.8 + Math.sin(T * 0.5 + g.i) * 1.5; a.live = Math.hypot(hx - P.x, hz - P.z) < 420; a.x = hx; a.z = hz; a.y = hy; a.yaw = Math.atan2(-Math.sin(an) * w, Math.cos(an) * w); a.fly = 1; a.bank = w > 0 ? 0.35 : -0.35; continue; }

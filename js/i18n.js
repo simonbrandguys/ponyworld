@@ -357,6 +357,13 @@ const EN = [
   ["Du kommer hem på en gång, var du än är, och hästen följer med.", "You get home right away, wherever you are, and your horse comes along."],
   // Tvätten
   ['Håll in och styr vattnet över hästen.', 'Hold and steer the water over the horse.'],
+  ["Lykta", "Lantern"], ["Ta fram", "Take out"], ["Lägg undan", "Put away"], ["Ta fram lyktan", "Take out the lantern"], ["Lägg undan lyktan", "Put the lantern away"], ["Knappen kommer fram när det blir mörkt.", "The button appears when it gets dark."], ["Håll den i handen och lys upp vägen när det är natt.", "Hold it in your hand and light up the way at night."], ["Det är ljust igen, så du hänger undan lyktan.", "It is light again, so you put the lantern away."],
+  ["Ge {} en morot", "Give {1} a carrot"],
+  ["Borsta {}", "Brush {1}"],
+  ["Du klappar {}.", "You pat {1}."],
+  ["Du borstar {}.", "You brush {1}."],
+  ["{} äter moroten ur din hand.", "{1} eats the carrot from your hand."],
+  ["vildhästen", "the wild horse"],
   // De nya menyerna och uppdragens texter
   ["Häst och ryttare", "Horse and rider"],
   ["Mitt stall", "My stable"],

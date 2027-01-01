@@ -12,6 +12,7 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
 - Högt gräs som vajar och viker undan, fåglar som lyfter, och mönster på hästens päls
 - En avgränsad värld på knappt 2 km²: stall, hage, hinderbana, travbana, terrängbana, skog, sjö, bäck med bro, blomsteräng med kvarn, utsiktshöjd och ett fjäll med snö på toppen
 - Avsittning till fots: klappa, mata och borsta hästen
+- Hästarna i hagen och Fölhagen går att klappa och ge morötter
 - Val av utseende på häst, utrustning och ryttare
 - Tidtagning på hinderbanan och travbanan, med rekord
 - Tolv gyllene hästskor som göms på nya platser varje dag och låser upp utrustning
@@ -36,6 +37,10 @@ npx serve .
 | --- | --- |
 | `index.html` | Sidan, utseendet på knappar och paneler |
 | `js/main.js` | Startar spelet och kopplar ihop allt: grafik, styrning, meny, kamera |
+| `assets/ui.css` | Utseendet på startskärmen, allt som ligger ovanpå spelet och alla menysidor. Måtten är i rem, och 1 rem växer med skärmen |
+| `js/icons.js` | Ikonerna. De flesta kommer från Phosphor Icons (MIT-licens), ryktverktygen och några till är egna |
+| `assets/ting/` | En bild på varje sak man kan välja och köpa. Görs av `tools/ting/bilder.mjs`, som ska köras när en sak har lagts till i `js/data.js` |
+| `assets/karta.webp` | Bilden under kartan i menyn |
 | `js/game.js` | Spelreglerna: ridning, hopp, skötsel, banor, hästskor |
 | `js/world.js` | Terräng, platser, träd, staket, hinder, himmel och ljus |
 | `js/land.js` | Landskapet runt mitten: form och regler för floden, klyftan, myren, kusten, tidvattnet, vulkanen och kratern |
@@ -71,6 +76,8 @@ npx serve .
 | `js/data.js` | Allt som går att välja och låsa upp, samt sparningens innehåll |
 | `js/save.js` | Konto och sparning |
 | `js/net.js` | Samridning, och hur många som är online |
+| `js/krock.js` | Djurens kroppar: att man inte kan gå eller rida genom hästar och andra djur, och att djuren går runt en |
+| `js/glide.js` | Gör andra ryttares rörelser jämna mellan lägena som servern skickar |
 | `js/pathfind.js` | Vägen över öppen mark, runt staket och hus, till en annan ryttare |
 | `js/audio.js` | Ljud |
 | `js/util.js` | Matematik och slumptal |

@@ -1,8 +1,8 @@
 // Hästens man, lugg och svans: tunna remsor med målade hårstrån som ligger i lager och följer skelettet.
 // Manen ligger mot halsens yta i stället för att skära genom den. Formen räknas ut en gång per frisyr och delas av alla hästar.
 import * as THREE from 'three';
-import { rng, lerp, clamp } from './util.js?v=1798803729';
-import { SUNV } from './fx.js?v=1798803729';
+import { rng, lerp, clamp } from './util.js?v=1798806116';
+import { SUNV } from './fx.js?v=1798806116';
 
 let _tex = null;
 // Fyra olika hårslingor bredvid varandra. Roten är uppe och tät, topparna glesnar. Den fjärde är tätare och används till det understa lagret.
