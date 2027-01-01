@@ -1,27 +1,27 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { setView, settle, thin, thinAll, tiles } from './urval.js?v=1798810746';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js?v=1798810746';
-import { tr, getLang } from './i18n.js?v=1798810746';
-import { buildGrass, GRASS_CLR } from './grass.js?v=1798810746';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798810746';
-import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798810746';
-import { YTA, SPAR, SPAR_GLSL, loadYta, MARK_PRE, MARK_MAIN, MARK_SPAR, MARK_GLOW, stenMaterial } from './mark.js?v=1798810746';
-import { block } from './natur.js?v=1798810746';
-import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798810746';
-import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, FALL, ISLES, headland } from './land.js?v=1798810746';
-import { SKOG, WILDJUMPS } from './tracks.js?v=1798810746';
+import { setView, settle, shadeCull, fuse, thin, thinAll, tiles } from './urval.js?v=1798813974';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js?v=1798813974';
+import { tr, getLang } from './i18n.js?v=1798813974';
+import { buildGrass, GRASS_CLR } from './grass.js?v=1798813974';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798813974';
+import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798813974';
+import { YTA, SPAR, SPAR_GLSL, loadYta, MARK_PRE, MARK_MAIN, MARK_SPAR, MARK_GLOW, stenMaterial } from './mark.js?v=1798813974';
+import { block } from './natur.js?v=1798813974';
+import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798813974';
+import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, FALL, ISLES, headland } from './land.js?v=1798813974';
+import { SKOG, WILDJUMPS } from './tracks.js?v=1798813974';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
-import { buildLand } from './landview.js?v=1798810746';
-import { buildSky, waterMat } from './himmel.js?v=1798810746';
-import { SPOTS } from './spots.js?v=1798810746';
-import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798810746';
-import { buildWild } from './wildview.js?v=1798810746';
-import { loadTrees, treeField, nearFade } from './trad.js?v=1798810746';
-import { buildSites } from './sitesview.js?v=1798810746';
-import { rampAt } from './land.js?v=1798810746';
-import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798810746';
-import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798810746';
+import { buildLand } from './landview.js?v=1798813974';
+import { buildSky, waterMat } from './himmel.js?v=1798813974';
+import { SPOTS } from './spots.js?v=1798813974';
+import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798813974';
+import { buildWild } from './wildview.js?v=1798813974';
+import { loadTrees, treeField, nearFade } from './trad.js?v=1798813974';
+import { buildSites } from './sitesview.js?v=1798813974';
+import { rampAt } from './land.js?v=1798813974';
+import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798813974';
+import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798813974';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
@@ -951,7 +951,7 @@ async function loadModels(scene, base, chunks, fields, q) {
   // Träden på håll ligger i stora rutor för sig: två trianglar per träd och få ritanrop.
   function farField(prims, items, near, far) {
     const ft = q.renderer ? farTree(q.renderer, prims, near) : null; if (!ft) return; if (!ft.shoot()) IMP_WAIT.push(ft.shoot);
-    const FS2 = 440, big = new Map(), mat = ditherLod(ft.mat, new THREE.Vector4(near, far, 10, 120)); for (const t of items) { const key = Math.floor(t.x / FS2) + ',' + Math.floor(t.z / FS2); if (!big.has(key)) big.set(key, []); big.get(key).push(t); }
+    const FS2 = 1320, big = new Map(), mat = ditherLod(ft.mat, new THREE.Vector4(near, far, 10, 120)); for (const t of items) { const key = Math.floor(t.x / FS2) + ',' + Math.floor(t.z / FS2); if (!big.has(key)) big.set(key, []); big.get(key).push(t); }
     for (const arr of big.values()) { const m = new THREE.InstancedMesh(ft.geo, mat, arr.length); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
       arr.forEach((t, i) => { o.position.set(t.x, t.h, t.z); o.rotation.y = t.rot; o.scale.setScalar(t.s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, t.col); x0 = Math.min(x0, t.x); x1 = Math.max(x1, t.x); z0 = Math.min(z0, t.z); z1 = Math.max(z1, t.z); });
       m.computeBoundingSphere(); m.userData.still = true; scene.add(m); chunks.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, ms: [m], far, imp: near, hh: Math.hypot(x1 - x0, z1 - z0) / 2, cur: -2 }); }
@@ -1052,9 +1052,9 @@ function buildJumps(scene) {
       if (sp) { sp.position.set(j.hw + 0.1, 2.15, 0); g.add(sp); }
       const ring = MOB(new THREE.RingGeometry(0.5, 0.72, 24), new THREE.MeshBasicMaterial({ color: '#ffd34d', transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }), g);
       ring.position.set(0, j.h + 1.5, 0); ring.visible = false;
-      markers[j.order] = ring;
+      markers[j.order] = ring; fuse(top);
     }
-    scene.add(g);
+    fuse(g); scene.add(g);
   }
   return { markers, fx };
 }
@@ -1072,13 +1072,13 @@ function buildKanaler(scene) {
       const rm = waterMaterial(0); rm.side = THREE.DoubleSide; const o = new THREE.Mesh(g, rm); o.userData.keep = true; scene.add(o); K.bit = (K.bit || []); K.bit.push({ L: P.slice(a, a + 49), u: rm.uniforms.uStn.value }); MIRRORS.push({ river: true, mat: rm, mesh: o }); } }
 }
 function buildExtras(scene, waterMat) {
-  const wood = new THREE.MeshLambertMaterial({ color: '#7a5634' }), B = BRIDGE;
-  const deck = MOB(new THREE.BoxGeometry(B.hw * 2 + 0.3, 0.3, B.hl * 2 + 0.6), wood, scene); deck.position.set(B.x, B.y - 0.16, B.z); deck.castShadow = deck.receiveShadow = true;
+  const wood = new THREE.MeshLambertMaterial({ color: '#7a5634' }), B = BRIDGE, br = new THREE.Group();
+  const deck = MOB(new THREE.BoxGeometry(B.hw * 2 + 0.3, 0.3, B.hl * 2 + 0.6), wood, br); deck.position.set(B.x, B.y - 0.16, B.z); deck.castShadow = deck.receiveShadow = true;
   for (const s of [-1, 1]) {
-    const rail = MOB(new THREE.BoxGeometry(0.12, 0.12, B.hl * 2), wood, scene); rail.position.set(B.x + s * B.hw, B.y + 1.0, B.z); rail.castShadow = true;
-    for (let k = -3; k <= 3; k++) { const p = MOB(new THREE.BoxGeometry(0.16, 1.1, 0.16), wood, scene); p.position.set(B.x + s * B.hw, B.y + 0.5, B.z + (k * B.hl) / 3.1); }
-    for (const e of [-1, 1]) { const leg = MOB(new THREE.BoxGeometry(0.3, 5, 0.3), wood, scene); leg.position.set(B.x + s * B.hw, B.y - 2.6, B.z + e * 4); }
-  }
+    const rail = MOB(new THREE.BoxGeometry(0.12, 0.12, B.hl * 2), wood, br); rail.position.set(B.x + s * B.hw, B.y + 1.0, B.z); rail.castShadow = true;
+    for (let k = -3; k <= 3; k++) { const p = MOB(new THREE.BoxGeometry(0.16, 1.1, 0.16), wood, br); p.position.set(B.x + s * B.hw, B.y + 0.5, B.z + (k * B.hl) / 3.1); }
+    for (const e of [-1, 1]) { const leg = MOB(new THREE.BoxGeometry(0.3, 5, 0.3), wood, br); leg.position.set(B.x + s * B.hw, B.y - 2.6, B.z + e * 4); }
+  } fuse(br); scene.add(br);
   const white = new THREE.MeshLambertMaterial({ color: '#f1ede2' }), dark = new THREE.MeshLambertMaterial({ color: '#3a2f2a' }), red = new THREE.MeshLambertMaterial({ color: '#8f2a22' });
   // Väderkvarnen: åttkantigt torn i vit panel på stenfot, en gång runt tornet, hätta med spån och vingar med spjälverk och segelduk
   const BM = mats(), my = terrainAt(Z.mill.x, Z.mill.z), mill = new THREE.Group(), MK = kit(), mw = BM.wall('#efe9dc', my, false, 72), taper = 1.1 / 9.5, face = y => 0.924 * (2.8 - taper * (y - 0.5)), lean = -Math.atan(taper * 0.924);
@@ -1145,11 +1145,11 @@ function buildExtras(scene, waterMat) {
   const gy = terrainAt(GLADE.x, GLADE.z), gs = MOB(new THREE.IcosahedronGeometry(0.7, 0), new THREE.MeshBasicMaterial({ color: '#c9f2ff' }), scene); gs.position.set(GLADE.x, gy + 0.9, GLADE.z);
   for (let k = 0; k < 9; k++) { const a = k * 0.7, m = MOB(new THREE.SphereGeometry(0.16, 7, 5), new THREE.MeshLambertMaterial({ color: k % 2 ? '#c93a2e' : '#f4f1ea' }), scene); m.scale.y = 0.6; m.position.set(GLADE.x + Math.cos(a) * 2.4, terrainAt(GLADE.x + Math.cos(a) * 2.4, GLADE.z + Math.sin(a) * 2.4) + 0.2, GLADE.z + Math.sin(a) * 2.4); }
   // Ledskyltar: en stolpe med färgad skylt och nummer vid varje hållpunkt
-  for (const t of TRAILS) t.pts.forEach(([x, z], i) => {
-    const sx = x + 3.2, y = heightAt(sx, z), post = MOB(new THREE.BoxGeometry(0.14, 2.4, 0.14), wood, scene); post.position.set(sx, y + 1.2, z); post.castShadow = true;
-    const bd = MOB(new THREE.BoxGeometry(1.3, 0.5, 0.08), new THREE.MeshLambertMaterial({ color: t.col }), scene); bd.position.set(sx, y + 2.1, z);
+  for (const t of TRAILS) { const tg = new THREE.Group(), tm = new THREE.MeshLambertMaterial({ color: t.col }); t.pts.forEach(([x, z], i) => {
+    const sx = x + 3.2, y = heightAt(sx, z), post = MOB(new THREE.BoxGeometry(0.14, 2.4, 0.14), wood, tg); post.position.set(sx, y + 1.2, z); post.castShadow = true;
+    const bd = MOB(new THREE.BoxGeometry(1.3, 0.5, 0.08), tm, tg); bd.position.set(sx, y + 2.1, z);
     const sp = numberSprite(i + 1); if (sp) { sp.position.set(sx, y + 2.9, z); scene.add(sp); }
-  });
+  }); fuse(tg); scene.add(tg); }
   // Sakerna till samlarboken
   const finds = {};
   for (const f of collectList()) {
@@ -1494,7 +1494,7 @@ export function buildWorld(scene, q) {
     sun.castShadow = true; sun.shadow.mapSize.set(q.shadow, q.shadow);
     // Skuggkartan täcker ett mindre område tätt kring ryttaren, så att ben, svans och ryttare får egna, skarpa skuggor.
     const c = sun.shadow.camera, e = q.lite ? 9 : q.shadow >= 4096 ? 36 : 30; c.left = c.bottom = -e; c.right = c.top = e; c.near = 1; c.far = 300; sun.shadow.radius = q.shadow >= 4096 ? 1.6 : 1.3;
-    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.025;
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.025; shadeCull(sun);
   }
   scene.fog = new THREE.Fog('#cfe3f5', 260, q.fog); WU.uFog.value = scene.fog.color;
   const C = (a, b, t, out) => out.set(a).lerp(_c.set(b), t), _c = new THREE.Color(), _c2 = new THREE.Color(), dir = new THREE.Vector3(), _sf = new THREE.Vector3(), _lx = new THREE.Vector3(), _ly = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);

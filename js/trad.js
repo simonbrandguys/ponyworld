@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { backlit, ditherLod } from './fx.js';
 import { shadeCrown } from './fartrees.js';
-import { splitDraw, upload } from './urval.js';
+import { shades, splitDraw, upload } from './urval.js';
 
 const SORT = {   // bark, löv, hur mycket ljus löven släpper igenom, vindens styrka
   ek: ['bark_ek', 'lov_ek', 1.25, 1], ask: ['bark_ek', 'lov_ask', 1.25, 1.1], bjork: ['bark_bjork', 'lov_bjork', 1.35, 1.3], gran: ['bark_ek', 'lov_gran', 0.5, 0.6], buske: ['bark_ek', 'lov_ask', 1.1, 1.5],
@@ -65,7 +65,7 @@ export function treeField(scene, sort, items, dist, col, shadowR) {
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const a = grid.get(i * 4096 + j); if (!a) continue;
       for (const k of a) { const t = items[k], d = Math.hypot(t.x - cx, t.z - cz); if (d > far) continue;
         // Träd utanför bild ritas bara om deras skugga kan falla in i bilden.
-        _sp.center.set(t.x, t.h + br.center.y * t.s, t.z); _sp.radius = br.radius * t.s + 3; const seen = _f.intersectsSphere(_sp); if (!seen && !(shadowR && Math.hypot(t.x - focus.x, t.z - focus.z) < shadowR)) continue;
+        _sp.center.set(t.x, t.h + br.center.y * t.s, t.z); _sp.radius = br.radius * t.s + 3; const seen = _f.intersectsSphere(_sp); if (!seen && !(shadowR && Math.hypot(t.x - focus.x, t.z - focus.z) < shadowR && shades(_sp.center.x, _sp.center.y, _sp.center.z, _sp.radius))) continue;
         for (let q = 0; q < L; q++) { if (d > dist[q] + BAND || (q && d < dist[q - 1])) continue; const l = lv[q]; if (seen) l.put(k); else if (!q) bak.push(k); } } }
     for (const l of lv) l.seen = l.n; for (const k of bak) lv[0].put(k);
     for (const l of lv) { const ny = l.n > 0 && l.cur !== l.n && (l.cur < 0 || l.n > l.cur); for (const im of [l.b, l.l]) { im.count = im.userData.all = l.n; im.userData.seen = l.seen; im.visible = l.n > 0; if (ny) { upload(im.instanceMatrix, l.n); if (im.instanceColor) upload(im.instanceColor, l.n); } } if (l.n) l.cur = ny ? l.n : l.cur; }

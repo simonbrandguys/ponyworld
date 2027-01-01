@@ -1,18 +1,28 @@
 // Urvalet: bara det som kan hamna i bild skickas till grafikkortet. Ingenting i bilden ändras, men telefonen slipper räkna på
 // gräs, stenar, blommor och mark som ligger bakom ryttaren. Allt som kastar skugga in i bilden är alltid med.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const _m = new THREE.Matrix4(), _f = new THREE.Frustum(), _v = new THREE.Vector3(), _u = new THREE.Vector3(0, 1, 0);
 // Vad som syns just nu. all: vattnet speglar världen i den här bilden, och då ser även spegelkameran den. Då är allt med.
-export const VY = { P: new Float64Array(24), x: 0, z: 0, all: true, cam: null, sun: new Float64Array(8) };
+export const VY = { P: new Float64Array(24), x: 0, z: 0, all: true, cam: null, sun: new Float64Array(8), dx: 0, dy: -1, dz: 0 };
 export function setView(cam, sun, all) {
   cam.updateMatrixWorld(); VY.cam = cam; VY.all = all; VY.x = cam.position.x; VY.z = cam.position.z;
   _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); _f.planes.forEach((p, i) => { VY.P[i * 4] = p.normal.x; VY.P[i * 4 + 1] = p.normal.y; VY.P[i * 4 + 2] = p.normal.z; VY.P[i * 4 + 3] = p.constant; });
   // Skuggkartans ruta sedd från solen: två axlar, mitten längs dem och halva bredden.
-  const s = VY.sun; s[7] = 0; if (sun && sun.castShadow) { const d = _v.subVectors(sun.position, sun.target.position).normalize(), l = Math.hypot(d.x, d.z) || 1, ax = d.z / l, az = -d.x / l, bx = d.y * az, by = d.z * ax - d.x * az, bz = -d.y * ax, t = sun.target.position; s[0] = ax; s[1] = az; s[2] = bx; s[3] = by; s[4] = bz; s[5] = t.x * ax + t.z * az; s[6] = t.x * bx + t.y * by + t.z * bz; s[7] = sun.shadow.camera.right; }
+  const s = VY.sun; s[7] = 0; if (sun && sun.castShadow) { const d = _v.subVectors(sun.position, sun.target.position).normalize(), l = Math.hypot(d.x, d.z) || 1, ax = d.z / l, az = -d.x / l, bx = d.y * az, by = d.z * ax - d.x * az, bz = -d.y * ax, t = sun.target.position; s[0] = ax; s[1] = az; s[2] = bx; s[3] = by; s[4] = bz; s[5] = t.x * ax + t.z * az; s[6] = t.x * bx + t.y * by + t.z * bz; s[7] = sun.shadow.camera.right; VY.dx = -d.x; VY.dy = -d.y; VY.dz = -d.z; }
 }
 export function seen(x, y, z, r) { const P = VY.P; for (let i = 0; i < 24; i += 4) if (P[i] * x + P[i + 1] * y + P[i + 2] * z + P[i + 3] < -r) return false; return true; }
-export function casts(x, y, z, r) { const s = VY.sun, e = s[7]; return e > 0 && Math.abs(x * s[0] + z * s[1] - s[5]) < e + r && Math.abs(x * s[2] + y * s[3] + z * s[4] - s[6]) < e + r; }
+// Kan skuggan härifrån falla på något som syns? Skuggan följer solens strålar bort från saken. Ligger hela den vägen utanför
+// en och samma kant av bilden syns skuggan inte, och då behöver den inte ritas. Marginalen räcker för vind och mjuka skuggkanter.
+export function shades(x, y, z, r) { if (VY.all) return true; const P = VY.P, R = r + 1.5;
+  for (let i = 0; i < 24; i += 4) { const a = P[i] * x + P[i + 1] * y + P[i + 2] * z + P[i + 3], b = P[i] * VY.dx + P[i + 1] * VY.dy + P[i + 2] * VY.dz; if (a + Math.max(0, b * 300) < -R) return false; } return true; }
+const _sp = new THREE.Sphere();
+// Samma urval för allt som ritas i skuggkartan: hus, staket, hästar och människor.
+export function shadeCull(light) { const sh = light.shadow, get = sh.getFrustum.bind(sh);
+  const F = { intersectsObject(o) { if (o.boundingSphere !== undefined) { if (o.boundingSphere === null) o.computeBoundingSphere(); _sp.copy(o.boundingSphere); } else { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); _sp.copy(o.geometry.boundingSphere); }
+    _sp.applyMatrix4(o.matrixWorld); return get().intersectsSphere(_sp) && shades(_sp.center.x, _sp.center.y, _sp.center.z, _sp.radius); } }; sh.getFrustum = () => F; }
+export function casts(x, y, z, r) { const s = VY.sun, e = s[7]; return e > 0 && shades(x, y, z, r) && Math.abs(x * s[0] + z * s[1] - s[5]) < e + r && Math.abs(x * s[2] + y * s[3] + z * s[4] - s[6]) < e + r; }
 // De som bara behövs för sin skugga ligger sist i listan: skuggkartan ritar alla, bilden bara de första.
 export function splitDraw(im) {
   im.userData.seen = 0; im.userData.all = 0;
@@ -52,6 +62,19 @@ export function tiles(mesh, size, pad = 1) {
     box.makeEmpty(); for (const i of c) box.expandByPoint(v.fromBufferAttribute(p, i)); q.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); q.boundingSphere.radius += pad;
     const m = new THREE.Mesh(q, mesh.material); m.receiveShadow = mesh.receiveShadow; m.castShadow = mesh.castShadow; m.renderOrder = mesh.renderOrder; m.userData.keep = true; mesh.add(m); }
   mesh.layers.mask = 0; mesh.userData.keep = true; return mesh;
+}
+
+// ---------- Sammanslagning ----------
+// Delar som står still och har samma material blir ett enda föremål, och ritas då med ett anrop i stället för tjugo.
+// keep: delar som rör sig eller tänds och släcks av annan kod. De rörs inte.
+export function fuse(par, keep = []) {
+  const bins = new Map();
+  for (const o of par.children) { const m = o.material, g = o.geometry; if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.children.length || !o.visible || Array.isArray(m) || m.transparent || o.customDepthMaterial || keep.includes(o)) continue;
+    const k = [m.uuid, o.castShadow, o.receiveShadow, o.renderOrder, o.frustumCulled, o.layers.mask, !!o.userData.keep, Object.keys(g.attributes).sort()].join(); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(o); }
+  for (const L of bins.values()) { if (L.length < 2) continue; const gs = L.map(o => { o.updateMatrix(); const g = o.geometry.clone(); if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); return g.applyMatrix4(o.matrix); }), g = mergeGeometries(gs, false); if (!g) continue;
+    const a = L[0], m = new THREE.Mesh(g, a.material); m.castShadow = a.castShadow; m.receiveShadow = a.receiveShadow; m.renderOrder = a.renderOrder; m.frustumCulled = a.frustumCulled; Object.assign(m.userData, a.userData);
+    for (const o of L) par.remove(o); for (const q of gs) q.dispose(); par.add(m); }
+  return par;
 }
 
 // ---------- Lägen ----------
