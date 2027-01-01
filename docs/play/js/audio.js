@@ -161,6 +161,37 @@ export function critter(kind, k) { if (k < 0.03) return; use('amb'); const r = 0
   else if (kind === 'sal') { tone(190 * r, 0, 0.3, 0.09 * k, 'sawtooth', 0.7); tone(170 * r, 0.42, 0.4, 0.08 * k, 'sawtooth', 0.6); } use('fx'); }
 // Kyrkklockan: flera toner som klingar ut olika fort. k är hur nära man är.
 export function bell(k = 1) { if (k < 0.02) return; use('fx'); for (let n = 0; n < 3; n++) for (const [m, v, d] of [[0.5, 0.11, 4.2], [1, 0.15, 3.2], [1.19, 0.08, 2.4], [1.5, 0.06, 2], [2, 0.08, 1.6], [2.74, 0.04, 1]]) tone(262 * m, n * 1.7, d, v * k * (1 - n * 0.2), 'sine', 0.998); }
+// Fyrverkerier långt borta. Avståndet tar bort allt ljust i ljudet: kvar blir en dov duns, ett muller och ekot mellan bergen.
+// Ljuden räknas fram en gång, ett i taget så att spelet inte hackar, och spelas sedan upp som färdiga ljud. Allt är dovt, så låg ljudkvalitet räcker.
+let BOOM = null;
+export function makeBooms(sr) {
+  const lp = () => { let a = 0, b = 0; return (x, f) => { const k = 1 - Math.exp(-6.2832 * f / sr); a += (x - a) * k; b += (a - b) * k; return b; }; }, N = () => Math.random() * 2 - 1;
+  const norm = (d, v) => { let m = 1e-6; for (const x of d) m = Math.max(m, Math.abs(x)); for (let i = 0; i < d.length; i++) d[i] *= v / m; const e = Math.floor(sr * 0.3); for (let i = 0; i < e; i++) d[d.length - 1 - i] *= i / e; return d; };
+  const smash = crackle => { const n = Math.floor(sr * 3.3), dry = new Float32Array(n), d = new Float32Array(n), f1 = lp(), f2 = lp(), f3 = lp(), f4 = lp(), p = 0.88 + Math.random() * 0.26, am = lp(); let ph = 0;
+    for (let i = 0; i < n; i++) { const t = i / sr, at = 1 - Math.exp(-t * 130); ph += 6.2832 * p * (46 + 60 * Math.exp(-t * 9)) / sr;
+      dry[i] = Math.tanh((Math.sin(ph) * Math.exp(-t * 6) * 0.5 + f1(N(), (150 + 400 * Math.exp(-t * 9)) * p) * 5 * Math.exp(-t * 6.5)) * 1.5) * at;   // mättningen ger övertoner, så att dunsen hörs även i en telefons små högtalare
+      dry[i] += f2(N(), 150) * 3 * (1 - Math.exp(-t * 7)) * Math.exp(-t * 1.5) * (0.55 + 9 * Math.abs(am(N(), 3))); }
+    if (crackle) for (let k = 0; k < 60; k++) { const o = Math.floor(sr * (0.95 + Math.pow(Math.random(), 1.3) * 1.5)), v = 0.1 + Math.random() * 0.22; for (let i = 0; i < sr * 0.022; i++) if (o + i < n) dry[o + i] += f4(N(), 620) * v * 4 * Math.exp(-i / sr * 240); }
+    const E = [[0.37, 0.34], [0.71, 0.24], [1.16, 0.15], [1.7, 0.08]].map(([t, v]) => [Math.floor(sr * t * (0.85 + Math.random() * 0.3)), v]);
+    for (let i = 0; i < n; i++) { let e = 0; for (const [o, v] of E) if (i >= o) e += dry[i - o] * v; d[i] = dry[i] + f3(e, 190); }
+    return norm(d, 0.9); };
+  const up = whistle => { const n = Math.floor(sr * 2.1), d = new Float32Array(n), f1 = lp(), f2 = lp(); let ph = 0, pw = 0;
+    for (let i = 0; i < n; i++) { const t = i / sr, h = Math.max(0, t - 0.08); ph += 6.2832 * (52 + 70 * Math.exp(-t * 22)) / sr; pw += 6.2832 * (470 + 190 * t + 7 * Math.sin(t * 31)) / sr;
+      d[i] = Math.tanh((Math.sin(ph) * 0.8 + f1(N(), 380) * 4.5) * 1.4) * Math.exp(-t * 13) * (1 - Math.exp(-t * 260))   // dunsen när raketen lämnar röret
+        + f2(N(), 330 + 190 * t) * 0.85 * (1 - Math.exp(-h * 9)) * Math.exp(-h * 1.5) + (whistle ? Math.sin(pw) * 0.05 * (1 - Math.exp(-h * 5)) * Math.exp(-h * 1.4) : 0); }   // suset, och ibland ett svagt vin
+    return norm(d, 0.9); };
+  return [['smash', () => smash()], ['up', () => up()], ['crackle', () => smash(true)], ['whistle', () => up(true)], ['smash', () => smash()], ['up', () => up()], ['smash', () => smash()], ['crackle', () => smash(true)]];
+}
+export function loadBooms() { if (!ctx || BOOM) return; BOOM = {}; const sr = 11025, Q = makeBooms(sr);
+  const next = () => { const q = Q.shift(); if (!q) return; try { const d = q[1](), b = ctx.createBuffer(1, d.length, sr); b.getChannelData(0).set(d); (BOOM[q[0]] ||= []).push(b); setTimeout(next, 250); } catch (e) { /* då blir det tyst */ } }; next(); }
+// k: styrka efter avstånd. pan: -1 vänster, 1 höger. hide: 0 ute, 1 inne.
+function farPlay(name, v, pan, hide) { if (!ctx || !on || ctx.state !== 'running') return;
+  loadBooms(); if (!BOOM[name]) return;
+  const L = BOOM[name], s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = L[Math.floor(Math.random() * L.length)]; s.playbackRate.value = 0.9 + Math.random() * 0.2;
+  f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = 560 - 400 * Math.min(1, hide); g.gain.value = v * (1 - 0.55 * Math.min(1, hide)); s.connect(f).connect(g); let o = g;
+  if (ctx.createStereoPanner) { o = ctx.createStereoPanner(); o.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(o); } o.connect(BUS.fx); s.start(); }
+export const bang = (crackle, k, pan, hide) => farPlay(crackle ? 'crackle' : 'smash', Math.min(0.75, 0.5 * k) * (0.85 + Math.random() * 0.3), pan, hide);
+export const mortar = (k, pan, hide, whistle) => farPlay(whistle ? 'whistle' : 'up', Math.min(0.4, 0.24 * k), pan, hide);
 let birdT = 4, cricketT = 2, gustT = 0;
 // env: { water: 0..1 nära vatten, dusk: 0..1 skymning, forest: sant i skog }
 export function ambience(dt, speed, env = {}) {
