@@ -4,6 +4,14 @@ import sys, json, html, os, hashlib
 OUT, PLAY, SITE = sys.argv[1], sys.argv[2], sys.argv[3].rstrip('/')
 # Stilmallens adress får ett märke efter innehållet. Annars kan webbläsaren visa en ny sida med en gammal sparad stilmall.
 CSSV = hashlib.sha1(open('site/css/site.css', 'rb').read()).hexdigest()[:8]
+# Filmen högst upp på startsidan: en bred version, och en stående för skärmar som är högre än breda. Bilden under syns tills filmen har laddats.
+# Märket i adressen gör att webbläsaren hämtar en ny film när den har bytts ut.
+def img(f): return f'/img/{f}?v=' + hashlib.sha1(open(f'site/img/{f}', 'rb').read()).hexdigest()[:8]
+TALL = 'media="(max-aspect-ratio:1/1)"'
+# Varje film finns i två format: AV1, som är minst, och HEVC för iPhone och Mac som inte klarar AV1.
+def film(f, media, av1, hevc): return ''.join(f'<source {media} src="{img(n)}" type=\'video/mp4; codecs="{c}"\'>' for n, c in [(f + '.av1.mp4', av1), (f + '.mp4', hevc)])
+HERO = f'<picture><source {TALL} srcset="{img("hero-m.jpg")}"><img src="{img("hero.jpg")}" alt="" width="1600" height="900" fetchpriority="high"></picture>' \
+  + f'<video autoplay muted loop playsinline preload="metadata" width="1920" height="1080" aria-hidden="true">{film("hero-m", TALL, "av01.0.05M.08", "hvc1.1.6.L93.90")}{film("hero", "", "av01.0.08M.08", "hvc1.1.6.L120.90")}</video>'
 FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">'
 ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 6 3.5z"/></svg>'
 T = {
@@ -131,7 +139,7 @@ for L, t in T.items():
     shoes = ''.join(f'<div class="shoe" style="--c:{c}"><i></i><b>{v}</b><span>{e(n)}</span></div>' for v, n, c in t['shoes'])
     faq = ''.join(f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in t['faq'])
     page = head(L, t['title'], t['desc'], d, None) + site + f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script><script type="application/ld+json">{json.dumps(fq, ensure_ascii=False)}</script></head><body>' \
-      + f'<div class="sub"><div class="top">{logo(home)}<nav class="langs"><a class="hide-s" href="{home}{t["pages"][0][0]}">{e(t["pages"][0][1])}</a>{langs(L, True)}</nav></div></div><header class="hero"><video autoplay muted loop playsinline preload="metadata" poster="/img/hero.jpg" width="1280" height="720" aria-hidden="true"><source src="/img/hero.mp4" type="video/mp4"></video><div class="in"><h1>{e(t["h1"])}</h1>{playBtn(t)}</div></header>' \
+      + f'<div class="sub"><div class="top">{logo(home)}<nav class="langs"><a class="hide-s" href="{home}{t["pages"][0][0]}">{e(t["pages"][0][1])}</a>{langs(L, True)}</nav></div></div><header class="hero">{HERO}<div class="in"><h1>{e(t["h1"])}</h1>{playBtn(t)}</div></header>' \
       + f'<main><section><div class="wrap rows">{rows}</div></section><section style="padding-top:0"><div class="wrap"><h2 class="sec">{e(t["shoesH"])}</h2><p class="lead">{e(t["shoesP"])}</p><div class="shoes">{shoes}</div></div></section>' \
       + f'<section class="band"><div class="wrap"><h2>{e(t["bandH"])}</h2>{playBtn(t)}</div></section><section style="padding-bottom:0"><div class="wrap"><nav class="more" aria-label="{e(t["fGames"])}">{"".join(f'<a href="{home}{p[0]}">{e(p[1])}</a>' for p in t["pages"])}</nav></div></section><section><div class="wrap"><h2 class="sec">{e(t["faqH"])}</h2><div class="faq">{faq}</div><span class="note">{e(t["pilot"])}</span></div></section></main>' + footer(L, t)
     open(f'{OUT}/{d}index.html', 'w').write(page); urls.append(d)
