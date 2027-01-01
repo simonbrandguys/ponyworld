@@ -143,9 +143,10 @@ hästen tills filen läggs i `docs/play/assets/`.
 ## Servern
 
 Mappen `server/` är spelets server för Cloudflare Workers. Varje värld är ett Durable Object med högst
-200 ryttare. Servern skickar ryttarnas lägen vidare inom världen och kör ordfiltret på chatten. De 24 närmaste
+200 ryttare. Servern skickar ryttarnas lägen vidare inom världen och kör ordfiltret på chatten.
+Det som skrivs i chatten går till alla som är inne, även i andra världar och i stallen. De 24 närmaste
 ryttarna skickas i full takt, resten bara med namn och plats var 2,5 sekund. Spelet ritar de närmaste: 6, 10 eller
-14 beroende på grafiknivå. `node server/test/load.mjs` provar en lokal server med låtsasspelare.
+14 beroende på grafiknivå. `node server/test/load.mjs` provar en lokal server med låtsasspelare, och `node server/test/chat.mjs` provar chatten.
 `server/src/filter.js` är en kopia av `js/filter.js` och ska uppdateras när filtret ändras.
 
 Lägg upp servern:
