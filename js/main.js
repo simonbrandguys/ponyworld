@@ -1742,7 +1742,7 @@ $('#photoSave').addEventListener('click', () => {
 let chatOn = pref('ponyworld.chat', '1') !== '0', myEmote = null, emoteStamp = 0, chatStamp = 0, chatText = '', chatQ = -1, lastChat = 0, follow = null;
 const myBubble = makeBubble(); scene.add(myBubble.sprite);
 const social = initSocialUI($('#hud') || document.body, { tr,
-  onEmote: id => doEmote(id), onQuick: i => sayChat(QUICK[i], i), onChat: v => sayChat(v, -1) });
+  onEmote: id => doEmote(id), onQuick: i => sayChat(QUICK[i], i), onChat: v => sayChat(v, -1), onName: n => { if (n === save.username) return false; showCard(peerByName(n), n); return true; } });
 social.build(chatOn);
 function doEmote(id) {
   if (!playing || menuOpen) return;
@@ -1761,16 +1761,18 @@ function sayChat(text, q) {
   if (q < 0 && !chatOn) return;
   lastChat = now; chatStamp = now; chatText = q >= 0 ? '' : t; chatQ = q; myBubble.show(tr(t), false); social.line(save.username || tr('Du'), tr(t));
 }
+// Det andra säger, var de än är i spelet.
+function hearChat(m) { const t = m.q >= 0 ? QUICK[m.q] : chatOn ? m.c : ''; if (t && !save.muted.includes(m.n)) social.line(m.n || tr('Ryttare'), tr(t)); }
 const peerByName = n => { if (net) for (const [id, d] of net.peers) if (d.n === n) return id; return null; };
 function toggleList(key, name) { const a = save[key], i = a.indexOf(name); if (i >= 0) a.splice(i, 1); else if (a.length < 60) a.push(name); cb.saveSoon(); }
 function setFollow(id) { follow = id; const d = id && net && net.peers.get(id); toast(d ? `Du följer ${d.n}. Styr själv för att sluta.` : 'Du följer ingen längre.'); }
 // Kortet som visas när man trycker på en annan ryttare.
 const pcard = el('div', 'hide'); pcard.id = 'pcard'; ($('#hud') || document.body).append(pcard);
-function showCard(id) {
-  const d = net && net.peers.get(id); if (!d || !d.n) { pcard.classList.add('hide'); return; }
+function showCard(id, name) {   // name: någon som har skrivit i chatten men som är i en annan värld eller i ett stall
+  const d = (id && net && net.peers.get(id)) || (name && { n: name }); if (!d || !d.n) { pcard.classList.add('hide'); return; }
   const b = (label, fn, alt) => { const x = el('button', 'sm' + (alt ? ' alt' : ''), label); x.addEventListener('click', () => { fn(); pcard.classList.add('hide'); }); return x; };
   pcard.replaceChildren(el('b', '', d.n),
-    b(follow === id ? 'Sluta följa' : 'Följ efter', () => setFollow(follow === id ? null : id)),
+    ...(id ? [b(follow === id ? 'Sluta följa' : 'Följ efter', () => setFollow(follow === id ? null : id))] : []),
     b(save.friends.includes(d.n) ? 'Ta bort stallkompis' : 'Bli stallkompis', () => { toggleList('friends', d.n); toast(save.friends.includes(d.n) ? `${d.n} är nu din stallkompis.` : `${d.n} är borttagen.`); }, true),
     b(save.muted.includes(d.n) ? 'Sluta tysta' : 'Tysta', () => toggleList('muted', d.n), true), b('Stäng', () => {}, true));
   pcard.classList.remove('hide');
@@ -1857,7 +1859,7 @@ function updateGhosts(dt) {
     if (d.wt !== g.wt) { g.wt = d.wt; g.wave = 0; }
     const muted = save.muted.includes(d.n);
     if (d.et !== g.et) { g.et = d.et; const E = EMOTES[d.e]; if (E && !muted) { g.emote = { kind: E[0], t: 0 }; g.bub.show(E[1], true, 2.6); if (E[0] === 'stegra' || E[0] === 'snurra') g.h.trick(E[0]); } }
-    if (d.ct !== g.ct) { g.ct = d.ct; const t = d.q >= 0 ? QUICK[d.q] : chatOn ? d.c : ''; if (t && !muted) { g.bub.show(tr(t), false); social.line(d.n || tr('Ryttare'), tr(t)); } }
+    if (d.ct !== g.ct) { g.ct = d.ct; const t = d.q >= 0 ? QUICK[d.q] : chatOn ? d.c : ''; if (t && !muted) g.bub.show(tr(t), false); }   // raden i chatten kommer från hearChat, även för den som är långt bort
     if (d.st !== g.st) { g.st = d.st; const s = d.sr === save.day && game.S.shoes.find(q => q.id === d.sh); if (s) startFade(s, false); }
     if (d.bx !== g.bx) { g.bx = d.bx; const S = game.S, near = Math.hypot(g.x - (S.mode === 'ride' ? S.x : S.fx), g.z - (S.mode === 'ride' ? S.z : S.fz)) < 45; playBox(() => { const x = g.x + Math.sin(g.yaw) * 3.4 + Math.cos(g.yaw) * 2.6, z = g.z + Math.cos(g.yaw) * 3.4 - Math.sin(g.yaw) * 2.6; return { x, y: heightAt(x, z), z }; }, d.bt, d.bl, d.bc, near); }
     if (d.cs && d.cs !== g.cs) { g.cs = d.cs;
@@ -2113,7 +2115,7 @@ function begin(data) {
   $('#start').classList.add('hide'); $('#hud').classList.remove('hide');
   $('#horseName').textContent = save.horseName;
   initAudio(); resumeAudio(); canvas.focus(); saveNow();
-  createNet({ friends: save.friends, auth: () => getAuth() }).then(n => { net = n; if (net && homeS.in && accountMode() === 'server') net.join('h-' + homeS.owner.toLowerCase()); if (net) net.onEvent(ev => {
+  createNet({ friends: save.friends, auth: () => getAuth() }).then(n => { net = n; if (net && homeS.in && accountMode() === 'server') net.join('h-' + homeS.owner.toLowerCase()); if (net) net.onSay(hearChat); if (net) net.onEvent(ev => {
     if (ev.t === 'closed' && homeS.in) { leaveHome('Stallet är stängt för besök just nu.'); return; }
     // Servern säger nej till en hästsko som någon annan redan hunnit ta, eller som inte fanns.
     if (ev.t === 'nopick' && lastPick && lastPick.id === ev.id) { save.shoes = Math.max(0, save.shoes - lastPick.v); lastPick = null; toast('Någon annan hann före till den hästskon.'); cb.saveSoon(); } }); });

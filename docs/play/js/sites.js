@@ -1,6 +1,6 @@
 // Platserna som man bygger äventyr av: ruinerna, grottorna, utsiktstornen, rastplatserna, gläntan, issjön och vraket.
 // Här finns bara form och regler, precis som i land.js. Det som syns ritas i sitesview.js.
-import { clamp, lerp, smooth, noise, segDist } from './util.js?v=1798771573';
+import { clamp, lerp, smooth, noise, segDist } from './util.js?v=1798801956';
 
 // ---------- Ruinerna ----------
 export const BORG = { x: -1569, z: -617, y: 22.9, hx: 22.5, hz: 17.5 };

@@ -4,7 +4,7 @@
 // Markens höjd, gräsets längd och blommorna ligger i ett rutnät om 64 x 64 punkter (200 meter) som följer kameran genom hela världen.
 // Bara de rutor som är nya räknas ut när man rider, så det kostar nästan ingenting.
 import * as THREE from 'three';
-import { SHADE, SHADE_GLSL, backlit } from './fx.js?v=1798771573';
+import { SHADE, SHADE_GLSL, backlit } from './fx.js?v=1798801956';
 
 const WN = 64, WC = 3.125;   // rutans storlek är densamma som i den finaste marken, så att stråna står exakt på den
 function groundWindow(cover) {

@@ -31,14 +31,14 @@ export function makeBubble() {
 }
 
 // ---------- Knappen och panelen ----------
-export function initSocialUI(root, { onEmote, onQuick, onChat, tr }) {
+export function initSocialUI(root, { onEmote, onQuick, onChat, onName, tr }) {
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
   const btn = el('button', 'pill ib'); btn.append(icon('talk')); btn.id = 'btnChat'; btn.setAttribute('aria-label', 'Prata och emotes');
   const panel = el('div', 'hide'); panel.id = 'social';
   const log = el('div'); log.id = 'chatlog';
-  // Historiken: det som har sagts i närheten sedan man kom in. Den sparas inte någonstans och försvinner när man lämnar spelet.
+  // Historiken: det som alla har sagt sedan man kom in. Den sparas inte någonstans och försvinner när man lämnar spelet.
   const hist = [], histBox = el('div'); histBox.id = 'chathist'; histBox.setAttribute('aria-label', tr('Chatthistorik'));
-  const histRow = h => { const r = el('div', 'hl'); r.append(el('i', '', h.at), el('b', '', h.name + ' '), el('span', '', h.text)); return r; };
+  const histRow = h => { const r = el('div', 'hl'), b = el('b', '', h.name + ' '); b.addEventListener('click', () => { if (onName(h.name)) close(); }); r.append(el('i', '', h.at), b, el('span', '', h.text)); return r; };
   const showHist = () => { histBox.replaceChildren(...(hist.length ? hist.map(histRow) : [el('div', 'hl none', tr('Ingen har sagt något än.'))])); histBox.scrollTop = histBox.scrollHeight; };
   // Tangenter som redan hålls nere när chatten öppnas (till exempel W när man rider) ska inte hamna i textfältet.
   const down = new Set(); let stuck = new Set(), field = null;

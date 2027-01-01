@@ -1,8 +1,8 @@
 // Ponyrias server.
-//  - World:   en värld med högst 200 ryttare. Skickar lägen vidare (ofta för dem i närheten, glest för resten), rensar chatten och avgör vem som hann plocka en hästsko.
+//  - World:   en värld med högst 200 ryttare. Skickar lägen vidare (ofta för dem i närheten, glest för resten), rensar chatten och skickar den till alla, och avgör vem som hann plocka en hästsko.
 //  - Account: ett konto per användarnamn, med lösenord och hästens sparade data.
 //  - Stats:   listan över spelare och mejlen om nya konton, se stats.js.
-//  - Lobby:   håller reda på vilken värld varje ryttare är i, så att stallkompisar kan hitta varandra, och räknar hur många som är online.
+//  - Lobby:   håller reda på vilken värld varje ryttare är i, så att stallkompisar kan hitta varandra, räknar hur många som är online och skickar chatten vidare mellan världarna.
 import { DurableObject } from 'cloudflare:workers';
 import { cleanChat } from './filter.js';   // kopia av js/filter.js, så att servern klarar sig själv
 import { Stats, statsPage, touchPlay, prunePlay, newPlay } from './stats.js';   // mejl om nya spelare och sidan med speltid
@@ -11,7 +11,7 @@ export { Stats };
 const MAX_RIDERS = 200, MAX_BYTES = 2400, MAX_PER_SEC = 12, ROUND_MS = 900e3, PICK_WINDOW = 9500;
 // Vem får veta vad: de NEAR_N närmaste ryttarna inom NEAR_R meter skickas i full takt med allt om häst och ryttare.
 // Alla andra skickas som en kort rad (namn och plats) högst var FAR_MS millisekund. Annars växer trafiken med antalet i kvadrat.
-const NEAR_N = 24, NEAR_R = 420, FAR_MS = 2500, FLUSH_MS = 130;
+const NEAR_N = 24, NEAR_R = 420, FAR_MS = 2500, FLUSH_MS = 130, SAY_MS = 1500;
 const NAME = /^[A-Za-z0-9_åäöÅÄÖ]{3,16}$/;
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization, x-name', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS', 'access-control-max-age': '86400' };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...CORS } });
@@ -37,6 +37,8 @@ export class World extends DurableObject {
     return r;
   }
   async fetch(req) {
+    // Chatt från en annan värld. Kommer bara inifrån servern, via lobbyn: utifrån går det bara att nå /ws.
+    if (new URL(req.url).pathname === '/say') { this.others(null, await req.text()); return new Response('ok'); }
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Här ansluter spelet med WebSocket.', { status: 426 });
     const pair = new WebSocketPair(), server = pair[1], q = new URL(req.url).searchParams;
     // Den som just har nekats plats räknas inte, därför räknas bara anslutningar som har fått ett id.
@@ -49,6 +51,16 @@ export class World extends DurableObject {
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
   others(ws, text) { for (const o of this.ctx.getWebSockets()) if (o !== ws) { try { o.send(text); } catch (e) { /* stängd */ } } }
+  // Chatten når alla som är inne, hur långt bort de än är: först den egna världen, sedan de andra världarna och stallen via lobbyn.
+  // Det som står i ryttarens första läge är redan sagt (spelet skickar om det när det ansluter igen), så det skickas inte vidare.
+  say(ws, r, d, now) {
+    const first = r.ct === undefined; if (d.ct === r.ct) return; r.ct = d.ct;
+    const q = Number.isInteger(d.q) && d.q >= 0 && d.q < 8 ? d.q : -1, c = q < 0 ? d.c : '';
+    if (first || typeof d.ct !== 'number' || (q < 0 && !c) || now - (r.said || 0) < SAY_MS) return;
+    r.said = now; const text = JSON.stringify({ t: 'c', id: r.att.id, n: typeof d.n === 'string' ? d.n : '', q, c, ct: d.ct });
+    this.others(ws, text);
+    this.ctx.waitUntil(this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).fetch('https://lobby/say?r=' + encodeURIComponent(r.att.world), { method: 'POST', body: text }).catch(e => console.error('Chatten:', e && e.message)));
+  }
   schedule() { if (!this.timer) this.timer = setTimeout(() => { this.timer = 0; this.flush(); }, FLUSH_MS); }
   // Skickar till var och en det som är nytt sedan sist, samlat i ett meddelande.
   flush() {
@@ -89,6 +101,7 @@ export class World extends DurableObject {
     if (!d || typeof d !== 'object' || typeof d.x !== 'number' || typeof d.z !== 'number') return;
     if (typeof d.n === 'string') d.n = d.n.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16);
     d.c = typeof d.c === 'string' ? cleanChat(d.c) : '';
+    this.say(ws, r, d, now);
     // Hästskor: den första som plockar en sko öppnar ett fönster på några sekunder där andra också hinner ta den.
     // Samma ryttare kan inte ta samma sko två gånger, och inte fler skor än vad som finns i en omgång.
     if (typeof d.st === 'number' && d.st !== r.st) {
@@ -98,8 +111,8 @@ export class World extends DurableObject {
       else { try { ws.send(`{"t":"nopick","id":${Number.isInteger(d.sh) ? d.sh : -1}}`); } catch (e) { /* stängd */ } d.st = r.st; }
     }
     // Berätta för lobbyn var ryttaren är, högst var tjugonde sekund. Svaret är hur många som är online i alla världar, och skickas till ryttaren.
-    // Den som är i ett stall räknas med, men utan värld, så att ingen kan se att den är där.
-    if (d.n && now - r.lobby > 20000) { r.lobby = now; this.ctx.waitUntil(this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).fetch('https://lobby/seen?n=' + encodeURIComponent(d.n) + '&w=' + encodeURIComponent(att.world.startsWith('h-') ? '' : att.world)).then(async a => { const n = +(await a.text()); if (n > 0) ws.send(`{"t":"n","n":${n}}`); }).catch(() => {})); }
+    // Den som är i ett stall räknas med, men utan värld, så att ingen kan se att den är där. Vilka världar som är igång (r) används bara för att skicka chatten vidare.
+    if (d.n && now - r.lobby > 20000) { r.lobby = now; this.ctx.waitUntil(this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).fetch('https://lobby/seen?n=' + encodeURIComponent(d.n) + '&w=' + encodeURIComponent(att.world.startsWith('h-') ? '' : att.world) + '&r=' + encodeURIComponent(att.world)).then(async a => { const n = +(await a.text()); if (n > 0) ws.send(`{"t":"n","n":${n}}`); }).catch(() => {})); }
     const full = JSON.stringify(d), old = this.riders.get(att.id);
     if (old && old.full === full) return;
     const at = v => (typeof v === 'number' && isFinite(v) ? v : 0), foot = !d.m && typeof d.fx === 'number' && typeof d.fz === 'number';
@@ -113,11 +126,17 @@ export class World extends DurableObject {
 
 export class Lobby extends DurableObject {
   // Lobbyn somnar efter några sekunder utan besök och glömmer då allt i minnet. Listan sparas därför, men högst var tredje sekund.
-  constructor(ctx, env) { super(ctx, env); this.seen = new Map(); this.saving = 0; ctx.blockConcurrencyWhile(async () => { this.seen = (await ctx.storage.get('seen')) || this.seen; }); }
-  keep() { if (!this.saving) this.saving = setTimeout(() => { this.saving = 0; this.ctx.storage.put('seen', this.seen).catch(e => console.error('Lobbyn:', e && e.message)); }, 3000); }
+  constructor(ctx, env) { super(ctx, env); this.seen = new Map(); this.worlds = new Map(); this.saving = 0; ctx.blockConcurrencyWhile(async () => { this.seen = (await ctx.storage.get('seen')) || this.seen; this.worlds = (await ctx.storage.get('worlds')) || this.worlds; }); }
+  keep() { if (!this.saving) this.saving = setTimeout(() => { this.saving = 0; this.ctx.storage.put({ seen: this.seen, worlds: this.worlds }).catch(e => console.error('Lobbyn:', e && e.message)); }, 3000); }
   async fetch(req) {
     const url = new URL(req.url), now = Date.now();
-    if (url.pathname === '/seen') { const n = (url.searchParams.get('n') || '').toLowerCase(), w = (url.searchParams.get('w') || '').replace(/[^a-z0-9-]/g, '').slice(0, 12); if (n) this.seen.set(n, { w, t: now }); for (const [k, v] of this.seen) if (now - v.t > 50000) this.seen.delete(k); this.keep(); return new Response(String(this.seen.size)); }
+    if (url.pathname === '/say') {
+      const from = url.searchParams.get('r') || '', text = await req.text();
+      await Promise.all([...this.worlds].filter(([w, t]) => w !== from && now - t < 50000).map(([w]) => this.env.WORLD.get(this.env.WORLD.idFromName(w)).fetch('https://world/say', { method: 'POST', body: text }).catch(e => console.error('Chatten:', e && e.message))));
+      return new Response('ok');
+    }
+    if (url.pathname === '/seen') { const r = url.searchParams.get('r') || ''; if (r) this.worlds.set(r, now); for (const [k, t] of this.worlds) if (now - t > 50000) this.worlds.delete(k);
+      const n = (url.searchParams.get('n') || '').toLowerCase(), w = (url.searchParams.get('w') || '').replace(/[^a-z0-9-]/g, '').slice(0, 12); if (n) this.seen.set(n, { w, t: now }); for (const [k, v] of this.seen) if (now - v.t > 50000) this.seen.delete(k); this.keep(); return new Response(String(this.seen.size)); }
     const out = {};
     for (const raw of (url.searchParams.get('names') || '').split(',').slice(0, 60)) { const v = this.seen.get(raw.toLowerCase()); if (v && v.w && now - v.t < 50000) out[raw] = v.w; }
     return json(out);

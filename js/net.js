@@ -84,17 +84,25 @@ export async function createNet(opts = {}) {
   if (!room) { room = await p2pRoom(); kind = 'p2p'; }
   if (!room) return null;
   const peers = new Map();
+  // Chatten: servern skickar det som sägs till alla som är inne. Utan egen server, eller med en äldre, läses det ur lägena i stället.
+  // base: det senaste som stod i ryttarens läge. heard: det senaste som har visats, så att samma sak inte visas två gånger.
+  const base = new Map(), heard = new Map(); let sayCb = null, evtCb = null;
+  const hear = (id, n, q, c, ct) => { if (!ct || heard.get(id) === ct) return; heard.set(id, ct); if (heard.size > 500) heard.delete(heard.keys().next().value); if (sayCb) sayCb({ id, n, q, c }); };
   let last = 0, lastJson = '', dead = false;
   try {
     room.onPeers(ch => {
-      for (const p of ch.left) peers.delete(p.peer);
+      for (const p of ch.left) { peers.delete(p.peer); base.delete(p.peer); }
       for (const p of ch.peers) {
         if (p.isMe || p.kind !== 'viewer') continue;
         const d = clean(p.presence);
-        if (d) { d.far = !!p.far; peers.set(p.peer, d); } else peers.delete(p.peer);
+        if (d) { d.far = !!p.far; peers.set(p.peer, d); if (!d.far) { const was = base.get(p.peer); base.set(p.peer, d.ct); if (was !== undefined && was !== d.ct) hear(p.peer, d.n, d.q, d.c, d.ct); } } else peers.delete(p.peer);
       }
     }, () => { dead = true; peers.clear(); });
   } catch (e) { return null; }
+  if (room.onEvent) room.onEvent(m => {
+    if (m.t !== 'c') { if (evtCb) evtCb(m); return; }
+    const d = clean({ x: 0, z: 0, n: m.n, q: m.q, c: m.c, ct: m.ct }); if (typeof m.id === 'string') hear(m.id, d.n, d.q, d.c, d.ct);
+  });
   return { peers, kind,
     // Hur många som är online, med en själv. 0 betyder att man inte är uppkopplad. Servern räknar alla världar,
     // men svarar glest, så den som syns här räknas alltid med.
@@ -107,5 +115,5 @@ export async function createNet(opts = {}) {
       last = now; lastJson = j;
       room.presence(obj).catch(() => {});
     },
-    onEvent(fn) { if (room.onEvent) room.onEvent(fn); }, where: names => (room.where ? room.where(names) : Promise.resolve({})), join(w) { if (room.join) { peers.clear(); room.join(w); } }, world: () => (room.world ? room.world() : '') };
+    onEvent(fn) { evtCb = fn; }, onSay(fn) { sayCb = fn; }, where: names => (room.where ? room.where(names) : Promise.resolve({})), join(w) { if (room.join) { peers.clear(); base.clear(); room.join(w); } }, world: () => (room.world ? room.world() : '') };
 }
