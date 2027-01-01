@@ -1530,6 +1530,7 @@ export function buildWorld(scene, q) {
     { const pv = RF.pv.copy(RF.plane).applyMatrix4(c.matrixWorldInverse), e = c.projectionMatrix.elements, k = RF.c4.set(pv.normal.x, pv.normal.y, pv.normal.z, pv.constant), w = RF.q4;
       w.set((Math.sign(k.x) + e[8]) / e[0], (Math.sign(k.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); k.multiplyScalar(2 / k.dot(w)); e[2] = k.x; e[6] = k.y; e[10] = k.z + 1; e[14] = k.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); }
     const sa = renderer.shadowMap.autoUpdate, tg = renderer.getRenderTarget(); for (const b of MIRRORS) b.mesh.visible = false; const gom = (GOM || (GOM = [...thinned(), ...(grass ? [grass.near, grass.far] : [])])).filter(o => o.visible); for (const o of gom) o.visible = false; WU.uReflOn.value = 0; renderer.shadowMap.autoUpdate = false;
+    WU.uReflTex.value = null;   // floden och ån ritas med i spegelbilden, och får inte läsa samma bild som de ritas i: då hoppar grafikkortet över dem
     renderer.setRenderTarget(RF.rt); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(tg);
     renderer.shadowMap.autoUpdate = sa; for (const b of MIRRORS) b.mesh.visible = true; for (const o of gom) o.visible = true; WU.uReflTex.value = RF.rt.texture; WU.uReflOn.value = amount; }
   // Väljer ut det som syns i den här bilden. Körs sist, när kameran står där den ska.
