@@ -14,7 +14,7 @@ python3 tools/site.py docs "/play/" "https://ponyria.com"
 echo "ponyria.com" > docs/CNAME
 cp -r site/css site/img site/tag.js docs/
 cp site/favicon.ico site/favicon.svg site/apple-touch-icon.png docs/ && cp assets/icon-192.png docs/
-cp index.html manifest.json docs/play/ && cp -r js docs/play/ && cp assets/* docs/play/assets/
+cp index.html manifest.json docs/play/ && cp -r js docs/play/ && cp -r assets/* docs/play/assets/
 touch docs/.nojekyll
 # Lösenordsspärren är borttagen: sidan är öppen för alla och får synas i sökmotorer.
 # Versionsstämpel: syns under Vänner i spelet, så att man kan se att man har den senaste versionen.
@@ -26,6 +26,7 @@ sed -i "s#BUILD = '[^']*'#BUILD = '$STAMP'#" docs/play/js/config.js
 sed -i "s#<head>#<head><script>try{if(!sessionStorage.getItem('pw.go')){var l=localStorage.getItem('ponyworld.lang')||(navigator.language||'en').toLowerCase().slice(0,2);if(l=='nb'||l=='nn')l='no';location.replace('../'+(/^(sv|de|nl|no|da|fi|fr)$/.test(l)?l+'/':'')+location.search)}}catch(e){}</script>#" docs/play/index.html
 V=$(date +%s)
 sed -i "s#src=\"js/main.js\"#src=\"js/main.js?v=$V\"#" docs/play/index.html
+sed -i "s#href=\"assets/ui.css\"#href=\"assets/ui.css?v=$V\"#" docs/play/index.html
 sed -i -E "s#(from '\./[a-z0-9_]+\.js)'#\1?v=$V'#g" docs/play/js/*.js
 echo "version $STAMP"
 # Finns det inget prov just nu leder /prov/ till det vanliga spelet.

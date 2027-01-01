@@ -37,6 +37,10 @@ npx serve .
 | --- | --- |
 | `index.html` | Sidan, utseendet på knappar och paneler |
 | `js/main.js` | Startar spelet och kopplar ihop allt: grafik, styrning, meny, kamera |
+| `assets/ui.css` | Utseendet på startskärmen, allt som ligger ovanpå spelet och alla menysidor. Måtten är i rem, och 1 rem växer med skärmen |
+| `js/icons.js` | Ikonerna. De flesta kommer från Phosphor Icons (MIT-licens), ryktverktygen och några till är egna |
+| `assets/ting/` | En bild på varje sak man kan välja och köpa. Görs av `tools/ting/bilder.mjs`, som ska köras när en sak har lagts till i `js/data.js` |
+| `assets/karta.webp` | Bilden under kartan i menyn |
 | `js/game.js` | Spelreglerna: ridning, hopp, skötsel, banor, hästskor |
 | `js/world.js` | Terräng, platser, träd, staket, hinder, himmel och ljus |
 | `js/land.js` | Landskapet runt mitten: form och regler för floden, klyftan, myren, kusten, tidvattnet, vulkanen och kratern |
