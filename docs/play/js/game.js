@@ -1,14 +1,15 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798804824';
-import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798804824';
-import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798804824';
-import { NIGHT } from './build.js?v=1798804824';
-import { dynHit } from './life.js?v=1798804824';
-import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798804824';
-import { STRAND, SKOG, trackAway } from './tracks.js?v=1798804824';
-import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798804824';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798804824';
+import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798805400';
+import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798805400';
+import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798805400';
+import { NIGHT } from './build.js?v=1798805400';
+import { dynHit } from './life.js?v=1798805400';
+import { SHAPES, bodyHit } from './krock.js?v=1798805400';
+import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798805400';
+import { STRAND, SKOG, trackAway } from './tracks.js?v=1798805400';
+import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798805400';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798805400';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -212,6 +213,7 @@ export function createGame(save, cb) {
       const p = { x: S.x + Math.sin(S.yaw) * j.v * dt, z: S.z + Math.cos(S.yaw) * j.v * dt };
       const lift = Math.sin(Math.PI * clamp(j.t, 0, 1)) * j.peak;
       rails(p, S.jy === undefined ? S.y : S.jy);
+      if (bodyHit(p, S, S.yaw, SHAPES.hast, dt, S, lift)) j.v *= Math.max(0, 1 - dt * 5);
       if (collide(p, 0.75, true, lift)) j.v *= Math.max(0, 1 - dt * 5);
       if (blockedAt(p.x, p.z)) { p.x = S.x; p.z = S.z; j.v = 0; }
       // Ett staket som passeras i luften ger några poäng, en gång per hopp.
@@ -266,6 +268,9 @@ export function createGame(save, cb) {
       if (g) { p.x = S.x; p.z = S.z; S.speed = Math.min(S.speed, 0.5); if (S.gait > 1) { S.gait = 1; cb.sfx('snort'); } stupStuck(dt);
         const vd = Math.hypot(S.x - VOLC.x, S.z - VOLC.z); if (g < 0 && vd < VOLC.rim + 12) say('glod', `${save.horseName} vägrar gå ner i glöden.`, 8); else say('stup', g < 0 ? `${save.horseName} stannar vid kanten.` : 'Det är för brant här. Leta efter en annan väg.', 8); } } }
     if (dynHit(p, 0.8)) S.speed -= S.speed * Math.min(1, dt * 4);
+    // Djur går det inte att rida igenom. Snuddar man vid ett glider hästen förbi, men rakt på tvärstannar den.
+    { const mx = p.x - S.x, mz = p.z - S.z, ml = Math.hypot(mx, mz), B = bodyHit(p, S, S.yaw, SHAPES.hast, dt, S);
+      if (B && ml > 1e-5) { const k = ((p.x - S.x) * mx + (p.z - S.z) * mz) / (ml * ml); if (k < 0.45) { if (S.speed > 2.9) { cb.sfx('snort'); S.gait = Math.min(S.gait, 1); } S.speed = Math.min(S.speed, 0.7); } else S.speed -= S.speed * Math.min(1, dt * 2); } }
     if (collide(p, 0.75)) {
       if (hitInfo.jump >= 0 && S.speed > 1.2) {
         S.speed = 0; S.gait = 0; S.streak = 0; cb.sfx('snort');
@@ -317,7 +322,7 @@ export function createGame(save, cb) {
     return H;
   }
   // Avstånd i sidled och längs med hästen, så att vägen går runt den och inte genom den.
-  const inHorse = (x, z) => { const dx = x - S.x, dz = z - S.z, s = Math.sin(S.yaw), c = Math.cos(S.yaw); return Math.abs(dx * c - dz * s) < 0.7 && Math.abs(dx * s + dz * c) < 1.5; };
+  const inHorse = (x, z) => { const dx = x - S.x, dz = z - S.z, s = Math.sin(S.yaw), c = Math.cos(S.yaw); return Math.abs(dx * c - dz * s) < 0.7 && Math.abs(dx * s + dz * c - 0.22) < 1.7; };
   function footLine(a, b) {
     const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(L / 0.45)), from = inHorse(a.x, a.z); let x = a.x, z = a.z, h = a.h;
     for (let i = 1; i <= n; i++) { const X = lerp(a.x, b.x, i / n), Z2 = lerp(a.z, b.z, i / n); if (!from && inHorse(X, Z2)) return null; h = footStep(x, z, h, X, Z2); if (h === null) return null; x = X; z = Z2; }
@@ -388,9 +393,7 @@ export function createGame(save, cb) {
       S.fyaw += angDiff(S.fyaw, Math.atan2(dx, dz)) * Math.min(1, dt * 12);
       const p = { x: S.fx + Math.sin(S.fyaw) * S.fspeed * dt, z: S.fz + Math.cos(S.fyaw) * S.fspeed * dt };
       rails(p, S.fy, 0.55); ebbStop(p, { x: S.fx, z: S.fz }, S.fy); if (!S.inside && nearTower(p.x, p.z)) climb(p); else { const mx = p.x - S.fx, mz = p.z - S.fz, ml = Math.hypot(mx, mz); if (!S.inside && ml > 1e-5 && !deckAt(S.fx, S.fz, S.fy)) { const g = cliffAt(S.fx, S.fz, mx / ml, mz / ml, S.fy); if ((g > 1.2 || g < -1.5) && !deckAt(S.fx + mx / ml * 1.4, S.fz + mz / ml * 1.4, S.fy)) { p.x = S.fx; p.z = S.fz; } } }
-      collide(p, 0.35); if (!S.inside) dynHit(p, 0.35);
-      const hd = Math.hypot(p.x - S.x, p.z - S.z);
-      if (!S.inside && hd < 1.0) { p.x = S.x + ((p.x - S.x) / (hd || 1)) * 1.0; p.z = S.z + ((p.z - S.z) / (hd || 1)) * 1.0; }
+      if (!S.inside) { dynHit(p, 0.35); bodyHit(p, { x: S.fx, z: S.fz }, S.fyaw, SHAPES.folk, dt, null); } collide(p, 0.35);   // den egna hästen och alla andra djur tar emot
       if (S.inside || !blockedAt(p.x, p.z, true)) { S.fx = p.x; S.fz = p.z; }
     }
     if (S.fj >= 0) { S.fj += dt / 0.55; if (S.fj > 1) S.fj = -1; }
@@ -406,7 +409,7 @@ export function createGame(save, cb) {
         S.yaw += clamp(turn, -2.4 * dt, 2.4 * dt);
         S.speed += clamp(Math.min(4.6, d * 0.9) * (Math.abs(turn) < 1 ? 1 : 0.3) - S.speed, -5 * dt, 3 * dt);
         const p = { x: S.x + Math.sin(S.yaw) * S.speed * dt, z: S.z + Math.cos(S.yaw) * S.speed * dt };
-        rails(p, S.y); dynHit(p, 0.8); collide(p, 0.75);
+        rails(p, S.y); dynHit(p, 0.8); bodyHit(p, S, S.yaw, SHAPES.hast, dt, S); collide(p, 0.75);
         if (!blockedAt(p.x, p.z, true)) { S.x = p.x; S.z = p.z; }
       }
     }

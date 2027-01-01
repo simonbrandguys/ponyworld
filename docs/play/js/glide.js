@@ -1,6 +1,6 @@
 // Andra ryttares rörelse. Lägena kommer ungefär sex gånger i sekunden och olika tätt, så de läggs i en kort kö och
 // spelas upp med en liten fördröjning. Då rör sig den andra ryttaren jämnt i varje bildruta, i stället för i ryck.
-import { clamp, lerp, angDiff } from './util.js?v=1798804824';
+import { clamp, lerp, angDiff } from './util.js?v=1798805400';
 
 const STEP = 170, LEAD = 0.2, HOP = 0.55;   // normalt avstånd mellan lägen (ms), så långt före en ryttare ritas (s), hopp till fots (s)
 export function makeTrack() {

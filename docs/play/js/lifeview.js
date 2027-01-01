@@ -1,11 +1,11 @@
 // Det som syns av livet i områdena: djuren, vagnen, båtarna, marknaden och vädret. Reglerna finns i life.js.
 import * as THREE from 'three';
-import { TRAMP } from './mark.js?v=1798804824';
-import { loft, tint, ball, tube, cone, eyes, join, ear, leg as leg0, hair, furry, furMat } from './pals.js?v=1798804824';
-import { kit, mats } from './build.js?v=1798804824';
-import { clamp, lerp, smooth, rng, noise } from './util.js?v=1798804824';
-import { heightAt, terrainAt, HOUSES, SNOW, SEAWIND, WET, RAIN } from './world.js?v=1798804824';
-import { MARKET, STALLS, FOLD, GULLS } from './life.js?v=1798804824';
+import { TRAMP } from './mark.js?v=1798805400';
+import { loft, tint, ball, tube, cone, eyes, join, ear, leg as leg0, hair, furry, furMat } from './pals.js?v=1798805400';
+import { kit, mats } from './build.js?v=1798805400';
+import { clamp, lerp, smooth, rng, noise } from './util.js?v=1798805400';
+import { heightAt, terrainAt, HOUSES, SNOW, SEAWIND, WET, RAIN } from './world.js?v=1798805400';
+import { MARKET, STALLS, FOLD, GULLS } from './life.js?v=1798805400';
 
 const C = c => new THREE.Color(c);
 const leg = (len, r0, r1, c0, c1, hoof, f = 0.014) => leg0(len, r0, r1, c0, c1, hoof, 0, f);

@@ -1,8 +1,9 @@
 // Fåglar: småflockar som går på marken och lyfter när man kommer nära, och rovfåglar som kretsar högt upp.
 import * as THREE from 'three';
-import { rng, clamp } from './util.js?v=1798804824';
-import { heightAt, surfaceAt, CORE as LIMIT } from './world.js?v=1798804824';
-import { wildGeo, birdGeo, wingGeo, foldedWing, furMat, furry } from './pals.js?v=1798804824';
+import { rng, clamp } from './util.js?v=1798805400';
+import { heightAt, surfaceAt, CORE as LIMIT } from './world.js?v=1798805400';
+import { SHAPES, yieldTo } from './krock.js?v=1798805400';
+import { wildGeo, birdGeo, wingGeo, foldedWing, furMat, furry } from './pals.js?v=1798805400';
 
 const KINDS = [
   { id: 'sparv', rygg: '#7a5a3c', buk: '#cfc2ac', huvud: '#6b4a30', vinge: '#7d5a3a', spets: '#3d2c1e', nabb: '#3a3028', stjart: '#4a3626', s: 1 },
@@ -99,9 +100,10 @@ export function buildAnimals(scene, lite) {
     scene.add(g); ducks.push({ g, a: R() * 6, r: 18 + R() * 40, sp: 0.02 + R() * 0.03 });
   }
   let T = 0;
-  return { update(dt, px, pz, speed, tod, lake) {
+  return { list, update(dt, px, pz, speed, tod, lake) {
     T += dt;
-    for (const d of ducks) { const a = d.a + T * d.sp; d.g.position.set(lake.x + Math.cos(a) * d.r, 0.05 + Math.sin(T * 2 + d.a) * 0.015, lake.z + Math.sin(a) * d.r); d.g.rotation.y = -a + Math.PI; }
+    for (const d of ducks) { const a = d.a + T * d.sp, x = lake.x + Math.cos(a) * d.r, z = lake.z + Math.sin(a) * d.r, ex = x - px, ez = z - pz, e = Math.hypot(ex, ez) || 1, w = Math.max(0, 3 - e), k = Math.min(1, dt * 5); d.ox = (d.ox || 0) + (ex / e * w - (d.ox || 0)) * k; d.oz = (d.oz || 0) + (ez / e * w - (d.oz || 0)) * k;   // ankorna simmar undan för den som kommer simmande
+      d.g.position.set(x + d.ox, 0.05 + Math.sin(T * 2 + d.a) * 0.015, z + d.oz); d.g.rotation.y = -a + Math.PI; }
     for (const a of list) {
       const dx = a.x - px, dz = a.z - pz, d = Math.hypot(dx, dz);
       a.g.visible = a.kind !== 'fox' || tod > 0.8;
@@ -114,6 +116,7 @@ export function buildAnimals(scene, lite) {
         const sw = Math.sin(T * 16 + a.ph) * 0.9; a.legs[0].rotation.x = a.legs[1].rotation.x = sw; a.legs[2].rotation.x = a.legs[3].rotation.x = -sw;
         a.g.position.y = heightAt(a.x, a.z) + Math.abs(Math.sin(T * 16 + a.ph)) * a.P.h * 0.35;
       } else { for (const l of a.legs) l.rotation.x = 0; a.g.position.y = heightAt(a.x, a.z); a.yaw += Math.sin(T * 0.3 + a.ph) * dt * 0.2; }
+      if (d < 8) { const p = { x: a.x, z: a.z }; if (yieldTo(p, a, a.yaw, a.kind === 'deer' ? SHAPES.radjur : SHAPES.liten, dt + 0.05, a)) { a.x = p.x; a.z = p.z; } }
       a.g.position.x = a.x; a.g.position.z = a.z; a.g.rotation.y = a.yaw;
     }
   } };

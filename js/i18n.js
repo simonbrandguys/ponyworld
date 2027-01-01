@@ -358,6 +358,12 @@ const EN = [
   // Tvätten
   ['Håll in och styr vattnet över hästen.', 'Hold and steer the water over the horse.'],
   ["Lykta", "Lantern"], ["Ta fram", "Take out"], ["Lägg undan", "Put away"], ["Ta fram lyktan", "Take out the lantern"], ["Lägg undan lyktan", "Put the lantern away"], ["Knappen kommer fram när det blir mörkt.", "The button appears when it gets dark."], ["Håll den i handen och lys upp vägen när det är natt.", "Hold it in your hand and light up the way at night."], ["Det är ljust igen, så du hänger undan lyktan.", "It is light again, so you put the lantern away."],
+  ["Ge {} en morot", "Give {1} a carrot"],
+  ["Borsta {}", "Brush {1}"],
+  ["Du klappar {}.", "You pat {1}."],
+  ["Du borstar {}.", "You brush {1}."],
+  ["{} äter moroten ur din hand.", "{1} eats the carrot from your hand."],
+  ["vildhästen", "the wild horse"],
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };
