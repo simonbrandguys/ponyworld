@@ -417,7 +417,9 @@ body.boxing #menu{visibility:hidden} body.boxing #hud,body.boxing #joy,body.boxi
 .wmain kbd{right:-6px;top:-6px;font-size:17px;min-width:32px;height:32px;border-radius:10px;background:#e0a92b;color:#2a1c10;box-shadow:0 2px 6px rgba(0,0,0,.35),inset 0 -2px 0 rgba(0,0,0,.18)}
 #btnMount{position:absolute;right:max(104px,calc(env(safe-area-inset-right) + 96px));bottom:max(14px,env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;border:0;background:var(--panel);color:var(--ink);box-shadow:var(--shadow,0 4px 14px rgba(0,0,0,.25));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:inherit;font-weight:900;font-size:13px;cursor:pointer;touch-action:manipulation}
 #btnMount .mi{font-size:28px;line-height:1;display:grid} #btnMount.dim{opacity:.55} #btnMount kbd{position:absolute;right:-4px;top:-4px;font:inherit;font-size:15px;font-weight:900;min-width:28px;height:28px;display:grid;place-items:center;border-radius:9px;background:var(--ink);color:var(--panel)} body.touch #btnMount kbd{display:none}
-body.wheel-open #btnMount,body.boxing #btnMount{opacity:0;pointer-events:none}
+body.wheel-open #btnMount,body.boxing #btnMount,body.wheel-open #btnLykta,body.boxing #btnLykta{opacity:0;pointer-events:none}
+#btnLykta{position:absolute;right:max(112px,calc(env(safe-area-inset-right) + 104px));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 86px);width:60px;height:60px;border-radius:50%;border:0;background:#33281f;color:#ffe2a6;box-shadow:0 4px 14px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;font:inherit;font-weight:900;font-size:11px;line-height:1.05;text-align:center;cursor:pointer;pointer-events:auto}
+#btnLykta.hide{display:none} #btnLykta .mi{font-size:25px;line-height:1;display:grid} #btnLykta.on{background:#ffd678;color:#3a2a14;box-shadow:0 0 0 3px rgba(255,214,120,.35),0 4px 18px rgba(255,170,70,.5)} #btnLykta kbd{position:absolute;right:-5px;top:-5px;font:inherit;font-size:14px;font-weight:900;min-width:25px;height:25px;display:grid;place-items:center;border-radius:8px;background:var(--ink);color:var(--panel)} body.touch #btnLykta kbd{display:none}
 #layoutBar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;max-width:min(96vw,900px);padding:10px 14px;border-radius:20px;background:var(--panel);box-shadow:0 6px 22px rgba(0,0,0,.3)} #layoutBar.hide{display:none} #layoutBar b{font-size:16px;font-weight:900;padding:0 6px} #layoutBar .sm{height:48px;padding:0 14px;font-size:15px}
 #card .tag2{margin:6px 0 2px;font-size:15px;font-weight:700;line-height:1.35;color:var(--soft)} .sfacts{display:flex;gap:8px;list-style:none;padding:0;margin:10px 0 6px} .sfacts li{font-size:13px;font-weight:900;padding:4px 10px;border-radius:999px;background:rgba(88,140,60,.16);color:var(--ink)}
 #card{max-height:calc(100vh - 20px);overflow:auto}
@@ -440,6 +442,6 @@ body.wheel-open #btnGate,body.boxing #btnGate{display:none}
   <div id="panel"></div>
 </div>
 
-<script type="module" src="js/main.js?v=1798804111"></script>
+<script type="module" src="js/main.js?v=1798804824"></script>
 </body>
 </html>

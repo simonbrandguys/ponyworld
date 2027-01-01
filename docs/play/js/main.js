@@ -1,26 +1,26 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
-import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798804111';
-import { HOME, HOME as YARDPOS } from './world.js?v=1798804111';
-import { buildHome, YARD, MOVE, BIG } from './home.js?v=1798804111';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, MITT, ALLVIL, HOUSES, BLDGS, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, SEGS, collectList, atStable, collide, redrawSigns } from './world.js?v=1798804111';
-import { findPath } from './pathfind.js?v=1798804111';
-import { buildHorse, HORSE_OPT } from './horse.js?v=1798804111';
-import { GRASS_CLR } from './grass.js?v=1798804111';
-import { createGroom } from './groom.js?v=1798804111';
-import { createTacking } from './tacking.js?v=1798804111';
-import { createFinale } from './finale.js?v=1798804111';
-import { createWash } from './wash.js?v=1798804111';
-import { VSTATIONS } from './world.js?v=1798804111';
-import { createNarbild } from './narbild.js?v=1798804111';
-import { createSigns, natureOf } from './signs.js?v=1798804111';
-import { unpack, pack, setClean } from './care.js?v=1798804111';
-import { buildRider, HIP } from './rider.js?v=1798804111';
-import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798804111';
-import { buildInteriors } from './interiors.js?v=1798804111';
-import { buildBirds, buildAnimals } from './birds.js?v=1798804111';
-import { OPTIONS, colorOf, TABS, defaultSave, normalizeSave, normalizeHome, STABLES, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, homeSig, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798804111';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onSaved, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798804111';
+import { clamp, lerp, angDiff, rng, smooth } from './util.js?v=1798804824';
+import { HOME, HOME as YARDPOS } from './world.js?v=1798804824';
+import { buildHome, YARD, MOVE, BIG } from './home.js?v=1798804824';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, MITT, ALLVIL, HOUSES, BLDGS, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, SEGS, collectList, atStable, collide, redrawSigns } from './world.js?v=1798804824';
+import { findPath } from './pathfind.js?v=1798804824';
+import { buildHorse, HORSE_OPT } from './horse.js?v=1798804824';
+import { GRASS_CLR } from './grass.js?v=1798804824';
+import { createGroom } from './groom.js?v=1798804824';
+import { createTacking } from './tacking.js?v=1798804824';
+import { createFinale } from './finale.js?v=1798804824';
+import { createWash } from './wash.js?v=1798804824';
+import { VSTATIONS } from './world.js?v=1798804824';
+import { createNarbild } from './narbild.js?v=1798804824';
+import { createSigns, natureOf } from './signs.js?v=1798804824';
+import { unpack, pack, setClean } from './care.js?v=1798804824';
+import { buildRider, HIP } from './rider.js?v=1798804824';
+import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798804824';
+import { buildInteriors } from './interiors.js?v=1798804824';
+import { buildBirds, buildAnimals } from './birds.js?v=1798804824';
+import { OPTIONS, colorOf, TABS, defaultSave, normalizeSave, normalizeHome, STABLES, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, homeSig, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798804824';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onSaved, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798804824';
 { const q = new URLSearchParams(location.search).get('inv'); if (q && /^[\p{L}\p{N}_]{3,16}$/u.test(q)) { try { localStorage.setItem('ponyworld.inv', q); } catch (e) { /* ingen lagring */ } } }
 onInvite((names, by) => { const fresh = names.filter(n => !(save.inv || []).includes(n)), mine = by && save.invBy !== by ? by : '', k = fresh.length + (mine ? 1 : 0); if (!k) return;
   save.inv = [...(save.inv || []), ...fresh]; if (mine) save.invBy = mine; save.shoes += INVITE.shoes * k; game.riderXp(INVITE.xp * k);
@@ -77,28 +77,31 @@ function inviteCard() {
   c.append(a, t, b); return c;
 }
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, bell, horn, tuneBeat, critter, setVolume, getVolume, musicState } from './audio.js?v=1798804111';
-import { createNet } from './net.js?v=1798804111';
-import { buildAlive } from './alive.js?v=1798804111';
-import { buildPost } from './post.js?v=1798804111';
-import { SUNV } from './fx.js?v=1798804111';
-import { BUILD } from './config.js?v=1798804111';
-import { buildWeather } from './weather.js?v=1798804111';
-import { WET, forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798804111';
-import { bloomAt } from './wild.js?v=1798804111';
-import { LINKS } from './spots.js?v=1798804111';
-import { TRACKS, SKOG, STRAND, WILDJUMPS, CUTS } from './tracks.js?v=1798804111';
-import { buildTracks } from './tracksview.js?v=1798804111';
-import { createLife, HERDS, follow as trail, walkTo, weatherHere, areaNow as areaSky, snowAt, SKY, FOLD, FLOCK, MARKET, marketOpen, marketMin, marketWeek, STALLS, BOATS, boatAt, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD } from './life.js?v=1798804111';
-import { buildLife } from './lifeview.js?v=1798804111';
-import { TOWERS, RESTS, BORG, RING, KYRKA, inChurch, caveAt, towerAt, nearTower, caveDark } from './sites.js?v=1798804111';
-import { rampAt, inMyr, FLOWS, DECKS, SPANG, TARN, POOL, FALL, MYR, VOLC, CRATER, LIGHT, ISLES, SPRINGS, GORGE, flowAt, tideInfo } from './land.js?v=1798804111';
-import { askHorse, loadTalk, horseKnows } from './talk.js?v=1798804111';
-import { buildWheel } from './wheel.js?v=1798804111';
-import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js?v=1798804111';
-import { icon } from './icons.js?v=1798804111';
-import { tr, setLang, getLang, LANGS, trDom, loadLang, autoLang } from './i18n.js?v=1798804111';
-import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798804111';
+import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, bell, horn, tuneBeat, critter, setVolume, getVolume, musicState } from './audio.js?v=1798804824';
+import { createNet } from './net.js?v=1798804824';
+import { buildAlive } from './alive.js?v=1798804824';
+import { buildStank } from './stank.js?v=1798804824';
+import { buildLyktor, LYKT_COST } from './lykta.js?v=1798804824';
+import { buildSpar, TRAMP, HOV, KANGA, KLOV, TUFS } from './mark.js?v=1798804824';
+import { buildPost } from './post.js?v=1798804824';
+import { SUNV } from './fx.js?v=1798804824';
+import { BUILD } from './config.js?v=1798804824';
+import { buildWeather } from './weather.js?v=1798804824';
+import { WET, waterAt, terrainAt, markFarg, forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798804824';
+import { bloomAt } from './wild.js?v=1798804824';
+import { LINKS } from './spots.js?v=1798804824';
+import { TRACKS, SKOG, STRAND, WILDJUMPS, CUTS } from './tracks.js?v=1798804824';
+import { buildTracks } from './tracksview.js?v=1798804824';
+import { createLife, HERDS, follow as trail, walkTo, weatherHere, areaNow as areaSky, snowAt, SKY, FOLD, FLOCK, MARKET, marketOpen, marketMin, marketWeek, STALLS, BOATS, boatAt, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD } from './life.js?v=1798804824';
+import { buildLife } from './lifeview.js?v=1798804824';
+import { TOWERS, RESTS, BORG, RING, KYRKA, inChurch, caveAt, towerAt, nearTower, caveDark } from './sites.js?v=1798804824';
+import { rampAt, inMyr, FLOWS, DECKS, SPANG, TARN, POOL, FALL, MYR, VOLC, CRATER, LIGHT, ISLES, SPRINGS, GORGE, flowAt, tideInfo } from './land.js?v=1798804824';
+import { askHorse, loadTalk, horseKnows } from './talk.js?v=1798804824';
+import { buildWheel } from './wheel.js?v=1798804824';
+import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js?v=1798804824';
+import { icon } from './icons.js?v=1798804824';
+import { tr, setLang, getLang, LANGS, trDom, loadLang, autoLang } from './i18n.js?v=1798804824';
+import { EMOTES, QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798804824';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = tr(text); return e; };
@@ -643,10 +646,37 @@ function buyCarrots() { if (save.carrots >= 10) { toast('Du kan bära högst 10 
 
 // ---------- Ljud och återkoppling ----------
 const alive = buildAlive(scene);
-horse.onHoof = (i, g) => { if (!playing) return; const S = game.S, snowy = S.z < -800 && snowAt(S.x, S.z, S.y, lifeMs()) > 0.4, sf = snowy ? 'snow' : S.surface; if (!(S.swim && i % 2)) hoof(S.swim ? 'swim' : snowy ? 'sand' : sf, g, snowy ? 0.45 : 1);
-  if (sf === 'sand' || sf === 'dirt' || snowy) { const hind = i > 1, o = hind ? -0.55 : 0.5, sd = i % 2 ? -0.2 : 0.2; hoofPrint(S.x + Math.sin(S.yaw) * o + Math.cos(S.yaw) * sd, S.y, S.z + Math.cos(S.yaw) * o - Math.sin(S.yaw) * sd); }
-  if (sf === 'water' || sf === 'sand' || sf === 'dirt' || snowy || g >= 3) { const hind = i > 1, o = hind ? -0.55 : 0.5, sd = i % 2 ? -0.2 : 0.2;
-    alive.puff(S.x + Math.sin(S.yaw) * o + Math.cos(S.yaw) * sd, S.y, S.z + Math.cos(S.yaw) * o - Math.sin(S.yaw) * sd, sf === 'water' ? 'water' : sf === 'sand' || sf === 'dirt' ? 'dust' : 'grass'); } };
+horse.onHoof = (i, g) => { if (!playing) return; const S = game.S, snowy = S.z < -800 && snowAt(S.x, S.z, S.y, lifeMs()) > 0.4, sf = snowy ? 'snow' : S.surface; if (!(S.swim && i % 2)) hoof(S.swim ? 'swim' : snowy ? 'sand' : sf, g, snowy ? 0.45 : 1); };
+// ---------- Lyktan ----------
+// Man köper den en gång. När det mörknar kommer en knapp fram för att ta fram den. Den syns för andra genom utseendet som ändå skickas.
+const lyktor = buildLyktor(scene), _lh = new THREE.Vector3(), _gh = [0, 1, 2].map(() => new THREE.Vector3()); let lyktaPa = false, morkN = 0;
+const lyktMork = () => Math.max(lyktor.mork(), caveK, smooth(0.86, 0.95, tod) * 0.8, smooth(0.055, 0.012, tod) * 0.8);
+function lyktaVaxla(on = !lyktaPa) { if (!save.lykta) return; lyktaPa = on; sfx(on ? 'step' : 'soft'); hudT = 0; }
+function updateLyktor(dt) { const S = game && game.S, m = lyktMork(), L = [], inne = S && S.inside, bar = playing && lyktaPa && save.lykta && !S.swim && !nearOn() && !wildS.ride && !inne;
+  if (playing && lyktaPa && m < 0.02 && (morkN += dt) > 20) { lyktaPa = false; toast('Det är ljust igen, så du hänger undan lyktan.'); } else if (m >= 0.02) morkN = 0;
+  L.push(bar && riderHolder.visible && rider.lykHand(_lh) ? { who: 'jag', hand: _lh, yaw: S.mode === 'ride' ? S.yaw : S.fyaw } : null);
+  let n = 0; for (const [id, g] of ghosts) { if (n >= 3) break; const d = net && net.peers.get(id); if (!d || !d.look || !d.look.lykta || Math.hypot(g.x - camera.position.x, g.z - camera.position.z) > 90) continue; if (g.r.lykHand(_gh[n])) { L.push({ who: id, hand: _gh[n], yaw: d.m ? g.yaw : g.fyaw }); n++; } }
+  lyktor.update(dt, L, m); }
+// ---------- Spår och stänk ----------
+// Varje hov, fot och klöv i närheten lämnar ett avtryck och rör upp det som ligger på marken: egen häst, andra spelare, vilda flockar, folket i byarna och djuren.
+const spar = buildSpar(renderer, qName === 'high' ? { px: 2048, size: 56 } : { px: 1024, size: q.lite ? 32 : 40 }), stank = buildStank(scene, !!q.lite);
+const _tp = new THREE.Vector3(), TON = { sand: [0.80, 0.70, 0.50], dirt: [0.52, 0.41, 0.28], rock: [0.5, 0.48, 0.45] };
+function landar(x, y, z, yaw, v, tung, sort, hw, hl) {
+  if (!playing || x > 2900) return; const d = Math.hypot(x - camera.position.x, z - camera.position.z); if (d > 42 || !spar.near(x, z)) return;
+  const g = heightAt(x, z, y), sno = z < -800 && snowAt(x, z, g, lifeMs()) > 0.35, yta = sno ? 'snow' : surfaceAt(x, z, g), wet = WET.value, fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const brygga = g - terrainAt(x, z) > 0.1, c = yta === 'dirt' || yta === 'sand' ? markFarg(x, z, g) : null, ton = c || TON[yta] || TON.dirt, nog = d < 14 ? 1 : d < 26 ? 0.55 : 0.25;
+  if (!brygga && yta !== 'water') { const sno2 = sno ? 1.45 : yta === 'sand' ? 1.25 : 1, s = { snow: 1, sand: 0.95, dirt: 0.62 + 0.3 * Math.min(1, wet), grass: 0.55 + 0.35 * Math.min(1, wet), rock: 0 }[yta] * Math.min(1, 0.72 + tung * 0.3);
+    spar.stamp(x, z, yaw + (Math.random() - 0.5) * 0.14, sort, hw * sno2, hl * sno2, s, Math.min(1, v / 9) * 0.9); if (sno && tung > 0.5) spar.stamp(x, z, yaw, HOV, hw * 2.1, hl * 2.4, 0.3); if (yta === 'grass') spar.stamp(x, z, yaw, TUFS, 0.16 + 0.24 * tung, 0.2 + 0.3 * tung, 0.5 + 0.5 * Math.min(1, tung + v * 0.05)); }
+  if (brygga && yta !== 'water') { if (v > 4 && wet < 0.3) stank.slag(x, g, z, fx, fz, v * 0.3, tung * 0.4, 'dirt', TON.sand, nog); return; }
+  let y2 = g; if (yta === 'water') { const w = waterAt(x, z); if (w !== null && w > g) y2 = w; if (y2 - g > 1.6) return; }
+  stank.slag(x, y2, z, fx, fz, v, tung, yta, ton, nog, wet);
+}
+TRAMP.hov = (h, i, v) => { const r = h.root; if (!r.visible || Math.abs(r.position.x - camera.position.x) > 44 || Math.abs(r.position.z - camera.position.z) > 44) return; const k = r.scale.x || 1, yaw = r.rotation.y;
+  if (!h.hoofPos(i, _tp)) { const o = i > 1 ? -0.55 : 0.5, sd = i % 2 ? -0.2 : 0.2; _tp.set(r.position.x + Math.sin(yaw) * o + Math.cos(yaw) * sd, r.position.y, r.position.z + Math.cos(yaw) * o - Math.sin(yaw) * sd); }
+  if (h === horse && game.S.swim) return; landar(_tp.x, r.position.y, _tp.z, yaw, v, k, HOV, 0.155 * k, 0.16 * k); };
+TRAMP.fot = (r, s, v) => { r.updateWorldMatrix(true, false); const e = r.matrixWorld.elements; if (Math.abs(e[12] - camera.position.x) > 44 || Math.abs(e[14] - camera.position.z) > 44) return; const yaw = Math.atan2(e[8], e[10]), f = 0.12 + v * 0.05;
+  landar(e[12] + Math.cos(yaw) * s * 0.1 + Math.sin(yaw) * f, e[13] - HIP, e[14] - Math.sin(yaw) * s * 0.1 + Math.cos(yaw) * f, yaw, v, 0.3, KANGA, 0.078, 0.155); };
+TRAMP.klov = (x, y, z, yaw, v, hip) => landar(x, y, z, yaw, v, Math.min(0.9, hip * 0.6), KLOV, 0.05 + hip * 0.035, 0.05 + hip * 0.045);
 // Platsnamn som tonas fram när man rider in i ett nytt område.
 // Namngivna platser som ovaler: [namn, x, z, halv bredd, halvt djup]. Den plats man är djupast inne i vinner.
 const AREAS = [['Stallet', 0, -8, 52, 46], ['Hinderbanan', Z.arena.x, Z.arena.z, Z.arena.hw + 14, Z.arena.hd + 14], ['Travbanan', Z.track.x, Z.track.z, Z.track.half + Z.track.r + 22, Z.track.r + 24], ['Hagen', Z.pasture.x, Z.pasture.z, Z.pasture.hw + 14, Z.pasture.hd + 14], ['Sjön', Z.lake.x, Z.lake.z, Z.lake.r + 30, Z.lake.r + 30],
@@ -667,10 +697,6 @@ function revealFar(t) { for (let j = 0; j < FG; j++) for (let i = 0; i < FG; i++
 // Platser man har sett från ett torn men inte besökt.
 function spotted() { const out = []; for (const t of TOWERS) { if (!save.towers.includes(t.id)) continue; for (const a of AREAS) if (!save.seen.includes(a[0]) && Math.hypot(a[1] - t.x, a[2] - t.z) < 500) out.push([a[1], a[2]]); for (const p of PLACES) if (!save.places.includes(p.id) && Math.hypot(p.x - t.x, p.z - t.z) < 500 && !out.some(o => Math.hypot(o[0] - p.x, o[1] - p.z) < 40)) out.push([p.x, p.z]); } return out; }
 function explored() { let n = 0, t = 0; for (let j = 0; j < FG; j++) for (let i = 0; i < FG; i++) { const x = ((i + 0.5) / FG - 0.5) * MAPW, z = ((j + 0.5) / FG - 0.5) * MAPW; if (Math.hypot(x, z) > 2240) continue; t++; if ((save.fog[j] || 0) & (1 << i)) n++; } return Math.round((n / t) * 100); }
-// Hovspår i sand och grus: de senaste stegen ligger kvar på marken.
-const prints = [], printGeo = new THREE.CircleGeometry(0.075, 8), printMat = new THREE.MeshBasicMaterial({ color: '#4a3a26', transparent: true, opacity: 0.38, depthWrite: false }); let printI = 0;
-for (let i = 0; i < 240; i++) { const pm = new THREE.Mesh(printGeo, printMat); pm.rotation.x = -Math.PI / 2; pm.visible = false; pm.renderOrder = 1; scene.add(pm); prints.push(pm); }
-function hoofPrint(x, y, z) { const pm = prints[printI++ % prints.length]; pm.position.set(x, y + 0.035, z); pm.visible = true; }
 // Rekordskyltar vid banorna: ditt bästa resultat står uppsatt där.
 function board() { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true })); s.scale.set(5.2, 1.3, 1); scene.add(s);
@@ -1041,7 +1067,7 @@ const cb = { toast, wash() { const S = game.S; if (nearOn() || S.mode !== 'foot'
 const keys = {}, input = { steer: 0, mx: 0, my: 0, run: false }, joy = { x: 0, y: 0, id: null, up: false, down: false };
 const cam = { mode: +pref('ponyworld.cam', '0') || 0, yaw: 0, off: 0, pitch: 0.24, zoom: 1, idle: 9, drag: null, pos: new THREE.Vector3(), tgt: new THREE.Vector3() };
 function feedOrCarrots() { return game.nearFeed() && (!game.nearHorse() || save.carrots < 1) ? 'carrots' : 'feed'; }
-function act(id) { if (!playing || menuOpen || nearOn()) return; game.S.goMount = null; if (id === 'groom') { groomBegin(); return; } if (closeReady()) { if (id === 'pat') { scratchBegin(); return; } if (id === 'brush' || id === 'hoof') { groomBegin(id === 'hoof' ? 'hov' : ''); return; } } if (id === 'saddle') { tackBegin(save.stats.tk & 2 ? 'off' : 'on'); return; } if (id === 'rug') { tackBegin(save.stats.tk & 8 ? 'unrug' : 'rug'); return; } if (id === 'girth') { game.girthUp(); hudT = 0; return; } if (id === 'wipe') { game.wipeTack(); hudT = 0; return; } initAudio(); resumeAudio(); if (id === 'wshop') { if (wagonNear()) buyCarrots(); return; } if (id === 'mshop') { if (stallNear()) openMenu('market'); return; } if (id === 'dogpat') { home.patDog(); sfx('soft'); spawnFx('brush'); game.riderXp(1); toast('Hunden viftar på svansen och hoppar av glädje.'); return; } if (wildS.ride && id !== 'wride') return; if (id === 'talk2') { if (talkS.open) closeTalk(); else openTalk(); } else if (id === 'drink') drinkAct(); else if (!wildAct(id) && !ghostAct(id) && !homeAct(id)) game.action(id); hudT = 0; }
+function act(id) { if (!playing || menuOpen || nearOn()) return; if (id === 'lykta') { lyktaVaxla(); return; } game.S.goMount = null; if (id === 'groom') { groomBegin(); return; } if (closeReady()) { if (id === 'pat') { scratchBegin(); return; } if (id === 'brush' || id === 'hoof') { groomBegin(id === 'hoof' ? 'hov' : ''); return; } } if (id === 'saddle') { tackBegin(save.stats.tk & 2 ? 'off' : 'on'); return; } if (id === 'rug') { tackBegin(save.stats.tk & 8 ? 'unrug' : 'rug'); return; } if (id === 'girth') { game.girthUp(); hudT = 0; return; } if (id === 'wipe') { game.wipeTack(); hudT = 0; return; } initAudio(); resumeAudio(); if (id === 'wshop') { if (wagonNear()) buyCarrots(); return; } if (id === 'mshop') { if (stallNear()) openMenu('market'); return; } if (id === 'dogpat') { home.patDog(); sfx('soft'); spawnFx('brush'); game.riderXp(1); toast('Hunden viftar på svansen och hoppar av glädje.'); return; } if (wildS.ride && id !== 'wride') return; if (id === 'talk2') { if (talkS.open) closeTalk(); else openTalk(); } else if (id === 'drink') drinkAct(); else if (!wildAct(id) && !ghostAct(id) && !homeAct(id)) game.action(id); hudT = 0; }
 addEventListener('keydown', e => {
   if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   const k = e.key.toLowerCase();
@@ -1078,7 +1104,7 @@ addEventListener('keydown', e => {
   else if (k === 'p') act('talk');
   else if (k === 'h') act('hoof');
   else if (k === 'u') act(ride && game.S.girth ? 'girth' : 'groom');
-  else if (k === 'l') act('saddle');
+  else if (k === 'l') act(!ride && game.nearHorse() && horse.skin ? 'saddle' : 'lykta');
   else if (k === 'i' && save.look.rug !== 'inget' && !(save.stats.tk & 2)) act('rug');
   else if (k === 'b') act('brush');
   else if (k === 'r') act('call');
@@ -1216,6 +1242,10 @@ const HINTS = touch
 const wheel = buildWheel($('#actions'), id => act(id), tr);
 // Knappen bredvid "Välj": alltid samma plats. Sitt av när man rider, Sitt upp när hästen står bredvid, annars Ropa.
 const mountBtn = (() => { const b = el('button'); b.id = 'btnMount'; const i = el('span', 'mi'), l = el('span', 'ml'), k = el('kbd'); b.append(i, l, k); $('#actions').parentElement.append(b); b.addEventListener('click', () => { if (b.dataset.act) act(b.dataset.act); }); return { b, i, l, k, cur: '' }; })();
+// Lyktans knapp sitter ovanför Sitt av och syns bara när det är mörkt, eller så länge lyktan är framme.
+const lyktBtn = (() => { const b = el('button', 'hide'); b.id = 'btnLykta'; const i = el('span', 'mi'), l = el('span', 'ml'), k = el('kbd', '', 'L'); i.append(icon('lykta')); b.append(i, l, k); $('#actions').parentElement.append(b); b.addEventListener('click', () => act('lykta')); return { b, l, k, cur: '' }; })();
+function updateLyktBtn() { const S = game.S, show = playing && !menuOpen && !S.inside && !wildS.ride && !!save.lykta && !layoutS.on && (lyktaPa || lyktMork() > 0.3), near = S.mode !== 'ride' && game.nearHorse() && horse.skin, key = show ? (lyktaPa ? 'a' : 'b') + (near ? 1 : 0) + getLang() : ''; if (key === lyktBtn.cur) return; lyktBtn.cur = key;
+  lyktBtn.b.classList.toggle('hide', !show); lyktBtn.b.classList.toggle('on', lyktaPa); const t = tr(lyktaPa ? 'Lägg undan' : 'Lykta'); lyktBtn.l.textContent = t; lyktBtn.b.setAttribute('aria-label', tr(lyktaPa ? 'Lägg undan lyktan' : 'Ta fram lyktan')); lyktBtn.b.setAttribute('aria-pressed', lyktaPa ? 'true' : 'false'); lyktBtn.k.style.display = near ? 'none' : ''; }
 // Vid grinden till den egna stallgården kommer en stor knapp fram: Gå in, eller Lämna gården när man är på väg ut.
 // Stall man inte äger än ska i stället visa Köp med priset, så att det syns att man inte kommer in förrän man har köpt det.
 const gateBtn = (() => { const b = el('button'); b.id = 'btnGate'; b.className = 'hide'; const i = el('span', 'gi'), l = el('span'), k = el('kbd', '', 'O'); i.append(icon('home')); b.append(i, l, k); $('#actions').parentElement.append(b); b.addEventListener('click', () => act(gateBtn.mode === 'station' ? 'station' : 'home')); return { b, l, cur: '', mode: 'home' }; })();
@@ -1292,7 +1322,7 @@ function updateHud(dt) {
   const list = actionList();
   // Det hästen behöver mest just nu lyser, så att man ser vad man ska göra.
   { const st = save.stats; for (const a of list) a.need = (a.id === (horse.skin ? 'groom' : 'brush') && st.clean < 45) || a.id === 'girth' || (a.id === 'feed' && st.energy < 35 && save.carrots > 0) || (a.id === 'pat' && st.mood < 40) || (a.id === 'drink' && st.energy < 35); }
-  wheel.set(list); updateMount(); updateGate(); $('#btnHome').classList.toggle('hide', atOwnHome());
+  wheel.set(list); updateMount(); updateLyktBtn(); updateGate(); $('#btnHome').classList.toggle('hide', atOwnHome());
   // Kom igång-tips
   if (save.tut === 0 && S.speed > 1) save.tut = 1;
   else if (save.tut === 1 && S.speed > 6.5) save.tut = 2;
@@ -1564,6 +1594,11 @@ function renderPanel() {
     { const full = save.carrots >= 10, b = el('button', 'shelf' + (full || save.shoes < 1 ? ' poor' : '')), bi = el('span', 'si'); bi.append(icon('carrot')); const pr = el('em'); pr.append(ic('shoe'), document.createTextNode('1'));
       b.append(bi, el('b', '', tr('5 morötter')), el('span', '', full ? tr('Du bär redan 10') : `${tr('Du har')} ${save.carrots}`), pr);
       b.addEventListener('click', () => { if (save.carrots >= 10) { toast('Du kan bära högst 10 morötter.'); return; } if (save.shoes < 1) { toast('Du har inga hästskor.'); return; } const from = b.getBoundingClientRect(); save.shoes--; game.buyXp(1); save.carrots = Math.min(10, save.carrots + 5); cb.saveSoon(); celebrate(2, from, tr('Morötter')); renderPanel(); }); sg.append(b); }
+    { const has = !!save.lykta, b = el('button', 'shelf' + (has ? ' own' : save.shoes < LYKT_COST ? ' poor' : '')), bi = el('span', 'si'); bi.append(icon('lykta')); const pr = el('em'); if (has) pr.textContent = tr(lyktaPa ? 'Lägg undan' : 'Ta fram'); else pr.append(ic('shoe'), document.createTextNode(String(LYKT_COST)));
+      b.append(bi, el('b', '', tr('Lykta')), el('span', '', tr(has ? 'Knappen kommer fram när det blir mörkt.' : 'Håll den i handen och lys upp vägen när det är natt.')), pr);
+      let sure = 0; b.addEventListener('click', () => { if (has) { lyktaVaxla(); renderPanel(); return; } if (save.shoes < LYKT_COST) { toast(`${tr('Du behöver')} ${LYKT_COST} ${tr('hästskor')}. ${tr('Du har')} ${save.shoes}.`); return; }
+        if (Date.now() - sure > 4000) { sure = Date.now(); pr.textContent = tr('Tryck igen för att köpa'); return; }
+        const from = b.getBoundingClientRect(), x0 = save.rxp || 0; save.shoes -= LYKT_COST; game.buyXp(LYKT_COST); save.lykta = 1; lyktaPa = true; morkN = 0; cb.saveSoon(); celebrate((save.rxp || 0) - x0, from, tr('Lykta')); renderPanel(); }); sg.append(b); }
     kids.push(sg, el('p', 'note', 'Hästskor hittar du ute i världen, och du får dem för uppdrag, nya nivåer och dagliga gåvor. Saker till gården, som stallhunden, köper du i stallshopen: fliken Stall när du är hemma.'));
   } else if (curTab === 'friends') {
     kids.unshift(inviteCard());
@@ -1890,7 +1925,7 @@ function updateGhosts(dt) {
     if (p.m) { if (g.holder.parent !== g.h.seat) { g.h.seat.add(g.holder); g.holder.position.set(0, 0, 0); g.holder.rotation.y = 0; } }
     else { if (g.holder.parent !== scene) scene.add(g.holder);
       const hop = p.fj >= 0 ? Math.sin(Math.PI * p.fj) : 0; g.holder.position.set(g.fx, heightAt(g.fx, g.fz, p.y) + HIP + hop * 0.6, g.fz); g.holder.rotation.y = g.fyaw; g.holder.rotation.x = -hop * 0.25; }
-    g.r.update(dt, { mounted: !!p.m, speed: p.m ? p.sp : p.fs, gait: g.h.state.gTo, stride: g.h.state.ph, action: null, wave: g.wave, jump: -1, emote: g.emote });
+    g.r.update(dt, { mounted: !!p.m, speed: p.m ? p.sp : p.fs, gait: g.h.state.gTo, stride: g.h.state.ph, action: null, lykta: !!(d.look && d.look.lykta), wave: g.wave, jump: -1, emote: g.emote });
     g.bub.sprite.position.set(p.m ? g.x : g.fx, (p.m ? y : heightAt(g.fx, g.fz, p.y)) + (p.m ? 3.9 : 3.0), p.m ? g.z : g.fz);
     { const nm = d.n || 'Ryttare', sub = d.hn ? `${tr(p.m ? 'rider på' : 'med hästen')} ${d.hn}` : ''; if (g.tag.userData.key !== nm + '|' + sub + '|' + (d.lv || 0)) drawTag(g.tag, nm, sub, d.lv || 0); }
     g.tag.position.set(p.m ? g.x : g.fx, (p.m ? y : heightAt(g.fx, g.fz, p.y)) + (p.m ? 3.1 : 2.2), p.m ? g.z : g.fz);
@@ -1907,7 +1942,7 @@ function sendPresence() {
   if (!net) return;
   const S = game.S, r = v => Math.round(v * 100) / 100;
   if (S.wave >= 0 && S.wave < 0.1) waveStamp = Math.floor(S.time * 10);
-  net.send({ x: r(S.x), y: r(S.mode === 'ride' ? S.y : S.fy), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, jt: S.jump ? r(S.jump.t) : -1, fj: S.mode === 'foot' && S.fj >= 0 ? r(S.fj) : -1, jp: S.jump ? r(S.jump.peak) : 0, jd: S.jump ? r(S.jump.dur) : 0, cn: careOut.to, ck: careOut.k, cs: careOut.s, n: save.username, hn: save.horseName, lv: riderLevel(save.rxp || 0), dr: r(1 - save.stats.clean / 100), tk: save.stats.tk ?? 55, l: save.look, e: Math.max(0, EMOTES.findIndex(e => myEmote && e[0] === myEmote.kind)), et: emoteStamp, q: chatQ, c: chatText, ct: chatStamp, sh: pickId, sr: save.day, st: pickStamp, bx: boxStamp, ...boxSend, hm: myHm(), hv: homeS.in && !homeS.visit ? homeV : 0 });
+  net.send({ x: r(S.x), y: r(S.mode === 'ride' ? S.y : S.fy), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, jt: S.jump ? r(S.jump.t) : -1, fj: S.mode === 'foot' && S.fj >= 0 ? r(S.fj) : -1, jp: S.jump ? r(S.jump.peak) : 0, jd: S.jump ? r(S.jump.dur) : 0, cn: careOut.to, ck: careOut.k, cs: careOut.s, n: save.username, hn: save.horseName, lv: riderLevel(save.rxp || 0), dr: r(1 - save.stats.clean / 100), tk: save.stats.tk ?? 55, l: lyktaPa && save.lykta && !S.inside ? { ...save.look, lykta: 1 } : save.look, e: Math.max(0, EMOTES.findIndex(e => myEmote && e[0] === myEmote.kind)), et: emoteStamp, q: chatQ, c: chatText, ct: chatStamp, sh: pickId, sr: save.day, st: pickStamp, bx: boxStamp, ...boxSend, hm: myHm(), hv: homeS.in && !homeS.visit ? homeV : 0 });
 }
 
 // ---------- Bildruta för bildruta ----------
@@ -1949,7 +1984,7 @@ function tick(dt) {
   horse.update(dt, { speed: S.speed, steer: S.steer, jump: S.jump ? S.jump.t : -1, mode: drinkS.t > 0 ? 'graze' : nb.on && nb.N.kind === 'hay' && S.react && S.react.t < 0.86 ? 'hay' : 'idle', react: S.react && S.react.other ? null : S.react, slope: S.slope, sign, look: nearOn() || nb.on ? 0 : lookA, lift: nb.lift || ryk.lift(), calm: ryk.calm || sad.calm });
   if (!ride && !wildS.ride) { riderHolder.position.set(S.fx, S.fy + HIP, S.fz); riderHolder.rotation.y = S.fyaw; }
   if (!ride && S.fj >= 0) rider.root.rotation.x = -Math.sin(Math.PI * S.fj) * 0.25; else rider.root.rotation.x = 0;
-  rider.update(dt, { mounted: ride || !!wildS.ride, speed: S.fspeed, gait: (wildS.ride ? wildS.ride.h : horse).state.gTo, stride: (wildS.ride ? wildS.ride.h : horse).state.ph, action: S.react, wave: S.wave, jump: S.jump ? S.jump.t : -1, emote: myEmote });
+  rider.update(dt, { mounted: ride || !!wildS.ride, speed: S.fspeed, gait: (wildS.ride ? wildS.ride.h : horse).state.gTo, stride: (wildS.ride ? wildS.ride.h : horse).state.ph, action: S.react, lykta: lyktaPa && !!save.lykta && !S.swim && !nearOn() && !S.inside, wave: S.wave, jump: S.jump ? S.jump.t : -1, emote: myEmote });
   if (myEmote) { myEmote.t += dt / 2.2; if (myEmote.t >= 1) myEmote = null; }
   myBubble.update(dt); social.update(dt); myBubble.sprite.position.set(ride ? S.x : S.fx, (ride ? S.y + 3.9 : S.fy + 3.0), ride ? S.z : S.fz);
   if (playing) horse.setCare(game.care, careSeed());
@@ -2038,7 +2073,7 @@ function tick(dt) {
   // Kameran nickar lite i hoppet: uppåt i avstampet och nedåt i landningen.
   if (playing && S.jump && !care) { camera.rotateX(0.06 * Math.cos(Math.PI * S.jump.t) * Math.sin(Math.PI * Math.min(1, S.jump.t * 1.2))); camera.position.y += Math.sin(Math.PI * S.jump.t) * 0.12; }
   const indoorNow = !!(game && game.S.inside); indoorK += ((indoorNow ? 1 : 0) - indoorK) * Math.min(1, dt * 2.2); caveK += ((playing ? game.S.cave : 0) - caveK) * Math.min(1, dt * 4);
-  world.lantern.visible = caveK > 0.04;
+  world.lantern.visible = caveK > 0.04 && !(lyktaPa && save.lykta);
   const wx = { ...weather.state(), px: renderer.domElement.height, indoor: Math.max(indoorK, caveK), room: caveK > indoorK || !!(game && game.S.inside), cave: caveK, stones: playing ? game.S.ring : null }, indoors = Math.max(indoorK, caveK) > 0.5;
   updateLife(dt, px, pz, wx, indoors);
   world.update(dt, tod, focus, camera.position, wx, camera); updateGrade(tod, !!S.inside); weather.update(dt, camera.position, Math.min(1, world.sun.intensity / 3), wx.haze, indoors, renderer.getPixelRatio() * vh / 620, world.sun.color);
@@ -2048,7 +2083,7 @@ function tick(dt) {
     if ((ch >= 0) !== chargeOn) { chargeOn = ch >= 0; ring.classList.toggle('on', chargeOn); }
     if (chargeOn) { const u = Math.min(1, ch / CHARGE_T); chargeArc.style.strokeDasharray = `${276.5 * u} 276.5`; chargeArc.style.stroke = Math.abs(u - 0.5) < 0.045 ? '#7bd35a' : u >= 1 ? '#e06a4a' : '#ffffff'; ring.classList.toggle('hit', Math.abs(u - 0.5) < 0.045); }
   }
-  updateNpcs(dt, px, pz);
+  updateNpcs(dt, px, pz); updateLyktor(dt);
   animals.update(dt, px, pz, ride ? S.speed : S.fspeed, tod, Z.lake);
   if (!playing || !S.inside) birds.update(dt, px, pz, ride ? S.speed : S.fspeed, () => playing && sfx('flutter'));
   shoeGroup.children.forEach((g, i) => { const bob = Math.sin(T * 1.8 + i) * 0.14; g.children[0].rotation.y = T * 1.5 + i; g.children[0].position.y = bob; g.children[1].position.y = bob; g.children[1].scale.setScalar(g.userData.k * (2.3 + 0.35 * Math.sin(T * 3.1 + i * 1.7))); });
@@ -2062,7 +2097,7 @@ function tick(dt) {
       tideHud(px, pz); ambience(dt, ride ? S.speed : 0, { water: wat * (1 - S.cave), dusk, forest: fo > 0.58, ...placeEnv(px, pz, S) });
       updateHome(dt, px, pz, T);
       updateCull(dt);
-      alive.uK.value = renderer.domElement.height * 0.42;
+      alive.uK.value = renderer.domElement.height * 0.42; spar.update(dt, camera.position.x, camera.position.z); stank.update(dt, renderer.domElement.height * 0.5 / Math.tan(camera.fov * Math.PI / 360), 0.35 + 0.65 * Math.min(1, world.sun.intensity / 3));
       if (!S.inside) { alive.update(dt, camera.position, { forest: fo, dusk, water: Math.min(1, wat), meadow: Math.hypot(px - Z.meadow.x, pz - Z.meadow.z) < Z.meadow.r + 20 || !!bloomAt(px, pz) }, T); if (!photo) updateArea(dt, px, pz); updateMoon(dt, px, pz); fogT -= dt; if (fogT <= 0) { fogT = 0.6; reveal(px, pz); updateBoards(); } } }
     updateGhosts(dt); sendPresence();
     saveT += dt;
@@ -2184,6 +2219,6 @@ async function boot(hotData) {
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot((hot && hot.data) || {});
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
-window.__pw = { swapHorse, nature: () => mySigns().N, get signs() { return mySigns(); }, get sad() { return sad; }, get ryk() { return ryk; }, get wash() { return duscha; }, tracksView, life, lifeView, lifeClock, get wHere() { return wHere; }, lifeLib: { WET, HERDS, SKY, MARKET, areaNow: areaSky, weatherHere, FOLD, FLOCK, STALLS, boatAt, BOATS, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD, marketWeek }, openMenu, act, actionList, villagers, scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
+window.__pw = { spar, stank, lyktaVaxla, lyktaPa: () => lyktaPa, swapHorse, nature: () => mySigns().N, get signs() { return mySigns(); }, get sad() { return sad; }, get ryk() { return ryk; }, get wash() { return duscha; }, tracksView, life, lifeView, lifeClock, get wHere() { return wHere; }, lifeLib: { WET, HERDS, SKY, MARKET, areaNow: areaSky, weatherHere, FOLD, FLOCK, STALLS, boatAt, BOATS, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD, marketWeek }, openMenu, act, actionList, villagers, scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
   RB, rainbowAt, lightFx, rare: () => npcs.filter(n => n.rare), stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { draw(); }, weather, setTod(v) { tod = todTest = v; } };
 Object.assign(window.__pw, { dyn, adaptRes });
