@@ -1,14 +1,14 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798771573';
-import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798771573';
-import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798771573';
-import { NIGHT } from './build.js?v=1798771573';
-import { dynHit } from './life.js?v=1798771573';
-import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798771573';
-import { STRAND, SKOG, trackAway } from './tracks.js?v=1798771573';
-import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798771573';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798771573';
+import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798803729';
+import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798803729';
+import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798803729';
+import { NIGHT } from './build.js?v=1798803729';
+import { dynHit } from './life.js?v=1798803729';
+import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798803729';
+import { STRAND, SKOG, trackAway } from './tracks.js?v=1798803729';
+import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798803729';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798803729';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -611,7 +611,7 @@ export function createGame(save, cb) {
           say('vgo' + S.time, `${save.horseName} går fram till bommen vid huset. ${stn.name} börjar när hästen står där.`, 0); sendHorseV = then => real(stn, () => { save.shoes -= cost; then(); }); }
         else sendHorseV = null;
         if (stn.id === 'groom') return sendHorse(stn, () => cb.groom());
-        if (stn.id === 'wash') return (sendHorseV || (t => sendHorse(stn, t)))(() => { S.react = { kind: 'wash', nb: 'wash', t: 0, dur: 7 }; st.clean = 100; st.mood = clamp(st.mood + 6, 0, 100); save.cares++; addXp(3, 8); cb.care('wash'); cb.saveSoon(); say('washed', `${save.horseName} är nyduschad och skinande ren.`, 0); });
+        if (stn.id === 'wash') return (sendHorseV || (t => sendHorse(stn, t)))(() => { if (cb.wash()) { S.react = { kind: 'wash', nb: 'hand', t: 0.3, dur: Infinity }; return; } S.react = { kind: 'wash', t: 0, dur: 4.5 }; this.washed(true); cb.sfx('wash'); say('washed', `${save.horseName} är nyduschad och skinande ren.`, 0); });
         if (stn.id === 'farrier') return (sendHorseV || (t => sendHorse(stn, t)))(() => { S.react = { kind: 'hoof', nb: 'farrier', t: 0, dur: 7.5 }; pickHooves(); st.mood = clamp(st.mood + 5, 0, 100); save.cares++; addXp(4); cb.care('farrier'); cb.saveSoon(); say('farr', `Hovslagaren har verkat och sett över ${save.horseName}s hovar.`, 0); });
         if (stn.id === 'vet') return (sendHorseV || (t => sendHorse(stn, t)))(() => { S.react = { kind: 'pat', nb: 'vet', t: 0, dur: 5 }; st.energy = 100; st.mood = clamp(st.mood + 8, 0, 100); save.cares++; addXp(3, 8); cb.sfx('good'); cb.care('vet'); cb.saveSoon(); say('vet', `Veterinären: ${save.horseName} är frisk och pigg.`, 0); });
         if (stn.id === 'hay') return (sendHorseV || (t => sendHorse(stn, t)))(() => { S.react = { kind: 'hay', nb: 'hay', t: 0, dur: 6 }; st.energy = 100; st.mood = clamp(st.mood + 4, 0, 100); cb.care('hay'); cb.saveSoon(); say('hay', `${save.horseName} äter hö och får tillbaka all energi.`, 0); });
@@ -683,6 +683,8 @@ export function createGame(save, cb) {
       if (n < 4 && S.time - (careT.brush ?? -99) > 40) { n = 4; careT.brush = S.time; } save.cares++; st.mood = clamp(st.mood + 6 + n * 0.5, 0, 100); if (n > 0) addXp(n, n + 4); return n; },
     // Klar med att sadla på eller av. För hand ger lite band, snabbknappen inget.
     tacked(r) { if (!r.ok) return; st.tk = r.mask; st.gl = 0; if (r.mode === 'on') { girthT = 0; if (r.byHand && r.blower) st.gl = 1; } if (r.byHand && S.time - (careT[r.mode] ?? -999) > 150) { careT[r.mode] = S.time; save.cares++; st.mood = clamp(st.mood + 4, 0, 100); addXp(r.mode === 'on' ? 7 : 5, 8); } cb.saveSoon(); },
+    // Klar med tvätten. Har man styrt slangen själv växer bandet lite mer.
+    washed(quick) { syncCare(); setClean(care, 100); careN = st.clean = 100; care.sweat = 0; care.wet = Math.max(care.wet || 0, 0.8); care.rev++; st.mood = clamp(st.mood + 6, 0, 100); save.cares++; addXp(quick ? 3 : 7, 8); if (S.react && S.react.nb === 'hand') S.react = null; cb.care('wash'); cb.saveSoon(); },
     // Första strykningarna med handen räknas som en klapp.
     patted() { save.cares++; st.mood = clamp(st.mood + 12, 0, 100); if (S.time - (careT.pat ?? -99) > 40) { careT.pat = S.time; addXp(4, 8); } cb.sfx('soft'); cb.care('pat'); cb.saveSoon(); },
     // Klar med att klia. Första gången man hittar stället ger mer band.

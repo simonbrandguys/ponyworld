@@ -355,6 +355,8 @@ const EN = [
   ["Till mitt stall", "To my stable"],
   ["Hem", "Home"],
   ["Du kommer hem på en gång, var du än är, och hästen följer med.", "You get home right away, wherever you are, and your horse comes along."],
+  // Tvätten
+  ['Håll in och styr vattnet över hästen.', 'Hold and steer the water over the horse.'],
   ["Lykta", "Lantern"], ["Ta fram", "Take out"], ["Lägg undan", "Put away"], ["Ta fram lyktan", "Take out the lantern"], ["Lägg undan lyktan", "Put the lantern away"], ["Knappen kommer fram när det blir mörkt.", "The button appears when it gets dark."], ["Håll den i handen och lys upp vägen när det är natt.", "Hold it in your hand and light up the way at night."], ["Det är ljust igen, så du hänger undan lyktan.", "It is light again, so you put the lantern away."],
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
