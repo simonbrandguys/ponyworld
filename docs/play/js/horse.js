@@ -1,12 +1,12 @@
 // Hästen: byggd av enkla former i kod, med kodade gångarter.
 // Hela modellen ligger bakom buildHorse() så att den kan bytas mot en köpt modell senare.
 import * as THREE from 'three';
-import { buildHair, hairMaterial, hairDepth, splitHair, buildBridle, tidy } from './har.js?v=1798771573';
-import { CW, CH, paint } from './care.js?v=1798771573';
-import { backlit } from './fx.js?v=1798771573';
-import { tackGeos, TK } from './tackmesh.js?v=1798771573';
-import { clamp, lerp, smooth, rng } from './util.js?v=1798771573';
-import { colorOf } from './data.js?v=1798771573';
+import { buildHair, hairMaterial, hairDepth, splitHair, buildBridle, tidy } from './har.js?v=1798802584';
+import { CW, CH, paint } from './care.js?v=1798802584';
+import { backlit } from './fx.js?v=1798802584';
+import { tackGeos, TK } from './tackmesh.js?v=1798802584';
+import { clamp, lerp, smooth, rng } from './util.js?v=1798802584';
+import { colorOf } from './data.js?v=1798802584';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -502,7 +502,7 @@ let rear = 0;
       if (r) {
         const e = r.nb ? smooth(0, 0.16, r.t) * smooth(1, 0.86, r.t) : Math.sin(Math.PI * clamp(r.t, 0, 1));
         if (r.kind === 'pat') { nx -= e * (0.1 + 0.08 * Math.sin(S.t * 7)); hx += e * 0.15; }
-        else if (r.kind === 'feed') { nx += e * 0.5; hx -= e * 0.2 + (r.t > 0.3 ? e * 0.09 * Math.sin(S.t * 13) : 0); }
+        else if (r.kind === 'feed') { nx += e * (r.low || 0.5); hx -= e * 0.2 + (r.t > 0.3 ? e * 0.09 * Math.sin(S.t * 13) : 0); }
         else if (r.kind === 'brush' || r.kind === 'hoof') { nx += e * 0.28; tailSw += e * 0.35; }
         else if (r.kind === 'hay') { nx += e * 0.62; hx -= e * 0.1 + e * 0.07 * Math.sin(S.t * 12); }
         else if (r.kind === 'wash') { nx += e * 0.15 + Math.sin(S.t * 5) * 0.05 * e; tailSw += e * 0.5; }

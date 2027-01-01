@@ -355,6 +355,12 @@ const EN = [
   ["Till mitt stall", "To my stable"],
   ["Hem", "Home"],
   ["Du kommer hem på en gång, var du än är, och hästen följer med.", "You get home right away, wherever you are, and your horse comes along."],
+  ["Ge {} en morot", "Give {1} a carrot"],
+  ["Borsta {}", "Brush {1}"],
+  ["Du klappar {}.", "You pat {1}."],
+  ["Du borstar {}.", "You brush {1}."],
+  ["{} äter moroten ur din hand.", "{1} eats the carrot from your hand."],
+  ["vildhästen", "the wild horse"],
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };
