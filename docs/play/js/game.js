@@ -1,15 +1,15 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798817763';
-import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798817763';
-import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798817763';
-import { NIGHT } from './build.js?v=1798817763';
-import { dynHit } from './life.js?v=1798817763';
-import { SHAPES, bodyHit } from './krock.js?v=1798817763';
-import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798817763';
-import { STRAND, SKOG, trackAway } from './tracks.js?v=1798817763';
-import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798817763';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798817763';
+import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798841181';
+import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798841181';
+import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798841181';
+import { NIGHT } from './build.js?v=1798841181';
+import { dynHit } from './life.js?v=1798841181';
+import { SHAPES, bodyHit } from './krock.js?v=1798841181';
+import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798841181';
+import { STRAND, SKOG, trackAway } from './tracks.js?v=1798841181';
+import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798841181';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798841181';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -537,10 +537,11 @@ export function createGame(save, cb) {
     gaitDown() { if (S.mode === 'ride' && !S.jump) S.gait = Math.max(0, S.gait - 1); },
     halt() { if (S.mode === 'ride' && !S.jump) S.gait = 0; },
     // Öppnar en Pony Box. Slumpen avgör nivån, och saker man redan har kommer inte igen.
-    openBox(rnd = Math.random) {
+    openBox(free = false, rnd = Math.random) {
       // Pony Box öppnas med en boxnyckel. Nycklar går bara att tjäna i spelet och kan aldrig köpas, varken för hästskor eller pengar.
-      if (!(save.keys >= 1)) return null;
-      save.keys--; save.boxes++; save.pity++; riderXp(15);
+      // Den allra första är en present och kostar ingen nyckel.
+      if (!free && !(save.keys >= 1)) return null;
+      if (!free) save.keys--; save.boxes++; save.pity++; riderXp(15);
       let r = rnd() * 100, tier = 'c';
       for (const t of BOX.tiers) { if (r < t[2]) { tier = t[0]; break; } r -= t[2]; }
       if (save.pity >= BOX.pity && (tier === 'c' || tier === 'u')) tier = 'r';

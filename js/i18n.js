@@ -488,6 +488,17 @@ const EN = [
   ["Travbanan ligger en bit från stallet. Rid ett helt varv runt.", "The track is a little way from the stable. Ride one full lap."],
   ["Vilda hästar går på Blomsterängen. Gå fram till fots och försök rida en. När den har vant sig vid dig kan du bjuda på morötter.", "Wild horses graze on the flower meadow. Walk up to one and try to ride it. Once it’s used to you, offer it carrots."],
   ["Fler hästar får du genom att köpa dem i ditt stall eller tämja vilda. Varje häst behöver en egen stallplats.", "Get more horses by buying them in your stable or taming wild ones. Each horse needs its own stall."],
+  ["Öppna din första Pony Box", "Open your first Pony Box"],
+  ["Bygg på ditt stall", "Build your stable"],
+  ["Plats för en box till", "Room for another stall"],
+  ["Plats för en hage", "Room for a paddock"],
+  ["Plats för en ridbana", "Room for an arena"],
+  ["Gör stallet till ditt", "Make the stable yours"],
+  ["Det här är din egen gård. Dra spaken för att rida fram till presenten vid stallet.", "This is your own yard. Drag the stick to ride up to the present by the stable."],
+  ["Det här är din egen gård. Tryck W för att rida fram till presenten vid stallet. Styr med A och D.", "This is your own yard. Press W to ride up to the present by the stable. Steer with A and D."],
+  ["Stallet är ditt. Rid fram till det och måla eller bygg för dina hästskor.", "The stable is yours. Ride up to it and paint or build with your horseshoes."],
+  ["Fint! Vänd om och rid ut genom grinden när du vill. En hel värld väntar där ute.", "Lovely! Turn around and ride out through the gate whenever you like. A whole world is waiting out there."],
+  ["Rid fram till stallet på din gård och tryck på Bygg på ditt stall. Måla det, ställ ut blommor eller bygg en box till.", "Ride up to the stable in your yard and press Build your stable. Paint it, put out flowers or build another stall."],
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };

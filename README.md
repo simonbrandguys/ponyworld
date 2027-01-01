@@ -174,7 +174,7 @@ i `js/config.js` och bygg om testsidan med `tools/build_docs.sh <lösenord>`.
 ### Mejl om nya spelare och speltid
 
 När någon skapar ett konto skickar servern ett mejl till adressen i `MAIL_TO` (`server/wrangler.jsonc`) med
-användarnamnet och en länk till `/stats`, en lösenordsskyddad sida med speltid och besök. Mejlen kan stängas av
+användarnamnet och en länk till `/stats`, en lösenordsskyddad sida med speltid, besök och om spelaren har ändrat något i sitt stall. Mejlen kan stängas av
 på den sidan. Koden ligger i `server/src/stats.js`.
 
 Två hemligheter läggs in i Cloudflare under Workers & Pages → ponyworld-server → Settings → Variables and Secrets,

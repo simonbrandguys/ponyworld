@@ -144,6 +144,8 @@ export class Lobby extends DurableObject {
 }
 
 // Engångsgåvor av hästskor till testkonton. Delas ut en gång per konto och gåva.
+// Har spelaren gjort något med sitt eget stall: byggt, målat, inrett, köpt staket eller skaffat hund?
+const ownStable = s => [s.home, ...Object.values(s.homes || {})].some(h => h && ((Array.isArray(h.own) && h.own.length > 0) || !!h.dog || h.fence > 0)) || (((s.homeId || 'main') === 'main' ? s.home : (s.homes || {}).main) || {}).slots > 1;
 const INV = { xp: 250, shoes: 25, day: 5, max: 50 };
 const GIFTS = { sippidippi: { id: 'test1', n: 100000 } };
 export class Account extends DurableObject {
@@ -172,7 +174,7 @@ export class Account extends DurableObject {
   async erase() { await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); }
   // Anropas bara av sidan /stats, inifrån servern.
   async playStats() { const st = this.ctx.storage, acc = await st.get('acc'); if (!acc) return null; const s = (await st.get('save')) || {}, num = v => (Number.isFinite(v) ? Math.floor(v) : 0);
-    return { name: acc.name, created: acc.created, play: (await st.get('play')) || null, shoes: num(s.shoes), xp: num(s.rxp) }; }
+    return { name: acc.name, created: acc.created, play: (await st.get('play')) || null, shoes: num(s.shoes), xp: num(s.rxp), mine: ownStable(s) }; }
   async auth(req, acc) { const tok = (req.headers.get('authorization') || '').replace(/^Bearer /, ''); return !!acc && !!tok && acc.toks.includes(await sha(tok)); }
   async fetch(req) {
     const op = new URL(req.url).pathname.split('/').pop(), st = this.ctx.storage, acc = await st.get('acc'), now = Date.now();
