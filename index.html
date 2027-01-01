@@ -69,6 +69,10 @@ input,select{font:inherit;color:inherit}
     <h1><svg class="emblem" viewBox="0 0 100 100" aria-hidden="true"><use href="#emblem"/></svg><span>Ponyria</span></h1>
     <p class="tag">Din häst. Din värld.</p>
     <div id="acctLoading">Hämtar ditt konto …</div>
+    <!-- Det här syns medan spelet laddas, innan js/i18n.js finns. Därför sätts språket redan här. Samma texter som i språkfilerna. Svenskan sparas i .sv, så att trDom kan byta språk sedan. -->
+    <script>(function(){var l;try{l=localStorage.getItem('ponyworld.lang')}catch(e){}l=l||(navigator.language||'en').toLowerCase().slice(0,2);if(l=='nb'||l=='nn')l='no';if(l=='sv')return;
+    var T={en:['Your horse. Your world.','Loading your account …'],de:['Dein Pferd. Deine Welt.','Dein Konto wird geladen …'],nl:['Jouw paard. Jouw wereld.','Je account wordt geladen …'],no:['Din hest. Din verden.','Henter kontoen din …'],da:['Din hest. Din verden.','Henter din konto …'],fi:['Sinun hevosesi. Sinun maailmasi.','Haetaan tiliäsi …'],fr:['Ton cheval. Ton monde.','Chargement de ton compte …']};
+    if(!T[l])l='en';document.documentElement.lang=l;['#card .tag','#acctLoading'].forEach(function(q,i){var n=document.querySelector(q).firstChild;n.sv=n.nodeValue;n.nodeValue=T[l][i]})})()</script>
     <div id="acctBack" class="hide">
       <p id="welcome"></p>
       <button class="sm big" id="btnContinue">Fortsätt rida</button>
