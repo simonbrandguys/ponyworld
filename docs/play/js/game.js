@@ -1,15 +1,15 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber } from './util.js?v=1798841181';
-import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798841181';
-import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798841181';
-import { NIGHT } from './build.js?v=1798841181';
-import { dynHit } from './life.js?v=1798841181';
-import { SHAPES, bodyHit } from './krock.js?v=1798841181';
-import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798841181';
-import { STRAND, SKOG, trackAway } from './tracks.js?v=1798841181';
-import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798841181';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798841181';
+import { clamp, lerp, angDiff, dayNumber, touch } from './util.js?v=1798843728';
+import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798843728';
+import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798843728';
+import { NIGHT } from './build.js?v=1798843728';
+import { dynHit } from './life.js?v=1798843728';
+import { SHAPES, bodyHit } from './krock.js?v=1798843728';
+import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798843728';
+import { STRAND, SKOG, trackAway } from './tracks.js?v=1798843728';
+import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798843728';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798843728';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -274,7 +274,7 @@ export function createGame(save, cb) {
     if (collide(p, 0.75)) {
       if (hitInfo.jump >= 0 && S.speed > 1.2) {
         S.speed = 0; S.gait = 0; S.streak = 0; cb.sfx('snort');
-        say('refuse', 'Hästen stannade framför hindret. Håll in hoppa och släpp strax innan ni är framme.', 4);
+        say('refuse', touch ? 'Hästen stannade framför hindret. Håll in hoppa och släpp strax innan ni är framme.' : 'Hästen stannade framför hindret. Håll in mellanslag och släpp strax innan ni är framme.', 4);
       } else S.speed -= S.speed * Math.min(1, dt * 3);
     }
     const b = blockedAt(p.x, p.z);
@@ -650,7 +650,7 @@ export function createGame(save, cb) {
       }
       if (!['pat', 'feed', 'brush'].includes(kind) || S.react) return false;
       if (!nearHorse()) { say('far', 'Gå närmare hästen, eller ropa på den.', 3); return false; }
-      if (kind === 'feed' && save.carrots < 1) { say('nocar', 'Morötterna är slut. Hämta fler vid höbalarna utanför stallet.', 3); cb.sfx('no'); return false; }
+      if (kind === 'feed' && save.carrots < 1) { say('nocar', 'Morötterna är slut. Köp fler i Butiken i menyn.', 3); cb.sfx('no'); return false; }
       S.react = { kind, nb: kind === 'feed' ? 'feed' : '', t: 0, dur: kind === 'brush' ? 3.2 : kind === 'feed' ? 4.2 : 2.8 }; S.called = false;
       {
         // Ryttaren ställer sig på rätt plats: framför mulen, vid halsen eller vid sidan.

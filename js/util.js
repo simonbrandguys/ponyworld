@@ -1,4 +1,6 @@
 // Små hjälpfunktioner: matematik, brus och slumptal med frö.
+// Telefon och surfplatta styrs med fingrarna, datorn med tangenter. Instruktionerna i spelet väljs efter det här.
+export const touch = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, x) => {
