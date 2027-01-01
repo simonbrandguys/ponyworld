@@ -502,7 +502,7 @@ let rear = 0;
       if (r) {
         const e = r.nb ? smooth(0, 0.16, r.t) * smooth(1, 0.86, r.t) : Math.sin(Math.PI * clamp(r.t, 0, 1));
         if (r.kind === 'pat') { nx -= e * (0.1 + 0.08 * Math.sin(S.t * 7)); hx += e * 0.15; }
-        else if (r.kind === 'feed') { nx += e * 0.5; hx -= e * 0.2 + (r.t > 0.3 ? e * 0.09 * Math.sin(S.t * 13) : 0); }
+        else if (r.kind === 'feed') { nx += e * (r.low || 0.5); hx -= e * 0.2 + (r.t > 0.3 ? e * 0.09 * Math.sin(S.t * 13) : 0); }
         else if (r.kind === 'brush' || r.kind === 'hoof') { nx += e * 0.28; tailSw += e * 0.35; }
         else if (r.kind === 'hay') { nx += e * 0.62; hx -= e * 0.1 + e * 0.07 * Math.sin(S.t * 12); }
         else if (r.kind === 'wash') { nx += e * 0.15 + Math.sin(S.t * 5) * 0.05 * e; tailSw += e * 0.5; }
