@@ -1,8 +1,8 @@
 // Konto och sparning.
 // Kontot är spelarens Claude-inloggning plus ett unikt användarnamn. All speldata ligger i spelarens
 // egen, privata del av databasen. Utan inloggning sparas spelet i webbläsaren i stället.
-import { normalizeSave } from './data.js?v=1798735843';
-import { SERVER } from './config.js?v=1798735843';
+import { normalizeSave } from './data.js?v=1798757999';
+import { SERVER } from './config.js?v=1798757999';
 
 // Konto på spelets egen server: användarnamn och lösenord. Inloggningen sparas i webbläsaren som en nyckel,
 // aldrig som lösenord.
@@ -99,7 +99,7 @@ async function flush() {
   if (A.busy || !A.pending) return;
   A.busy = true;
   const d = A.pending; A.pending = null;
-  try { if (A.mode === 'server') { const sent = A.bonus || 0, r = await api('/api/save', 'PUT', sent ? { save: d, code: 'motherload', bonus: sent } : { save: d }, A.auth); A.failed = !r.ok; if (r.ok) A.bonus = (A.bonus || 0) - sent; if (r.ok) { const j = await r.json().catch(() => ({})); if (j.gift > 0 && A.onGift) A.onGift(j.gift, j.giftId); if (((j.inv && j.inv.length) || j.invBy) && A.onInv) A.onInv(j.inv || [], j.invBy || ''); } } else { await A.ref.set(d); A.failed = false; } } catch (e) { A.failed = true; }
+  try { if (A.mode === 'server') { const sent = A.bonus || 0, r = await api('/api/save', 'PUT', sent ? { save: d, code: 'motherload', bonus: sent } : { save: d }, A.auth); A.failed = !r.ok; if (r.ok) A.bonus = (A.bonus || 0) - sent; if (r.ok) { if (A.onSaved) A.onSaved(d); const j = await r.json().catch(() => ({})); if (j.gift > 0 && A.onGift) A.onGift(j.gift, j.giftId); if (((j.inv && j.inv.length) || j.invBy) && A.onInv) A.onInv(j.inv || [], j.invBy || ''); } } else { await A.ref.set(d); A.failed = false; } } catch (e) { A.failed = true; }
   A.busy = false;
   if (A.pending) flush();
 }
@@ -110,6 +110,8 @@ export function saveGame(data) {
   writeLocal(copy);
   if (A.mode === 'cloud' || (A.mode === 'server' && A.auth)) { A.pending = copy; flush(); }
 }
+// Anropas med speldatan när servern har tagit emot den.
+export function onSaved(fn) { A.onSaved = fn; }
 export const saveFailed = () => A.failed;
 // Fuskkoden: talar om för servern att hästskorna får öka så här mycket extra vid nästa sparning.
 export function cheatBonus(n) { A.bonus = (A.bonus || 0) + n; }

@@ -1,4 +1,4 @@
-import { normalizeCare } from './care.js?v=1798735843';
+import { normalizeCare } from './care.js?v=1798757999';
 // Allt som går att välja på häst, utrustning och ryttare. cost = pris i hästskor (0 = ingår).
 // mkt = säljs bara på marknaden i Ljungtorp, den veckan i tur (1 till 3).
 export const OPTIONS = {
@@ -132,6 +132,8 @@ export function normalizeHerd(raw, max) {
     return { id: Number.isInteger(h.id) ? h.id : i + 1, name: String(h.name || 'Häst').replace(/[<>]/g, '').slice(0, 16), look, stats: { energy: n(st.energy), mood: n(st.mood), clean: n(st.clean), ...careIn(st) }, bondXp: typeof h.bondXp === 'number' && isFinite(h.bondXp) ? Math.max(0, h.bondXp) : 0, skills: normalizeSkills(h.skills), tal: normalizeTal(h.tal, seedOf((h.name || '') + ':' + (h.id || i))), born: typeof h.born === 'number' ? h.born : Date.now(), t: typeof h.t === 'number' ? h.t : Date.now() }; });
 }
 const defaultSave0 = { look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor', rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga' } };
+// Ett tal för allt som syns i ett stall. Ändras det har ägaren byggt om, och då hämtar besökarna stallet på nytt.
+export const homeSig = s => seedOf(JSON.stringify([s.home, (s.herd || []).map(h => [h.id, h.name, h.look, ((h.stats || {}).tk || 0) & 8]), HORSE_KEYS.map(k => s.look[k]), s.horseName, rosettes(s)])) || 1;
 // Rosetter man har förtjänat. De hänger på stallväggen.
 export function rosettes(save) {
   const out = []; if (save.best && save.best.course) out.push('#c93a2e'); if (save.best && save.best.lap) out.push('#2f62b8'); if (save.moons > 0) out.push('#c9d2e0');
