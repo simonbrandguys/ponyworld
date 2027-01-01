@@ -1,9 +1,10 @@
 // Samridning: visar andra ryttare som har spelet öppet just nu.
 // Allt som kommer från andra spelare behandlas som opålitligt och städas innan det används.
-import { clamp } from './util.js?v=1798803729';
-import { normalizeSave } from './data.js?v=1798803729';
-import { cleanChat } from './filter.js?v=1798803729';
-import { SERVER } from './config.js?v=1798803729';
+import { clamp } from './util.js?v=1798804111';
+import { normalizeSave } from './data.js?v=1798804111';
+import { cleanChat } from './filter.js?v=1798804111';
+import { SERVER } from './config.js?v=1798804111';
+import { makeTrack } from './glide.js?v=1798804111';
 
 const num = (v, a, b, d = 0) => (typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d);
 function clean(p) {
@@ -11,7 +12,7 @@ function clean(p) {
   return { x: num(p.x, -4000, 4000), z: num(p.z, -4000, 4000), y: typeof p.y === 'number' && isFinite(p.y) ? clamp(p.y, -50, 400) : undefined, yaw: num(p.yaw, -1e4, 1e4), sp: num(p.sp, 0, 14), m: p.m ? 1 : 0,
     fx: num(p.fx, -4000, 4000), fz: num(p.fz, -4000, 4000), fyaw: num(p.fyaw, -1e4, 1e4), wt: num(p.wt, 0, 1e15),
     n: typeof p.n === 'string' ? p.n.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16) : '',
-    fj: num(p.fj, -1, 1, -1), rt: (typeof performance !== 'undefined' ? performance.now() : Date.now()),
+    fj: num(p.fj, -1, 1, -1), ts: num(p.ts, 0, 1e15),   // när läget skickades, enligt den andra spelarens klocka
     jt: num(p.jt, -1, 1, -1), jp: num(p.jp, 0, 4), jd: num(p.jd, 0, 2), cn: typeof p.cn === 'string' ? p.cn.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16) : '', ck: Number.isInteger(p.ck) ? clamp(p.ck, 0, 2) : 0, cs: num(p.cs, 0, 1e15),
     dr: num(p.dr, 0, 1), tk: Number.isInteger(p.tk) ? p.tk & 63 : 55, lv: Number.isInteger(p.lv) ? clamp(p.lv, 1, 999) : 0,
     hn: typeof p.hn === 'string' ? cleanChat(p.hn.replace(/[^A-Za-z0-9åäöÅÄÖéü \-]/g, '')).slice(0, 16) : '',   // hästens namn, tvättat som chatten
@@ -88,14 +89,14 @@ export async function createNet(opts = {}) {
   // base: det senaste som stod i ryttarens läge. heard: det senaste som har visats, så att samma sak inte visas två gånger.
   const base = new Map(), heard = new Map(); let sayCb = null, evtCb = null;
   const hear = (id, n, q, c, ct) => { if (!ct || heard.get(id) === ct) return; heard.set(id, ct); if (heard.size > 500) heard.delete(heard.keys().next().value); if (sayCb) sayCb({ id, n, q, c }); };
-  let last = 0, lastJson = '', dead = false;
+  let last = 0, lastJson = '', lastTs = 0, dead = false;
   try {
     room.onPeers(ch => {
       for (const p of ch.left) { peers.delete(p.peer); base.delete(p.peer); }
       for (const p of ch.peers) {
         if (p.isMe || p.kind !== 'viewer') continue;
         const d = clean(p.presence);
-        if (d) { d.far = !!p.far; peers.set(p.peer, d); if (!d.far) { const was = base.get(p.peer); base.set(p.peer, d.ct); if (was !== undefined && was !== d.ct) hear(p.peer, d.n, d.q, d.c, d.ct); } } else peers.delete(p.peer);
+        if (d) { d.far = !!p.far; const old = peers.get(p.peer); d.track = (old && old.hm === d.hm && old.track) || makeTrack(); if (!d.far) d.track.push(d, performance.now()); peers.set(p.peer, d); if (!d.far) { const was = base.get(p.peer); base.set(p.peer, d.ct); if (was !== undefined && was !== d.ct) hear(p.peer, d.n, d.q, d.c, d.ct); } } else peers.delete(p.peer);
       }
     }, () => { dead = true; peers.clear(); });
   } catch (e) { return null; }
@@ -112,8 +113,9 @@ export async function createNet(opts = {}) {
       if (dead || now - last < (peers.size > 60 ? 250 : 160)) return;   // i en välfylld värld skickas läget lite glesare, så att servern hinner med
       const j = JSON.stringify(obj);
       if (j === lastJson && now - last < 2000) return;   // samma läge skickas om varannan sekund, så att nyanlända ser den som står still
+      if (j !== lastJson) lastTs = now;   // samma läge behåller sin tid, så att servern ser att inget är nytt
       last = now; lastJson = j;
-      room.presence(obj).catch(() => {});
+      room.presence({ ...obj, ts: lastTs }).catch(() => {});
     },
     onEvent(fn) { evtCb = fn; }, onSay(fn) { sayCb = fn; }, where: names => (room.where ? room.where(names) : Promise.resolve({})), join(w) { if (room.join) { peers.clear(); base.clear(); room.join(w); } }, world: () => (room.world ? room.world() : '') };
 }

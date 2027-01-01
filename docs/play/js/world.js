@@ -1,24 +1,24 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js?v=1798803729';
-import { tr, getLang } from './i18n.js?v=1798803729';
-import { buildGrass, GRASS_CLR } from './grass.js?v=1798803729';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798803729';
-import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798803729';
-import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798803729';
-import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798803729';
-import { SKOG, WILDJUMPS } from './tracks.js?v=1798803729';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js?v=1798804111';
+import { tr, getLang } from './i18n.js?v=1798804111';
+import { buildGrass, GRASS_CLR } from './grass.js?v=1798804111';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798804111';
+import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798804111';
+import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798804111';
+import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, ISLES, headland } from './land.js?v=1798804111';
+import { SKOG, WILDJUMPS } from './tracks.js?v=1798804111';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
-import { buildLand } from './landview.js?v=1798803729';
-import { buildSky, waterMat } from './himmel.js?v=1798803729';
-import { SPOTS } from './spots.js?v=1798803729';
-import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798803729';
-import { buildWild } from './wildview.js?v=1798803729';
-import { loadTrees, treeField, nearFade } from './trad.js?v=1798803729';
-import { buildSites } from './sitesview.js?v=1798803729';
-import { rampAt } from './land.js?v=1798803729';
-import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798803729';
-import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798803729';
+import { buildLand } from './landview.js?v=1798804111';
+import { buildSky, waterMat } from './himmel.js?v=1798804111';
+import { SPOTS } from './spots.js?v=1798804111';
+import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798804111';
+import { buildWild } from './wildview.js?v=1798804111';
+import { loadTrees, treeField, nearFade } from './trad.js?v=1798804111';
+import { buildSites } from './sitesview.js?v=1798804111';
+import { rampAt } from './land.js?v=1798804111';
+import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798804111';
+import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798804111';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
@@ -1491,7 +1491,7 @@ export function buildWorld(scene, q) {
   const RF = { rt: null, cam: new THREE.PerspectiveCamera(), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -WATER_Y - 0.02), n: new THREE.Vector3(0, 1, 0), p: new THREE.Vector3(), v: new THREE.Vector3(), t: new THREE.Vector3(), l: new THREE.Vector3(), m: new THREE.Matrix4(), fr: new THREE.Frustum(), c4: new THREE.Vector4(), q4: new THREE.Vector4(), pv: new THREE.Plane() };
   function noReflect() { WU.uReflOn.value = 0; }
   // div: hur många gånger lägre upplösning spegelbilden får än skärmen.
-  function reflect(renderer, camera, div = 2) {
+  function reflect(renderer, camera, div = 2, amount = 1) {
     // Spegelbilden gäller en vattenyta i taget: den som ligger närmast kameran. Ån lutar, så där används höjden just där man står.
     const cx = camera.position.x, cz = camera.position.z; let best = null, bd = 260, by = 0;
     for (const b of MIRRORS) { let d, y; if (b.flow) { d = Math.hypot(cx - b.x, cz - b.z); if (d > 110) continue; const fa = flowAt(cx, cz); if (!fa) continue; d = fa.d + 35 + d * 0.01; y = fa.y; } else if (b.river) { const ra = riverAt(cx, cz); if (!ra) continue; d = ra.d + 35; y = ra.bed - 0.05; /* sjö och damm går före ån när båda är nära */ } else { d = Math.hypot(cx - b.x, cz - b.z) - b.r; y = b.y; } if (d < bd && camera.position.y > y + 0.3) { bd = d; best = b; by = y; } }
@@ -1512,7 +1512,7 @@ export function buildWorld(scene, q) {
       w.set((Math.sign(k.x) + e[8]) / e[0], (Math.sign(k.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); k.multiplyScalar(2 / k.dot(w)); e[2] = k.x; e[6] = k.y; e[10] = k.z + 1; e[14] = k.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); }
     const sa = renderer.shadowMap.autoUpdate, tg = renderer.getRenderTarget(); for (const b of MIRRORS) b.mesh.visible = false; WU.uReflOn.value = 0; renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(RF.rt); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(tg);
-    renderer.shadowMap.autoUpdate = sa; for (const b of MIRRORS) b.mesh.visible = true; WU.uReflTex.value = RF.rt.texture; WU.uReflOn.value = 1; }
+    renderer.shadowMap.autoUpdate = sa; for (const b of MIRRORS) b.mesh.visible = true; WU.uReflTex.value = RF.rt.texture; WU.uReflOn.value = amount; }
   return { terrain, water, markers, sun, makeEnv, reflect, noReflect, lantern: sites.lantern, ringBell: sites.ring,
     knock(id) { if (fx[id]) fx[id].t = 0; },
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
