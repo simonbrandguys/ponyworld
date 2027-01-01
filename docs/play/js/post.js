@@ -2,7 +2,7 @@
 // med varmare ljus, svalare skuggor och mörkare hörn. Används på datorer och starka mobiler.
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { SUNV } from './fx.js?v=1798816532';
+import { SUNV } from './fx.js?v=1798816827';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';

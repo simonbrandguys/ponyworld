@@ -1,27 +1,27 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { setView, settle, shadeCull, fuse, thinned, thin, thinAll, tiles } from './urval.js?v=1798816532';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js?v=1798816532';
-import { tr, getLang } from './i18n.js?v=1798816532';
-import { buildGrass, GRASS_CLR } from './grass.js?v=1798816532';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798816532';
-import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798816532';
-import { YTA, SPAR, SPAR_GLSL, loadYta, MARK_PRE, MARK_MAIN, MARK_SPAR, MARK_GLOW, stenMaterial } from './mark.js?v=1798816532';
-import { block } from './natur.js?v=1798816532';
-import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798816532';
-import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, FALL, ISLES, headland } from './land.js?v=1798816532';
-import { SKOG, WILDJUMPS } from './tracks.js?v=1798816532';
+import { setView, settle, shadeCull, fuse, thinned, thin, thinAll, tiles } from './urval.js?v=1798816827';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js?v=1798816827';
+import { tr, getLang } from './i18n.js?v=1798816827';
+import { buildGrass, GRASS_CLR } from './grass.js?v=1798816827';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js?v=1798816827';
+import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798816827';
+import { YTA, SPAR, SPAR_GLSL, loadYta, MARK_PRE, MARK_MAIN, MARK_SPAR, MARK_GLOW, stenMaterial } from './mark.js?v=1798816827';
+import { block } from './natur.js?v=1798816827';
+import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798816827';
+import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, FALL, ISLES, headland } from './land.js?v=1798816827';
+import { SKOG, WILDJUMPS } from './tracks.js?v=1798816827';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
-import { buildLand } from './landview.js?v=1798816532';
-import { buildSky, waterMat } from './himmel.js?v=1798816532';
-import { SPOTS } from './spots.js?v=1798816532';
-import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798816532';
-import { buildWild } from './wildview.js?v=1798816532';
-import { loadTrees, treeField, nearFade } from './trad.js?v=1798816532';
-import { buildSites } from './sitesview.js?v=1798816532';
-import { rampAt } from './land.js?v=1798816532';
-import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798816532';
-import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798816532';
+import { buildLand } from './landview.js?v=1798816827';
+import { buildSky, waterMat } from './himmel.js?v=1798816827';
+import { SPOTS } from './spots.js?v=1798816827';
+import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798816827';
+import { buildWild } from './wildview.js?v=1798816827';
+import { loadTrees, treeField, nearFade } from './trad.js?v=1798816827';
+import { buildSites } from './sitesview.js?v=1798816827';
+import { rampAt } from './land.js?v=1798816827';
+import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798816827';
+import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798816827';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
@@ -1530,6 +1530,7 @@ export function buildWorld(scene, q) {
     { const pv = RF.pv.copy(RF.plane).applyMatrix4(c.matrixWorldInverse), e = c.projectionMatrix.elements, k = RF.c4.set(pv.normal.x, pv.normal.y, pv.normal.z, pv.constant), w = RF.q4;
       w.set((Math.sign(k.x) + e[8]) / e[0], (Math.sign(k.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); k.multiplyScalar(2 / k.dot(w)); e[2] = k.x; e[6] = k.y; e[10] = k.z + 1; e[14] = k.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); }
     const sa = renderer.shadowMap.autoUpdate, tg = renderer.getRenderTarget(); for (const b of MIRRORS) b.mesh.visible = false; const gom = (GOM || (GOM = [...thinned(), ...(grass ? [grass.near, grass.far] : [])])).filter(o => o.visible); for (const o of gom) o.visible = false; WU.uReflOn.value = 0; renderer.shadowMap.autoUpdate = false;
+    WU.uReflTex.value = null;   // floden och ån ritas med i spegelbilden, och får inte läsa samma bild som de ritas i: då hoppar grafikkortet över dem
     renderer.setRenderTarget(RF.rt); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(tg);
     renderer.shadowMap.autoUpdate = sa; for (const b of MIRRORS) b.mesh.visible = true; for (const o of gom) o.visible = true; WU.uReflTex.value = RF.rt.texture; WU.uReflOn.value = amount; }
   // Väljer ut det som syns i den här bilden. Körs sist, när kameran står där den ska.
