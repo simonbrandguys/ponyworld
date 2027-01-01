@@ -2,10 +2,10 @@
 // Formen på marken och reglerna finns i land.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { kit, mats, NIGHT } from './build.js?v=1798815222';
-import { buildNatur } from './natur.js?v=1798815222';
-import { lerp, smooth, rng, noise, clamp } from './util.js?v=1798815222';
-import { FLOWS, TARN, FALL, POOL, MYR, VOLC, CRATER, LIGHT, SPRINGS, DECKS, deckY, SPANG, TIDE, mynY, tideTick, flowAt, HANG, inMyr, MEREN } from './land.js?v=1798815222';
+import { kit, mats, NIGHT } from './build.js?v=1798815330';
+import { buildNatur } from './natur.js?v=1798815330';
+import { lerp, smooth, rng, noise, clamp } from './util.js?v=1798815330';
+import { FLOWS, TARN, FALL, POOL, MYR, VOLC, CRATER, LIGHT, SPRINGS, DECKS, deckY, SPANG, TIDE, mynY, tideTick, flowAt, HANG, inMyr, MEREN } from './land.js?v=1798815330';
 
 export const TIDEPOSTS = [{ x: 78, z: 1512 }, { x: -238, z: 1618 }];
 export const DEADTREES = (() => { const R = rng(3131), out = []; for (let i = 0; i < 900 && out.length < 60; i++) { const a = R() * 6.283, r = 18 + Math.sqrt(R()) * 165, x = MYR.x + Math.cos(a) * r, z = MYR.z + Math.sin(a) * r, s = 0.8 + R() * 0.8, rot = R() * 6; let near = 1e9; for (const p of SPANG) for (let k = 0; k < p.length - 1; k++) for (let t = 0; t <= 1; t += 0.05) near = Math.min(near, Math.hypot(lerp(p[k][0], p[k + 1][0], t) - x, lerp(p[k][1], p[k + 1][1], t) - z)); const f = flowAt(x, z); if (near < 5 || (f && f.d < 30) || out.some(o => Math.hypot(o.x - x, o.z - z) < 9)) continue; out.push({ x, z, s, rot }); } return out; })();
@@ -27,10 +27,10 @@ export function buildLand(scene, W) {
   const mynning = []; let mynL = 9;
   // Floden i bitar, så att bara det som syns ritas. Sju punkter tvärs över ger en mjuk strandkant.
   const X = [-1, -0.72, -0.38, 0, 0.38, 0.72, 1];
-  for (const F of FLOWS) for (let a = 0; a < F.length - 1; a += 40) { const L = F.slice(a, a + 41), pos = [], dep = [], idx = [];
-    L.forEach((p, i) => { for (const u of X) { const w = u * (p.hw + 2.2), x = p.x - p.dz * w, z = p.z + p.dx * w; pos.push(x, p.y, z); dep.push(p.y - terrainAt(x, z)); } if (i) for (let k = 0; k < 6; k++) { const q = i * 7 + k; idx.push(q - 7, q - 6, q, q - 6, q + 1, q); } });
+  for (const F of FLOWS) { const s0 = [0]; for (let i = 1; i < F.length; i++) s0[i] = s0[i - 1] + Math.hypot(F[i].x - F[i - 1].x, F[i].z - F[i - 1].z); for (let a = 0; a < F.length - 1; a += 40) { const L = F.slice(a, a + 41), pos = [], dep = [], idx = [], fl = [];
+    L.forEach((p, i) => { for (const u of X) { const w = u * (p.hw + 2.2), x = p.x - p.dz * w, z = p.z + p.dx * w; pos.push(x, p.y, z); dep.push(p.y - terrainAt(x, z)); fl.push(s0[a + i], w, p.dx, p.dz); } if (i) for (let k = 0; k < 6; k++) { const q = i * 7 + k; idx.push(q - 7, q - 6, q, q - 6, q + 1, q); } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aDepth', new THREE.Float32BufferAttribute(dep, 1)); g.setIndex(idx); g.computeBoundingSphere();
-    const m = waterMaterial(0); m.side = THREE.DoubleSide; const c = L[L.length >> 1], o = add(g, m); if (L[L.length - 1].myn > 0) mynning.push({ L, g, T: dep.map((d, i) => pos[i * 3 + 1] - d) }); MIRRORS.push({ flow: true, x: c.x, z: c.z, mat: m, mesh: o }); flodSten.push({ L, u: m.uniforms.uStn.value }); }
+    g.setAttribute('aFl', new THREE.Float32BufferAttribute(fl, 4)); const m = waterMaterial(0, 0, true); m.side = THREE.DoubleSide; const o = add(g, m); if (L[L.length - 1].myn > 0) mynning.push({ L, g, T: dep.map((d, i) => pos[i * 3 + 1] - d) }); flodSten.push({ L, u: m.uniforms.uStn.value }); } }
   // ---------- Vattenfallet ----------
   const fallMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: T, uFog: WU.uFog, uL: { value: 1 }, uTunn: { value: 0 } }, vertexShader: 'varying vec2 vU; varying float vD; void main(){ vU = uv; vec4 m = modelViewMatrix * vec4(position, 1.0); vD = -m.z; gl_Position = projectionMatrix * m; }',
     fragmentShader: `uniform float uT, uL, uTunn; uniform vec3 uFog; varying vec2 vU; varying float vD; float h(vec2 p){ p = fract(p * vec2(0.1031, 0.103)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }

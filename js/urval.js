@@ -41,6 +41,7 @@ export function thin(im, { far = 0, pad = 0.6 } = {}) {
       const s = Math.sqrt(Math.max(M[o] ** 2 + M[o + 1] ** 2 + M[o + 2] ** 2, M[o + 4] ** 2 + M[o + 5] ** 2 + M[o + 6] ** 2, M[o + 8] ** 2 + M[o + 9] ** 2 + M[o + 10] ** 2)); T.S[i * 4 + 3] = s < 0.0015 ? -1 : T.r * s + pad; } T.cur = -1; };   // -1: krympt till ingenting, ritas aldrig
   T.measure(); splitDraw(im); im.userData.still = true; im.userData.seen = im.userData.all = n; LIST.push(T); return T;
 }
+export const thinned = () => LIST.map(T => T.im);
 export function thinAll() {
   for (const T of LIST) { const im = T.im; if (!im.visible || (im.frustumCulled && !im.castShadow && !VY.all && !seen(im.boundingSphere.center.x, im.boundingSphere.center.y, im.boundingSphere.center.z, im.boundingSphere.radius + T.pad))) continue;
     const S = T.S, L = T.tmp; let a = 0, b = 0;

@@ -86,6 +86,7 @@ import { buildLyktor, LYKT_COST } from './lykta.js';
 import { buildSpar, TRAMP, HOV, KANGA, KLOV, TUFS } from './mark.js';
 import { buildPost } from './post.js';
 import { buildForbered } from './forbered.js';
+import { MATNING, mat, matRuta } from './matning.js';
 import { SUNV } from './fx.js';
 import { BUILD } from './config.js';
 import { buildWeather } from './weather.js';
@@ -2162,7 +2163,7 @@ function tick(dt) {
 function saveNow() { if (!game) return; saveT = 0; saveSoonT = -1; game.syncSave(); saveGame(save); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 addEventListener('pagehide', saveNow);
-let last = performance.now(), loop = true;
+let last = performance.now(), loop = true, mater = false;
 function adaptRes(now) {
   // Spelet mäter sin egen bildfrekvens i verklig tid och håller den jämn i tre steg: först sänks upplösningen, sedan tonas vattnets spegling bort,
   // sist de dyra effekterna (kontaktskuggor, sken och solstrålar). Ljus och färgton är desamma i alla stegen. Går det bra länge nog kommer allt tillbaka i omvänd ordning,
@@ -2172,11 +2173,13 @@ function adaptRes(now) {
   const d = now - dyn.last; dyn.last = now; if (!playing || document.hidden || d <= 0 || d > 250) { dyn.acc = dyn.n = 0; return; }
   dyn.acc += d; dyn.n++; if (dyn.acc < 1500) return; const fps = (dyn.n * 1000) / dyn.acc; dyn.acc = dyn.n = 0; dyn.fps = fps;
   if (dyn.show) fpsBox.textContent = `${Math.round(fps)} fps · ${Math.round(dyn.k * 100)} % · ${qName}${dyn.fx ? ' −' + dyn.fx : ''}`;
-  if (dyn.capped || navigator.webdriver) return;
+  if (navigator.webdriver) return;
+  // Har anpassningen gett upp men spelet sedan blir klart trögare, till exempel för att telefonen har blivit varm, tas den i bruk igen.
+  if (dyn.capped) { if (fps > dyn.fps0 - 6 || fps >= 43) return; dyn.capped = false; dyn.k = 0.72; dyn.fx = 2; dyn.upT = 0; dyn.wait = 48; resize(); return; }
   if (fps < 43) { dyn.upT = 0; dyn.good = 0; dyn.bad++; if (dyn.upAt && now - dyn.upAt < 40000) { dyn.upAt = 0; dyn.wait = dyn.wait < 48 ? dyn.wait * 4 : Infinity; }
     if (dyn.k > 0.72) { if (dyn.k === 1 && !dyn.fx) dyn.fps0 = fps; dyn.k = Math.max(0.72, dyn.k - 0.07); resize(); }
     else if (dyn.fx < 2) dyn.fx++;
-    else if (dyn.fx === 2) { if (fps - dyn.fps0 < 3) { dyn.capped = true; dyn.k = 1; dyn.fx = 0; resize(); } else if (fps < 30) dyn.fx = 3; }
+    else if (dyn.fx === 2) { if (Math.abs(fps - dyn.fps0) < 3) { dyn.capped = true; dyn.k = 1; dyn.fx = 0; resize(); } else if (fps < 30) dyn.fx = 3; }
     // Går det trögt länge på automatiskt läge börjar spelet ett steg lägre nästa gång.
     if (dyn.bad === 14 && !QUAL[qPref] && qName !== 'low') setPref('ponyworld.qhint', qName === 'high' ? 'med' : 'low'); }
   else if (fps > 57) { dyn.bad = 0; if (dyn.fx < 3 && (dyn.fx || dyn.k < 1) && ++dyn.upT >= dyn.wait) { dyn.upT = 0; dyn.upAt = now; if (dyn.fx > 0) dyn.fx--; else if (dyn.k < 1) { dyn.k = Math.min(1, dyn.k + 0.07); resize(); } }
@@ -2187,7 +2190,7 @@ function adaptRes(now) {
 const fpsBox = (() => { const b = el('div'); b.id = 'fpsBox'; b.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:60;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font:700 12px/1.2 monospace;pointer-events:none'; b.style.display = dyn.show ? '' : 'none'; document.body.append(b); return b; })();
 function frame(now) {
   if (!loop) { adaptRes(now); return; }
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); if (mater) return;
   // Telefoner med 120 Hz-skärm vill ha dubbelt så många bilder som andra. Det syns knappt, men gör telefonen varm, så där ritas varannan: 60 bilder per sekund, som på alla andra.
   if (touch && now - last < 10.6) return;
   adaptRes(now);
@@ -2196,6 +2199,14 @@ function frame(now) {
 }
 // Programmen för det man inte har sett än byggs bakom startskärmen, så att spelet inte hackar till när det dyker upp.
 const forbered = buildForbered(renderer, scene, camera, () => (post && dyn.fx < 3 ? post.target : null));
+// Mättestet (?test=grafik): väntar tills man har ridit in och grafiken är förberedd, och mäter sedan på platsen där man står.
+function startMatning() {
+  const visa = matRuta(() => `${qName} ${renderer.domElement.width}x${renderer.domElement.height} · ${renderer.info.programs.length} program`), k0 = dyn.k, fx0 = dyn.fx, vanta = setInterval(() => { if (!playing || forbered.left) return; clearInterval(vanta); mater = true; dyn.k = 1; dyn.fx = 0; dyn.fine = dyn.refl = 1; resize();
+    const ett = () => { tick(1 / 60); renderer.shadowMap.needsUpdate = renderer.shadowMap.enabled; lightFx(1 / 60); draw(); };
+    mat({ renderer, scene, frame: ett, scale: v => { dyn.k = v; resize(); }, effects: on => { dyn.fx = on ? 0 : 2; dyn.fine = on ? 1 : 0; dyn.refl = 1; }, mirror: on => { dyn.fx = on ? 0 : 1; dyn.refl = on ? 1 : 0; }, onStep: visa })
+      .then(ut => visa(ut, '')).catch(e => visa([], 'fel ' + e.message)).finally(() => { dyn.k = k0; dyn.fx = fx0; resize(); mater = false; last = performance.now(); }); }, 500);
+}
+if (MATNING) startMatning();
 requestAnimationFrame(frame);
 
 // ---------- Konto och start ----------

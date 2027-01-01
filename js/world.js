@@ -1,6 +1,6 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { setView, settle, shadeCull, fuse, thin, thinAll, tiles } from './urval.js';
+import { setView, settle, shadeCull, fuse, thinned, thin, thinAll, tiles } from './urval.js';
 import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js';
 import { tr, getLang } from './i18n.js';
 import { buildGrass, GRASS_CLR } from './grass.js';
@@ -1061,15 +1061,16 @@ function buildJumps(scene) {
 // Bäcken som ett band av vatten, bron över den, kvarnen och stugan på fjället.
 function buildKanaler(scene) {
   // Ån och bäcken, i bitar så att bara det som syns ritas. Nio punkter tvärs över, och djupet i varje punkt ger en mjuk strandkant.
-  for (const K of KANAL) { const P = [], U = [-1, -0.8, -0.55, -0.28, 0, 0.28, 0.55, 0.8, 1], m = U.length, w = K.hw + 2.6;
+  for (const K of KANAL) { const P = [], U = [-1, -0.8, -0.55, -0.28, 0, 0.28, 0.55, 0.8, 1], m = U.length, w = K.hw + 2.6, s0 = [0];
     K.S.forEach((p, i) => { P.push(p); const q = K.S[i + 1]; if (q) P.push({ x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, y: (p.y + q.y) / 2 }); });
-    for (let a = 0; a < P.length - 1; a += 48) { const pos = [], dep = [], idx = [];
+    for (let i = 1; i < P.length; i++) s0[i] = s0[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z);   // meter nedströms
+    for (let a = 0; a < P.length - 1; a += 48) { const pos = [], dep = [], idx = [], fl = [];
       for (let i = a; i <= Math.min(a + 48, P.length - 1); i++) { const p = P[i], b = P[Math.max(0, i - 2)], c = P[Math.min(P.length - 1, i + 2)], dx = c.x - b.x, dz = c.z - b.z, l = Math.hypot(dx, dz) || 1;
         // Där ån rinner ut tonar den bort, så att sjöns yta tar över.
-        for (const u of U) { const x = p.x - dz / l * w * u, z = p.z + dx / l * w * u, t = terrainAt(x, z), ut = Math.hypot(x - Z.lake.x, z - Z.lake.z) < Z.lake.r + 30 && t < WATER_Y - 0.02 && p.y < WATER_Y + 0.25; pos.push(x, p.y, z); dep.push(ut ? -0.6 : p.y - t); }
+        for (const u of U) { const x = p.x - dz / l * w * u, z = p.z + dx / l * w * u, t = terrainAt(x, z), ut = Math.hypot(x - Z.lake.x, z - Z.lake.z) < Z.lake.r + 30 && t < WATER_Y - 0.02 && p.y < WATER_Y + 0.25; pos.push(x, p.y, z); dep.push(ut ? -0.6 : p.y - t); fl.push(s0[i], w * u, dx / l, dz / l); }
         if (i > a) for (let j = 0; j < m - 1; j++) { const k = (i - a) * m + j; idx.push(k - m, k, k - m + 1, k - m + 1, k, k + 1); } }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aDepth', new THREE.Float32BufferAttribute(dep, 1)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
-      const rm = waterMaterial(0); rm.side = THREE.DoubleSide; const o = new THREE.Mesh(g, rm); o.userData.keep = true; scene.add(o); K.bit = (K.bit || []); K.bit.push({ L: P.slice(a, a + 49), u: rm.uniforms.uStn.value }); MIRRORS.push({ river: true, mat: rm, mesh: o }); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aDepth', new THREE.Float32BufferAttribute(dep, 1)); g.setAttribute('aFl', new THREE.Float32BufferAttribute(fl, 4)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+      const rm = waterMaterial(0, 0, true); rm.side = THREE.DoubleSide; const o = new THREE.Mesh(g, rm); o.userData.keep = true; scene.add(o); K.bit = (K.bit || []); K.bit.push({ L: P.slice(a, a + 49), u: rm.uniforms.uStn.value }); } }
 }
 function buildExtras(scene, waterMat) {
   const wood = new THREE.MeshLambertMaterial({ color: '#7a5634' }), B = BRIDGE, br = new THREE.Group();
@@ -1265,7 +1266,7 @@ const IMP_WAIT = [];   // trädbilder som väntar på att trädens egna bilder s
 export const SNOW = { value: 0 }, SEAWIND = { value: 0 }, WET = { value: 0 }, RAIN = { value: 0 };   // snön på marken och blåsten till havs
 const WU = { uWind: SEAWIND, uRain: RAIN, uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 }, uFog: { value: new THREE.Color('#a9c6e6') }, uReflTex: { value: null }, uReflVP: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } };
 const MIRRORS = [];   // allt vatten som kan spegla: sjön, dammarna och ån
-const waterMaterial = (flat, mirror) => waterMat(WU, flat, mirror, LITE);
+const waterMaterial = (flat, mirror, flod) => waterMat(WU, flat, mirror, LITE, flod);
 const APPLES = [];   // äpplena ritas bara på nära håll
 // Platser att upptäcka: Hästskoporten på en kulle och Äppellunden med röda äpplen.
 function buildLandmarks(scene) {
@@ -1506,12 +1507,13 @@ export function buildWorld(scene, q) {
     const rt = pm.fromScene(envScene, 0, 1, 20000); scene.environment = rt.texture; if (envRT) envRT.dispose(); envRT = rt; } catch (e) { /* utan omgivningsljus ser det ut som förut */ } }
   // Spegling i sjön: världen ritas en gång till, upp och ner, och läggs i vattnet. Bara nära sjön, och bara där datorn orkar.
   const RF = { rt: null, cam: new THREE.PerspectiveCamera(), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -WATER_Y - 0.02), n: new THREE.Vector3(0, 1, 0), p: new THREE.Vector3(), v: new THREE.Vector3(), t: new THREE.Vector3(), l: new THREE.Vector3(), m: new THREE.Matrix4(), fr: new THREE.Frustum(), c4: new THREE.Vector4(), q4: new THREE.Vector4(), pv: new THREE.Plane() };
+  let GOM = null;   // gräs, blommor och småsten: syns inte i spegelbilden, där ytan ändå krusar sig
   function noReflect() { WU.uReflOn.value = 0; }
   // div: hur många gånger lägre upplösning spegelbilden får än skärmen.
   function reflect(renderer, camera, div = 2, amount = 1) {
-    // Spegelbilden gäller en vattenyta i taget: den som ligger närmast kameran. Ån lutar, så där används höjden just där man står.
+    // Spegelbilden gäller en vattenyta i taget: den som ligger närmast kameran. Rinnande vatten speglar inte världen, det har strömmen i stället.
     const cx = camera.position.x, cz = camera.position.z; let best = null, bd = 260, by = 0;
-    for (const b of MIRRORS) { let d, y; if (b.flow) { d = Math.hypot(cx - b.x, cz - b.z); if (d > 110) continue; const fa = flowAt(cx, cz); if (!fa) continue; d = fa.d + 35 + d * 0.01; y = fa.y; } else if (b.river) { const ra = riverAt(cx, cz); if (!ra) continue; d = ra.d + 35; y = ra.bed - 0.05; /* sjö och damm går före ån när båda är nära */ } else { d = Math.hypot(cx - b.x, cz - b.z) - b.r; y = b.y; } if (d < bd && camera.position.y > y + 0.3) { bd = d; best = b; by = y; } }
+    for (const b of MIRRORS) { const d = Math.hypot(cx - b.x, cz - b.z) - b.r, y = b.y; if (d < bd && camera.position.y > y + 0.3) { bd = d; best = b; by = y; } }
     for (const b of MIRRORS) b.mat.uniforms.uMirror.value = b === best ? 1 : 0;
     if (!best) { WU.uReflOn.value = 0; return; }
     // Syns inte vattnet i bild behövs ingen spegelbild.
@@ -1527,12 +1529,12 @@ export function buildWorld(scene, q) {
     // variant av sin shader, som byts fram och tillbaka varje bild och kostar både ett hack första gången och tid hela vägen.
     { const pv = RF.pv.copy(RF.plane).applyMatrix4(c.matrixWorldInverse), e = c.projectionMatrix.elements, k = RF.c4.set(pv.normal.x, pv.normal.y, pv.normal.z, pv.constant), w = RF.q4;
       w.set((Math.sign(k.x) + e[8]) / e[0], (Math.sign(k.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); k.multiplyScalar(2 / k.dot(w)); e[2] = k.x; e[6] = k.y; e[10] = k.z + 1; e[14] = k.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); }
-    const sa = renderer.shadowMap.autoUpdate, tg = renderer.getRenderTarget(); for (const b of MIRRORS) b.mesh.visible = false; WU.uReflOn.value = 0; renderer.shadowMap.autoUpdate = false;
+    const sa = renderer.shadowMap.autoUpdate, tg = renderer.getRenderTarget(); for (const b of MIRRORS) b.mesh.visible = false; const gom = (GOM || (GOM = [...thinned(), ...(grass ? [grass.near, grass.far] : [])])).filter(o => o.visible); for (const o of gom) o.visible = false; WU.uReflOn.value = 0; renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(RF.rt); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(tg);
-    renderer.shadowMap.autoUpdate = sa; for (const b of MIRRORS) b.mesh.visible = true; WU.uReflTex.value = RF.rt.texture; WU.uReflOn.value = amount; }
-  // Väljer ut det som syns i den här bilden. Körs sist, när kameran står där den ska. Nära vatten som speglar är allt med, för spegelbilden ser åt andra håll.
+    renderer.shadowMap.autoUpdate = sa; for (const b of MIRRORS) b.mesh.visible = true; for (const o of gom) o.visible = true; WU.uReflTex.value = RF.rt.texture; WU.uReflOn.value = amount; }
+  // Väljer ut det som syns i den här bilden. Körs sist, när kameran står där den ska.
   const _see = new THREE.Vector3();
-  function see(cam) { setView(cam, sun, WU.uReflOn.value > 0); for (const f of treeFields) f.update(cam, _see); if (grass) grass.pick(); thinAll(); }
+  function see(cam) { setView(cam, sun, false); for (const f of treeFields) f.update(cam, _see); if (grass) grass.pick(); thinAll(); }
   settle(scene, [sun, sun.target, water, sea.mesh, skyO.sky, sites.lantern, ...fx.filter(Boolean).map(f => f.top.parent), ...Object.values(extras.finds)]);
   return { natur: land.natur, terrain, water, markers, sun, hemi, makeEnv, reflect, noReflect, see, lantern: sites.lantern, ringBell: sites.ring,
     knock(id) { if (fx[id]) fx[id].t = 0; },
