@@ -1,8 +1,8 @@
 // Ryttaren: byggd av enkla former, med poser för ridning, gång och skötsel.
 import * as THREE from 'three';
-import { TRAMP } from './mark.js?v=1798815797';
-import { lerp, clamp } from './util.js?v=1798815797';
-import { colorOf } from './data.js?v=1798815797';
+import { TRAMP } from './mark.js?v=1798816532';
+import { lerp, clamp } from './util.js?v=1798816532';
+import { colorOf } from './data.js?v=1798816532';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 

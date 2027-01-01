@@ -2130,7 +2130,7 @@ function tick(dt) {
   const wx = { ...weather.state(), px: renderer.domElement.height, indoor: Math.max(indoorK, caveK), room: caveK > indoorK || !!(game && game.S.inside), cave: caveK, stones: playing ? game.S.ring : null }, indoors = Math.max(indoorK, caveK) > 0.5;
   updateLife(dt, px, pz, wx, indoors);
   world.update(dt, tod, focus, camera.position, wx, camera); updateGrade(tod, !!S.inside); weather.update(dt, camera.position, Math.min(1, world.sun.intensity / 3), wx.haze, indoors, renderer.getPixelRatio() * vh / 620, world.sun.color);
-  if (!photo) fyrverkeri.update(camera, renderer, { tod, hide: Math.max(indoorK, caveK), haze: wx.haze + (wx.veil || 0), sound: playing, hemi: world.hemi, horizon: scene.fog.color, yaw: cam.yaw });
+  if (!photo) fyrverkeri.update(camera, renderer, { tod, hide: Math.max(indoorK, caveK), haze: wx.haze + (wx.veil || 0), sound: playing, hemi: world.hemi, horizon: scene.fog.color, yaw: cam.yaw, dt });
   interiors.update(dt, playing ? S.inside : null);
   {
     const ch = playing ? S.charge : -1, ring = $('#charge');

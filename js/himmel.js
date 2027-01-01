@@ -15,6 +15,8 @@ function tex(N, f) { const L = [], lo = [1e9, 1e9, 1e9, 1e9], hi = [-1e9, -1e9, 
   for (let y = 0, k = 0; y < N; y++) for (let x = 0; x < N; x++, k++) { const v = f(x / N, y / N, x, y); L.push(v); for (let c = 0; c < 4; c++) { if (v[c] < lo[c]) lo[c] = v[c]; if (v[c] > hi[c]) hi[c] = v[c]; } }
   for (let k = 0; k < L.length; k++) for (let c = 0; c < 4; c++) d[k * 4 + c] = Math.round((L[k][c] - lo[c]) / (hi[c] - lo[c]) * 255);
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; t.userData = { lo, hi }; return t; }
+// Nyårsraketernas ljus på molnen: riktning och färg för de fyra starkaste. Tänds av fyrverkeri.js, och kostar inget när inget lyser.
+export const FYRLJUS = { on: { value: 0 }, dir: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 1, 0)) }, col: { value: [0, 1, 2, 3].map(() => new THREE.Color(0, 0, 0)) } };
 let CT = null, WT = null;
 // r: molnens stora form, g: små bulor, b: fjädermoln högt upp, a: var på himlen det är tätt eller glest.
 export function cloudTex(lite) { return CT ||= tex(lite ? 256 : 512, (u, v) => {
@@ -34,10 +36,10 @@ export function buildSky(scene, q) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, defines: { STEPS: q > 1 ? 13 : q ? 8 : 5, ...(q ? { SUNTAP: 1 } : {}) },
     uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
-      uLit: { value: new THREE.Color() }, uDark: { value: new THREE.Color() }, uTime: { value: 0 }, uCover: { value: 0.5 }, uNight: { value: 0 }, uN: { value: cloudTex(!q) } },
+      uLit: { value: new THREE.Color() }, uDark: { value: new THREE.Color() }, uTime: { value: 0 }, uCover: { value: 0.5 }, uNight: { value: 0 }, uN: { value: cloudTex(!q) }, uFyr: FYRLJUS.on, uFyrD: FYRLJUS.dir, uFyrC: FYRLJUS.col },
     // Himlen läggs längst bak i djupled och ritas efter allt annat, så att molnen bara räknas där de syns.
     vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.9999999; }',
-    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol, uLit, uDark; uniform float uTime, uCover, uNight; uniform sampler2D uN; varying vec3 vDir;
+    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol, uLit, uDark, uFyrD[4], uFyrC[4]; uniform float uTime, uCover, uNight, uFyr; uniform sampler2D uN; varying vec3 vDir;
 float hash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float cover, wind, wide;
 // Molnets täthet i en punkt: h = 0 vid undersidan, 1 vid den högsta toppen.
@@ -104,6 +106,9 @@ void main(){
     cc = mix(uHor * 1.02, cc, smoothstep(0.0, 0.3, d.y) * 0.75 + 0.25 * smoothstep(0.0, 0.08, d.y));   // molnen bleknar bort mot horisonten
     A *= smoothstep(0.012, 0.09, d.y) * 0.97;
   }
+  // Raketerna lyser upp molnen runt sig, tydligast där molnet är tätt, och svagt diset vid horisonten.
+  if (uFyr > 0.5) { vec3 fl = vec3(0.0), fh = vec3(0.0); for (int i = 0; i < 4; i++) { float q = 1.0 - max(dot(d, uFyrD[i]), 0.0); fl += uFyrC[i] * (exp(-q * 26.0) * 0.5 + exp(-q * 5.0) * 0.12); fh += uFyrC[i] * exp(-q * 9.0); }
+    cc += fl * (0.2 + 0.7 * min(0.45, dot(cc, vec3(0.34)))); c += fl * 0.07 + fh * 0.12 * exp(-h * 7.0); }
   c = mix(c + star * uNight + disc, cc + disc * 0.06, A);
   c += (hash(gl_FragCoord.xy * 1.37) - 0.5) / 255.0;                       // tar bort ränder i mjuka toningar
   gl_FragColor = vec4(c, 1.0);
