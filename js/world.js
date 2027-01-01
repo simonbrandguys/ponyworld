@@ -1210,8 +1210,8 @@ export function signTexture(text, { h = 128, size = 76, line = 10, upper = false
   const c = cv.getContext('2d'), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   const draw = () => { let s = typeof text === 'function' ? text() : tr(text); if (upper) s = s.toUpperCase();
     c.fillStyle = '#f3efe6'; c.fillRect(0, 0, 512, h); c.strokeStyle = '#3a2a1c'; c.lineWidth = line; c.strokeRect(line / 2, line / 2, 512 - line, h - line);
-    c.fillStyle = '#3a2a1c'; c.font = `900 ${size}px Nunito, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    const w = c.measureText(s).width; if (w > 480) c.font = `900 ${Math.floor((size * 480) / w)}px Nunito, sans-serif`;
+    c.fillStyle = '#3a2a1c'; c.font = `900 ${size}px "Albert Sans", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const w = c.measureText(s).width; if (w > 480) c.font = `900 ${Math.floor((size * 480) / w)}px "Albert Sans", sans-serif`;
     c.fillText(s, 256, h / 2 + 4); t.needsUpdate = true; };
   draw(); liveSigns.add(draw); t.addEventListener('dispose', () => liveSigns.delete(draw));
   return t;
