@@ -64,6 +64,7 @@ npx serve .
 | `js/narbild.js` | Närbilderna när hästen får morot, hö, nya skor eller undersöks |
 | `js/wash.js` | Tvätten: man styr slangen själv tills löddret är borta |
 | `js/himmel.js` | Himlen och vattnet: moln med höjd, måne, stjärnor, vågor, skum och regnringar |
+| `js/fyrverkeri.js` | Nyårsfyrverkerierna: när raketerna skjuts (samma för alla, ur klockan), gnistor, rök och sken. Tiden står i `FYR` överst, och efter den ritas och laddas inget |
 | `js/pals.js` | Djurens kroppar och päls, och fåglarnas former |
 | `js/signs.js` | Hästens språk och vanor: kliställe, vila, oro, gäspning |
 | `js/hand.js` | Ryttarens handske, som håller i redskap och utrustning |

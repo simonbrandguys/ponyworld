@@ -89,6 +89,7 @@ import { buildForbered } from './forbered.js';
 import { SUNV } from './fx.js';
 import { BUILD } from './config.js';
 import { buildWeather } from './weather.js';
+import { buildFyrverkeri } from './fyrverkeri.js';
 import { WET, waterAt, terrainAt, markFarg, forestAt, riverAt, JUMPS, surfaceAt } from './world.js';
 import { bloomAt } from './wild.js';
 import { LINKS } from './spots.js';
@@ -243,6 +244,7 @@ function updateGrade(tod, indoors) {
   if (key !== grade.key) { grade.key = key; grade.g.style.background = a < 0.01 ? 'none' : key; }
 }
 const weather = buildWeather(scene, touch ? 500 : 1100);
+const fyrverkeri = buildFyrverkeri(scene, !!q.lite, touch);   // bara nyårsdygnet
 let wHere = null;   // vädret där spelaren är just nu
 HORSE_OPT.blob = !q.shadow;
 q.renderer = renderer;
@@ -2127,6 +2129,7 @@ function tick(dt) {
   const wx = { ...weather.state(), px: renderer.domElement.height, indoor: Math.max(indoorK, caveK), room: caveK > indoorK || !!(game && game.S.inside), cave: caveK, stones: playing ? game.S.ring : null }, indoors = Math.max(indoorK, caveK) > 0.5;
   updateLife(dt, px, pz, wx, indoors);
   world.update(dt, tod, focus, camera.position, wx, camera); updateGrade(tod, !!S.inside); weather.update(dt, camera.position, Math.min(1, world.sun.intensity / 3), wx.haze, indoors, renderer.getPixelRatio() * vh / 620, world.sun.color);
+  if (!photo) fyrverkeri.update(camera, renderer, { tod, hide: Math.max(indoorK, caveK), haze: wx.haze + (wx.veil || 0), sound: playing, hemi: world.hemi, horizon: scene.fog.color, yaw: cam.yaw });
   interiors.update(dt, playing ? S.inside : null);
   {
     const ch = playing ? S.charge : -1, ring = $('#charge');
@@ -2277,4 +2280,4 @@ async function boot(hotData) {
 // För test: stega spelet utan att vänta på riktiga bildrutor.
 window.__pw = { spar, stank, lyktaVaxla, lyktaPa: () => lyktaPa, swapHorse, nature: () => mySigns().N, get signs() { return mySigns(); }, get sad() { return sad; }, get ryk() { return ryk; }, get wash() { return duscha; }, tracksView, life, lifeView, lifeClock, get wHere() { return wHere; }, lifeLib: { WET, HERDS, SKY, MARKET, areaNow: areaSky, weatherHere, FOLD, FLOCK, STALLS, boatAt, BOATS, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD, marketWeek }, openMenu, act, actionList, villagers, scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
   RB, rainbowAt, lightFx, rare: () => npcs.filter(n => n.rare), stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { world.see(camera); draw(); }, weather, setTod(v) { tod = todTest = v; } };
-Object.assign(window.__pw, { dyn, adaptRes, forbered });
+Object.assign(window.__pw, { dyn, adaptRes, forbered, fyrverkeri });

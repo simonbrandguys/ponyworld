@@ -1534,7 +1534,7 @@ export function buildWorld(scene, q) {
   const _see = new THREE.Vector3();
   function see(cam) { setView(cam, sun, WU.uReflOn.value > 0); for (const f of treeFields) f.update(cam, _see); if (grass) grass.pick(); thinAll(); }
   settle(scene, [sun, sun.target, water, sea.mesh, skyO.sky, sites.lantern, ...fx.filter(Boolean).map(f => f.top.parent), ...Object.values(extras.finds)]);
-  return { natur: land.natur, terrain, water, markers, sun, makeEnv, reflect, noReflect, see, lantern: sites.lantern, ringBell: sites.ring,
+  return { natur: land.natur, terrain, water, markers, sun, hemi, makeEnv, reflect, noReflect, see, lantern: sites.lantern, ringBell: sites.ring,
     knock(id) { if (fx[id]) fx[id].t = 0; },
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
     update(dt, tod, focus, camPos, wx = { cover: 0.3, haze: 0 }, cam = null) {
