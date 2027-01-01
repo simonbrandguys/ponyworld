@@ -4,7 +4,8 @@
 // Markens höjd, gräsets längd och blommorna ligger i ett rutnät om 64 x 64 punkter (200 meter) som följer kameran genom hela världen.
 // Bara de rutor som är nya räknas ut när man rider, så det kostar nästan ingenting.
 import * as THREE from 'three';
-import { SHADE, SHADE_GLSL, backlit } from './fx.js?v=1798803729';
+import { SPAR, SPAR_GLSL } from './mark.js?v=1798804391';
+import { SHADE, SHADE_GLSL, backlit } from './fx.js?v=1798804391';
 
 const WN = 64, WC = 3.125;   // rutans storlek är densamma som i den finaste marken, så att stråna står exakt på den
 function groundWindow(cover) {
@@ -34,11 +35,11 @@ function layer(scene, o, count, S, blades, bw, bh, spread) {
   const cut = o.fancy || (o.petals && bw < 0.02);   // utskurna kronblad: överallt på hög nivå, bara nära på mellannivå, eftersom det kostar på mobil
   const U = { uS: { value: S }, uCam: o.uCam, uP: o.uP, uT: o.uT, uH: { value: o.win.tA }, uGo: { value: o.win.tC }, uG: { value: o.map }, uFw: { value: (bw < 0.02 ? 0.075 : 0.1) * (cut ? 1.5 : 1) }, uClr: GRASS_CLR, uDetG: { value: o.det }, uNo: o.uNo, uPonds: { value: o.ponds }, uGW: { value: new THREE.Vector3(o.size, WC, o.waterY) } };
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U, SHADE);
+    Object.assign(s.uniforms, U, SHADE, SPAR);
     s.vertexShader = s.vertexShader.replace('void main() {', `attribute vec4 aOff, aCen; attribute float aTip, aSide;
 uniform float uS, uT, uFw; uniform vec3 uCam, uP, uGW, uClr; uniform vec4 uNo[2]; uniform vec3 uPonds[2]; uniform highp sampler2D uH; uniform sampler2D uG, uGo;
 varying vec3 vGc, vFl, vSh; varying float vTip, vGust, vTon; varying vec2 vGuv, vFq; vec3 gPos, gNrm;
-${SHADE_GLSL(5200, false)}
+${SHADE_GLSL(5200, false)}${SPAR_GLSL}
 void grassCalc(){
   // Stråna ligger i ett rutnät som följer världen och viks runt kameran.
   vec2 w = uCam.xz + mod(aOff.xy - uCam.xz, uS) - 0.5 * uS;
@@ -72,14 +73,16 @@ void grassCalc(){
     vFl = hk < 0.5 ? vec3(0.80, 0.06, 0.03) : hk < 1.5 ? vec3(0.12, 0.14, 0.72) : hk < 2.5 ? (v2 < 0.35 ? vec3(0.95, 0.58, 0.03) : vec3(0.92, 0.9, 0.8)) : vec3(0.5, 0.13, 0.42); vFl *= 0.8 + 0.4 * v2; }
   // I skuggan under träden är gräset glest och kort. Tuvor i olika höjd gör ängen ojämn.
   float cn = smoothstep(0.06, 0.5, texture2D(uShM, w / 5200.0 + 0.5).r), tuva = fract(sin(dot(floor(w * 1.4), vec2(12.9898, 78.233))) * 43758.5453); p *= 1.0 - cn * step(0.38, aOff.w); p *= smoothstep(0.5, 2.2, distance(vec3(w.x, h, w.y), cameraPosition)); tall *= mix(1.0, 0.7, cn) * (0.72 + 0.5 * tuva); vTon = fract(aCen.w * 9.1 + aOff.w * 5.3);
-  p.y *= tall; p.xz *= mix(1.0, tall, 0.25);
+  // Nedtrampat gräs ligger platt åt sitt eget håll och reser sig sakta.
+  float tk = sparK(w); if (tk > 0.0) tk *= textureLod(uTr, w / uTrO.z, 0.0).b; tall *= 1.0 - 0.5 * tk;
+  p.y *= tall; p.xz *= mix(1.0, tall, 0.25); { float pl = p.y * tk; p.xz += vec2(cr, sr) * pl * 0.95; p.y -= pl * 0.72; }
   // Vindvågor som drar över fälten. Samma formel finns i markens material.
   vGust = smoothstep(0.35, 1.0, sin(dot(w, vec2(0.052, 0.031)) - uT * 1.25 + 2.2 * sin(w.y * 0.019 + uT * 0.17)));
   // Vind, och strån som viker undan där hästen går.
   float wv = sin(uT * 1.6 + w.x * 0.33 + w.y * 0.27) * 0.22 + sin(uT * 3.3 + w.x * 1.1 + aOff.w * 6.0) * 0.08 + vGust * 0.42;
   vec2 away = w + p.xz - uP.xz; float dd = max(length(away), 0.05), push = (1.0 - smoothstep(0.4, 1.7, dd)) * 0.9 / max(1.0, tall * 0.7);
   p.x += p.y * (wv + push * away.x / dd); p.z += p.y * (wv * 0.6 + push * away.y / dd); p.y *= (1.0 - 0.55 * push) * (1.0 - 0.12 * vGust);
-  gPos = vec3(w.x + p.x, h + p.y, w.y + p.z); vTip = aTip; vSh = treeShade(w, dist);
+  gPos = vec3(w.x + p.x, h + p.y, w.y + p.z); vTip = aTip; vSh = treeShade(w, dist) * (1.0 - 0.28 * tk);
 }
 void main() { grassCalc();`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = gNrm;')
