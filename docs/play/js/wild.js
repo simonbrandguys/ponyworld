@@ -1,11 +1,11 @@
 // Det som gör de stora ytorna levande: vågor i marken, ängar, åkrar, blomsterfält, dungar, gärdsgårdar och små dammar.
 // Här finns bara form och regler, precis som i land.js. world.js bygger marken av det, och wildview.js ritar det som syns.
-import { clamp, lerp, smooth, noise, fbm } from './util.js?v=1798803729';
-import { MYR, VOLC, CRATER, TARN, POOL, LIGHT, SPRINGS, DECKS, HILL_RIVER, mereAt } from './land.js?v=1798803729';
-import { PADS, CAVES } from './sites.js?v=1798803729';
-import { TRACKS, CUTS, FJALLPTS, WILDJUMPS, SKOG, STRAND } from './tracks.js?v=1798803729';
-import { LINKS, SPOTS } from './spots.js?v=1798803729';
-import { ROAM, WAGON } from './routes.js?v=1798803729';
+import { clamp, lerp, smooth, noise, fbm } from './util.js?v=1798804111';
+import { MYR, VOLC, CRATER, TARN, POOL, LIGHT, SPRINGS, DECKS, HILL_RIVER, mereAt } from './land.js?v=1798804111';
+import { PADS, CAVES } from './sites.js?v=1798804111';
+import { TRACKS, CUTS, FJALLPTS, WILDJUMPS, SKOG, STRAND } from './tracks.js?v=1798804111';
+import { LINKS, SPOTS } from './spots.js?v=1798804111';
+import { ROAM, WAGON } from './routes.js?v=1798804111';
 
 // ---------- Vägar som måste hållas fria ----------
 // Alla uträknade rutter: hästens egna vägar, banorna, genvägarna, flockarnas vandringar och vagnen. Inget nytt får ställas på dem.
