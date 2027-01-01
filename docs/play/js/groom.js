@@ -1,10 +1,10 @@
 // Ryktläget: kameran går nära, putslådan öppnas och man drar redskapet över hästen med fingret eller musen.
 // Reglerna för smuts och redskap finns i care.js. Här finns kameran, redskapen i handen, hovarna, dammet och knapparna.
 import * as THREE from 'three';
-import { sweep, status, cleanOf, setClean, zoneAt, toolFor, dirtiest, TOOLS } from './care.js?v=1798801956';
-import { buildHand } from './hand.js?v=1798801956';
-import { icon } from './icons.js?v=1798801956';
-import { clamp, lerp, rng } from './util.js?v=1798801956';
+import { sweep, status, cleanOf, setClean, zoneAt, toolFor, dirtiest, TOOLS } from './care.js?v=1798803729';
+import { buildHand } from './hand.js?v=1798803729';
+import { icon } from './icons.js?v=1798803729';
+import { clamp, lerp, rng } from './util.js?v=1798803729';
 
 const NAMES = { skrapa: 'Skrapa', rotborste: 'Rotborste', mjuk: 'Mjuk borste', svamp: 'Svamp', kam: 'Mankam', hov: 'Hovkrats' };
 // Tre moment: pälsen, håret och hovarna. Rätt borste hamnar i handen av sig själv, beroende på vad som sitter i pälsen just där.
@@ -175,6 +175,8 @@ export function createGroom(o) {
     if (warm > 0.9 && G.itch > 0.92) { G.found = (G.found || 0) + len; if (G.found > 0.9 && !G.hit) { G.hit = true; G.work = 6; sfx('good'); sfx('sigh'); for (let i = 0; i < 6; i++) o.spark(h.p, h.n); const first = o.foundSpot(N.spot.id); say(first ? 'Där kliar det skönt! Nu vet du var hästen helst vill bli kliad.' : 'Mm, precis där.'); } else if (G.hit && G.lipT <= 0) { G.lipT = 1.6 + Math.random(); sfx('lips'); } } }
 
   const api = { get on() { return G.on; }, get scr() { return G.on && G.scr; }, get itch() { return G.on && G.scr ? G.itch : 0; }, get hside() { return G.hx || 1; }, get active() { return G.on || G.k > 0; }, get k() { return G.k; }, G,
+    // Vad på hästen som ligger under en punkt på skärmen. Används också när hästen tvättas.
+    probe(x, y) { const now = performance.now(); if (!hitMesh || now - (G.probeT || 0) > 350) { G.probeT = now; bake(); } return hitNear(x, y); },
     lift_: liftHoof, soles, lift() { return G.on && G.hoof >= 0 ? { i: G.hoof, k: 1 } : null; }, get calm() { return G.on ? G.calm : 0; },
     spark: o.spark,
     begin(sideNow = 1, scr = false, tab = '') { if (G.on || !horse.skin) return false; const c = o.care(), s = status(c); Object.assign(G, { on: true, hoof: -1, work: 0, start: cleanOf(c), t: 0, calm: 0, zoom: 1, pitch: 0.1, fz: 0.25, fy: 1.12, ptr: null, path: [], last: null, tugT: -9, tipT: 0, doneT: 0, fin: false, statT: 0, stroke: 0, hitD: 0 }); live2.clear(); { const m = new Date().getMonth(); G.shed = m >= 2 && m <= 4; }

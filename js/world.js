@@ -1200,7 +1200,7 @@ function paintYard(scene, { v, R, lanes }) {
   for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) if (used(i, j)) { const a = vert(i, j), b = vert(i + 1, j), d = vert(i, j + 1), e = vert(i + 1, j + 1); idx.push(a, d, b, b, d, e); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   const t = new THREE.CanvasTexture(cv); t.flipY = false; t.anisotropy = 4;
-  const m = new THREE.Mesh(g, yardMat(t)); m.receiveShadow = true; m.renderOrder = -1; scene.add(m); }
+  const m = new THREE.Mesh(g, yardMat(t)); m.name = 'yard'; m.receiveShadow = true; m.renderOrder = -1; scene.add(m); }
 // Skyltar i världen, på spelarens språk. Texten är den svenska, eller en funktion som ger texten. Byts språket ritas alla om.
 const liveSigns = new Set();
 export function redrawSigns() { for (const draw of liveSigns) draw(); }

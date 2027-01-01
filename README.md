@@ -54,7 +54,8 @@ npx serve .
 | `js/care.js` | Hästens skötsel: smuts, lera, glans, tovor och hovar, bara regler |
 | `js/groom.js` | Ryktläget: närkamera, putslåda, redskap och hovar |
 | `js/har.js` | Hästens hår och träns: man, lugg och svans av hårkort, tränset som riktiga remmar |
-| `js/narbild.js` | Närbilderna när hästen får morot, hö, dusch, nya skor eller undersöks |
+| `js/narbild.js` | Närbilderna när hästen får morot, hö, nya skor eller undersöks |
+| `js/wash.js` | Tvätten: man styr slangen själv tills löddret är borta |
 | `js/himmel.js` | Himlen och vattnet: moln med höjd, måne, stjärnor, vågor, skum och regnringar |
 | `js/pals.js` | Djurens kroppar och päls, och fåglarnas former |
 | `js/signs.js` | Hästens språk och vanor: kliställe, vila, oro, gäspning |

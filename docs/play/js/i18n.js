@@ -355,6 +355,8 @@ const EN = [
   ["Till mitt stall", "To my stable"],
   ["Hem", "Home"],
   ["Du kommer hem på en gång, var du än är, och hästen följer med.", "You get home right away, wherever you are, and your horse comes along."],
+  // Tvätten
+  ['Håll in och styr vattnet över hästen.', 'Hold and steer the water over the horse.'],
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };
