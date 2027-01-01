@@ -52,6 +52,7 @@ float wn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 const worldPos = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWw = (modelMatrix * vec4(transformed, 1.0)).xyz;'); };
 // Stående panel med lockläkt: en smal list över varje skarv med skugga intill, brädor i lite olika ton, solblekt upptill och smutsig nertill.
 export function panelWood(mat, base = 0, plank = 0.2, around = 0) {   // around: antal brädor runt ett torn, där brädorna följer väggens lutning
+  mat.userData.flat = false;
   mat.onBeforeCompile = s => {
     s.uniforms.uWB = { value: new THREE.Vector2(base, plank) }; worldPos(s);
     if (around) s.vertexShader = s.vertexShader.replace('varying vec3 vWw;', 'varying vec3 vWw; varying float vPl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPl = uv.x * ' + around.toFixed(1) + ';');
@@ -92,7 +93,8 @@ ${stall ? `      if (t == tw.y) { float st = wn2(vec2(p.x * 9.0 + p.z * 3.0, p.z
   return m; }
 export function mats() {
   if (M) return M;
-  const L = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o }), uv = (m, s) => { m.userData.uv = s; return m; };
+  // flat: en enda färg och inget annat. Sådana delar får färgen i sina punkter och delar material, så att de ritas tillsammans.
+  const L = (c, o = {}) => { const m = new THREE.MeshLambertMaterial({ color: c, ...o }); m.userData.flat = Object.keys(o).every(k => k === 'side'); return m; }, two = { side: THREE.DoubleSide }, uv = (m, s) => { m.userData.uv = s; return m; };
   const roof = L('#ffffff', { map: tileTex() });
   roof.onBeforeCompile = s => { worldPos(s);   // mossa och väder i stora fläckar, så att taket inte ser nylagt ut
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE).replace('#include <map_fragment>', `#include <map_fragment>
@@ -101,8 +103,8 @@ export function mats() {
   const glass = roomMat(false);
   const glow = new THREE.MeshBasicMaterial({ color: '#ffd98a' }); glow.userData.noCast = true;
   const walls = new Map(), gt = grainTex(), W = (c, o = {}) => { const m = uv(L(c, { map: gt, ...o }), 1 / 1.3); m.userData.grain = true; return m; };
-  M = { trim: L('#f3efe6'), iron: L('#2b2a2c'), roof, under: L('#4a3a2c'), stone: uv(L('#ffffff', { map: stoneTex() }), 1 / 1.7), brick: uv(L('#ffffff', { map: brickTex() }), 1 / 1.1), glass, glow,
-    wood: W('#8f6640'), door: W('#38573f'), dark: L('#3a2f2a'), box: roomMat(true), woodL: W('#c79c69'), hay: uv(L('#ffffff', { map: hayTex() }), 1 / 1.1), twine: L('#c8553a'), steel: new THREE.MeshStandardMaterial({ color: '#a4abb0', roughness: 0.38, metalness: 0.75 }), water: new THREE.MeshStandardMaterial({ color: '#2b3f45', roughness: 0.05 }), leaf: L('#3f8a3a'), f1: L('#e58fb0'), f2: L('#f2c230'), f3: L('#f4f1ea'), f4: L('#c93a2e'), cloth: L('#e6dfcf', { side: THREE.DoubleSide }), shingle: L('#77706a', { map: tileTex() }),
+  M = { flat: [new THREE.MeshLambertMaterial({ vertexColors: true }), new THREE.MeshLambertMaterial({ vertexColors: true, ...two })], trim: L('#f3efe6'), iron: L('#2b2a2c'), roof, under: L('#4a3a2c'), stone: uv(L('#ffffff', { map: stoneTex() }), 1 / 1.7), brick: uv(L('#ffffff', { map: brickTex() }), 1 / 1.1), glass, glow,
+    wood: W('#8f6640'), door: W('#38573f'), dark: L('#3a2f2a'), box: roomMat(true), woodL: W('#c79c69'), hay: uv(L('#ffffff', { map: hayTex() }), 1 / 1.1), twine: L('#c8553a'), steel: new THREE.MeshStandardMaterial({ color: '#a4abb0', roughness: 0.38, metalness: 0.75 }), water: new THREE.MeshStandardMaterial({ color: '#2b3f45', roughness: 0.05 }), leaf: L('#3f8a3a', two), f1: L('#e58fb0', two), f2: L('#f2c230', two), f3: L('#f4f1ea', two), f4: L('#c93a2e', two), cloth: L('#e6dfcf', { side: THREE.DoubleSide }), shingle: L('#77706a', { map: tileTex() }),
     wall(col, base = 0, flat = false, around = 0) { const key = col + '|' + base + '|' + flat + '|' + around; if (!walls.has(key)) walls.set(key, panelWood(L(col, flat ? { side: THREE.DoubleSide } : {}), base, 0.2, around)); return walls.get(key); } };
   return M;
 }
@@ -128,7 +130,9 @@ export function kit() {
       return k.add(g, mat, x, y, z, rx, ry, rz); },
     // Ett eget läge och en egen riktning för det som byggs härnäst (till exempel ett fönster på en vägg).
     local(x, y, z, ry = 0, fn, rx = 0) { const prev = k.M, m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')).setPosition(x, y, z); k.M = prev ? prev.clone().multiply(m) : m; fn(k); k.M = prev; return k; },
-    build(parent, cast = true) { const out = [];
+    build(parent, cast = true) { const out = [], flats = [0, 1].map(s => [...bins.keys()].filter(m => m.userData.flat && m.side === (s ? THREE.DoubleSide : THREE.FrontSide)));
+      for (const s of [0, 1]) { const F = flats[s]; if (F.length < 2) continue; const all = []; for (const m of F) for (const g of bins.get(m)) { const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) m.color.toArray(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); all.push(g); }
+        for (const m of F) bins.delete(m); bins.set(mats().flat[s], all); }
       for (const [mat, list] of bins) { const g = mergeGeometries(list, false); for (const x of list) x.dispose(); const o = new THREE.Mesh(g, mat); o.castShadow = cast && !mat.userData.noCast; o.receiveShadow = !mat.userData.noCast; parent.add(o); out.push(o); }
       bins.clear(); return out; } };
   return k;
@@ -231,9 +235,9 @@ export function woodStack(k, x, y, z, ry, w, h) {
 // En blomma med fem kronblad och öga, och en bladtuva med spetsiga blad.
 export function flower(k, mat, x, y, z, s = 0.08, seed = 0) { const m = mats(), P = [], N = [], R = rnd(((x * 977 + y * 313 + z * 571 + seed * 37) | 0) + 9), rx = -0.95 + R() * 0.7, ry = R() * 6.28;
   for (let i = 0; i < 5; i++) { const a = i * 1.2566, c = Math.cos(a), n = Math.sin(a), q = (u, v, h) => { P.push((c * u - n * v) * s, (n * u + c * v) * s, h * s); N.push(-(c * u - n * v) * 0.35, -(n * u + c * v) * 0.35, 0.9); }; q(0.1, 0, 0); q(0.72, -0.42, 0.22); q(1.06, 0, 0.12); q(0.1, 0, 0); q(1.06, 0, 0.12); q(0.72, 0.42, 0.22); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); mat.side = THREE.DoubleSide;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2));
   k.add(g, mat, x, y, z, rx, ry); const e = new THREE.SphereGeometry(s * 0.24, 6, 4); k.add(e, mat === m.f2 ? m.f4 : m.f2, x + Math.sin(ry) * s * 0.1, y + s * 0.12, z + Math.cos(ry) * s * 0.1); }
-export function leaves(k, x, y, z, r = 0.12, n = 9) { const m = mats(), P = [], N = [], R = rnd(((x * 733 + y * 191 + z * 449) | 0) + 5); m.leaf.side = THREE.DoubleSide;
+export function leaves(k, x, y, z, r = 0.12, n = 9) { const m = mats(), P = [], N = [], R = rnd(((x * 733 + y * 191 + z * 449) | 0) + 5);
   for (let i = 0; i < n; i++) { const a = R() * 6.28, up = 0.25 + R() * 0.9, c = Math.cos(a), s = Math.sin(a), l = r * (0.8 + R() * 0.6), w = l * 0.3, H = Math.sin(up) * l, O = Math.cos(up) * l; const v = (u, b, h) => { P.push(c * O * u - s * w * b, H * h, s * O * u + c * w * b); N.push(c * 0.4, 0.9, s * 0.4); }; v(0.05, 0, 0); v(0.6, 1, 0.62); v(1.15, 0, 0.8); v(0.05, 0, 0); v(1.15, 0, 0.8); v(0.6, -1, 0.62); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); k.add(g, m.leaf, x, y, z); }
 // Tunna med blommor.

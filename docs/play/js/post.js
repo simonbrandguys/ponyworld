@@ -2,7 +2,7 @@
 // med varmare ljus, svalare skuggor och mörkare hörn. Används på datorer och starka mobiler.
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { SUNV } from './fx.js?v=1798810746';
+import { SUNV } from './fx.js?v=1798813974';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -75,7 +75,7 @@ export function buildPost(renderer, scene, camera) {
     const light = new ShaderPass(Light); composer.addPass(light);
     composer.addPass(new OutputPass());
     const grade = new ShaderPass(Grade); composer.addPass(grade);
-    return { render() { composer.readBuffer = composer.renderTarget2; composer.writeBuffer = composer.renderTarget1; composer.render(); },   // världen ska alltid ritas i bilden med djup, även när antalet steg är udda
+    return { target: composer.renderTarget2, render() { composer.readBuffer = composer.renderTarget2; composer.writeBuffer = composer.renderTarget1; composer.render(); },   // världen ska alltid ritas i bilden med djup, även när antalet steg är udda
       // 1: alla effekter. 0: bara ljus, dis och färgton, som nästan inte kostar något.
       setFine(k) { air.fine = k; bloom.strength = 0.24 * k; bloom.enabled = light.enabled = k > 0; }, setSize(w, h, pr) { composer.setPixelRatio(pr); composer.setSize(w, h); light.uniforms.uAspect.value = w / h; }, bloom, grade, light, air };
   } catch (e) { console.warn('Efterbehandlingen kunde inte startas.', e && e.message); return null; }

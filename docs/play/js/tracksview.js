@@ -1,8 +1,9 @@
 // Ritar banorna, hindren och genvägarnas skyltar. Allt som ligger långt bort släcks.
 import * as THREE from 'three';
-import { JUMPS, heightAt, terrainAt, signTexture } from './world.js?v=1798810746';
-import { STRAND, SKOG, CUTS, FJALLPTS } from './tracks.js?v=1798810746';
-import { rng } from './util.js?v=1798810746';
+import { JUMPS, heightAt, terrainAt, signTexture } from './world.js?v=1798813974';
+import { STRAND, SKOG, CUTS, FJALLPTS } from './tracks.js?v=1798813974';
+import { rng } from './util.js?v=1798813974';
+import { fuse } from './urval.js?v=1798813974';
 
 const V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 export function buildTracks(scene, tr) {
@@ -75,6 +76,7 @@ export function buildTracks(scene, tr) {
   for (const c of CUTS) { poles(c.pts, '#e0a92b', 45, 3);
     for (const [k, n] of [[0, c.to], [c.pts.length - 1, c.from]]) { const a = c.pts[k], b = c.pts[k ? k - 1 : 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, x = a[0] + ux * 7 - uz * 3.4, z = a[1] + uz * 7 + ux * 3.4, g = far(new THREE.Group(), x, z, 260); g.position.set(x, heightAt(x, z), z); g.rotation.y = Math.atan2(ux, uz);
       beam(g, post, [0, -0.3, 0], [0, 1.5, 0], 0.09, 0.08, 6); sign(g, 'Genväg', '#e0a92b', 0, 2.5, 0, 2.4); sign(g, n, '#7a5634', 0, 1.8, 0, 2.4); } }
+  for (const t of things) fuse(t.g, [...flags, ...Object.values(rings)]);
   let T = 0, acc = 9;
   return { things, rings,
     update(dt, x, z, next, lang) {

@@ -85,6 +85,7 @@ import { buildStank } from './stank.js';
 import { buildLyktor, LYKT_COST } from './lykta.js';
 import { buildSpar, TRAMP, HOV, KANGA, KLOV, TUFS } from './mark.js';
 import { buildPost } from './post.js';
+import { buildForbered } from './forbered.js';
 import { SUNV } from './fx.js';
 import { BUILD } from './config.js';
 import { buildWeather } from './weather.js';
@@ -212,8 +213,12 @@ if (!touch || qName === 'high') { post = buildPost(renderer, scene, camera); if 
 // Ljuset uppdateras en gång per bild: solens riktning sedd från kameran (för motljus i löv, gräs och hår), himlen som ljuskälla,
 // speglingen i sjön och solstrålarna.
 const _sd = new THREE.Vector3(), _sp = new THREE.Vector3(); let envT = 0, fxSpeed = 0, reflN = 0;
+const _cq = new THREE.Quaternion(), _cp = new THREE.Vector3();
 function lightFx(dt) {
-  world.see(camera); const sun = world.sun; _sd.subVectors(sun.position, sun.target.position).normalize(); const up = clamp((_sd.y + 0.05) / 0.3, 0, 1), inside = !!(game && game.S.inside);
+  world.see(camera);
+  // Bara skuggor som kan synas ritas, så vrids kameran måste de räknas om även när man står still.
+  { const sm = renderer.shadowMap; if (!sm.needsUpdate && (Math.abs(_cq.dot(camera.quaternion)) < 0.999998 || _cp.distanceToSquared(camera.position) > 0.0025)) sm.needsUpdate = sm.enabled; if (sm.needsUpdate) { _cq.copy(camera.quaternion); _cp.copy(camera.position); } }
+  const sun = world.sun; _sd.subVectors(sun.position, sun.target.position).normalize(); const up = clamp((_sd.y + 0.05) / 0.3, 0, 1), inside = !!(game && game.S.inside);
   SUNV.uSunV.value.copy(_sd).transformDirection(camera.matrixWorldInverse); SUNV.uSunC.value.copy(sun.color).multiplyScalar(inside ? 0 : up * Math.min(1, sun.intensity / 3.4) * 0.9);
   envT -= dt; if (envT <= 0) { envT = q.lite ? 120 : touch ? 45 : 9; world.makeEnv(renderer); }
   // Speglingen ritar världen en gång till. På mobil räcker det varannan bild och i lägre upplösning: vattnet krusar sig ändå.
@@ -2184,8 +2189,10 @@ function frame(now) {
   if (touch && now - last < 10.6) return;
   adaptRes(now);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (dt > 0) { tick(dt); lightFx(dt); draw(); }
+  if (dt > 0) { tick(dt); lightFx(dt); forbered.step(dt, playing); draw(); }
 }
+// Programmen för det man inte har sett än byggs bakom startskärmen, så att spelet inte hackar till när det dyker upp.
+const forbered = buildForbered(renderer, scene, camera, () => (post && dyn.fx < 3 ? post.target : null));
 requestAnimationFrame(frame);
 
 // ---------- Konto och start ----------
@@ -2270,4 +2277,4 @@ async function boot(hotData) {
 // För test: stega spelet utan att vänta på riktiga bildrutor.
 window.__pw = { spar, stank, lyktaVaxla, lyktaPa: () => lyktaPa, swapHorse, nature: () => mySigns().N, get signs() { return mySigns(); }, get sad() { return sad; }, get ryk() { return ryk; }, get wash() { return duscha; }, tracksView, life, lifeView, lifeClock, get wHere() { return wHere; }, lifeLib: { WET, HERDS, SKY, MARKET, areaNow: areaSky, weatherHere, FOLD, FLOCK, STALLS, boatAt, BOATS, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD, marketWeek }, openMenu, act, actionList, villagers, scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
   RB, rainbowAt, lightFx, rare: () => npcs.filter(n => n.rare), stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { world.see(camera); draw(); }, weather, setTod(v) { tod = todTest = v; } };
-Object.assign(window.__pw, { dyn, adaptRes });
+Object.assign(window.__pw, { dyn, adaptRes, forbered });
