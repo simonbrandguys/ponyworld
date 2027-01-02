@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TRAMP } from './mark.js';
 import { lerp, clamp } from './util.js';
 import { colorOf } from './data.js';
+import { newPose, poseEmote, EMOTE } from './emotes.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -139,7 +140,9 @@ export function loadRiderModels() {
       const tube = new THREE.Vector3(ta, tb, pos('neck_01').y - (male ? 0.215 : 0.165));
       const reg = new THREE.Vector4(pos('neck_01').y + 0.012, pos('pelvis').y + (male ? -0.045 : 0.012), male ? pos('foot_l').y + 0.11 : pos('calf_l').y - 0.055, pos('hand_l').x - 0.012);
       const elbow = sc.getObjectByName('lowerarm_l'), fit = new THREE.Vector2(male ? 1 : 0, male ? (elbow ? elbow.getWorldPosition(new THREE.Vector3()).x - 0.035 : pos('hand_l').x * 0.55) : 9);
-      return { scene: sc, rest, reg, tube, fit, jo: new THREE.Vector3(elbow ? elbow.getWorldPosition(new THREE.Vector3()).x : 0.42, pos('calf_l').y, pos('foot_l').y), skin, avg: new THREE.Color(avg), head: pos('Head'), headInv: sc.getObjectByName('Head').matrixWorld.clone().invert(),
+      // Måtten som emotes räknar med, från höften och i spelets storlek.
+      const at = n => pos(n).multiplyScalar(SCALE).add(new THREE.Vector3(0, FEET, 0)), len = (a, b) => at(a).distanceTo(at(b)), dim = { sh: at('upperarm_l').toArray(), ua: len('upperarm_l', 'lowerarm_l'), la: len('lowerarm_l', 'hand_l') + 0.07, hip: at('thigh_l').toArray(), th: len('thigh_l', 'calf_l'), ca: len('calf_l', 'foot_l'), an: at('foot_l').toArray(), seat: 0.8 };
+      return { dim, scene: sc, rest, reg, tube, fit, jo: new THREE.Vector3(elbow ? elbow.getWorldPosition(new THREE.Vector3()).x : 0.42, pos('calf_l').y, pos('foot_l').y), skin, avg: new THREE.Color(avg), head: pos('Head'), headInv: sc.getObjectByName('Head').matrixWorld.clone().invert(),
         handInv: { 1: sc.getObjectByName('hand_l').matrixWorld.clone().invert(), '-1': sc.getObjectByName('hand_r').matrixWorld.clone().invert() }, handPos: pos('hand_l') };
     };
     const hair = (g, home) => { let geo = null; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh && !geo) { geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); geo.computeVertexNormals(); } }); return { geo, home }; };
@@ -150,7 +153,7 @@ export function loadRiderModels() {
 }
 const QZ = a => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), a);
 const DOWN = { 1: QZ(-1.42), '-1': QZ(1.42) }, UP = { 1: QZ(1.42), '-1': QZ(-1.42) };
-const _q = new THREE.Quaternion(), _d = new THREE.Quaternion(), AXZ = new THREE.Vector3(0, 0, 1);
+const _q = new THREE.Quaternion(), _d = new THREE.Quaternion(), AXZ = new THREE.Vector3(0, 0, 1), AXY = new THREE.Vector3(0, 1, 0), AXX = new THREE.Vector3(1, 0, 0);
 
 let G = null;
 function geos() {
@@ -164,6 +167,24 @@ function geos() {
 let VG = null;
 function visorGeo() { if (VG) return VG; const p = [], ix = [], N = 18; for (let i = 0; i <= N; i++) { const a = -1.05 + 2.1 * i / N, s = Math.sin(a), c = Math.cos(a), k = Math.pow(Math.max(0, Math.cos(a * 1.42)), 0.7); for (const [q, y] of [[0, 0.004], [1, -0.004], [1, -0.009], [0, -0.004]]) p.push(s * (0.111 + 0.014 * k * q), y - 0.012 * q * s * s, c * (0.133 + 0.052 * k * q)); if (i) { const b = i * 4; for (let j = 0; j < 4; j++) { const m = (j + 1) % 4; ix.push(b - 4 + j, b + m, b + j, b - 4 + j, b - 4 + m, b + m); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); const n = g.toNonIndexed(); n.computeVertexNormals(); return VG = n; }
+// Sakerna som hör till några av våra emotes: en blomma, en käpphäst och tre morötter. Byggs första gången de behövs.
+let PG = null;
+function emoteProps() {
+  const m = (c, o) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...o }), part = (par, geo, mt, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, sz); o.castShadow = true; par.add(o); return o; };
+  if (!PG) { const ball = new THREE.SphereGeometry(1, 14, 10), head = new THREE.Shape(); head.moveTo(-0.075, 0); head.bezierCurveTo(-0.1, 0.12, -0.1, 0.24, -0.02, 0.31); head.lineTo(-0.012, 0.38); head.lineTo(0.03, 0.318); head.bezierCurveTo(0.1, 0.28, 0.17, 0.2, 0.215, 0.145); head.bezierCurveTo(0.235, 0.1, 0.2, 0.06, 0.155, 0.075); head.bezierCurveTo(0.11, 0.1, 0.085, 0.11, 0.07, 0.1); head.bezierCurveTo(0.06, 0.06, 0.07, 0.03, 0.075, 0);
+    const hg = new THREE.ExtrudeGeometry(head, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.018, bevelSegments: 4, curveSegments: 10 }); hg.translate(0, 0, -0.025); hg.rotateY(-Math.PI / 2);
+    PG = { ball, hg, stick: new THREE.CylinderGeometry(0.014, 0.014, 1, 8), cone: new THREE.ConeGeometry(0.03, 0.2, 9), leaf: new THREE.ConeGeometry(0.035, 0.09, 6), band: new THREE.TorusGeometry(1, 0.09, 6, 20),
+      M: { coat: m('#a5622f'), mane: m('#f0dfb8', { roughness: 0.95 }), wood: m('#c99a5b'), red: m('#c93a2e'), dark: m('#1b1715', { roughness: 0.3 }), orange: m('#f0812a'), green: m('#4f9a3a'), stem: m('#4f8a3a'), petal: m('#fbfaf4'), mid: m('#f3b62e') } }; }
+  const M = PG.M, kapp = new THREE.Group(), inner = new THREE.Group(); inner.rotation.x = 0.62; inner.position.set(0, 0.2, 0.3); kapp.add(inner);   // käppen går mellan benen, med huvudet framför händerna
+  part(inner, PG.stick, M.wood, 0, -0.42, 0, 0, 0, 0, 1, 1.1, 1); const hd = new THREE.Group(); hd.position.set(0, 0.1, 0.01); hd.rotation.x = -0.45; inner.add(hd); part(hd, PG.hg, M.coat, 0, 0, 0);
+  for (let i = 0; i < 7; i++) part(hd, PG.ball, M.mane, 0, 0.03 + i * 0.045, -0.088 - 0.012 * Math.sin(i / 6 * Math.PI) + (i > 4 ? (i - 4) * 0.022 : 0), 0.5, 0, 0, 0.026, 0.038, 0.04); part(hd, PG.ball, M.mane, 0, 0.335, 0.03, 0.9, 0, 0, 0.022, 0.05, 0.022);
+  for (const s of [1, -1]) { part(hd, PG.ball, M.dark, s * 0.05, 0.235, 0.05, 0, 0, 0, 0.014); part(hd, PG.ball, M.dark, s * 0.04, 0.125, 0.2, 0, 0, 0, 0.008); }
+  part(hd, PG.band, M.red, 0, 0.145, 0.145, 0.85, 0, 0, 0.056, 0.062, 0.1); part(hd, PG.band, M.red, 0, 0.27, 0.01, 1.15, 0, 0, 0.056, 0.1, 0.1); part(inner, PG.band, M.red, 0, 0.1, 0.005, Math.PI / 2, 0, 0, 0.05, 0.06, 0.12);
+  const morot = [0, 1, 2].map(() => { const g = new THREE.Group(); part(g, PG.cone, M.orange, 0, -0.03, 0, Math.PI); part(g, PG.leaf, M.green, 0, 0.11, 0, Math.PI); g.visible = false; return g; });
+  const blomma = new THREE.Group(); blomma.rotation.x = Math.PI / 2; part(blomma, PG.stick, M.stem, 0, 0.06, 0, 0, 0, 0, 0.3, 0.3, 0.3); const fl = new THREE.Group(); fl.position.y = 0.22; fl.rotation.x = -0.9; blomma.add(fl); part(fl, PG.ball, M.mid, 0, 0.008, 0, 0, 0, 0, 0.02, 0.012, 0.02);
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; part(fl, PG.ball, M.petal, Math.sin(a) * 0.042, 0, Math.cos(a) * 0.042, 0, a, 0, 0.012, 0.005, 0.027); } part(blomma, PG.ball, M.stem, 0.02, 0.05, 0, 0, 0, -0.7, 0.03, 0.005, 0.012);
+  kapp.visible = blomma.visible = false; return { kapp, morot, blomma };
+}
 export const HIP = 0.9; // höfternas höjd över marken när ryttaren står
 
 export function buildRider() {
@@ -172,7 +193,7 @@ export function buildRider() {
   const add = (geo, m, par, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; par.add(o); proc.push(o); return o; };
   const grp = (par, x = 0, y = 0, z = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); par.add(o); return o; };
   const proc = [];
-  const root = new THREE.Group(), torso = grp(root);
+  const root = new THREE.Group(), stage = new THREE.Group(), torso = grp(root); root.add(stage);   // stage: saker som hör till en emote och följer kroppen
   add(g.box, M.pants, root, 0, 0, 0, 0.3, 0.16, 0.2);
   add(g.torso, M.top, torso, 0, 0.27, 0, 1.12, 1, 0.9);
   add(g.sphere, M.skin, torso, 0, 0.52, 0, 0.05, 0.06, 0.05);
@@ -206,6 +227,7 @@ export function buildRider() {
     legs.push({ th, sh, s });
   }
   let ph = 0, stegN = 0, lykK = 0, holdL = false;
+  const emo = { kind: '', t: 0, w: 0, m: false, on: false, P: newPose() };
   // Den riktiga figuren: läggs på när modellerna är inlästa. De enkla lederna ovan styr fortfarande rörelserna.
   let look = null, rig = null, MD = null;
   const hairMat = mat({ roughness: 0.9, side: THREE.DoubleSide }), browMat = mat({ roughness: 0.9 }), helmMat = mat({ roughness: 0.3 });
@@ -237,7 +259,8 @@ export function buildRider() {
       const inner = new THREE.Group(); inner.position.copy(b.handPos).add(new THREE.Vector3(0.085, -0.03, 0.03)); inner.quaternion.copy(UP[1]); handH.add(inner);
       if (handG) { handG.position.set(0, 0, 0); inner.add(handG); }
       for (const o of proc) o.visible = false;
-      rig = { kind, b, obj, bones, bm, hairMesh };
+      if (props) inner.add(props.blomma);
+      rig = { kind, b, obj, bones, bm, hairMesh, hand: inner };
       pose();   // så att figuren inte står med armarna rakt ut innan nästa uppdatering
     }
     const U = rig.bm.userData.U, sk = new THREE.Color(colorOf('skin', look.skin));
@@ -248,24 +271,68 @@ export function buildRider() {
   }
   loadRiderModels().then(m => { MD = m; attach(); });
   const drive = (name, D) => { const b = rig.bones[name], r = rig.b.rest[name]; if (b) b.quaternion.copy(r.q).multiply(r.Wi).multiply(D).multiply(r.W); };
-  let grip = 0.5, waving = false; 
+  let grip = 0.5, waving = false;
+  // over: det emoten vill med varje led (se emotePose), och hur mycket den får bestämma.
+  const over = { w: 0, lw: 0, sp: new THREE.Quaternion(), hd: new THREE.Quaternion(), arm: [0, 1].map(() => ({ on: false, ua: new THREE.Quaternion(), la: new THREE.Quaternion(), ha: new THREE.Quaternion(), curl: 0.5, idx: 0.5, th: 0 })), leg: [0, 1].map(() => ({ th: new THREE.Quaternion(), sh: new THREE.Quaternion(), fo: new THREE.Quaternion() })) };
+  const ID = new THREE.Quaternion(), _a = new THREE.Quaternion(), _b = new THREE.Quaternion();
   function pose() {
-    drive('spine_01', _q.setFromEuler(torso.rotation));
-    for (const a of arms) {
-      const sd = a.s === 1 ? '_l' : '_r';
-      drive('upperarm' + sd, _d.setFromEuler(a.ua.rotation).multiply(DOWN[a.s]));
-      drive('lowerarm' + sd, _d.copy(UP[a.s]).multiply(_q.setFromEuler(a.la.rotation)).multiply(DOWN[a.s]));
-      _d.setFromAxisAngle(AXZ, -a.s * grip);
-      for (const f of FINGERS) for (const n of ['_01', '_02', '_03']) drive(f + n + sd, _d);
-    }
-    for (const l of legs) { const sd = l.s === 1 ? '_l' : '_r'; drive('thigh' + sd, _q.setFromEuler(l.th.rotation)); drive('calf' + sd, _q.setFromEuler(l.sh.rotation)); }
+    const w = over.w; drive('spine_01', _q.setFromEuler(torso.rotation).slerp(over.sp, w));
+    if (w > 0) { drive('spine_02', _q.copy(ID).slerp(over.sp, w)); drive('spine_03', _q.copy(ID).slerp(over.sp, w)); drive('neck_01', _q.copy(ID).slerp(over.hd, w)); drive('Head', _q.copy(ID).slerp(over.hd, w)); }
+    arms.forEach((a, i) => {
+      const sd = a.s === 1 ? '_l' : '_r', o = over.arm[i], k = o.on ? w : 0;
+      _a.setFromEuler(a.ua.rotation); _b.setFromEuler(a.la.rotation); if (k > 0) { _a.slerp(o.ua, k); _b.slerp(o.la, k); }
+      drive('upperarm' + sd, _d.copy(_a).multiply(DOWN[a.s]));
+      drive('lowerarm' + sd, _d.copy(UP[a.s]).multiply(_b).multiply(DOWN[a.s]));
+      if (w > 0) { drive('hand' + sd, _d.copy(UP[a.s]).multiply(_q.copy(ID).slerp(o.ha, k)).multiply(DOWN[a.s])); drive('thumb_01' + sd, _q.setFromAxisAngle(AXY, -a.s * o.th * k)); }
+      for (const f of FINGERS) { _d.setFromAxisAngle(AXZ, -a.s * lerp(grip, f === 'index' ? o.idx : o.curl, k)); for (const n of ['_01', '_02', '_03']) drive(f + n + sd, _d); }
+    });
+    legs.forEach((l, i) => { const sd = l.s === 1 ? '_l' : '_r', o = over.leg[i], k = over.lw; _a.setFromEuler(l.th.rotation); _b.setFromEuler(l.sh.rotation); if (k > 0) { _a.slerp(o.th, k); _b.slerp(o.sh, k); } drive('thigh' + sd, _a); drive('calf' + sd, _b); if (w > 0) drive('foot' + sd, _q.copy(ID).slerp(o.fo, k)); });
   }
+  // Två leder mot en punkt: S är axeln eller höften, H dit handen eller foten ska, pole dit armbågen eller knät pekar.
+  // Ger ledernas vridning, räknat från en arm eller ett ben som hänger rakt ner. fwd: knän viks åt andra hållet än armbågar.
+  const _n = new THREE.Vector3(), _p = new THREE.Vector3(), _u = new THREE.Vector3(), _f = new THREE.Vector3(), _x = new THREE.Vector3(), _z = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _S = new THREE.Vector3(), _H = new THREE.Vector3(), _K = new THREE.Vector3(), _R = new THREE.Quaternion(), _e = new THREE.Euler();
+  function reach(S, H, pole, L1, L2, knee, q1, q2) {
+    _n.subVectors(H, S); const d = clamp(_n.length(), Math.abs(L1 - L2) + 0.03, (L1 + L2) * 0.998); _n.normalize();
+    _p.copy(pole).addScaledVector(_n, -pole.dot(_n)); if (_p.lengthSq() < 1e-6) _p.set(0, 0, 1).addScaledVector(_n, -_n.z); _p.normalize();
+    const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+    _u.copy(_n).multiplyScalar(a).addScaledVector(_p, h).divideScalar(L1); _f.copy(_n).multiplyScalar(d).addScaledVector(_u, -L1).divideScalar(L2);
+    _z.copy(_p).multiplyScalar(knee ? 1 : -1); _z.addScaledVector(_u, -_z.dot(_u)).normalize(); _u.negate(); _x.crossVectors(_u, _z); _m4.makeBasis(_x, _u, _z); q1.setFromRotationMatrix(_m4); _u.negate();
+    q2.setFromAxisAngle(AXX, (knee ? 1 : -1) * Math.acos(clamp(_u.dot(_f), -1, 1)));
+  }
+  let props = null;
+  function emotePose(w) {
+    const P = emo.P, D = rig.b.dim; if (!poseEmote(P, emo.kind, emo.t, emo.m)) return; emo.on = true; over.w = w; over.lw = w * P.lw;
+    over.sp.setFromEuler(_e.set(P.sp[0] / 3, P.sp[1] / 3, P.sp[2] / 3)); over.hd.setFromEuler(_e.set(P.hd[0] / 2, P.hd[1] / 2, P.hd[2] / 2));
+    P.h.forEach((h, i) => { const o = over.arm[i], s = i ? -1 : 1; o.on = !!h; if (!h) return;
+      reach(_S.set(s * D.sh[0], D.sh[1], D.sh[2]), _H.set(s * h.p[0], h.p[1], h.p[2]), _K.set(s * h.e[0], h.e[1], h.e[2]), D.ua, D.la, false, o.ua, o.la);
+      let tw = 0; if (h.palm) { _n.set(s * h.palm[0], h.palm[1], h.palm[2]).applyQuaternion(_R.copy(o.ua).multiply(o.la).invert()); tw = Math.atan2(s * _n.z, -s * _n.x); }
+      _q.setFromAxisAngle(AXY, tw / 2); o.la.multiply(_q); o.ha.copy(_q); if (h.w) o.ha.multiply(_R.setFromEuler(_e.set(h.w[0], 0, s * h.w[1])));
+      o.curl = h.curl === undefined ? 0.4 : h.curl; o.idx = h.idx === undefined ? o.curl : h.idx; o.th = h.th || 0; });
+    // Kroppen flyttas och vrids runt höften. Står fötterna på marken och når inte ner sänks höften lite.
+    const Q = _a.setFromEuler(_e.set(P.r[0], P.r[1], P.r[2], 'YXZ')), obj = rig.obj; let y = P.y; const Qi = new THREE.Quaternion().copy(Q).invert(), L = D.th + D.ca - 0.004;
+    const ground = emo.m ? D.seat : 0;
+    if (!P.fr && P.lw > 0) for (let n = 0; n < 2; n++) P.f.forEach((f, i) => { const s = i ? -1 : 1; _S.set(s * D.hip[0], D.hip[1], D.hip[2]).applyQuaternion(Q); const dx = s * f.p[0] - (P.x + _S.x), dz = f.p[2] + D.an[2] - (P.z + _S.z), h = Math.sqrt(Math.max(0.01, L * L - dx * dx - dz * dz)), ank = D.an[1] + ground + f.p[1]; if (y + _S.y - ank > h) y = ank + h - _S.y; });
+    let gy = 0; if (!emo.m && api.ground && (Math.abs(P.x) > 0.3 || Math.abs(P.z) > 0.3)) { root.updateWorldMatrix(true, false); _S.set(0, -HIP, 0).applyMatrix4(root.matrixWorld); _H.set(P.x, -HIP, P.z).applyMatrix4(root.matrixWorld); gy = clamp(api.ground(_H.x, _H.z, _H.y) - api.ground(_S.x, _S.z, _S.y), -0.5, 0.5); }   // följer marken när man rör sig en bit åt sidan
+    P.f.forEach((f, i) => { const s = i ? -1 : 1, o = over.leg[i]; _S.set(s * D.hip[0], D.hip[1], D.hip[2]); _H.set(s * f.p[0], D.an[1] + ground + f.p[1], f.p[2] + D.an[2]); _K.set(s * f.k[0], f.k[1], f.k[2]);
+      if (!P.fr) { _H.x -= P.x; _H.y -= y; _H.z -= P.z; _H.applyQuaternion(Qi); _K.applyQuaternion(Qi); }
+      reach(_S, _H, _K, D.th, D.ca, true, o.th, o.sh); o.fo.copy(o.th).multiply(o.sh).invert(); if (!P.fr) o.fo.multiply(Qi); o.fo.multiply(_R.setFromEuler(_e.set(f.pitch, s * f.yaw, 0, 'YXZ'))); });
+    _R.copy(ID).slerp(Q, 1); if (w < 1) { if (w < 1 && Math.abs(P.r[0]) + Math.abs(P.r[1]) + Math.abs(P.r[2]) < 3) _R.copy(ID).slerp(Q, w); }
+    stage.quaternion.copy(_R); stage.position.set(P.x * w, (y + gy) * w, P.z * w); obj.quaternion.copy(_R); obj.position.set(0, FEET, 0).applyQuaternion(_R).add(stage.position);
+    if (P.prop || props) { if (!props) { props = emoteProps(); stage.add(props.kapp, ...props.morot); if (rig.hand) rig.hand.add(props.blomma); } showProps(P.prop, w); }
+  }
+  function showProps(p, w) { const k = p ? p.k : '', s = p ? p.s * w : 0; props.kapp.visible = k === 'kapp' && s > 0.01; props.blomma.visible = k === 'blomma' && s > 0.01;
+    if (props.kapp.visible) { props.kapp.scale.setScalar(s); props.kapp.rotation.x = p.rx; props.kapp.position.y = p.y; } if (props.blomma.visible) props.blomma.scale.setScalar(s);
+    props.morot.forEach((m, i) => { m.visible = k === 'morot' && s > 0.01 && p.c[i].eat > 0.05; if (!m.visible) return; const c = p.c[i]; m.position.set(...c.p); m.scale.set(s, s * c.eat, s); m.rotation.set(c.mouth ? 1.35 : 1.5 + c.spin * Math.PI * 2, 0, 0); }); }
+  function emoteOff() { emo.on = false; over.w = over.lw = 0; for (const a of over.arm) a.on = false; rig.obj.position.set(0, FEET, 0); rig.obj.quaternion.identity(); if (props) showProps(null, 0);
+    for (const n of ['spine_02', 'spine_03', 'neck_01', 'Head', 'hand_l', 'hand_r', 'foot_l', 'foot_r', 'thumb_01_l', 'thumb_01_r']) if (rig.bones[n]) rig.bones[n].quaternion.copy(rig.b.rest[n].q); }
   const set = (o, x, y, z, k) => { o.rotation.x = lerp(o.rotation.x, x, k); o.rotation.y = lerp(o.rotation.y, y, k); o.rotation.z = lerp(o.rotation.z, z, k); };
-  return { root,
+  const api = { root, ground: null,
     // Var handen är i världen (0 = vänster), så att tyglarna når fram till den.
     hand(i, out) { const b = rig && rig.bones[i ? 'middle_01_r' : 'middle_01_l']; if (!b || waving || (i === 0 && holdL)) return null; b.updateWorldMatrix(true, false); return out.setFromMatrixPosition(b.matrixWorld); },
     // Handen som bär lyktan, i världen.
-    lykHand(out) { const b = rig && rig.bones.middle_01_l; if (!b) return null; b.updateWorldMatrix(true, false); return out.setFromMatrixPosition(b.matrixWorld); },
+    lykHand(out) { const b = rig && rig.bones.middle_01_l; if (!b) return null;
+      if (emo.w > 0.05 && !emo.m) { root.updateWorldMatrix(true, false); return out.set(-0.55, -HIP + 0.38, 0.15).applyMatrix4(root.matrixWorld); }   // händerna behövs till annat: lyktan står på marken bredvid
+      b.updateWorldMatrix(true, false); return out.setFromMatrixPosition(b.matrixWorld); },
     setLook(l) {
       M.skin.color.set(colorOf('skin', l.skin)); M.top.color.set(colorOf('top', l.top)); M.pants.color.set(colorOf('pants', l.pants));
       M.boots.color.set(colorOf('boots', l.boots)); M.helmet.color.set(colorOf('helmet', l.helmet)); M.hair.color.set(colorOf('hair', l.hair));
@@ -313,21 +380,15 @@ export function buildRider() {
       }
       if (waveArm > 0.01) { const a = arms[0]; a.ua.rotation.x = lerp(a.ua.rotation.x, -2.7, waveArm); a.ua.rotation.z = -0.3 * waveArm; a.la.rotation.x = -0.4 + Math.sin(T * 11) * 0.5 * waveArm; }
       // Lyktan hålls i vänster hand, lite ut åt sidan, så att ljuset faller på marken framför.
-      lykK += ((st.lykta && waveArm < 0.05 && !(st.action && !st.mounted) ? 1 : 0) - lykK) * Math.min(1, dt * 5);
+      lykK += ((st.lykta && waveArm < 0.05 && !st.emote && !(st.action && !st.mounted) ? 1 : 0) - lykK) * Math.min(1, dt * 5);
       if (lykK > 0.01) { const a = arms[0], sv = st.mounted ? 0 : Math.sin(ph) * 0.08 * Math.min(1, st.speed || 0); set(a.ua, lerp(a.ua.rotation.x, (st.mounted ? -0.95 : -0.72) + sv, lykK), 0, lerp(a.ua.rotation.z, st.mounted ? 0.62 : 0.34, lykK), 1); set(a.la, lerp(a.la.rotation.x, st.mounted ? -0.5 : -0.95, lykK), 0, lerp(a.la.rotation.z, 0.1, lykK), 1); grip = lerp(grip, 1.3, lykK); } holdL = lykK > 0.3;
-      // Emotes: rörelser man kan visa för andra.
-      const em = st.emote;
-      if (em && em.t < 1) {
-        const e = Math.min(1, Math.sin(Math.PI * clamp(em.t, 0, 1)) * 2.5), kd = em.kind, L = arms[0], Rr = arms[1];
-        const arm = (a, ux, lx, uz) => { a.ua.rotation.x = lerp(a.ua.rotation.x, ux, e); a.la.rotation.x = lerp(a.la.rotation.x, lx, e); a.ua.rotation.z = lerp(a.ua.rotation.z, uz, e); };
-        if (kd === 'jubel') for (const a of arms) arm(a, -2.75 + Math.sin(T * 11) * 0.18, -0.25, -a.s * 0.3);
-        else if (kd === 'dans') { for (const a of arms) arm(a, -1.5 + a.s * Math.sin(T * 8) * 0.9, -0.9, -a.s * 0.2); torso.rotation.z = Math.sin(T * 8) * 0.13 * e; root.position.y += Math.abs(Math.sin(T * 8)) * 0.04 * e; }
-        else if (kd === 'klapp') for (const a of arms) arm(a, -1.05, -1.25, a.s * (0.28 + 0.2 * Math.sin(T * 17)));
-        else if (kd === 'tumme') arm(Rr, -1.55, -0.5, 0.15);
-        else if (kd === 'hjarta') for (const a of arms) arm(a, -2.6, -1.1, a.s * 0.45);
-        else if (kd === 'stegra') for (const a of arms) arm(a, -0.9, -1.2, -a.s * 0.1);
-        if (kd !== 'dans') torso.rotation.z = lerp(torso.rotation.z, 0, 0.3);
-      } else torso.rotation.z = lerp(torso.rotation.z, 0, 0.2);
+      // Emotes: rörelserna räknas i emotes.js och läggs ovanpå hållningen här. Avbryts en rörelse tonas den ut.
+      const em = st.emote && EMOTE[st.emote.kind] && st.emote.t < EMOTE[st.emote.kind].dur ? st.emote : null;
+      if (em) { if (emo.kind !== em.kind || em.t < emo.t) { emo.kind = em.kind; emo.w = Math.min(emo.w, 0.3); } emo.t = em.t; emo.m = !!st.mounted; }
+      const ends = em && em.t > EMOTE[em.kind].dur - 0.28; if (emo.m !== !!st.mounted) emo.w = 0;
+      emo.w = clamp(emo.w + (em && !ends ? dt / 0.22 : -dt / (emo.kind === 'sitt' ? 0.5 : 0.28)), 0, 1); if (emo.w > 0) { waving = true; holdL = false; }
+      if (rig) { if (emo.w > 0) emotePose(emo.w * emo.w * (3 - 2 * emo.w)); else if (emo.on) emoteOff(); }
       if (rig) pose();
     } };
+  return api;
 }

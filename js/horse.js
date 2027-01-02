@@ -216,6 +216,7 @@ function geos() {
 }
 const OFF = { 1: [0.25, 0.75, 0, 0.5], 2: [0, 0.5, 0.5, 0], 3: [0.2, 0.42, 0, 0.2] };
 const ST = { 1: 0.62, 2: 0.45, 3: 0.36 }, AMP = { 1: 0.3, 2: 0.4, 3: 0.52 }, FLEX = { 1: 0.65, 2: 0.95, 3: 1.15 };
+const TRICK = { stegra: 2, snurra: 1.3, bock: 3.3, dans: 6.3, flin: 3.2 };   // så länge en konst håller på, i sekunder
 export const STRIDE = { 1: 1.9, 2: 2.8, 3: 4.4 };
 function legAng(g, p, out, i) {
   const st = ST[g], a = AMP[g];
@@ -374,11 +375,18 @@ export function buildHorse() {
     R.act.idle.time = graze ? S.t % R.MD.clips.idle.duration : 0.12 + 0.1 * lerp(Math.sin(S.t * 0.9), -1, st.sign ? st.sign.rest : 0);
     // Äter ur krubban: animationen hålls kvar där huvudet är nere. En lyft hov kräver att benen står stilla, annars skrapar hästen med den.
     S.eatK = clamp((S.eatK || 0) + (st.mode === 'hay' ? dt * 0.85 : -dt * 1.1), 0, 1); if (S.eatK > 0) { const e = S.eatK * S.eatK * (3 - 2 * S.eatK); R.act.idle.time = lerp(0.12, 1.95 + 0.13 * Math.sin(S.t * 1.3), e); }
-    if (st.lift) S.stillK = 1; else S.stillK = Math.max(0, (S.stillK || 0) - dt * 1.5); if (S.stillK > 0 && !graze) R.act.idle.time = lerp(R.act.idle.time, 0, S.stillK);
+    if (st.lift || S.bow || S.dance || S.grin) S.stillK = 1; else S.stillK = Math.max(0, (S.stillK || 0) - dt * 1.5); if (S.stillK > 0 && !graze) R.act.idle.time = lerp(R.act.idle.time, 0, S.stillK);
     R.act.walk.time = S.ph * R.MD.clips.walk.duration; R.act.run.time = (jm ? 0.12 : S.ph) * R.MD.clips.run.duration;
     R.mixer.update(0);
     // Hoppet: frambenen viks upp, bakbenen skjuter ifrån och sträcks sedan bakåt.
     if (S.rear > 0.01) { const pw = Math.sin(S.t * 9) * 0.25 * S.rear; rx('upper_armL', -0.9 * S.rear + pw); rx('upper_armR', -0.9 * S.rear - pw); rx('forefootL', 1.3 * S.rear - pw); rx('forefootR', 1.3 * S.rear + pw); for (const sd of ['L', 'R']) rx('thigh' + sd, 0.5 * S.rear); for (const nn of ['neck001', 'neck002']) rx(nn, 0.2 * S.rear); }
+    // Bugningen: ett framben sträcks fram, det andra viks in under och hästen böjer på halsen. Bakbenen står kvar.
+    if (S.bow > 0.01) { const e = S.bow; rx('upper_armL', -1.0 * e); rx('forefootL', 0.12 * e); rx('upper_armR', -0.35 * e); rx('forefootR', 1.75 * e); rx('f_toeR', 0.4 * e); for (const sd of ['L', 'R']) rx('thigh' + sd, -0.27 * e); for (const n of ['neck001', 'neck002', 'neck003']) rx(n, 0.2 * e); rx('head', 0.35 * e); }
+    // Dansen: benen lyfts parvis över kors, som i trav på stället, och huvudet nickar i takt.
+    if (S.dance > 0.01) { const e = S.dance, s = Math.sin(S.danceT * Math.PI); for (const [sd, k] of [['L', 1], ['R', -1]]) { const a = Math.max(0, s * k) * e, b = Math.max(0, -s * k) * e; rx('upper_arm' + sd, -0.75 * a); rx('forefoot' + sd, 1.35 * a); rx('f_toe' + sd, 0.4 * a); rx('thigh' + sd, -0.45 * b); rx('lower_leg' + sd, 0.75 * b); rx('hind_foot' + sd, 0.35 * b); }
+      for (const n of ['neck001', 'neck002', 'neck003', 'neck004']) { rx(n, (-0.06 + 0.06 * Math.cos(S.danceT * Math.PI * 2)) * e); ryz(n, 0.07 * s * e, 0.03 * s * e); } tailSw += 0.7 * e; }
+    // Flinet: huvudet rakt upp och överläppen vikt bakåt.
+    if (S.grin > 0.01) { const e = S.grin; for (const n of ['neck001', 'neck002', 'neck003', 'neck004']) rx(n, -0.1 * e); rx('head', -0.55 * e); ryz('head', 0, 0.16 * Math.sin(S.t * 5) * e); }
     if (jm) for (const sd of ['L', 'R']) {
       rx('upper_arm' + sd, -ft * 0.75 - reach * 0.4); rx('forefoot' + sd, ft * 1.5);
       rx('thigh' + sd, ht * 0.45 - smooth(0, 0.2, jt) * smooth(0.45, 0.25, jt) * 0.45); rx('hind_foot' + sd, -ht * 0.9);
@@ -405,7 +413,7 @@ export function buildHorse() {
     // Oroliga öron pekar åt var sitt håll och byter. När hästen vilar faller de ut åt sidorna.
     if (sg.worry > 0.02) { const w = Math.sin(S.t * 1.9) > 0 ? 1 : -1; S.earW = lerp(S.earW || 0, w, Math.min(1, dt * 6)); rx('earL', sg.worry * (S.earW > 0 ? 0.3 : -0.85) * Math.abs(S.earW)); rx('earR', sg.worry * (S.earW > 0 ? -0.85 : 0.3) * Math.abs(S.earW)); }
     if (sg.rest > 0.02 || sg.lip > 0.02) { const a = 0.45 * Math.max(sg.rest, sg.lip); ryz('earL', 0, -a); ryz('earR', 0, a); }
-    R.U.uLips.value.set(sg.lip, sg.lip * Math.sin(S.t * 6.5), Math.max(0, sg.rest - sg.lip), sg.yawn);
+    { const gr = S.grin || 0, lp = Math.max(sg.lip, gr); R.U.uLips.value.set(lp, lp * Math.sin(S.t * 6.5), Math.max(0, sg.rest - lp), Math.max(sg.yawn, 0.55 * gr)); }
     if (sg.rest > 0.01) { const sd = sg.leg === 2 ? 'L' : 'R', e = sg.rest; rx('thigh' + sd, HORSE_REST[0] * e); rx('lower_leg' + sd, HORSE_REST[1] * e); rx('hind_foot' + sd, HORSE_REST[2] * e); rx('r_toe' + sd, HORSE_REST[3] * e); }
     // Gräver: frambenet sträcks fram, drar bakåt längs marken och lyfts igen.
     if (sg.paw > 0.01) { const p = sg.pawA, e = sg.paw, sd = sg.side > 0 ? 'L' : 'R', up = Math.max(0, Math.sin(p * 6.283)), fw = p < 0.4 ? smooth(0, 0.4, p) : 1 - smooth(0.4, 0.95, p); rx('upper_arm' + sd, (-0.55 * fw - 0.1 * up) * e); rx('forefoot' + sd, (0.95 * up + 0.08) * e); rx('f_toe' + sd, 0.3 * up * e); }
@@ -427,8 +435,8 @@ export function buildHorse() {
     // Känslor som syns: 'proud' efter ett fint hopp, 'happy' vid omsorg, 'annoyed' vid rivning, 'alert' när något händer.
     emote(kind, dur = 1.5) { emo.kind = kind; emo.t = 0; emo.dur = dur; },
     shine(v) { if (rig) rig.U.uShine.value = v; },
-    // Konster: 'stegra' reser hästen på bakbenen, 'snurra' vänder den ett helt varv.
-    trick(kind) { S.trick = { kind, t: 0 }; }, spin() { const k = S.trick; return k && k.kind === 'snurra' ? Math.PI * 2 * (k.t * k.t * (3 - 2 * k.t)) : 0; },
+    // Konster: 'stegra' reser hästen på bakbenen, 'snurra' vänder den ett helt varv, 'bock' bugar, 'dans' travar på stället och 'flin' visar tänderna.
+    trick(kind) { S.trick = { kind, t: 0 }; }, untrick() { if (S.trick && S.trick.kind !== 'stegra' && S.trick.kind !== 'snurra') S.trick.t = Math.max(S.trick.t, 1 - 0.35 / TRICK[S.trick.kind]); }, spin() { const k = S.trick; return k && k.kind === 'snurra' ? Math.PI * 2 * (k.t * k.t * (3 - 2 * k.t)) : 0; },
     // withTack: true för full utrustning, false för ingen, eller en siffra med de delar som sitter på (TK i tackmesh.js).
     setLook(l, withTack = true, riderHands = true) { const tk = withTack === true ? TK.ALL : withTack || 0, has = b => (tk & b) !== 0;
       coatBase.set(colorOf('coat', l.coat)); paintCoat(l); M.coat.color.set(coatTex ? '#ffffff' : coatBase);
@@ -494,10 +502,14 @@ export function buildHorse() {
         else { lg.up.rotation.x = 0.3 + u * 0.9 + f * 0.15 + ht * 0.5 - (jm ? smooth(0, 0.2, jt) * smooth(0.45, 0.25, jt) * 0.5 : 0); lg.lo.rotation.x = -0.3 - f * 0.75 - ht * 1.2; }
       });
       const pitchJ = jm ? -0.42 * Math.cos(Math.PI * jt) * Math.pow(Math.sin(Math.PI * jt), 0.4) * (0.4 + 0.6 * clamp(sp / 4, 0, 1)) : 0;   // på stället lyfter hästen rakare
-let rear = 0;
-      if (S.trick) { S.trick.t += dt / (S.trick.kind === 'stegra' ? 2 : 1.3); if (S.trick.t >= 1) S.trick = null; else if (S.trick.kind === 'stegra') rear = Math.min(1, Math.sin(Math.PI * S.trick.t) * 1.6); }
+let rear = 0; S.bow = S.dance = S.grin = 0;
+      if (S.trick) { const q = S.trick, D = TRICK[q.kind]; q.t += dt / D; const sec = q.t * D, env = q.t < 1 ? smooth(0, 0.35, sec) * smooth(D, D - 0.35, sec) : 0;
+        if (q.kind === 'bock') S.bow = q.t < 1 ? smooth(0.5, 1.25, sec) * smooth(3.1, 2.2, sec) : 0; else if (q.kind === 'dans') { S.dance = env; S.danceT = sec * 1.9; } else if (q.kind === 'flin') S.grin = env; }
+      if (S.trick) { if (S.trick.t >= 1) S.trick = null; else if (S.trick.kind === 'stegra') rear = Math.min(1, Math.sin(Math.PI * S.trick.t) * 1.6); }
       S.rear = rear; blob.visible = HORSE_OPT.blob && jt < 0;
       body.position.y = B[8] + Math.sin(rear * 0.72) * 0.55; body.position.z = -(1 - Math.cos(rear * 0.72)) * 0.55; body.rotation.x = B[9] + pitchJ - rear * 0.72;
+      if (S.bow) { body.rotation.x += 0.27 * S.bow; body.position.z -= 0.1 * S.bow; body.position.y -= 0.16 * S.bow; }
+      if (S.dance) { const s = Math.sin(S.danceT * Math.PI), h = Math.abs(Math.cos(S.danceT * Math.PI)); body.position.y += 0.05 * h * S.dance; body.rotation.x -= 0.05 * S.dance; body.rotation.z = 0.035 * s * S.dance; } else body.rotation.z = 0;
       tilt.rotation.x = lerp(tilt.rotation.x, clamp(-(st.slope || 0), -0.35, 0.35), Math.min(1, dt * 6));
       tilt.rotation.z = lerp(tilt.rotation.z, clamp((st.steer || 0) * sp * 0.014, -0.16, 0.16) + (st.sign ? 0.045 * st.sign.lean * st.sign.side * -1 + 0.018 * st.sign.rest * (st.sign.leg === 2 ? -1 : 1) : 0), Math.min(1, dt * 5));
       // Hals och huvud
