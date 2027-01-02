@@ -1,7 +1,10 @@
-import { normalizeCare } from './care.js?v=1798898220';
+import { normalizeCare } from './care.js?v=1798900176';
 // Allt som går att välja på häst, utrustning och ryttare. cost = pris i hästskor (0 = ingår).
 // mkt = säljs bara på marknaden i Ljungtorp, den veckan i tur (1 till 3).
+// Raserna går bara att välja när VALJRAS är true. Provsidan slår på det (prov/grafik.patch).
+export const VALJRAS = false;
 export const OPTIONS = {
+  ras: { label: 'Ras', items: [ { id: 'varmblod', n: 'Varmblod', cost: 0 }, ...(VALJRAS ? [{ id: 'friesian', n: 'Friesian', cost: 0 }, { id: 'percheron', n: 'Percheron', cost: 0 }, { id: 'andalusian', n: 'Andalusian', cost: 0 }, { id: 'haflinger', n: 'Haflinger', cost: 0 }, { id: 'shetland', n: 'Shetland', cost: 0 }] : [])] },
   coat: { label: 'Päls', items: [
     { id: 'fux', n: 'Fux', c: '#8d4b25', cost: 0 }, { id: 'brun', n: 'Brun', c: '#5d3418', cost: 0 },
     { id: 'morkbrun', n: 'Mörkbrun', c: '#3a2416', cost: 0 }, { id: 'svart', n: 'Svart', c: '#1f1c1b', cost: 8 },
@@ -71,7 +74,7 @@ export const BOX = { cost: 25, pity: 10,
   tiers: [['c', 'Vanlig', 55, '#8a8f98', 3], ['u', 'Ovanlig', 28, '#3f9a4a', 5], ['r', 'Sällsynt', 12, '#2f6fd0', 10], ['e', 'Episk', 4.4, '#8b46c9', 20], ['l', 'Legendarisk', 0.6, '#e0a92b', 50]] };
 export const boxPool = tier => Object.keys(OPTIONS).flatMap(key => OPTIONS[key].items.filter(it => it.box === tier).map(it => ({ key, it })));
 export const TABS = {
-  horse: ['coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs'],
+  horse: [...(VALJRAS ? ['ras'] : []), 'coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs'],
   tack: ['saddle', 'pad', 'bridle', 'wraps', 'rug'],
   rider: ['body', 'helmet', 'top', 'pants', 'boots', 'hair', 'hairStyle', 'skin'],
 };
@@ -100,7 +103,7 @@ export const talSum = t => TAL.reduce((s, k) => s + ((t && t[k]) || 3), 0), isSt
 export const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
 export const normalizeSkills = raw => { const o = {}; for (const [id] of SKILLS) { const v = raw && raw[id]; o[id] = typeof v === 'number' && isFinite(v) ? Math.min(2000, Math.max(0, v)) : 0; } return o; };
 // Det egna stallet. Hästens egna delar av utseendet följer med hästen när man byter häst.
-export const HORSE_KEYS = ['coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs', 'rug', 'saddle', 'pad', 'bridle', 'wraps'];
+export const HORSE_KEYS = ['ras', 'coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs', 'rug', 'saddle', 'pad', 'bridle', 'wraps'];
 // Stallen i byarna. De kostar mer ju längre bort de ligger, och har fler boxar från början.
 export const STABLES = [{ id: 'kust', cost: 800, slots: 3 }, { id: 'skog', cost: 1200, slots: 4 }, { id: 'hed', cost: 1600, slots: 5 }, { id: 'fjall', cost: 2500, slots: 6 }];
 export const STALL = {
@@ -131,7 +134,7 @@ export function normalizeHerd(raw, max) {
     const st = h.stats || {}, n = v => (typeof v === 'number' && isFinite(v) ? Math.min(100, Math.max(0, v)) : 80);
     return { id: Number.isInteger(h.id) ? h.id : i + 1, name: String(h.name || 'Häst').replace(/[<>]/g, '').slice(0, 16), look, stats: { energy: n(st.energy), mood: n(st.mood), clean: n(st.clean), ...careIn(st) }, bondXp: typeof h.bondXp === 'number' && isFinite(h.bondXp) ? Math.max(0, h.bondXp) : 0, skills: normalizeSkills(h.skills), tal: normalizeTal(h.tal, seedOf((h.name || '') + ':' + (h.id || i))), born: typeof h.born === 'number' ? h.born : Date.now(), t: typeof h.t === 'number' ? h.t : Date.now() }; });
 }
-const defaultSave0 = { look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor', rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga' } };
+const defaultSave0 = { look: { ras: 'varmblod', coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor', rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga' } };
 // Ett tal för allt som syns i ett stall. Ändras det har ägaren byggt om, och då hämtar besökarna stallet på nytt.
 export const homeSig = s => seedOf(JSON.stringify([s.home, (s.herd || []).map(h => [h.id, h.name, h.look, ((h.stats || {}).tk || 0) & 8]), HORSE_KEYS.map(k => s.look[k]), s.horseName, rosettes(s)])) || 1;
 // Rosetter man har förtjänat. De hänger på stallväggen.
@@ -143,12 +146,12 @@ export function rosettes(save) {
 export function defaultSave() {
   return {
     v: 1, keys: 3, rxp: 0, wild: {}, username: '', horseName: 'Stjärna', created: Date.now(), lastSeen: Date.now(),
-    look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
+    look: { ras: 'varmblod', coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
       rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga',
       helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a', body: 'tjej' },
     owned: [], friends: [], muted: [], seen: [], fog: [...Array(28).fill(0), 2], moons: 0, shoes: 20, carrots: 3,
     stats: { energy: 100, mood: 80, clean: 90 },
-    bondXp: 0, dist: 0, jumps: 0, points: 0, boxes: 0, pity: 0, shoesFound: 0, bestStreak: 0, cleanJumps: 0, cares: 0, q: { day: 0 }, found: [], places: [], towers: [], chests: [], djur: [], hemligt: [], tanke: { t: 0, ids: [] }, stamps: {}, stampDay: {},
+    bondXp: 0, dist: 0, jumps: 0, points: 0, boxes: 0, pity: 0, shoesFound: 0, bestStreak: 0, cleanJumps: 0, cares: 0, q: { day: 0 }, found: [], places: [], towers: [], chests: [], djur: [], hemligt: [], vilda: [], tanke: { t: 0, ids: [] }, stamps: {}, stampDay: {},
     best: { course: 0, lap: 0, strand: 0, skog: 0 },
     pos: { x: 1.5, z: -231, yaw: Math.PI },   // en ny spelare börjar hemma på sin egen gård, vänd mot stallet
     gard: 0, gava: 1,   // gard: hur långt man har kommit i visningen av gården (3 = klar). gava: den första Pony Boxen står kvar och väntar vid stallet.
@@ -180,7 +183,7 @@ export function normalizeSave(raw) {
   out.found = Array.isArray(raw.found) ? raw.found.filter(n => Number.isInteger(n)).slice(0, 40) : [];
   out.places = Array.isArray(raw.places) ? raw.places.filter(s => typeof s === 'string').slice(0, 40) : [];
   for (const k of ['towers', 'chests']) out[k] = Array.isArray(raw[k]) ? raw[k].filter(s => typeof s === 'string').slice(0, 20) : [];   // torn man har klättrat upp i och kistor man har öppnat
-  for (const k of ['djur', 'hemligt']) out[k] = Array.isArray(raw[k]) ? [...new Set(raw[k].filter(s => typeof s === 'string'))].slice(0, 40) : [];   // djur man har sett och hemligheter man har hittat
+  for (const k of ['djur', 'hemligt', 'vilda']) out[k] = Array.isArray(raw[k]) ? [...new Set(raw[k].filter(s => typeof s === 'string'))].slice(0, 40) : [];   // djur man har sett och hemligheter man har hittat
   out.tanke = raw.tanke && typeof raw.tanke === 'object' ? { t: +raw.tanke.t || 0, ids: Array.isArray(raw.tanke.ids) ? raw.tanke.ids.filter(s => typeof s === 'string').slice(0, 40) : [] } : { t: 0, ids: [] };   // hästens tankar: när den senaste kom, och vilka som är sagda
   out.stamps = raw.stamps && typeof raw.stamps === 'object' ? { sjo: +raw.stamps.sjo || 0, terrang: +raw.stamps.terrang || 0, fjall: +raw.stamps.fjall || 0, fjallstig: +raw.stamps.fjallstig || 0 } : {};
   out.stampDay = raw.stampDay && typeof raw.stampDay === 'object' ? { sjo: +raw.stampDay.sjo || 0, terrang: +raw.stampDay.terrang || 0, fjall: +raw.stampDay.fjall || 0, fjallstig: +raw.stampDay.fjallstig || 0 } : {};

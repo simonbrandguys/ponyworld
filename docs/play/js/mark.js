@@ -5,7 +5,7 @@
 //     fördjupningar med en upptryckt kant, och gräset läser den som nedtrampat. Spåren bleknar sakta bort.
 // Marken flyttas aldrig på riktigt. Allt är ljus, skugga och färg, så hästen går precis som förut.
 import * as THREE from 'three';
-import { SNOW, SNO_GLSL } from './fx.js?v=1798898220';
+import { SNOW, SNO_GLSL } from './fx.js?v=1798900176';
 
 const load = (u, ani) => { const t = new THREE.TextureLoader().load(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ani; return t; };
 export const YTA = { uSten: { value: null }, uRel: { value: null }, uFall: { value: new THREE.Vector4(0, 0, 0, 0) } };

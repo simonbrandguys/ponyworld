@@ -81,6 +81,7 @@ function inviteCard() {
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
 import { buildUpptack } from './upptackview.js';
 import { ISSJO } from './sites.js';
+import { RARE, rareSedd, rareTam, vildSpar, tryckSpar } from './vildhast.js';
 import { DJUR, HEMLIGT, TANKAR, TANKAR_PA, UGGLESTEN, FLOTE, ISSJO_R, skuggSpets, kyrkDimma, pagar, ravUte, nastaTanke } from './upptack.js';
 import { initAudio, resumeAudio, setSound, klockslag, ugglerop, hoof, sfx, emoteSound, ambience, bell, horn, tuneBeat, critter, setVolume, getVolume, musicState } from './audio.js';
 import { createNet } from './net.js';
@@ -293,10 +294,6 @@ if (!q.shadow) {
 }
 // Hästarna i hagen
 const NPC_NAMES = ['Bella', 'Bruno', 'Silver', 'Saga'], FOAL_NAMES = ['Freja', 'Molly', 'Pepp', 'Kola', 'Nova'];
-const RARE = [
-  { id: 'dim', name: 'Dimhästen', x: 440 + 40, z: -335 + 30, look: { coat: 'silver', mane: 'vit', pattern: 'apel' }, when: (t, wx) => (t > 0.03 && t < 0.16) || wx.haze > 0.45, tip: 'Något silvergrått rör sig i dimman vid Spegeltjärnen.' },
-  { id: 'natt', name: 'Natthästen', x: 520 - 26, z: -120 + 20, look: { coat: 'natt', mane: 'svart', pattern: 'stjarnor' }, when: t => t > 0.945 || t < 0.04, tip: 'Det glimmar som stjärnor mellan träden vid den hemliga gläntan.' },
-  { id: 'guld', name: 'Solhästen', x: -150, z: -72 - 70, look: { coat: 'palomino', mane: 'ljus', pattern: 'ingen' }, when: t => t > 0.82 && t < 0.93, tip: 'I kvällssolen står en gyllene häst på kullen norr om hagen.' }];
 const npcs = [];
 {
   const R = rng(42), coats = ['brun', 'morkbrun', 'skimmel', 'isabell'], manes = ['svart', 'brun', 'gra', 'ljus'];
@@ -384,10 +381,11 @@ function gatherBodies(dt) {
 // Vildhästar: man kan sitta upp på dem. De försöker kasta av en, men vänjer sig för varje ritt.
 // En häst som har vant sig tar emot morötter, och efter två till fyra morötter finns en chans att den blir tam och flyttar hem.
 let rareT = 0;
-function updateRare(dt) { rareT -= dt; if (rareT > 0 || !game) return; rareT = 1.5; const wx = weather.state(), S = game.S, px = S.mode === 'ride' ? S.x : S.fx, pz = S.mode === 'ride' ? S.z : S.fz;
-  for (const n of npcs) { if (!n.rare || wildS.ride === n) continue; const on = n.rare.when(tod, wx) && seedOf(n.rare.id + dayNow()) % 7 < 2 && Date.now() > wildOf(n).until;   // bara ungefär två dagar i veckan
-    if (on && n.hidden) { n.hidden = false; n.h.setLook(wildLook(n), false, false); n.h.root.visible = true; n.x = n.zx + (n.R() - 0.5) * 20; n.z = n.zz + (n.R() - 0.5) * 20; if (playing && !menuOpen && Math.hypot(px - n.x, pz - n.z) < 420) toast(n.rare.tip, 6000); }
-    else if (!on && !n.hidden) { n.hidden = true; n.h.root.visible = false; } } }
+function updateRare(dt) { rareT -= dt; if (rareT > 0 || !game) return; rareT = 1.5; const wx = weather.state(), S = game.S, px = S.mode === 'ride' ? S.x : S.fx, pz = S.mode === 'ride' ? S.z : S.fz, A = areaSky(lifeMs()), e = { sno: A.cover, mist: A.mist, regn: A.cell ? A.cell.k : 0, niva: TIDE.level };
+  for (const n of npcs) { if (!n.rare || wildS.ride === n) continue; const on = n.rare.when(tod, wx, e) && seedOf(n.rare.id + dayNow()) % 7 < (n.rare.dagar || 2) && Date.now() > wildOf(n).until;   // bara två eller tre dagar i veckan
+    if (on && n.hidden) { n.hidden = false; n.h.setLook(wildLook(n), false, false); n.h.root.visible = true; n.x = n.zx + (n.R() - 0.5) * 20; n.z = n.zz + (n.R() - 0.5) * 20; n.spar = null; if (n.rare.tip && playing && !menuOpen && Math.hypot(px - n.x, pz - n.z) < 420) toast(n.rare.tip, 6000); }
+    else if (!on && !n.hidden && (Date.now() < wildOf(n).until || Math.hypot(px - n.x, pz - n.z) > 90)) { n.hidden = true;   // försvinner aldrig framför ögonen på den som har hittat den
+      n.h.root.visible = false; } } }
 const WILD_NAMES = ['Storm', 'Dimma', 'Ljung', 'Bris', 'Skugga', 'Regn', 'Vilde', 'Tuva', 'Frost', 'Ask', 'Lo', 'Myr'];
 const wildS = { ride: null, t: 0, bal: 0, steer: 0, feedT: 0, bar: null, tip: false };
 const wildOf = n => { const w = save.wild && typeof save.wild === 'object' ? save.wild : (save.wild = {}); const o = w[n.wid] && typeof w[n.wid] === 'object' ? w[n.wid] : (w[n.wid] = {});
@@ -760,16 +758,23 @@ function updateUpptack(dt, px, pz, speed) {
   if (uppS.tankeT > 0 && ((uppS.tankeT -= dt) <= 0 || menuOpen || photo)) { uppS.tankeT = 0; $('#tanke').classList.remove('on'); }
   if (inne || photo) return; uppS.vila -= dt; if (speed > 0.5) uppS.lek += dt;
   const lugnt = !menuOpen && !talkS.open && toastT <= 0 && areaT <= 0 && uppS.tankeT <= 0 && !$('#pop').classList.contains('on');
+  // Hovspår i marken leder fram till de sällsynta vildhästarna.
+  for (const n of npcs) if (n.rare && !n.hidden && Math.hypot(n.zx - px, n.zz - pz) < 300) { if (!n.spar) n.spar = { P: vildSpar(n.x, n.z, seedOf('spar' + n.rare.id + dayNow())) }; tryckSpar(n.spar, px, pz, vildTryck); }
   if (uppS.ko.length && uppS.vila <= 0 && lugnt) { uppS.vila = 7; toast(`${tr('Ny i samlarboken')}: ${tr(uppS.ko.shift())}`); }
   if ((uppS.t -= dt) > 0) return; uppS.t = 0.25;
   // Ett djur räknas när det har synts i bild på nära håll i en halv sekund.
   const sett = {}; for (const [id, x, y, z] of djurNara()) { if (sett[id] || save.djur.includes(id)) continue; const r = DJUR.find(d => d.id === id).r; if (Math.hypot(x - px, z - pz) < r && iBild(x, y, z)) sett[id] = 1; }
   for (const d of DJUR) { uppS.syns[d.id] = sett[d.id] ? (uppS.syns[d.id] || 0) + 1 : 0; if (uppS.syns[d.id] >= 3) { uppS.syns[d.id] = 0; save.djur.push(d.id); uppS.ko.push(d.n); game.riderXp(10); cb.saveSoon(); } }
+  // En sällsynt vildhäst får sin sida i ridboken när man har sett den.
+  npcs.forEach(n => { if (!n.rare || n.hidden || n === wildS.ride || save.vilda.includes(n.rare.id)) return; const s = Math.hypot(n.x - px, n.z - pz) < 42 && iBild(n.x, heightAt(n.x, n.z) + 1.3, n.z); n.sedd = s ? (n.sedd || 0) + 1 : 0;
+    if (n.sedd >= 4 && areaT <= 0 && !menuOpen) { save.vilda.push(n.rare.id); showArea(n.rare.name, 'Ny sida i ridboken'); areaHold = -6; game.riderXp(30); cb.saveSoon(); } });
   const nara = (p, r) => Math.hypot(p.x - px, p.z - pz) < r, ny = id => !save.hemligt.includes(id);
   if (!menuOpen && areaT <= 0) { if (ny('skugga') && k.skugga > 0.25 && nara(skuggSpets(), 3.2)) hittaHemlighet('skugga'); else if (ny('klocka') && k.klocka > 0.5 && nara(UGGLESTEN, 12)) hittaHemlighet('klocka'); else if (ny('spar') && k.spar > 0.25 && nara(FLOTE, 3.4)) hittaHemlighet('spar'); else if (ny('norrsken') && k.norrsken > 0.5 && nara(ISSJO, ISSJO_R)) hittaHemlighet('norrsken'); }
   // Hästens tankar: högst en var tredje dag, och bara när det är lugnt.
   if (lugnt && !uppS.ko.length && uppS.lek > 240 && save.tut > 4 && speed < 7) { const q = nastaTanke(save, Date.now()); if (q) visaTanke(q); }
 }
+const vildTryck = (x, z, yaw) => { const g = heightAt(x, z), sno = snowAt(x, z, g, lifeMs()) > 0.35, yta = sno ? 'snow' : surfaceAt(x, z, g), s = { snow: 0.9, sand: 0.95, dirt: 0.8, grass: 0.8 }[yta]; if (!s) return; spar.stamp(x, z, yaw, HOV, 0.2, 0.21, s, 0.2); if (sno) spar.stamp(x, z, yaw, PLOG, 0.32, 0.5, 0.6); if (yta === 'grass') spar.stamp(x, z, yaw, TUFS, 0.3, 0.38, 0.9); };
+const vildKort = (q, i) => { const har = rareSedd(save, i); return box('vildk' + (har ? '' : ' no'), thumb('vild', q.id), box('', el('b', '', har ? q.name : '?'), har ? el('span', '', q.bok) : null, rareTam(save, i) ? el('i', '', 'Har flyttat hem till dig') : null)); };
 const djurKort = d => { const har = save.djur.includes(d.id), b = box('djur' + (har ? '' : ' no'), thumb('djur', d.id), el('span', '', har ? d.n : '?')); return b; };
 
 // ---------- Ljud och återkoppling ----------
@@ -1846,6 +1851,7 @@ function pageBook() {
     box('sec', el('h2', '', 'Du och hästen'), row('Din ryttarnivå', `${rl} · ${Math.floor((save.rxp || 0) - lo)} / ${hi - lo} XP`), row('Band till hästen', tr('Nivå') + ' ' + bondLevel(save.bondXp)), row('Riden sträcka', (save.dist / 1000).toFixed(1).replace('.', ',') + ' km'), row('Hopp över hinder', String(save.jumps)), row('Hoppoäng', String(save.points)), row('Utforskat', explored() + ' %'))),
     el('p', 'note', 'Strandgaloppen går längs stranden öster om Måsvik, och Skogsslingan ligger öster om Timmerbyn. En rivning ger fyra sekunders tillägg. Du får hästskor för varje nytt rekord.'),
     box('sec', el('h2', '', `Djur · ${save.djur.length} av ${DJUR.length}`), box('djurs', ...DJUR.map(djurKort)), el('p', 'note', 'Djur hamnar här när du har sett dem på nära håll. Några är bara ute när det är mörkt.')),
+    box('sec', el('h2', '', `Vildhästar · ${RARE.filter((q, i) => rareSedd(save, i)).length} av ${RARE.length}`), box('vildg', ...RARE.map(vildKort)), el('p', 'note', 'Var och en visar sig bara ibland. Hovspår i marken leder fram till dem.')),
     box('sec', el('h2', '', `Hemligheter · ${save.hemligt.length} av ${HEMLIGT.length}`), ...HEMLIGT.map(h => { const har = save.hemligt.includes(h.id); return box('hem' + (har ? '' : ' no'), el('b', '', har ? h.n : '?'), el('span', '', har ? h.t : 'Händer bara ibland.')); })),
     TANKAR_PA && save.tanke.ids.length ? box('sec', el('h2', '', 'Hästens tankar'), ...TANKAR.filter(q => save.tanke.ids.includes(q.id)).map(q => el('p', 'tankar', q.t))) : null,
     box('sec', el('h2', '', 'Ridleder'), box('cols2', ...TRAILS.map(t => row(`${t.name} · ${t.pts.length} skyltar`, save.stamps[t.id] ? `${save.stamps[t.id]} stämpl${save.stamps[t.id] > 1 ? 'ar' : 'el'}` : no))), el('p', 'note', 'Rid förbi skyltarna i nummerordning. Första skylten för varje led syns på kartan som en färgad prick.')),
@@ -2447,6 +2453,6 @@ async function boot(hotData) {
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot((hot && hot.data) || {});
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
-window.__pw = { upptack, uppS, visaTanke, nastaTanke, world, ro, lugn, spar, stank, lyktaVaxla, lyktaPa: () => lyktaPa, swapHorse, nature: () => mySigns().N, get signs() { return mySigns(); }, get sad() { return sad; }, get ryk() { return ryk; }, get wash() { return duscha; }, tracksView, life, lifeView, lifeClock, get wHere() { return wHere; }, lifeLib: { WET, HERDS, SKY, MARKET, areaNow: areaSky, weatherHere, FOLD, FLOCK, STALLS, boatAt, BOATS, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD, marketWeek }, openMenu, act, actionList, villagers, scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
+window.__pw = { RARE, vildSpar, upptack, uppS, visaTanke, nastaTanke, world, ro, lugn, spar, stank, lyktaVaxla, lyktaPa: () => lyktaPa, swapHorse, nature: () => mySigns().N, get signs() { return mySigns(); }, get sad() { return sad; }, get ryk() { return ryk; }, get wash() { return duscha; }, tracksView, life, lifeView, lifeClock, get wHere() { return wHere; }, lifeLib: { WET, HERDS, SKY, MARKET, areaNow: areaSky, weatherHere, FOLD, FLOCK, STALLS, boatAt, BOATS, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD, marketWeek }, openMenu, act, actionList, villagers, scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
   RB, rainbowAt, lightFx, rare: () => npcs.filter(n => n.rare), stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { world.see(camera); draw(); }, weather, setTod(v) { tod = todTest = v; } };
 Object.assign(window.__pw, { dyn, adaptRes, forbered, fyrverkeri });
