@@ -90,6 +90,7 @@ npx serve .
 | `js/data.js` | Allt som går att välja och låsa upp, samt sparningens innehåll |
 | `js/save.js` | Konto och sparning |
 | `js/net.js` | Samridning, och hur många som är online |
+| `js/stenar.js` | Stenarna: solida med sin riktiga form, att stå på, gå in i, kliva över och gå under. Nya stenar läggs till med `addSten(geo, matrix)` |
 | `js/krock.js` | Djurens kroppar: att man inte kan gå eller rida genom hästar och andra djur, och att djuren går runt en |
 | `js/glide.js` | Gör andra ryttares rörelser jämna mellan lägena som servern skickar |
 | `js/pathfind.js` | Vägen över öppen mark, runt staket och hus, till en annan ryttare |

@@ -1,13 +1,13 @@
 // Hästen: byggd av enkla former i kod, med kodade gångarter.
 // Hela modellen ligger bakom buildHorse() så att den kan bytas mot en köpt modell senare.
 import * as THREE from 'three';
-import { TRAMP } from './mark.js?v=1798888563';
-import { buildHair, hairMaterial, hairDepth, splitHair, buildBridle, tidy } from './har.js?v=1798888563';
-import { CW, CH, paint } from './care.js?v=1798888563';
-import { backlit } from './fx.js?v=1798888563';
-import { tackGeos, TK } from './tackmesh.js?v=1798888563';
-import { clamp, lerp, smooth, rng } from './util.js?v=1798888563';
-import { colorOf } from './data.js?v=1798888563';
+import { TRAMP } from './mark.js?v=1798889566';
+import { buildHair, hairMaterial, hairDepth, splitHair, buildBridle, tidy } from './har.js?v=1798889566';
+import { CW, CH, paint } from './care.js?v=1798889566';
+import { backlit } from './fx.js?v=1798889566';
+import { tackGeos, TK } from './tackmesh.js?v=1798889566';
+import { clamp, lerp, smooth, rng } from './util.js?v=1798889566';
+import { colorOf } from './data.js?v=1798889566';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -508,6 +508,8 @@ let rear = 0; S.bow = S.dance = S.grin = 0;
       if (S.trick) { if (S.trick.t >= 1) S.trick = null; else if (S.trick.kind === 'stegra') rear = Math.min(1, Math.sin(Math.PI * S.trick.t) * 1.6); }
       S.rear = rear; blob.visible = HORSE_OPT.blob && jt < 0;
       body.position.y = B[8] + Math.sin(rear * 0.72) * 0.55; body.position.z = -(1 - Math.cos(rear * 0.72)) * 0.55; body.rotation.x = B[9] + pitchJ - rear * 0.72;
+      // Över en sten: fram lyfts först, sedan bak, och benen viks högre.
+      if (st.kliv && (st.kliv.f || st.kliv.b)) { body.rotation.x -= st.kliv.lut; const l = st.kliv.lyft * clamp(sp / 2, 0, 1); if (l > 0.01) legs.forEach((lg, i) => { const f = l * (0.5 + 0.5 * Math.sin((S.ph + i * 0.25) * Math.PI * 2)); if (lg.hind) { lg.up.rotation.x += f * 0.22; lg.lo.rotation.x -= f * 0.55; } else { lg.up.rotation.x -= f * 0.5; lg.lo.rotation.x += f * 0.8; } }); }
       if (S.bow) { body.rotation.x += 0.27 * S.bow; body.position.z -= 0.1 * S.bow; body.position.y -= 0.16 * S.bow; }
       if (S.dance) { const s = Math.sin(S.danceT * Math.PI), h = Math.abs(Math.cos(S.danceT * Math.PI)); body.position.y += 0.05 * h * S.dance; body.rotation.x -= 0.05 * S.dance; body.rotation.z = 0.035 * s * S.dance; } else body.rotation.z = 0;
       tilt.rotation.x = lerp(tilt.rotation.x, clamp(-(st.slope || 0), -0.35, 0.35), Math.min(1, dt * 6));
