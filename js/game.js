@@ -127,12 +127,24 @@ export function createGame(save, cb) {
     if (!daring(f) || (j.edge && (f.drop < 0.7 || f.drop > 5 || f.air < 0.35))) return false;
     S.charge = -1; S.jump = j; S.jy = h0; cb.jumped(j.power); return true;
   }
+  // Hur långt det är till närmaste staket eller hinder rakt fram, högst 2,6 meter. Annars 0.
+  function nearBar() {
+    const dx = Math.sin(S.yaw), dz = Math.cos(S.yaw); let best = 0;
+    for (const s of SEGS) {
+      if ((s.fh === undefined && s.jump === undefined) || (s.home && !HOME.on.bana)) continue;
+      const ex = s.x2 - s.x1, ez = s.z2 - s.z1, q = dx * ez - dz * ex; if (Math.abs(q) < 0.35 * Math.hypot(ex, ez)) continue;
+      const ax = s.x1 - S.x, az = s.z1 - S.z, d = (ax * ez - az * ex) / q, u = (ax * dz - az * dx) / q;
+      if (d > 0 && d < 2.6 && u >= 0 && u <= 1 && (!best || d < best)) best = d;
+    }
+    return best;
+  }
   function doJump(power) {
     if (S.mode !== 'ride' || S.jump) return false;
     if (S.swim) return false;
-    if (S.speed < 3.6) { say('slowj', 'Hästen behöver trav eller galopp för att hoppa.', 4); return false; }
     const h = heightAt(S.x, S.z, S.y), j = newJump(power, h);
-    if (!daring(flight(j, S.x, S.z, S.yaw, S.speed, h))) { S.speed = Math.min(S.speed, 0.5); S.gait = 0; cb.sfx('snort'); say('hogt', `${save.horseName} vägrar. Det är för högt att hoppa här.`, 3); return false; }
+    // Står eller skrittar hästen hoppar den på stället. Är det ett staket eller hinder precis framför tar den sats och hoppar över.
+    if (S.speed < 3.6) { if (S.react || S.free) return false; const d = nearBar(); j.sta = true; if (d) j.v = clamp((d + 0.3) / (j.dur * 0.5), 3.4, 5); else j.peak *= 0.8; }
+    if (!daring(flight(j, S.x, S.z, S.yaw, j.v, h))) { S.speed = Math.min(S.speed, 0.5); S.gait = 0; cb.sfx('snort'); say('hogt', `${save.horseName} vägrar. Det är för högt att hoppa här.`, 3); return false; }
     S.jump = j; S.jy = h;
     cb.jumped(power);
     return true;
@@ -253,7 +265,7 @@ export function createGame(save, cb) {
       const lift = Math.max(0, j.y - topAt(S.x, S.z, S.jy));
       rails(p, S.jy);
       if (bodyHit(p, S, S.yaw, SHAPES.hast, dt, S, lift)) j.v *= Math.max(0, 1 - dt * 5);
-      if (collide(p, 0.75, true, lift)) j.v *= Math.max(0, 1 - dt * 5);
+      if (collide(p, 0.75, true, lift) && !j.sta) j.v *= Math.max(0, 1 - dt * 5);
       if (blockedAt(p.x, p.z)) { p.x = S.x; p.z = S.z; j.v = 0; }
       // Ett staket som passeras i luften ger några poäng, en gång per hopp.
       if (!j.fence) for (const f of SEGS) {
@@ -273,7 +285,7 @@ export function createGame(save, cb) {
       if (ner) { const deep = deepAt(S.x, S.z, S.jy), hard = -j.vy > 9 && !deep; let ok = j.clean || j.fence; S.jump = null; S.jy = undefined; cb.sfx(deep ? 'plask' : 'land'); if (cb.landed) cb.landed(j.fall ? clamp(-j.vy / 14, 0, 1) : 0, deep);
         if (hard) S.speed *= 0.8;
         // Längre i luften än ett vanligt hopp ger poäng, mer ju längre man svävar.
-        if (j.air > 1.1) { const pts = Math.min(40, Math.round(6 + (j.air - 1.1) * 22)), rek = j.air > (save.bestAir || 1.3); if (rek) save.bestAir = Math.round(j.air * 100) / 100; addPoints(pts); train('hopp', 1); cb.air(pts, j.air, rek); ok = !hard; } if (ok) { S.boost = 1.6; S.speed = Math.min(12.5, S.speed + 1.6); cb.sfx('boost'); } }
+        if (j.air > 1.1) { const pts = Math.min(40, Math.round(6 + (j.air - 1.1) * 22)), rek = j.air > (save.bestAir || 1.3); if (rek) save.bestAir = Math.round(j.air * 100) / 100; addPoints(pts); train('hopp', 1); cb.air(pts, j.air, rek); ok = !hard; } if (ok && !j.sta) { S.boost = 1.6; S.speed = Math.min(12.5, S.speed + 1.6); cb.sfx('boost'); } }
       return;
     }
     const h0 = heightAt(S.x, S.z, S.y), surf = surfaceAt(S.x, S.z, h0), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
@@ -287,7 +299,10 @@ export function createGame(save, cb) {
     // Hängbron är för smal för galopp.
     const dk = deckAt(S.x, S.z, h0), da = dk ? null : deckAt(S.x + fx * 3.5, S.z + fz * 3.5, h0);
     if (dk && dk.d.hang) target = Math.min(target, 3.6); if (da && da.d.hang && S.speed > 6.3) { S.speed = 0.4; S.gait = 0; target = 0; cb.sfx('snort'); say('hang', `${save.horseName} vägrar galoppera ut på hängbron. Ta den i skritt eller trav.`, 6); }
-    if (S.boost > 0) { S.boost -= dt; if (S.gait >= 2) target *= 1.28; }
+    // Full fart: håller man spaken längst ut, eller W eller Shift, i två sekunder sträcker hästen ut.
+    { const pa = input.full && S.gait === 3 && !S.auto && !S.spook && target > 6; S.fullT = pa ? (S.fullT || 0) + dt : 0; const f = S.fullT > 2; if (f && !S.full) { cb.sfx('boost'); if (cb.full) cb.full(); } S.full = f; if (f) target *= 1.43; }
+    if (S.boost > 0) { S.boost -= dt; if (S.gait >= 2 && !S.full) target *= 1.28; }
+    target = Math.min(target, 14);
     S.speed += clamp(target - S.speed, -5.5 * dt, 3.2 * dt);
     // Uppe i bergen ylar vargarna. Då blir hästen rädd, vänder och galopperar ner mot dalen av sig själv,
     // och först en bit ner går den att styra igen.
@@ -300,7 +315,7 @@ export function createGame(save, cb) {
       if (rr < LIMIT - 70 || S.spook.t > 14) { S.spook = null; S.gait = 2; msgT.calm = -99; say('calm', `${save.horseName} lugnar sig. Du styr igen.`, 0); } }
     S.steer = lerp(S.steer, steerIn, Math.min(1, dt * 8));
     const g = S.speed < 0.15 ? 0 : S.speed < 2.9 ? 1 : S.speed < 6.3 ? 2 : 3;
-    S.yaw -= S.steer * TURN[g] * (1 + 0.03 * (lv('smid') - 1)) * (0.88 + 0.04 * tl('smid')) * dt;
+    S.yaw -= S.steer * TURN[g] * (S.full ? 0.9 : 1) * (1 + 0.03 * (lv('smid') - 1)) * (0.88 + 0.04 * tl('smid')) * dt;
     if (S.speed > 2.9 && Math.abs(S.steer) > 0.35) train('smid', Math.abs(S.steer) * dt / 6);
     const p = { x: S.x + Math.sin(S.yaw) * S.speed * dt, z: S.z + Math.cos(S.yaw) * S.speed * dt };
     // Strömmen i floden för hästen med sig när den simmar.
@@ -527,7 +542,7 @@ export function createGame(save, cb) {
   }
   function tickStats(dt) {
     const g = S.speed < 0.15 ? 0 : S.speed < 2.9 ? 1 : S.speed < 6.3 ? 2 : 3, moving = S.mode === 'ride' && g > 0;
-    st.energy = clamp(st.energy + [0.45, 0.12, -0.07, -0.36][g] * (g >= 2 ? (1 - 0.035 * (lv('kond') - 1)) * (1.12 - 0.04 * tl('kond')) : 1) * dt, 0, 100);
+    st.energy = clamp(st.energy + [0.45, 0.12, -0.07, S.full ? -0.5 : -0.36][g] * (g >= 2 ? (1 - 0.035 * (lv('kond') - 1)) * (1.12 - 0.04 * tl('kond')) : 1) * dt, 0, 100);
     st.mood = clamp(st.mood - 0.012 * dt, 0, 100);
     const surf = S.mode === 'ride' ? S.surface : 'grass';
     tickCare(dt, moving, g, surf); tickTack(dt, moving, g);

@@ -501,7 +501,7 @@ export function buildHorse() {
         if (!lg.hind) { lg.up.rotation.x = u - f * 0.35 - ft * 1.0 - reach * 0.45; lg.lo.rotation.x = f + ft * 1.7; }
         else { lg.up.rotation.x = 0.3 + u * 0.9 + f * 0.15 + ht * 0.5 - (jm ? smooth(0, 0.2, jt) * smooth(0.45, 0.25, jt) * 0.5 : 0); lg.lo.rotation.x = -0.3 - f * 0.75 - ht * 1.2; }
       });
-      const pitchJ = jm ? -0.42 * Math.cos(Math.PI * jt) * Math.pow(Math.sin(Math.PI * jt), 0.4) : 0;
+      const pitchJ = jm ? -0.42 * Math.cos(Math.PI * jt) * Math.pow(Math.sin(Math.PI * jt), 0.4) * (0.4 + 0.6 * clamp(sp / 4, 0, 1)) : 0;   // på stället lyfter hästen rakare
 let rear = 0; S.bow = S.dance = S.grin = 0;
       if (S.trick) { const q = S.trick, D = TRICK[q.kind]; q.t += dt / D; const sec = q.t * D, env = q.t < 1 ? smooth(0, 0.35, sec) * smooth(D, D - 0.35, sec) : 0;
         if (q.kind === 'bock') S.bow = q.t < 1 ? smooth(0.5, 1.25, sec) * smooth(3.1, 2.2, sec) : 0; else if (q.kind === 'dans') { S.dance = env; S.danceT = sec * 1.9; } else if (q.kind === 'flin') S.grin = env; }
@@ -509,7 +509,7 @@ let rear = 0; S.bow = S.dance = S.grin = 0;
       S.rear = rear; blob.visible = HORSE_OPT.blob && jt < 0;
       body.position.y = B[8] + Math.sin(rear * 0.72) * 0.55; body.position.z = -(1 - Math.cos(rear * 0.72)) * 0.55; body.rotation.x = B[9] + pitchJ - rear * 0.72;
       if (S.bow) { body.rotation.x += 0.27 * S.bow; body.position.z -= 0.1 * S.bow; body.position.y -= 0.16 * S.bow; }
-      if (S.dance) { const s = Math.sin(S.danceT * Math.PI), h = Math.abs(Math.cos(S.danceT * Math.PI)); body.position.y += 0.05 * h * S.dance; body.rotation.x -= 0.05 * S.dance; body.rotation.z = 0.035 * s * S.dance; S.sway = 0.1 * s * S.dance; } else { body.rotation.z = 0; S.sway = 0; }
+      if (S.dance) { const s = Math.sin(S.danceT * Math.PI), h = Math.abs(Math.cos(S.danceT * Math.PI)); body.position.y += 0.05 * h * S.dance; body.rotation.x -= 0.05 * S.dance; body.rotation.z = 0.035 * s * S.dance; } else body.rotation.z = 0;
       tilt.rotation.x = lerp(tilt.rotation.x, clamp(-(st.slope || 0), -0.35, 0.35), Math.min(1, dt * 6));
       tilt.rotation.z = lerp(tilt.rotation.z, clamp((st.steer || 0) * sp * 0.014, -0.16, 0.16) + (st.sign ? 0.045 * st.sign.lean * st.sign.side * -1 + 0.018 * st.sign.rest * (st.sign.leg === 2 ? -1 : 1) : 0), Math.min(1, dt * 5));
       // Hals och huvud
