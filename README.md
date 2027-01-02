@@ -139,6 +139,12 @@ Träden och buskarna är gjorda med [ez-tree](https://github.com/dgreenheck/ez-t
 (`lov_*`, `bark_*` och `mark_jord.webp`) bygger på bilderna i samma paket. `tools/trad/bake.mjs` bakar modellerna till `trad.bin`
 och `trad.json`, och `tools/trad/bilder.py` gör bilderna.
 
+### Den egna hästen
+
+`tools/hast/bygg.sh` formar en egen häst från grunden: `form.py` beskriver kroppen i mått, `djup.py` gör djupkartan med ådror, veck och
+muskler, och `modell.py` gör den till en spelmodell. Formen och ytan är egna. Skelettet och rörelserna (stå, skritt, galopp) lånas
+fortfarande från `docs/play/assets/horse2.glb`, så licensen för det paketet gäller tills även de är egna.
+
 ### Provversion
 
 Större ändringar kan visas på `/prov/` innan de blir det vanliga spelet: lägg ändringarna i `js/` som `prov/grafik.patch` och nya filer

@@ -1,0 +1,95 @@
+diff --git a/js/horse.js b/js/horse.js
+index 62db096..b64ac13 100644
+--- a/js/horse.js
++++ b/js/horse.js
+@@ -25,7 +25,7 @@ export function loadHorseModel() {
+     if (typeof location !== 'undefined' && /[?&]horse=2/.test(location.search)) want = true;
+     if (typeof location !== 'undefined' && /[?&]horse=1/.test(location.search)) want = false;
+     const old = !want;
+-    let g = null; if (!old) { try { g = await new GLTFLoader().loadAsync('assets/horse2.glb'); } catch (e) { g = null; } }
++    let g = null; if (!old) { for (const fn of ['horse3.glb', 'horse2.glb']) if (!g) try { g = await new GLTFLoader().loadAsync('assets/' + fn); } catch (e) { g = null; } }
+     if (!g) g = await new GLTFLoader().loadAsync('assets/horse.glb');
+     const sc = g.scene; sc.updateMatrixWorld(true);
+     let mesh = null; sc.traverse(o => { if (o.isSkinnedMesh) mesh = o; });
+@@ -44,6 +44,7 @@ export function loadHorseModel() {
+     const rest = {};
+     sc.traverse(o => { if (o.isBone) { const W = o.getWorldQuaternion(new THREE.Quaternion()); rest[o.name] = { W, Wi: W.clone().invert() }; } });
+     const headInv = sc.getObjectByName('head').matrixWorld.clone().invert();
++    const nmap = (low => (low ? null : mesh.material.normalMap || null))((() => { try { return localStorage.getItem('ponyworld.quality') === 'low'; } catch (e) { return false; } })()), nsc = mesh.material.normalScale, eyeD = mesh.userData.eye || null;
+     let bits = [1, -1].map(s => new THREE.Vector3(s * 0.075, 1.575, 1.535).applyMatrix4(headInv)), eyes = null;
+     if (ready) {
+       // Var sitter mungiporna och ögonen på just den här modellen? Bettet, tyglarna och ögongloberna fästs där.
+@@ -60,12 +61,24 @@ export function loadHorseModel() {
+           return { p: a.c.clone().applyMatrix4(headInv), q: hq.clone().multiply(q), r: a.r }; });
+       }
+     }
+-    if (ready) { tidy(geo, mesh.skeleton.bones); splitHair(geo); }
++    if (ready) { if (eyeD) tailHit(geo, mesh.skeleton.bones); else tidy(geo, mesh.skeleton.bones); splitHair(geo); }
++    if (eyeD) { const hq = sc.getObjectByName('head').getWorldQuaternion(new THREE.Quaternion()).invert();
++      eyes = [1, -1].map(k => { const z = new THREE.Vector3(k, 0.1, 0.26).normalize(), x = new THREE.Vector3(0, 0.395, -0.919).multiplyScalar(k), y = z.clone().cross(x).normalize(); x.copy(y).cross(z);
++        return { p: new THREE.Vector3(k * eyeD[0], eyeD[1], eyeD[2]).applyMatrix4(headInv), q: hq.clone().multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z))), r: eyeD[3], real: true }; }); }
+     const clip = nm => g.animations.find(a => a.name === nm);
+-    return { scene: sc, rest, bits, eyes, detail, hair: {}, clips: { idle: clip('Idle'), walk: clip('Walk'), run: clip('Run') } };
++    return { scene: sc, rest, bits, eyes, detail, nmap, nsc, hair: {}, clips: { idle: clip('Idle'), walk: clip('Walk'), run: clip('Run') } };
+   })().catch(e => { console.warn('Hästmodellen kunde inte läsas in, den enkla hästen används.', e && e.message); return null; });
+   return horseP;
+ }
++// Den egna hästen har ingen svans i nätet, eftersom svansen är hårkort. Ryktningen behöver ändå något att känna på:
++// ett osynligt rör längs svansen, som splitHair tar bort ur det som ritas.
++function tailHit(geo, bones) {
++  const pts = [[1.56, -0.86, 0.04, 1], [1.39, -0.965, 0.07, 2], [1.14, -0.98, 0.085, 3], [0.81, -0.985, 0.085, 4], [0.49, -1.0, 0.07, 5], [0.3, -1.01, 0.04, 5]], n0 = geo.attributes.position.count, R = 6, n = pts.length * R;
++  const ring = (i, f) => { const [y, z, r, b] = pts[i / R | 0], a = (i % R) / R * Math.PI * 2; return f(Math.cos(a), Math.sin(a), y, z, r, b, (i / R | 0) / (pts.length - 1)); }, bi = k => Math.max(0, bones.findIndex(b => b.name.replace('.', '') === 'tail00' + k));
++  const make = { position: (c, s, y, z, r) => [c * r, y, z + s * r], normal: (c, s) => [c, 0, s], uv: () => [0, 0], skinIndex: (c, s, y, z, r, b) => [bi(b), 0, 0, 0], skinWeight: () => [1, 0, 0, 0], part: (c, s, y, z, r, b, k) => [1 + 0.42 * k], _part: (c, s, y, z, r, b, k) => [1 + 0.42 * k] };
++  for (const nm of Object.keys(geo.attributes)) { const A = geo.attributes[nm], k = A.itemSize, src = A.isInterleavedBufferAttribute ? A.clone().array : A.array, arr = new src.constructor((n0 + n) * k); arr.set(src); for (let i = 0; i < n; i++) ring(i, (...q) => { const v = make[nm](...q); for (let j = 0; j < k; j++) arr[(n0 + i) * k + j] = v[j] || 0; }); geo.setAttribute(nm, new THREE.BufferAttribute(arr, k, A.normalized)); }
++  const I = Array.from(geo.index.array); for (let i = 0; i < n - R; i++) { const a = n0 + i, b = n0 + (i / R | 0) * R + (i + 1) % R; I.push(a, a + R, b, b, a + R, b + R); } geo.setIndex(I);
++}
+ const NOISE3 = `
+ float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+ float vn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+@@ -74,10 +87,17 @@ float vn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+ const HAIR_T = { value: 0 };   // tiden som får man och svans att röra sig
+ // Skötselns bild för hästar som inte har någon egen: helt ren.
+ let _nc = null; const noCare = () => { if (!_nc) { _nc = new THREE.DataTexture(new Uint8Array(4), 1, 1); _nc.needsUpdate = true; } return _nc; };
+-function horseMaterial(detail) {
+-  const m = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.02 });
++let _et = null;
++function eyeTex() { if (_et) return _et; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#1a0d07'; x.fillRect(0, 0, 256, 256);
++  const g = x.createRadialGradient(128, 128, 10, 128, 128, 104); g.addColorStop(0, '#3a1c0c'); g.addColorStop(0.55, '#54290f'); g.addColorStop(0.85, '#2c1409'); g.addColorStop(1, '#0c0604'); x.fillStyle = g; x.beginPath(); x.arc(128, 128, 104, 0, 7); x.fill();
++  for (let i = 0; i < 150; i++) { const a = i * 2.39, r0 = 46 + (i * 37 % 20), r1 = 78 + (i * 53 % 24); x.strokeStyle = i % 3 ? 'rgba(120,66,28,0.28)' : 'rgba(20,8,3,0.4)'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(128 + Math.cos(a) * r0, 128 + Math.sin(a) * r0); x.lineTo(128 + Math.cos(a) * r1, 128 + Math.sin(a) * r1); x.stroke(); }
++  x.filter = 'blur(3px)'; x.fillStyle = '#020101'; x.beginPath(); x.ellipse(128, 128, 62, 32, 0, 0, 7); x.fill(); _et = new THREE.CanvasTexture(c); _et.colorSpace = THREE.SRGBColorSpace; return _et; }
++let _eg = null; function eyeGeo() { if (_eg) return _eg; _eg = new THREE.SphereGeometry(1, 24, 18); const p = _eg.attributes.position, u = _eg.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, 0.5 + p.getX(i) * 0.5, 0.5 + p.getY(i) * 0.5); return _eg; }
++let _em = null; const eyeMat = () => _em || (_em = new THREE.MeshStandardMaterial({ map: eyeTex(), roughness: 0.04, metalness: 0, envMapIntensity: 1.6 }));
++function horseMaterial(detail, nmap, nsc) {
++  const m = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.02 }); if (nmap) { m.normalMap = nmap; m.normalScale.copy(nsc); nmap.anisotropy = 4; }
+   const U = { uCoat: { value: new THREE.Color() }, uMane: { value: new THREE.Color() }, uPatCol: { value: new THREE.Color() }, uPat: { value: 0 }, uLegs: { value: 0 }, uBlaze: { value: 0 },
+-    uWrap: { value: new THREE.Vector4(1, 1, 1, 0) }, uBridle: { value: new THREE.Vector4(0.1, 0.05, 0.03, 0) }, uDirt: { value: 0 }, uFx: { value: new THREE.Vector2(0, 0) }, uDet: { value: detail || null }, uHasDet: { value: detail ? 1 : 0 }, uHT: HAIR_T, uFlow: { value: 0 }, uLips: { value: new THREE.Vector4(0, 0, 0, 0) }, uShine: { value: -9 },
++    uWrap: { value: new THREE.Vector4(1, 1, 1, 0) }, uBridle: { value: new THREE.Vector4(0.1, 0.05, 0.03, 0) }, uDirt: { value: 0 }, uFx: { value: new THREE.Vector2(0, 0) }, uDet: { value: detail || null }, uHasDet: { value: nmap ? 2 : detail ? 1 : 0 }, uHT: HAIR_T, uFlow: { value: 0 }, uLips: { value: new THREE.Vector4(0, 0, 0, 0) }, uShine: { value: -9 },
+     uCare: { value: noCare() }, uSeed: { value: 0 }, uWet: { value: 0 }, uSoak: { value: new THREE.Vector2() }, uWash: { value: noCare() }, uWashK: { value: 0 }, uSweat: { value: new THREE.Vector2(0, 0) }, uTang: { value: new THREE.Vector2(0, 0) }, uHoof: { value: new THREE.Vector4(0, 0, 0, 0) } };
+   m.userData.U = U;
+   m.onBeforeCompile = sh => {
+@@ -177,7 +197,7 @@ vRest = position; vRN = normal; vPart = part; vDuv = uv;
+         if (uShine > -5.0) { float sh = exp(-pow((p.z + p.y * 0.35 - 0.45 - uShine) / 0.13, 2.0)); cl = mix(cl, cl * 1.7 + 0.16, sh * 0.8); }   // ett ljusstråk som far över pälsen när hästen är klar
+         diffuseColor.rgb = cl;`)
+       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n if (uHasDet > 0.5 && vPart < 0.5) reflectedLight.directDiffuse *= 1.0 + (0.2 + 0.3 * cGloss) * (1.0 - max(cMud, cDull)) * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.5);   // pälsens lyster i släpljus')
+-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (vPart > 2.5) roughnessFactor = 0.15; else if (vPart > 1.5) roughnessFactor = 0.32; else if (uHasDet > 0.5 && vPart < 0.5) roughnessFactor = 0.58; else if (uFx.y > 0.5 && vPart < 0.5) roughnessFactor = 0.3; else if (vPart > 0.5 && vPart < 1.5) roughnessFactor = 0.85;\n if (vPart < 0.5) { roughnessFactor = mix(roughnessFactor, 0.33, cGloss); roughnessFactor = mix(roughnessFactor, 0.92, max(cDull, cMud * (1.0 - uWet))); } if (cMud > 0.01) roughnessFactor = mix(roughnessFactor, mix(0.95, 0.28, uWet), cMud); if (vPart < 0.5) roughnessFactor = mix(roughnessFactor, 0.24, cWet * 0.85);');
++      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (vPart > 2.5) roughnessFactor = 0.15; else if (vPart > 1.5) roughnessFactor = 0.32; else if (uHasDet > 0.5 && vPart < 0.5) roughnessFactor = uHasDet > 1.5 ? 0.7 : 0.58; else if (uFx.y > 0.5 && vPart < 0.5) roughnessFactor = 0.3; else if (vPart > 0.5 && vPart < 1.5) roughnessFactor = 0.85;\n if (vPart < 0.5) { roughnessFactor = mix(roughnessFactor, 0.33, cGloss); roughnessFactor = mix(roughnessFactor, 0.92, max(cDull, cMud * (1.0 - uWet))); } if (cMud > 0.01) roughnessFactor = mix(roughnessFactor, mix(0.95, 0.28, uWet), cMud); if (vPart < 0.5) roughnessFactor = mix(roughnessFactor, 0.24, cWet * 0.85);');
+   };
+   return m;
+ }
+@@ -325,7 +345,7 @@ export function buildHorse() {
+     if (!MD || rig) return;
+     const obj = cloneSkinned(MD.scene); obj.position.set(0, 0, -0.08); body.add(obj);
+     const bones = {}; let mesh = null; obj.traverse(o => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) mesh = o; });
+-    mesh.material = horseMaterial(MD.detail); mesh.castShadow = true;
++    mesh.material = horseMaterial(MD.detail, MD.nmap, MD.nsc); mesh.castShadow = true;
+     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0.3), 3.2); mesh.frustumCulled = true;   // hästar utanför bild ritas inte. Klotet är väl tilltaget, så att stegring och hopp ryms.
+     const mixer = new THREE.AnimationMixer(obj), act = {};
+     for (const k of ['idle', 'walk', 'run']) { act[k] = mixer.clipAction(MD.clips[k]); act[k].play(); act[k].setEffectiveWeight(k === 'idle' ? 1 : 0); }
+@@ -334,6 +354,7 @@ export function buildHorse() {
+     const bitRings = [];
+     if (MD.eyes) {
+       for (const e of MD.eyes) { const eg = new THREE.Group(); eg.position.copy(e.p); eg.quaternion.copy(e.q); bones.head.add(eg); const r = Math.max(0.016, Math.min(0.03, e.r));
++        if (e.real) { const b = new THREE.Mesh(eyeGeo(), eyeMat()); b.scale.setScalar(r); eg.add(b); const hl = new THREE.Mesh(g.sphere, EYE.spark); hl.scale.set(r * 0.1, r * 0.1, r * 0.04); hl.position.set(r * 0.3, r * 0.34, r * 0.89); eg.add(hl); continue; }
+         const ball = new THREE.Mesh(g.sphere, EYE.ball); ball.scale.set(r * 1.02, r * 0.92, r * 0.72); ball.position.z = -r * 0.12; const pup = new THREE.Mesh(g.sphere, EYE.pupil); pup.scale.set(r * 0.62, r * 0.34, r * 0.2); pup.position.z = r * 0.425; eg.add(pup); eg.add(ball);
+         const hl = new THREE.Mesh(g.sphere, EYE.spark); hl.scale.setScalar(r * 0.12); hl.position.set(r * 0.24, r * 0.3, r * 0.52); eg.add(hl);
+         const lash = new THREE.Mesh(EYE.lash, EYE.dark); lash.scale.setScalar(r); lash.position.z = r * 0.12; lash.rotation.x = -0.25; eg.add(lash); }
