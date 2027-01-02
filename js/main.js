@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { fargTon } from './farg.js';
 import { clamp, lerp, angDiff, rng, smooth, touch, andas } from './util.js';
-import { tallAt, HOME, HOME as YARDPOS } from './world.js';
+import { tallAt, HOME, HOME as YARDPOS, hitInfo } from './world.js';
 import { buildHome, YARD, MOVE, BIG } from './home.js';
 import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, MITT, HOUSES, BLDGS, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, SEGS, collectList, atStable, collide, redrawSigns } from './world.js';
 import { findPath, friGenvag } from './pathfind.js';
@@ -87,6 +87,9 @@ import { createNet } from './net.js';
 import { buildAlive } from './alive.js';
 import { buildStank } from './stank.js';
 import { VIND } from './sno.js';
+import { MARK } from './hovar.js';
+import { KVAL } from './gang.js';
+import { stenTopp } from './stenar.js';
 import { buildLyktor, LYKT_COST } from './lykta.js';
 import { buildSpar, TRAMP, HOV, KANGA, KLOV, TUFS, PLOG } from './mark.js';
 import { buildPost } from './post.js';
@@ -189,7 +192,7 @@ let qPref = pref('ponyworld.quality', 'auto');
 // På automatiskt läge minns spelet vad enheten klarade förra gången, och börjar där nästa gång.
 const qHint = pref('ponyworld.qhint', '');
 const qName = QUAL[qPref] ? qPref : QUAL[qHint] ? qHint : !touch ? 'high' : (navigator.deviceMemory || 4) <= 4 || (navigator.hardwareConcurrency || 4) <= 4 ? 'low' : 'med';
-const q = QUAL[qName];
+const q = QUAL[qName]; KVAL.namn = qName;
 let soundOn = pref('ponyworld.sound', '1') === '1';
 setSound(soundOn);
 for (const k of ['music', 'amb', 'horse', 'fx']) { const v = parseFloat(pref('ponyworld.vol.' + k, '')); if (v >= 0 && v <= 1) setVolume(k, v); }
@@ -799,6 +802,8 @@ function landar(x, y, z, yaw, v, tung, sort, hw, hl) {
 }
 // Vinden lyfter lite snö från drivornas krön runt omkring.
 let yrT = 0; function snoYr(dt) { if (!world.sno || (yrT -= dt) > 0) return; yrT = q.lite ? 0.16 : 0.05; const a = Math.random() * 6.28, r = 3 + Math.random() * 17, x = camera.position.x + Math.cos(a) * r, z = camera.position.z + Math.sin(a) * r, t = world.sno.topp(x, z); if (t < 0.38) return; const v = 2.2 + Math.random() * 2; stank.yr(x, heightAt(x, z) + t + 0.05, z, VIND[0] * v, VIND[1] * v); }
+MARK.ludd = r => Math.hypot(r.position.x - camera.position.x, r.position.z - camera.position.z) * camera.fov < 300; MARK.nara = r => r.visible && Math.abs(r.position.x - camera.position.x) < 32 && Math.abs(r.position.z - camera.position.z) < 32;
+MARK.at = (x, z, y) => { const h = heightAt(x, z, y); return hitInfo.under ? h : Math.max(h, stenTopp(x, z, y, 0.65)); };
 TRAMP.hov = (h, i, v) => { const r = h.root; if (!r.visible || Math.abs(r.position.x - camera.position.x) > 44 || Math.abs(r.position.z - camera.position.z) > 44) return; const k = r.scale.x || 1, yaw = r.rotation.y;
   if (!h.hoofPos(i, _tp)) { const o = i > 1 ? -0.55 : 0.5, sd = i % 2 ? -0.2 : 0.2; _tp.set(r.position.x + Math.sin(yaw) * o + Math.cos(yaw) * sd, r.position.y, r.position.z + Math.cos(yaw) * o - Math.sin(yaw) * sd); }
   if (h === horse && game.S.swim) return; landar(_tp.x, r.position.y, _tp.z, yaw, v, k, HOV, 0.155 * k, 0.16 * k); };

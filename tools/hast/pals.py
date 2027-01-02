@@ -1,4 +1,4 @@
-# Målar pälsens hårstrån som en bild som kan upprepas åt alla håll: prov/assets/pals.webp. R och G är lutningen, B är hårstråets ton. Stråna ligger längs höjden i bilden.
+# Målar pälsens hårstrån som en bild som kan upprepas åt alla håll: assets/pals.webp. R och G är lutningen, B är hårstråets ton. Stråna ligger längs höjden i bilden.
 # Kör från repots rot: python3 tools/hast/pals.py   (kräver numpy, scipy och pillow). Fungerar lika bra på andra djur med kort päls.
 import numpy as np
 from PIL import Image
@@ -13,4 +13,4 @@ def stra(n,lang,bred,hojd):
 stra(700,130,7,.55);stra(5200,62,1.9,1.)
 H-=gaussian_filter(H,40,mode='wrap');H=gaussian_filter(H,.6,mode='wrap');T=gaussian_filter(T,(1.2,.5),mode='wrap')
 gx=(np.roll(H,-1,1)-np.roll(H,1,1))/2;gy=(np.roll(H,-1,0)-np.roll(H,1,0))/2;e=lambda a,s:np.uint8(np.clip(a/s*.5+.5,0,1)*255)
-Image.fromarray(np.dstack([e(gx,.5),e(gy,.5),e(.55*H/H.std()/2.2+.55*T/T.std()/2.2,1.)])).save('prov/assets/pals.webp',quality=82,method=6)
+Image.fromarray(np.dstack([e(gx,.5),e(gy,.5),e(.55*H/H.std()/2.2+.55*T/T.std()/2.2,1.)])).save('assets/pals.webp',quality=82,method=6)
