@@ -2,8 +2,8 @@
 // raketer samtidigt utan att servern behöver säga något. De slutar av sig själva när tiden är ute.
 // Allt som rör sig räknas på grafikkortet: alla raketer ritas med ett anrop, och all rök och allt sken med ett till.
 import * as THREE from 'three';
-import { cloudTex, FYRLJUS } from './himmel.js?v=1798900447';
-import { bang, mortar, loadBooms } from './audio.js?v=1798900447';
+import { cloudTex, FYRLJUS } from './himmel.js?v=1798900611';
+import { bang, mortar, loadBooms } from './audio.js?v=1798900611';
 
 export const FYR = { from: Date.UTC(2027, 0, 1, 12, 0), to: Date.UTC(2027, 0, 2, 15, 30) };
 export const fyrPa = ms => ms >= FYR.from && ms < FYR.to;

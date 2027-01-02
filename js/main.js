@@ -318,7 +318,7 @@ const npcs = [];
 // Fölhagen: två ston och tre föl som leker. Fölen är små, nyfikna och springer ibland ikapp.
 { const R = rng(99), f = PLACES[4];
   for (let i = 0; i < 5; i++) { const foal = i >= 2, h = buildHorse();
-    h.setLook({ ...defaultSave().look, coat: ['brun', 'skimmel', 'fux', 'isabell', 'morkbrun'][i], mane: ['svart', 'gra', 'rod', 'ljus', 'svart'][i], blaze: i % 2 ? 'blas' : 'stjarn', legs: i % 2 ? 'strumpor' : 'pals', maneStyle: 'kort' }, false, false);
+    h.setLook({ ...defaultSave().look, coat: ['brun', 'skimmel', 'fux', 'isabell', 'morkbrun'][i], mane: ['svart', 'gra', 'rod', 'ljus', 'svart'][i], blaze: i % 2 ? 'blas' : 'stjarn', legs: i % 2 ? 'strumpor' : 'pals', maneStyle: 'kort', ...(foal ? { ras: 'fol' } : {}) }, false, false);
     if (foal) h.root.scale.setScalar(0.56); scene.add(h.root);
     npcs.push({ h, R, s: foal ? SHAPES.fol : SHAPES.hast, foal, name: FOAL_NAMES[i], zx: f.x, zz: f.z, zw: 44, zd: 44, x: f.x + (R() - 0.5) * 36, z: f.z + (R() - 0.5) * 36, yaw: R() * 6, tx: 0, tz: 0, wait: 1 + R() * 6, speed: 0, top: foal ? 3.4 : 1.4, rest: foal ? 0.35 : 1 }); } }
 // De två vilda flockarna följer sin rutt efter klockan. Hästarna skapas först när man är i närheten.
