@@ -20,6 +20,7 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
 - Högt gräs som vajar och viker undan, fåglar som lyfter, och mönster på hästens päls
 - En avgränsad värld på knappt 2 km²: stall, hage, hinderbana, travbana, terrängbana, skog, sjö, bäck med bro, blomsteräng med kvarn, utsiktshöjd och ett fjäll med snö på toppen
 - Avsittning till fots: klappa, mata och borsta hästen
+- Äta gräs: där gräset är högt kan hästen beta, både med ryttare och bredvid. Det ger energi, och gräset blir kort där den har ätit. Siffrorna står i `BETE` i `js/main.js`
 - Hästarna i hagen och Fölhagen går att klappa och ge morötter
 - Val av utseende på häst, utrustning och ryttare
 - Tidtagning på hinderbanan och travbanan, med rekord
