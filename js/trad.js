@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { backlit, ditherLod } from './fx.js';
 import { shadeCrown } from './fartrees.js';
-import { shades, splitDraw, upload } from './urval.js';
+import { shades, splitDraw, upload, seen as synlig } from './urval.js';
 
 const SORT = {   // bark, löv, hur mycket ljus löven släpper igenom, vindens styrka
   ek: ['bark_ek', 'lov_ek', 1.25, 1], ask: ['bark_ek', 'lov_ask', 1.25, 1.1], bjork: ['bark_bjork', 'lov_bjork', 1.35, 1.3], gran: ['bark_ek', 'lov_gran', 0.5, 0.6], buske: ['bark_ek', 'lov_ask', 1.1, 1.5],
@@ -47,7 +47,7 @@ export async function loadTrees(wind, lite, V = '') {
   return out;
 }
 
-const BAND = 10, GRID = 32, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _f = new THREE.Frustum(), _sp = new THREE.Sphere();
+const BAND = 10, GRID = 32, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _sp = new THREE.Sphere();
 // Ett fält av träd av samma sort. dist = var varje nivå slutar, i meter. col(t) = trädets egen färg.
 export function treeField(scene, sort, items, dist, col, shadowR) {
   const n = items.length, L = dist.length, mats = new Float32Array(n * 16), cols = new Float32Array(n * 3), grid = new Map(), c = new THREE.Color(), rad = sort.prims[1].geo; rad.computeBoundingSphere(); const br = rad.boundingSphere;
@@ -60,12 +60,12 @@ export function treeField(scene, sort, items, dist, col, shadowR) {
       grow() { cap *= 2; this.cur = -1; for (const im of [b, l]) { const a = new Float32Array(cap * 16); a.set(im.instanceMatrix.array); im.dispose(); im.instanceMatrix = new THREE.InstancedBufferAttribute(a, 16); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (im.instanceColor) { const q = new Float32Array(cap * 3); q.set(im.instanceColor.array); im.instanceColor = new THREE.InstancedBufferAttribute(q, 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); } } } }; });
   const far = dist[L - 1] + BAND, bak = [];   // bak: träd utanför bild som ändå kastar skugga in i den
   return { update(cam, focus) {
-    for (const l of lv) l.n = 0; bak.length = 0; const cx = cam.position.x, cz = cam.position.z; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (const l of lv) l.n = 0; bak.length = 0; const cx = cam.position.x, cz = cam.position.z; 
     const i0 = Math.floor((cx - far) / GRID), i1 = Math.floor((cx + far) / GRID), j0 = Math.floor((cz - far) / GRID), j1 = Math.floor((cz + far) / GRID);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const a = grid.get(i * 4096 + j); if (!a) continue;
       for (const k of a) { const t = items[k], d = Math.hypot(t.x - cx, t.z - cz); if (d > far) continue;
         // Träd utanför bild ritas bara om deras skugga kan falla in i bilden.
-        _sp.center.set(t.x, t.h + br.center.y * t.s, t.z); _sp.radius = br.radius * t.s + 3; const seen = _f.intersectsSphere(_sp); if (!seen && !(shadowR && Math.hypot(t.x - focus.x, t.z - focus.z) < shadowR && shades(_sp.center.x, _sp.center.y, _sp.center.z, _sp.radius))) continue;
+        _sp.center.set(t.x, t.h + br.center.y * t.s, t.z); _sp.radius = br.radius * t.s + 3; const seen = synlig(_sp.center.x, _sp.center.y, _sp.center.z, _sp.radius); if (!seen && !(shadowR && Math.hypot(t.x - focus.x, t.z - focus.z) < shadowR && shades(_sp.center.x, _sp.center.y, _sp.center.z, _sp.radius))) continue;
         for (let q = 0; q < L; q++) { if (d > dist[q] + BAND || (q && d < dist[q - 1])) continue; const l = lv[q]; if (seen) l.put(k); else if (!q) bak.push(k); } } }
     for (const l of lv) l.seen = l.n; for (const k of bak) lv[0].put(k);
     for (const l of lv) { const ny = l.n > 0 && l.cur !== l.n && (l.cur < 0 || l.n > l.cur); for (const im of [l.b, l.l]) { im.count = im.userData.all = l.n; im.userData.seen = l.seen; im.visible = l.n > 0; if (ny) { upload(im.instanceMatrix, l.n); if (im.instanceColor) upload(im.instanceColor, l.n); } } if (l.n) l.cur = ny ? l.n : l.cur; }

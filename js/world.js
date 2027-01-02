@@ -1,7 +1,7 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
 import { fjarrSkuggor } from './fjarr.js';
-import { setView, settle, shadeCull, fuse, thinned, thin, thinAll, tiles } from './urval.js';
+import { setView, urvalet, thinNya, settle, shadeCull, fuse, thinned, thin, thinAll, tiles } from './urval.js';
 import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js';
 import { tr, getLang } from './i18n.js';
 import { buildGrass, GRASS_CLR } from './grass.js';
@@ -1536,10 +1536,11 @@ export function buildWorld(scene, q) {
     renderer.shadowMap.autoUpdate = sa; for (const b of MIRRORS) b.mesh.visible = true; for (const o of gom) o.visible = true; WU.uReflTex.value = RF.rt.texture; WU.uReflOn.value = amount; }
   // Väljer ut det som syns i den här bilden. Körs sist, när kameran står där den ska.
   const _see = new THREE.Vector3();
-  function see(cam) { setView(cam, sun, false); for (const f of treeFields) f.update(cam, _see); if (grass) grass.pick(); thinAll(); }
+  const U = urvalet([cam => { for (const f of treeFields) f.update(cam, _see); }, ...(grass ? [() => grass.near.userData.pick(), () => grass.far.userData.pick()] : []), () => thinAll()]); let trad = 0;
+  function see(cam) { U.nya = trad !== treeFields.length; trad = treeFields.length; U.kor(cam, sun); if (U.nya) for (const f of treeFields) f.update(cam, _see); if (thinNya()) { setView(cam, sun, false, U.pad(), U.flytt); thinAll(true); } setView(cam, sun, false); }
   const fjarr = q.shadow ? fjarrSkuggor(scene, { terrainAt, ...(q.lite ? { far: 230, near: 32, size: 1024 } : q.shadow >= 4096 ? { far: 420, near: 46, size: touch ? 1536 : 2048 } : { far: 320, near: 40, size: 1280 }) }) : null;
   settle(scene, [sun, sun.target, water, sea.mesh, skyO.sky, sites.lantern, ...fx.filter(Boolean).map(f => f.top.parent), ...Object.values(extras.finds)]);
-  return { fjarr, natur: land.natur, terrain, water, markers, sun, hemi, makeEnv, reflect, noReflect, see, lantern: sites.lantern, ringBell: sites.ring,
+  return { fjarr, natur: land.natur, terrain, water, markers, sun, hemi, makeEnv, reflect, noReflect, see, glom: U.glom, lantern: sites.lantern, ringBell: sites.ring,
     knock(id) { if (fx[id]) fx[id].t = 0; },
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
     update(dt, tod, focus, camPos, wx = { cover: 0.3, haze: 0 }, cam = null) {
