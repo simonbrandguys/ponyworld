@@ -2,8 +2,8 @@
 // med varmare ljus, svalare skuggor och mörkare hörn. Används på datorer och starka mobiler.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { SUNV } from './fx.js?v=1798892407';
-import { FARG_GLSL, GYLLENE } from './farg.js?v=1798892407';
+import { SUNV } from './fx.js?v=1798893668';
+import { FARG_GLSL, GYLLENE } from './farg.js?v=1798893668';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 // Sista steget: solstrålar genom dis och trädkronor, oskärpa ut mot kanterna i hög fart, sedan skärmens färger och den filmiska tonen.

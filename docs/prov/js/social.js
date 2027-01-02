@@ -1,13 +1,13 @@
 // Tillsammans: väljaren för emotes, färdiga hälsningar och fri chatt med ordfilter.
 // Allt skickas som en del av ryttarens närvaro, så inget sparas någonstans.
-import { icon } from './icons.js?v=1798893305';
+import { icon } from './icons.js?v=1798893668';
 import * as THREE from 'three';
-import { EMOTES, EMOTE_CATS } from './emotes.js?v=1798893305';
+import { EMOTES, EMOTE_CATS } from './emotes.js?v=1798893668';
 
 export const QUICK = ['Hej!', 'Ska vi rida ihop?', 'Ska vi hoppa?', 'Följ mig!', 'Snyggt hopp!', 'Fin häst!', 'Tack!', 'Hej då!'];
 
-export { cleanChat } from './filter.js?v=1798893305';
-import { cleanChat } from './filter.js?v=1798893305';
+export { cleanChat } from './filter.js?v=1798893668';
+import { cleanChat } from './filter.js?v=1798893668';
 
 // ---------- Pratbubbla över huvudet ----------
 export function makeBubble() {

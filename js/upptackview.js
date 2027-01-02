@@ -12,9 +12,8 @@ const LOOK = {
 // En sittande uggla, 0,42 meter hög: upprätt kropp, stort runt huvud med ansiktsskiva och ögon som tittar rakt fram.
 export function ugglaGeo(id) {
   const c = LOOK[id], fl = (x, y) => Math.sin(x * 61 + y * 97) * Math.sin(y * 143 + x * 31) > 0.35;
-  const body = loft([[0, 0, 0.02, 0.02], [0.03, 0.005, 0.07, 0.065], [0.11, 0.01, 0.1, 0.095], [0.2, 0.008, 0.098, 0.09], [0.28, 0, 0.075, 0.07], [0.32, 0, 0.04, 0.04]], 16, (z, a, y, v) => { const fram = Math.cos(v) > 0.25; return fl(z, v) ? (fram ? c.ring : c.spets) : fram ? c.buk : c.rygg; });
-  body.rotateX(-Math.PI / 2); body.scale(1, 1, -1);   // loft går längs z. Här reses den upp, med framsidan mot +z
-  { const ix = body.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } body.computeVertexNormals(); }
+  const body = loft([[0, 0, 0.02, 0.02], [0.03, 0.005, 0.07, 0.065], [0.11, 0.01, 0.1, 0.095], [0.2, 0.008, 0.098, 0.09], [0.28, 0, 0.075, 0.07], [0.32, 0, 0.04, 0.04]], 16, (z, a, y, v) => { const fram = Math.cos(v) < -0.25; return fl(z, v) ? (fram ? c.ring : c.spets) : fram ? c.buk : c.rygg; });
+  body.rotateX(-Math.PI / 2);   // loft går längs z. Här reses den upp, med skarven i ryggen
   const vinge = [-1, 1].map(s => ball(c.vinge, s * 0.092, 0.155, -0.02, 0.026, 0.125, 0.07, 10)), skiva = [-1, 1].flatMap(s => [ball(c.ring, s * 0.036, 0.352, 0.048, 0.047, 0.052, 0.022, 12), ball(c.ans, s * 0.036, 0.352, 0.053, 0.04, 0.045, 0.021, 12), ball('#1a120c', s * 0.034, 0.357, 0.07, 0.0155, 0.0155, 0.01, 10), ball('#ffffff', s * 0.034 + 0.005, 0.362, 0.0785, 0.0035, 0.0035, 0.003, 5)]);
   return join([body, ball(c.rygg, 0, 0.352, 0, 0.085, 0.078, 0.07, 14), ...vinge, ...skiva, cone(id === 'uggla' ? '#c9a45a' : '#3a342c', 0, 0.333, 0.08, 0.009, 0.032, 2.5), ball(c.spets, 0, 0.01, -0.07, 0.04, 0.07, 0.016, 8), ...[-1, 1].map(s => tube('#8d7350', [[s * 0.035, 0.02, 0.05], [s * 0.035, -0.004, 0.085]], 0.011, 2, 5))]);
 }

@@ -3,7 +3,7 @@
 // upprepas utan skarv. Det är både snabbare och mer detaljerat än att räkna bruset på nytt i varje bildpunkt.
 import * as THREE from 'three';
 import './farg.js';
-import { clamp } from './util.js?v=1798892407';
+import { clamp } from './util.js?v=1798893668';
 
 const h2 = (x, y, s) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 // Mjukt brus och cellbrus med hela perioder, så att bilden går att lägga kant i kant.
