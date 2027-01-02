@@ -73,7 +73,7 @@ npx serve .
 | `js/spots.js` | Uträknade vägar till platserna och lägen för hästskorna ute i områdena |
 | `js/interiors.js` | Inredningen i stugorna |
 | `js/vildhast.js` | De åtta sällsynta vildhästarna: när de visar sig, och hovspåren som leder dit |
-- `js/fol.js`: föl. Två vuxna hästar får ett föl till nästa morgon, det ärver av båda och växer i fem dagar efter klockan. Resten (sidan i stallet, fölet som följer med ut) finns i `js/main.js`.
+| `js/fol.js` | Föl: vad fölet ärver av sina två föräldrar, när det föds och hur det växer efter klockan |
 | `js/upptack.js` | Regler för djuren i samlarboken, de fyra hemligheterna och hästens tankar |
 | `js/upptackview.js` | Det som syns av dem: ugglor, silversko, glasflöte, hovspår och norrsken |
 | `js/birds.js` | Fåglar som lyfter när man kommer nära |
