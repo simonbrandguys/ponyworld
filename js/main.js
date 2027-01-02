@@ -81,7 +81,7 @@ function inviteCard() {
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
 import { buildUpptack } from './upptackview.js';
 import { ISSJO } from './sites.js';
-import { DJUR, HEMLIGT, TANKAR, UGGLESTEN, FLOTE, ISSJO_R, skuggSpets, kyrkDimma, pagar, ravUte, nastaTanke } from './upptack.js';
+import { DJUR, HEMLIGT, TANKAR, TANKAR_PA, UGGLESTEN, FLOTE, ISSJO_R, skuggSpets, kyrkDimma, pagar, ravUte, nastaTanke } from './upptack.js';
 import { initAudio, resumeAudio, setSound, klockslag, ugglerop, hoof, sfx, ambience, bell, horn, tuneBeat, critter, setVolume, getVolume, musicState } from './audio.js';
 import { createNet } from './net.js';
 import { buildAlive } from './alive.js';
@@ -1841,7 +1841,7 @@ function pageBook() {
     el('p', 'note', 'Strandgaloppen går längs stranden öster om Måsvik, och Skogsslingan ligger öster om Timmerbyn. En rivning ger fyra sekunders tillägg. Du får hästskor för varje nytt rekord.'),
     box('sec', el('h2', '', `Djur · ${save.djur.length} av ${DJUR.length}`), box('djurs', ...DJUR.map(djurKort)), el('p', 'note', 'Djur hamnar här när du har sett dem på nära håll. Några är bara ute när det är mörkt.')),
     box('sec', el('h2', '', `Hemligheter · ${save.hemligt.length} av ${HEMLIGT.length}`), ...HEMLIGT.map(h => { const har = save.hemligt.includes(h.id); return box('hem' + (har ? '' : ' no'), el('b', '', har ? h.n : '?'), el('span', '', har ? h.t : 'Händer bara ibland.')); })),
-    save.tanke.ids.length ? box('sec', el('h2', '', 'Hästens tankar'), ...TANKAR.filter(q => save.tanke.ids.includes(q.id)).map(q => el('p', 'tankar', q.t))) : null,
+    TANKAR_PA && save.tanke.ids.length ? box('sec', el('h2', '', 'Hästens tankar'), ...TANKAR.filter(q => save.tanke.ids.includes(q.id)).map(q => el('p', 'tankar', q.t))) : null,
     box('sec', el('h2', '', 'Ridleder'), box('cols2', ...TRAILS.map(t => row(`${t.name} · ${t.pts.length} skyltar`, save.stamps[t.id] ? `${save.stamps[t.id]} stämpl${save.stamps[t.id] > 1 ? 'ar' : 'el'}` : no))), el('p', 'note', 'Rid förbi skyltarna i nummerordning. Första skylten för varje led syns på kartan som en färgad prick.')),
     box('sec', el('h2', '', `Hemliga platser · ${save.places.length} av ${PLACES.length}`), chips(PLACES.map(p => [p.name, save.places.includes(p.id)]))),
     box('sec', el('h2', '', `Samlarbok · ${save.found.length} av ${collectList().length}`), chips(collectList().map(f => [f.name, save.found.includes(f.id)])), el('p', 'note', 'Fjädrar, svampar, blommor och snäckor ligger gömda i världen. Svampar växer i skogen, blommor på öppna fält och snäckor längs stranden vid Kusten. Leta efter en liten ljus prick som svävar.'))))];

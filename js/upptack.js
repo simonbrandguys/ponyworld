@@ -74,8 +74,9 @@ export const TANKAR = [
   { id: 'sal', djur: 'sal', t: 'Långt ute på en ö i havet är det några som bara ligger och latar sig.' },
   { id: 'norrsken', hem: 'norrsken', t: 'Uppe vid Issjön kan natten byta färg. Men bara när det har snöat.' },
 ];
+export const TANKAR_PA = false;   // avstängt tills vidare: inga tankar visas, varken ute eller i ridboken
 export const TANKE_VILA = 3 * 864e5;
 export function nastaTanke(save, now) {
-  const s = save.tanke; if (now - s.t < TANKE_VILA && now >= s.t) return null;
+  if (!TANKAR_PA) return null; const s = save.tanke; if (now - s.t < TANKE_VILA && now >= s.t) return null;
   return TANKAR.find(q => !s.ids.includes(q.id) && !(q.hem && save.hemligt.includes(q.hem)) && !(q.djur && save.djur.includes(q.djur)) && !(q.id === 'djur' && save.djur.length >= DJUR.length)) || null;
 }

@@ -1,10 +1,10 @@
 // Saker att upptäcka: djuren i samlarboken, fyra hemligheter som bara händer ibland, och hästens tankar som leder dit.
 // Här finns bara regler, så att de går att testa för sig. Det som syns och hörs finns i upptackview.js.
 // Allt räknas fram ur klockan, vädret och tidvattnet, så att alla spelare ser samma sak samtidigt.
-import { clamp, lerp, smooth } from './util.js?v=1798893688';
-import { heightAt, PLACES } from './world.js?v=1798893688';
-import { KYRKA, ISSJO } from './sites.js?v=1798893688';
-import { ISLES, BANK } from './land.js?v=1798893688';
+import { clamp, lerp, smooth } from './util.js?v=1798893956';
+import { heightAt, PLACES } from './world.js?v=1798893956';
+import { KYRKA, ISSJO } from './sites.js?v=1798893956';
+import { ISLES, BANK } from './land.js?v=1798893956';
 
 // ---------- Djuren ----------
 // r: så nära man ska vara, i meter. Djuret måste också synas i bild en liten stund.
@@ -74,8 +74,9 @@ export const TANKAR = [
   { id: 'sal', djur: 'sal', t: 'Långt ute på en ö i havet är det några som bara ligger och latar sig.' },
   { id: 'norrsken', hem: 'norrsken', t: 'Uppe vid Issjön kan natten byta färg. Men bara när det har snöat.' },
 ];
+export const TANKAR_PA = false;   // avstängt tills vidare: inga tankar visas, varken ute eller i ridboken
 export const TANKE_VILA = 3 * 864e5;
 export function nastaTanke(save, now) {
-  const s = save.tanke; if (now - s.t < TANKE_VILA && now >= s.t) return null;
+  if (!TANKAR_PA) return null; const s = save.tanke; if (now - s.t < TANKE_VILA && now >= s.t) return null;
   return TANKAR.find(q => !s.ids.includes(q.id) && !(q.hem && save.hemligt.includes(q.hem)) && !(q.djur && save.djur.includes(q.djur)) && !(q.id === 'djur' && save.djur.length >= DJUR.length)) || null;
 }

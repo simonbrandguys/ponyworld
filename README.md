@@ -27,7 +27,7 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
 - Val av utseende på häst, utrustning och ryttare
 - Tidtagning på hinderbanan och travbanan, med rekord
 - Tolv gyllene hästskor som göms på nya platser varje dag och låser upp utrustning
-- Saker att upptäcka: 14 djur i ridboken som räknas när man sett dem på nära håll, fyra hemligheter som bara händer ibland (kvällssol, dimma, ebb, snö), och hästens tankar som ledtråd högst en var tredje dag
+- Saker att upptäcka: 14 djur i ridboken som räknas när man sett dem på nära håll, fyra hemligheter som bara händer ibland (kvällssol, dimma, ebb, snö). Hästens tankar som ledtråd är avstängda tills vidare (`TANKAR_PA` i `js/upptack.js`)
 - Band till hästen som växer utan tak
 - Konto med unikt användarnamn där allt sparas
 - Hem-knappen: flyttar spelaren och hästen direkt till det egna stallet, var i världen de än är
