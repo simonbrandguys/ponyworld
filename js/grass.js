@@ -1,4 +1,4 @@
-// Gräs överallt. Två lager strån följer kameran: ett tätt lager nära och ett glesare med bredare strån längre bort.
+// Gräs överallt. Två lager strån följer den man är: ett tätt lager nära och ett glesare med bredare strån längre bort.
 // Varje strå hämtar sin färg från marken precis under sig och krymper mjukt mot noll i ytterkanten,
 // så att gräset smälter ihop med marken och aldrig syns "laddas in". Allt räknas på grafikkortet.
 // Markens höjd, gräsets längd och blommorna ligger i ett rutnät om 64 x 64 punkter (200 meter) som följer kameran genom hela världen.
@@ -39,6 +39,7 @@ function layer(scene, o, count, S, blades, bw, bh, spread) {
   const aOff = new THREE.InstancedBufferAttribute(off, 4); aOff.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aOff', aOff); geo.instanceCount = 0;
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   const cut = o.fancy || (o.petals && bw < 0.02);   // utskurna kronblad: överallt på hög nivå, bara nära på mellannivå, eftersom det kostar på mobil
+  const stam = cut && bw < 0.02;   // det nära lagret: blommorna har stjälk
   const U = { uS: { value: S }, uCam: o.uCam, uP: o.uP, uT: o.uT, uH: { value: o.win.tA }, uGo: { value: o.win.tC }, uG: { value: o.map }, uFw: { value: (bw < 0.02 ? 0.075 : 0.1) * (cut ? 1.5 : 1) }, uClr: GRASS_CLR, uDetG: { value: o.det }, uNo: o.uNo, uPonds: { value: o.ponds }, uGW: { value: new THREE.Vector3(o.size, WC, o.waterY) } };
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, SHADE, SPAR, TACKE);
@@ -69,28 +70,30 @@ void grassCalc(){
   float cr = cos(aOff.z), sr = sin(aOff.z); vec3 p = vec3(position.x * cr - position.z * sr, position.y, position.x * sr + position.z * cr) * sc;
   tall *= mix(0.3, 1.0, smoothstep(uClr.z * 0.7, uClr.z + 0.01, length(w - uClr.xy)));   // kort gräs runt hästen medan man ryktar
   // En del av stråna blommar: då blir strået en liten blomma som vaggar strax ovanför gräset.
-  vFl = vec3(-1.0); vFq = vec2(0.0); float pick = fract(aCen.w + aOff.w * 7.13);
+  vFl = vec3(-1.0); vFq = vec2(0.0); vec3 fo = vec3(0.0); float fz = 0.0, kv, pick = fract(aCen.w + aOff.w * 7.13);
   if (cv.b > 0.02 && pick < cv.b * 0.42) { vec2 q = aCen.xy; vec3 bl = vec3(q.x * cr - q.y * sr, aCen.z * 1.06, q.x * sr + q.y * cr) * sc;
     // Blomman är en liten trekant som vänder sig mot kameran och ligger lite bakåtlutad. Långt bort görs den större, så att fälten behåller sin färg.
-    float sd = position.x == aCen.x && position.z == aCen.y ? 0.0 : (aTip > 0.5 ? 0.0 : (aSide > 0.5 ? 1.0 : -1.0)), fz = uFw * (0.75 + 0.5 * fract(aCen.w * 5.7 + aOff.w * 3.1)) * mix(0.62, 1.9, smoothstep(4.0, 70.0, dist)) * sc;
-    vec2 tc2 = normalize(uCam.xz - w + 1e-3), rt = vec2(-tc2.y, tc2.x); vFq = aTip > 0.5 ? vec2(0.0, -1.0) : vec2(sd * 0.866, 0.5);
-    p = bl + vec3(rt.x * vFq.x, vFq.y * 0.72, rt.y * vFq.x) * fz - vec3(tc2.x, 0.0, tc2.y) * vFq.y * 0.6 * fz;
+    // Nära går trekantens spets ner till roten och blir blommans stjälk, så att ingen blomma svävar. Alla hörn följer först med blommans mitt när strået böjs, och flyttas ut sist.
+    float sd = position.x == aCen.x && position.z == aCen.y ? 0.0 : (aTip > 0.5 ? 0.0 : (aSide > 0.5 ? 1.0 : -1.0)); fz = uFw * (0.75 + 0.5 * fract(aCen.w * 5.7 + aOff.w * 3.1)) * mix(0.62, 1.9, smoothstep(4.0, 70.0, dist)) * sc;
+    vec2 tc2 = normalize(cameraPosition.xz - w + 1e-3); vFq = aTip > 0.5 ? vec2(0.0, -1.0) : vec2(sd * 0.866, 0.5); p = bl;
+    fo = vec3(-tc2.y * vFq.x, vFq.y * 0.72, tc2.x * vFq.x) - vec3(tc2.x, 0.0, tc2.y) * vFq.y * 0.6;
     float hk = fract(aOff.w * 3.7) < 0.16 ? mod(hue + 1.0 + floor(aOff.w * 2.0), 3.0) : hue, v2 = fract(aOff.w * 11.3 + aCen.w);
     vFl = hk < 0.5 ? vec3(0.80, 0.06, 0.03) : hk < 1.5 ? vec3(0.12, 0.14, 0.72) : hk < 2.5 ? (v2 < 0.35 ? vec3(0.95, 0.58, 0.03) : vec3(0.92, 0.9, 0.8)) : vec3(0.5, 0.13, 0.42); vFl *= 0.8 + 0.4 * v2; }
   // Där jorden är bar är gräset glest, och i groparna och på tuvorna är det olika högt.
-  vec2 rel = tackRel(w); if (rel.y > 0.02) { float ba = bart(uDetG, vGuv, rel.x, rel.y); sc *= 1.0 - step(0.16, aOff.w) * ba; p *= 1.0 - step(0.16, aOff.w) * ba; tall *= mix(1.0, 0.6, ba) * mix(1.0, mix(0.8, 1.3, smoothstep(0.1, 0.75, rel.x)), rel.y); }
+  vec2 rel = tackRel(w); if (rel.y > 0.02) { float ba = bart(uDetG, vGuv, rel.x, rel.y); kv = 1.0 - step(0.16, aOff.w) * ba; p *= kv; fz *= kv; tall *= mix(1.0, 0.6, ba) * mix(1.0, mix(0.8, 1.3, smoothstep(0.1, 0.75, rel.x)), rel.y); }
   if (rel.y > 0.02) { vec3 tn = tackN(w); gNrm = normalize(mix(gNrm, normalize(vec3(tn.x * 1.7, tn.y, tn.z * 1.7)), rel.y)); vGc *= mix(vec3(1.0), mix(vec3(0.60, 0.70, 0.62), vec3(1.22, 1.14, 0.94), smoothstep(0.05, 0.85, rel.x)), rel.y); }
   // I skuggan under träden är gräset glest och kort. Tuvor i olika höjd gör ängen ojämn.
-  float cn = smoothstep(0.06, 0.5, texture2D(uShM, w / 5200.0 + 0.5).r), tuva = fract(sin(dot(floor(w * 1.4), vec2(12.9898, 78.233))) * 43758.5453); p *= 1.0 - cn * step(0.38, aOff.w); p *= smoothstep(0.5, 2.2, distance(vec3(w.x, h, w.y), cameraPosition)); tall *= mix(1.0, 0.7, cn) * (0.72 + 0.5 * tuva); vTon = fract(aCen.w * 9.1 + aOff.w * 5.3);
+  float cn = smoothstep(0.06, 0.5, texture2D(uShM, w / 5200.0 + 0.5).r), tuva = fract(sin(dot(floor(w * 1.4), vec2(12.9898, 78.233))) * 43758.5453); kv = (1.0 - cn * step(0.38, aOff.w)) * smoothstep(0.5, 2.2, distance(vec3(w.x, h, w.y), cameraPosition)); p *= kv; fz *= kv; tall *= mix(1.0, 0.7, cn) * (0.72 + 0.5 * tuva); vTon = fract(aCen.w * 9.1 + aOff.w * 5.3);
   // Nedtrampat gräs ligger platt åt sitt eget håll och reser sig sakta.
   float tk = sparK(w); if (tk > 0.0) tk *= textureLod(uTr, w / uTrO.z, 0.0).b; tall *= 1.0 - 0.5 * tk;
-  p.y *= tall; p.xz *= mix(1.0, tall, 0.25); { float pl = p.y * tk; p.xz += vec2(cr, sr) * pl * 0.95; p.y -= pl * 0.72; }
+  p.y *= tall; p.xz *= mix(1.0, tall, 0.25); vec2 rot = p.xz; { float pl = p.y * tk; p.xz += vec2(cr, sr) * pl * 0.95; p.y -= pl * 0.72; }
   // Vindvågor som drar över fälten. Samma formel finns i markens material.
   vGust = smoothstep(0.35, 1.0, sin(dot(w, vec2(0.052, 0.031)) - uT * 1.25 + 2.2 * sin(w.y * 0.019 + uT * 0.17)));
   // Vind, och strån som viker undan där hästen går.
   float wv = sin(uT * 1.6 + w.x * 0.33 + w.y * 0.27) * 0.22 + sin(uT * 3.3 + w.x * 1.1 + aOff.w * 6.0) * 0.08 + vGust * 0.42;
   vec2 away = w + p.xz - uP.xz; float dd = max(length(away), 0.05), push = (1.0 - smoothstep(0.4, 1.7, dd)) * 0.9 / max(1.0, tall * 0.7);
   p.x += p.y * (wv + push * away.x / dd); p.z += p.y * (wv * 0.6 + push * away.y / dd); p.y *= (1.0 - 0.55 * push) * (1.0 - 0.12 * vGust);
+  fz *= clamp(0.4 + 0.5 * tall, 0.5, 0.9); if (fz > 0.0) { ${stam ? 'if (aTip > 0.5) { vFq.y = -max(1.0, length(vec3(p.x - rot.x, p.y, p.z - rot.y)) / fz); p = vec3(rot.x, 0.0, rot.y); } else p += fo * fz;' : 'p += fo * fz;'} }
   gPos = vec3(w.x + p.x, h + p.y, w.y + p.z); vTip = aTip; vSh = treeShade(w, dist) * (1.0 - 0.28 * tk); if (rel.y > 0.02) vSh *= mix(vec3(1.0), vec3(0.5, 0.57, 0.7), rel.y * tkS(uB, uBk, w / uBk.z, h + 0.1));
 }
 void main() { grassCalc();`)
@@ -101,7 +104,7 @@ void main() { grassCalc();`)
  diffuseColor.rgb = vGc * (0.86 + 0.28 * big) * mix(0.46, 1.42, vTip) * (1.0 + 0.22 * vGust * vTip);
  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.04, 0.72), smoothstep(0.55, 0.8, texture2D(uDetG, vGuv * 91.0).b) * 0.5);
  { float gl = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, gl * mix(vec3(0.98, 1.12, 0.46), vec3(1.5, 1.16, 0.55), step(0.84, vTon)), 0.42); }   // varje strå har sin ton, och några är torra
- if (vFl.r > -0.5) { diffuseColor.rgb = vFl; ${cut ? 'float fr = length(vFq); if (fr > 0.4 + 0.1 * cos(5.0 * atan(vFq.y, vFq.x))) discard; diffuseColor.rgb = mix(vec3(0.8, 0.5, 0.05), vFl * (0.75 + 0.6 * fr), smoothstep(0.1, 0.16, fr));' : ''} }
+ if (vFl.r > -0.5) { vec3 gron = diffuseColor.rgb; diffuseColor.rgb = vFl; ${cut ? 'float fr = length(vFq); if (fr > 0.4 + 0.1 * cos(5.0 * atan(vFq.y, vFq.x))) { ' + (stam ? 'if (vFq.y > 0.0 || abs(vFq.x) > max(0.05, fwidth(vFq.x) * 0.6)) discard; diffuseColor.rgb = gron * 0.9;' : 'discard;') + ' } else diffuseColor.rgb = mix(vec3(0.8, 0.5, 0.05), vFl * (0.75 + 0.6 * fr), smoothstep(0.1, 0.16, fr));' : ''} }
  float cs = smoothstep(0.44, 0.6, texture2D(uDetG, vGuv * 0.31 + uT * vec2(0.0016, 0.0006)).b * 0.6 + texture2D(uDetG, vGuv * 0.12 - uT * vec2(0.0004, 0.0009)).b * 0.4); diffuseColor.rgb *= mix(vec3(1.05, 1.04, 1.0), vec3(0.6, 0.65, 0.76), cs) * vSh;`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');   // samma ljus på stråets båda sidor
   };
@@ -128,9 +131,8 @@ void main() { grassCalc();`)
 export function buildGrass(scene, o) {
   const win = groundWindow(o.cover);
   const d = { rng: o.rng, fancy: o.fancy, petals: o.petals, uCam: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uT: o.wind, uNo: { value: [new THREE.Vector4(), new THREE.Vector4()] }, ponds: [0, 1].map(k => (o.ponds && o.ponds[k] ? new THREE.Vector3(o.ponds[k].x, o.ponds[k].z, o.ponds[k].r) : new THREE.Vector3(0, 0, -1))), win, map: o.map, det: o.det, size: o.size, waterY: o.waterY, sno: o.sno };
-  const near = layer(scene, d, o.near, 56, 8, o.bl[0], 0.33, 0.3), far = layer(scene, d, o.far, 190, 5, o.bl[1], 0.42, 0.9), fw = new THREE.Vector3(), mid = new THREE.Vector3(NaN, 0, 0), want = new THREE.Vector3();
+  const near = layer(scene, d, o.near, 56, 8, o.bl[0], 0.33, 0.3), far = layer(scene, d, o.far, 190, 5, o.bl[1], 0.42, 0.9);
   return { near, far, pick() { near.userData.pick(); far.userData.pick(); }, update(focus, cam, hoof, no) {
-    // Gräset ligger mest framför kameran, där man ser det. Stråna står still i världen, det är bara fältets mitt som glider åt sidan man tittar.
-    if (cam) { cam.getWorldDirection(fw); fw.y = 0; fw.normalize(); } want.copy(focus).addScaledVector(fw, 7); if (!(mid.distanceTo(want) < 45)) mid.copy(want); else mid.lerp(want, 0.12);
-    win.update(mid.x, mid.z); d.uCam.value.copy(mid); d.uP.value.copy(hoof); no.forEach((r, k) => { if (r) d.uNo.value[k].set(r.x, r.z, r.hw, r.hd); else d.uNo.value[k].set(0, 0, 0, 0); }); } };
+    // Fältets mitt är där man är, aldrig åt det håll man tittar. Strånas längd och blommornas storlek räknas från mitten, så annars växer och krymper gräset när kameran vrids.
+    win.update(focus.x, focus.z); d.uCam.value.copy(focus); d.uP.value.copy(hoof); no.forEach((r, k) => { if (r) d.uNo.value[k].set(r.x, r.z, r.hw, r.hd); else d.uNo.value[k].set(0, 0, 0, 0); }); } };
 }
