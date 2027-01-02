@@ -597,6 +597,8 @@ const EN = [
   ["Hemligheter · {} av {}", "Secrets · {1} of {2}"],
   ["Händer bara ibland.", "Only happens sometimes."],
   ["Hästens tankar", "Your horse’s thoughts"],
+  // Raser
+  ['Ras', 'Breed'], ['Varmblod', 'Warmblood'], ['Friesian', 'Friesian'], ['Percheron', 'Percheron'], ['Andalusian', 'Andalusian'], ['Haflinger', 'Haflinger'], ['Shetland', 'Shetland'],
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };

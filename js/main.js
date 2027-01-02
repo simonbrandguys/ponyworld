@@ -21,7 +21,7 @@ import { buildRider, HIP, loadRiderModels } from './rider.js';
 import { createGame, fmtTime, CHARGE_T } from './game.js';
 import { buildInteriors } from './interiors.js';
 import { buildBirds, buildAnimals } from './birds.js';
-import { OPTIONS, colorOf, TABS, defaultSave, normalizeSave, normalizeHome, STABLES, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, homeSig, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js';
+import { OPTIONS, VALJRAS, colorOf, TABS, defaultSave, normalizeSave, normalizeHome, STABLES, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, homeSig, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js';
 import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onSaved, onGift, cheatBonus, onInvite, INVITE } from './save.js';
 { const q = new URLSearchParams(location.search).get('inv'); if (q && /^[\p{L}\p{N}_]{3,16}$/u.test(q)) { try { localStorage.setItem('ponyworld.inv', q); } catch (e) { /* ingen lagring */ } } }
 onInvite((names, by) => { const fresh = names.filter(n => !(save.inv || []).includes(n)), mine = by && save.invBy !== by ? by : '', k = fresh.length + (mine ? 1 : 0); if (!k) return;
@@ -1567,7 +1567,7 @@ function row(a, b) { const r = el('div', 'row'); r.append(el('span', '', a), b i
 function thumb(key, id) { const i = new Image(); i.loading = 'lazy'; i.decoding = 'async'; i.draggable = false; i.alt = ''; i.src = `assets/ting/${key}_${id}.webp`; return i; }
 // Porträtt av just den häst eller ryttare det gäller, med rätt päls, man och kläder. De ritas ett i taget i bakgrunden och sparas så länge spelet är öppet.
 const faces = { done: new Map(), wait: new Map(), rig: null };
-const FACE_H = ['coat', 'pattern', 'mane', 'maneStyle', 'blaze'], FACE_R = ['body', 'helmet', 'top', 'hair', 'hairStyle', 'skin'];
+const FACE_H = ['ras', 'coat', 'pattern', 'mane', 'maneStyle', 'blaze'], FACE_R = ['body', 'helmet', 'top', 'hair', 'hairStyle', 'skin'];
 function face(look, kind = 'horse', cls = 'face') {
   const s = el('span', cls), im = new Image(), key = kind + (kind === 'horse' ? FACE_H : FACE_R).map(k => look[k]).join(); im.alt = ''; im.draggable = false; s.append(im);
   if (faces.done.has(key)) im.src = faces.done.get(key); else { im.src = kind === 'horse' ? `assets/ting/coat_${look.coat}.webp` : `assets/ting/helmet_${look.helmet}.webp`; const w = faces.wait.get(key); if (w) w.ims.push(im); else faces.wait.set(key, { look: { ...look }, kind, ims: [im] }); }
@@ -1583,7 +1583,7 @@ function updateFaces() {
     r.h.setLook({ ...w.look, rug: 'inget' }, person ? 55 : 0, person); if (person) r.rd.setLook(w.look);
     for (let i = 0; i < 12; i++) { r.h.update(1 / 20, { speed: 0, steer: 0, jump: -1, mode: 'idle', react: null, slope: 0 }); if (person) r.rd.update(1 / 20, { mounted: true, speed: 0, gait: 0, stride: 0, action: null, wave: -1, jump: -1, emote: null }); }
     r.h.root.traverse(o => { if (!o.isMesh) return; let q = o, mine = false; while (q) { if (q === r.hold) mine = true; q = q.parent; } if (o.userData.fm === undefined) o.userData.fm = o.layers.mask; o.layers.mask = person && !mine ? 0 : o.userData.fm; });
-    const [pos, at, fov] = person ? [[0.5, 2.5, 1.7], [0, 2.4, -0.05], 17] : [[2.1, 2, 2.7], [0, 1.9, 1.06], 27]; r.cam.fov = fov; r.cam.updateProjectionMatrix(); r.cam.position.set(...pos); r.cam.lookAt(...at); r.sc.updateMatrixWorld(true);
+    const [pos, at, fov] = person ? [[0.5, 2.5, 1.7], [0, 2.4, -0.05], 17] : [[2.1, 2, 2.7], [0, 1.9, 1.06], 27]; r.cam.fov = fov; r.cam.updateProjectionMatrix(); const hk = person ? 1 : r.h.huvudK; r.cam.position.set(...pos).multiplyScalar(hk); r.cam.lookAt(at[0], at[1] * hk, at[2] * hk); r.sc.updateMatrixWorld(true);
     const rt0 = renderer.getRenderTarget(), col = renderer.getClearColor(new THREE.Color()).clone(), al = renderer.getClearAlpha(), ac = renderer.autoClear;
     renderer.setRenderTarget(r.rt); renderer.setClearColor(0, 0); renderer.autoClear = true; renderer.clear(); renderer.render(r.sc, r.cam); renderer.readRenderTargetPixels(r.rt, 0, 0, N, N, r.px); renderer.setRenderTarget(rt0); renderer.setClearColor(col, al); renderer.autoClear = ac;
     const cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = cv.height = N; const d = c.createImageData(N, N);
@@ -1664,7 +1664,7 @@ function pageBox() {
   const odds = BOX.tiers.map(t => { const n = boxPool(t[0]), have = n.filter(o => save.owned.includes(o.key + ':' + o.it.id)).length, r = row(t[1], `${String(t[2]).replace('.', ',')} % · ${have} ${tr('av')} ${n.length}`), d = el('i', 'dot'); d.style.cssText = `background:${t[3]};margin-right:1rem;width:1.1rem;height:1.1rem`; r.firstChild.prepend(d); return r; });
   return [box('page', box('two eq', box('', art, el('h1', '', 'Pony Box'), el('p', 'note', keyLine()), box('brow', open)), scroll('', 'odds', el('h2', '', 'Chanser'), box('', ...odds, row('Öppnade boxar', String(save.boxes))), el('p', 'note', 'Boxnycklar får du när du klarar alla dagens uppdrag, når en ny ryttarnivå, hämtar ett svårt uppdrag eller hittar regnbågens skatt. De går inte att köpa. Saker du redan har kommer aldrig igen, och var tionde box ger minst något sällsynt.'))))];
 }
-let newName = ''; const newLook = { coat: 'fux' };
+let newName = ''; const newLook = { ras: 'varmblod', coat: 'fux' };
 // När en ny häst har flyttat in visas vad den är född till, en gren i taget.
 function talentReveal(name, tal, look) {
   const ov = el('div'), st = el('div', 'bxs'), star = isStar(tal), orb = el('div', 'bxorb'); ov.id = 'boxOv'; ov.className = 't' + (star ? 4 : talSum(tal) >= 15 ? 2 : 1) + ' open hint'; ov.style.setProperty('--tc', star ? '#FFD873' : '#4f9a5c');
@@ -1746,7 +1746,7 @@ function drawer(title, kids, close, cats) { $('#menu').classList.add('dr'); cons
 function startDesign() { designS.on = true; freshTab = true; showDesign(); renderPanel(); }
 function designKids() {
   const k = [el('p', 'note', 'Bestäm hur din nya häst ska se ut. Vad den är född till – hoppning, snabbhet, kondition och smidighet – får du veta först när den har flyttat in. Varje häst är särskilt bra på något.')];
-  for (const key of ['coat', 'mane', 'maneStyle', 'blaze', 'legs']) { const items = OPTIONS[key].items.filter(c => !c.box && (c.cost || 0) < 999); if (!items.some(c => c.id === newLook[key])) newLook[key] = items[0].id;
+  for (const key of [...(VALJRAS ? ['ras'] : []), 'coat', 'mane', 'maneStyle', 'blaze', 'legs']) { const items = OPTIONS[key].items.filter(c => !c.box && (c.cost || 0) < 999); if (!items.some(c => c.id === newLook[key])) newLook[key] = items[0].id;
     const s = el('div', 'strip'); s.dataset.s = 'n' + key; s.style.padding = '.3rem'; for (const it of items) { const b = el('button', 'item' + (newLook[key] === it.id ? ' on' : '')), cap = el('span', 'cap'); cap.append(el('span', '', it.n)); b.append(thumb(key, it.id), cap); b.addEventListener('click', () => { newLook[key] = it.id; showDesign(); renderPanel(); }); s.append(b); } k.push(box('sec', el('h3', '', OPTIONS[key].label), s)); }
   const inp = el('input'); inp.maxLength = 16; inp.placeholder = tr('Hästens namn'); inp.setAttribute('aria-label', tr('Hästens namn')); inp.value = newName; inp.addEventListener('input', () => { newName = inp.value; });
   const buy = priced('Köp', STALL.horseCost, () => { const name = inp.value.replace(/[<>]/g, '').trim().slice(0, 16); if (!name) { toast('Ge hästen ett namn först.'); inp.focus(); return; } if (!homePay(STALL.horseCost)) return;
