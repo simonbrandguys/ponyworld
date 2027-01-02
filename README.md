@@ -5,6 +5,7 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
 ## Vad som finns
 
 - Ridning i halt, skritt, trav och galopp
+- Backarna norr om stallgården: klippor, avsatser, raviner och trädgrupper (`js/backar.js`, `js/backarview.js`)
 - Hopp som laddas: håll in knappen och släpp mitt i ringen för högsta hoppet. Felfria hopp ger poäng
 - Full fart: håll spaken längst ut, eller W eller Shift, i två sekunder i galopp så springer hästen drygt 40 procent fortare
 - Hoppa stillastående: hästen hoppar rakt upp där den står. Är det ett staket eller hinder precis framför tar den sats och hoppar över

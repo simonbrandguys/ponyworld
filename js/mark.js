@@ -138,15 +138,16 @@ void main(){ vec2 p = vU; float d = 0.0, rim = 0.0, t = vK.x;
 }
 
 // Lösa stenar med samma yta som berget. aWy är vattenytans höjd där stenen ligger: strax ovanför den är stenen blöt och mörk.
-export function stenMaterial(lite) {
+// ljus: hur mycket ljusare stenen är än det vanliga berget.
+export function stenMaterial(lite, ljus = 1) {
   const m = new THREE.MeshLambertMaterial({ color: '#ffffff' });
   m.onBeforeCompile = s => { Object.assign(s.uniforms, YTA);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWy; varying vec3 vSw, vSn; varying float vWy;').replace('#include <begin_vertex>', '#include <begin_vertex>\n { mat4 im = modelMatrix;\n#ifdef USE_INSTANCING\n im = modelMatrix * instanceMatrix;\n#endif\n vSw = (im * vec4(position, 1.0)).xyz; vSn = normalize(mat3(im) * normal); vWy = aWy; }');
     s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vSw, vSn; varying float vWy; uniform sampler2D uSten; vec3 gB;\n${BERG_GLSL}\nvoid main() {`)
       .replace('#include <map_fragment>', `vec3 wn = normalize(vSn), wx = dFdx(vSw), wy = dFdy(vSw); vec4 a = bergYta(vSw, wn, 2.6, wx, wy), b = ${lite ? 'vec4(0.0, 0.0, 0.0, 0.5)' : 'bergYta(vSw + 1.7, wn, 0.8, wx, wy)'}; float h = a.w * 0.65 + b.w * 0.35, hal = smoothstep(0.2, 0.5, a.w);
- vec3 st = mix(vec3(0.16, 0.155, 0.145), vec3(0.27, 0.26, 0.235), a.w) * (0.45 + 1.2 * h) * mix(0.4, 1.0, hal); float mos = smoothstep(0.55, 0.95, wn.y + a.y * 0.5 + (b.w - 0.5) * 0.4) * smoothstep(0.3, 0.7, vSw.y - vWy); st = mix(st, mix(vec3(0.05, 0.09, 0.02), vec3(0.12, 0.17, 0.04), b.w), mos * 0.85);
+ vec3 st = mix(vec3(0.16, 0.155, 0.145), vec3(0.27, 0.26, 0.235), a.w) * (0.45 + 1.2 * h) * mix(0.4, 1.0, hal) * vec3(${ljus.toFixed(2)}, ${ljus.toFixed(2)}, ${(ljus === 1 ? 1 : ljus * 1.07).toFixed(2)}); float mos = smoothstep(0.55, 0.95, wn.y + a.y * 0.5 + (b.w - 0.5) * 0.4) * smoothstep(0.3, 0.7, vSw.y - vWy); st = mix(st, mix(vec3(0.05, 0.09, 0.02), vec3(0.12, 0.17, 0.04), b.w), mos * 0.85);
  float blot = smoothstep(0.42, 0.12, vSw.y - vWy + (a.w - 0.5) * 0.25); st *= mix(1.0, 0.36, blot); diffuseColor.rgb = st; gB = a.xyz * 1.0 + b.xyz * 0.6;`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(gB, 0.0)).xyz);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n { float f = pow(1.0 - max(dot(normalize(vViewPosition), normal), 0.0), 3.0); totalEmissiveRadiance += vec3(0.5, 0.6, 0.7) * blot * f * 0.16; }'); };
-  m.customProgramCacheKey = () => 'sten' + (lite ? 1 : 0); return m;
+  m.customProgramCacheKey = () => 'sten' + (lite ? 1 : 0) + ljus; return m;
 }

@@ -1,6 +1,7 @@
 // Vägen över öppen mark till en punkt som inte ligger vid någon väg, till exempel en annan ryttare.
 // Söker på ett rutnät runt staket, hus och träd (A*). Kommer man inte ända fram leder vägen så nära det går.
-import { SEGS, collide, heightAt, waterAt } from './world.js';
+import { SEGS, collide, heightAt, waterAt, cliffAt } from './world.js';
+import { iBacke } from './backar.js';
 
 const C = 2, RAD = 1.1, MARGIN = 140, MAXN = 40000;   // rutans storlek, hästens bredd, hur långt utanför man letar, och högsta antal rutor
 const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
@@ -21,10 +22,11 @@ export function findPath(sx, sz, tx, tz) {
     for (const [dx, dz, L] of DIRS) { const nx = cx + dx, nz = cz + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue; const j = nz * W + nx; if (done[j]) continue; const st = look(j); if (st === 2) continue;
       if (dx && dz && (look(cz * W + nx) === 2 || look(nz * W + cx) === 2)) continue;
       if (st === 1 && Math.abs(hs[j] - hs[i]) > L * C * 0.8) continue;   // för brant
+      if (iBacke(px(i), pz(i))) { const x = px(i), z = pz(i), ux = dx / L, uz = dz / L; if (Math.abs(cliffAt(x, z, ux, uz, hs[i])) > 0.9 || Math.abs(cliffAt(x + ux, z + uz, ux, uz, heightAt(x + ux, z + uz))) > 0.9) continue; }   // klippkanterna är smalare än rutorna
       const c = g[i] + L * C * (st === 3 ? 4 : 1); if (c < g[j]) { g[j] = c; from[j] = i; push(j, c + hd(j) * 1.2); } } }
   const ids = []; for (let i = best; i >= 0; i = from[i]) ids.unshift(i);
   // Räta ut: hoppa över punkter så länge det är fritt rakt fram.
-  const clear = (a, b) => { const d = Math.hypot(px(a) - px(b), pz(a) - pz(b)), m = Math.ceil(d / 0.9); let h = hs[a]; for (let k = 1; k <= m; k++) { const f = k / m, i = cell(px(a) + (px(b) - px(a)) * f, pz(a) + (pz(b) - pz(a)) * f); if (look(i) === 2 || (look(i) === 3 && state[a] !== 3) || Math.abs(hs[i] - h) > 2.2) return false; h = hs[i]; } return true; };
+  const clear = (a, b) => { const d = Math.hypot(px(a) - px(b), pz(a) - pz(b)), m = Math.ceil(d / 0.9); let h = hs[a]; for (let k = 1; k <= m; k++) { const f = k / m, i = cell(px(a) + (px(b) - px(a)) * f, pz(a) + (pz(b) - pz(a)) * f); if (look(i) === 2 || (look(i) === 3 && state[a] !== 3) || Math.abs(hs[i] - h) > 2.2) return false; if (iBacke(px(i), pz(i))) { const x = px(a) + (px(b) - px(a)) * f, z = pz(a) + (pz(b) - pz(a)) * f; if (Math.abs(cliffAt(x, z, (px(b) - px(a)) / d, (pz(b) - pz(a)) / d, heightAt(x, z))) > 0.9) return false; } h = hs[i]; } return true; };
   const pts = []; let a = 0; while (a < ids.length - 1) { let b = Math.min(ids.length - 1, a + 40); while (b > a + 1 && !clear(ids[a], ids[b])) b--; pts.push({ x: px(ids[b]), z: pz(ids[b]), fine: true }); a = b; }
   return { pts, left: hd(best), n };
 }
