@@ -1,4 +1,4 @@
-// Gör bilderna på allt man kan välja och köpa (assets/ting/<del>_<sak>.webp), på varje emote (emote_<id>.webp) och på djuren i samlarboken (djur_<id>.webp), ur spelets egna modeller.
+// Gör bilderna på allt man kan välja och köpa (assets/ting/<del>_<sak>.webp), på varje emote (emote_<id>.webp) och på djuren och vildhästarna i ridboken (djur_<id>.webp, vild_<id>.webp), ur spelets egna modeller.
 // Kör från repots rot när en ny sak har lagts till i js/data.js eller js/emotes.js:  node tools/ting/bilder.mjs [del ...]
 // Kräver playwright, python3 med Pillow, och three 0.160 uppackat (sätt THREE_DIR till mappen).
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process'; import { createRequire } from 'module';
@@ -16,7 +16,7 @@ const jobs = await p.evaluate(async () => {
   const THREE = await import('three'), { buildHorse, loadHorseModel, HORSE_OPT } = await import('/js/horse.js'), { buildRider, loadRiderModels } = await import('/js/rider.js'), { tackGeos } = await import('/js/tackmesh.js'), { OPTIONS, defaultSave } = await import('/js/data.js'), { EMOTES, EMOTE } = await import('/js/emotes.js');
   await Promise.all([loadHorseModel(), loadRiderModels()]);
   const R3 = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R3.setSize(320, 320); R3.toneMapping = THREE.ACESFilmicToneMapping; R3.toneMappingExposure = 1;
-  HORSE_OPT.blob = false; const H = buildHorse(), R = buildRider(), hold = new THREE.Group(), sc = new THREE.Scene(), item = new THREE.Group(), T = tackGeos(); hold.add(R.root); H.seat.add(hold); sc.add(H.root, item, new THREE.HemisphereLight('#eaf2ff', '#a08a68', 1.6));
+  HORSE_OPT.blob = false; const H = buildHorse(), R = buildRider(), hold = new THREE.Group(), sc = new THREE.Scene(), item = new THREE.Group(), T = tackGeos ? tackGeos() : null; hold.add(R.root); H.seat.add(hold); sc.add(H.root, item, new THREE.HemisphereLight('#eaf2ff', '#a08a68', 1.6));
   for (const [c, i, x, y, z] of [['#fff1d8', 2.6, -3, 6, 6], ['#cfe2ff', 1.2, 6, 3, -2]]) { const s = new THREE.DirectionalLight(c, i); s.position.set(x, y, z); sc.add(s); }
   const base = { ...defaultSave().look, coat: 'fux', mane: 'ljus', maneStyle: 'lang', pattern: 'ingen', blaze: 'ingen', legs: 'strumpor', saddle: 'brun', pad: 'vit', rug: 'inget', wraps: 'inga', bridle: 'brun', top: 'vit', helmet: 'svart', pants: 'beige', boots: 'svart', hair: 'blond', hairStyle: 'svans', skin: 'a', body: 'tjej' };
   const MANE = { fux: 'ljus', brun: 'svart', morkbrun: 'svart', svart: 'svart', skimmel: 'gra', isabell: 'vit', black: 'svart', vit: 'vit', palomino: 'vit', silver: 'vit', rodskimmel: 'rod', natt: 'svart', guld: 'vit' };
@@ -37,6 +37,7 @@ const jobs = await p.evaluate(async () => {
     return snap(cam || [[1.3, .6, 4], [0, .05, 0], 25.5]); };
   // Djuren i samlarboken: djuret, var mitten är och hur stort det är i bild.
   const { DJUR } = await import('/js/upptack.js'), { SPEC, sealGeo, gullBody } = await import('/js/lifeview.js'), { ugglaGeo } = await import('/js/upptackview.js'), { furry, furMat } = await import('/js/pals.js'), { buildAnimals, buildBirds } = await import('/js/birds.js');
+  const { RARE } = await import('/js/vildhast.js');
   const gom = new THREE.Scene(), vilda = buildAnimals(gom, false), faglar = buildBirds(gom, 3);
   const djur = id => { const g = new THREE.Group(), add = (geo, x = 0, y = 0, z = 0, mat = furMat(), rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; g.add(m); }, L = 9, vm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); let yaw = -0.95;
     if (SPEC[id]) { const s = SPEC[id], f = id === 'far'; add(furry(s.body(), L, f ? 42 : 110)); add(furry(s.head(), L, f ? 55 : 130), ...s.neck); g.children[1].rotation.y = -0.15; for (const [x, z] of s.legs) add(furry(s.leg(), L, 150), x, s.hip, z); }
@@ -45,7 +46,7 @@ const jobs = await p.evaluate(async () => {
     else { const k = ['sparv', 'skata', 'duva'].indexOf(id), b = k < 0 ? { g: vilda.ducks[1].g } : faglar.flocks[k].birds[0]; if (b.wings) for (const w of b.wings) w.visible = false; b.g.position.set(0, 0, 0); b.g.rotation.set(0, 0, 0); g.add(b.g); }
     H.root.visible = false; item.visible = true; item.clear(); item.add(g); g.rotation.y = yaw; g.updateMatrixWorld(true); const q = new THREE.Box3().setFromObject(g, true), c = q.getCenter(new THREE.Vector3()), r = Math.max(q.max.x - q.min.x, q.max.y - q.min.y) * 0.5;
     g.position.sub(c).multiplyScalar(1); const ut = new THREE.Group(); ut.add(g); ut.scale.setScalar(1 / r); item.add(ut); const bild = snap([[0, 1.1, 7.5], [0, 0, 0], 19.5]); item.clear(); return bild; };
-  window.ting = (key, id) => { if (key === 'emote') return emote(id); if (key === 'djur') return djur(id); const it = OPTIONS[key].items.find(i => i.id === id), tack = key === 'saddle' || key === 'pad', rid = RID.includes(key);
+  window.ting = (key, id) => { if (key === 'emote') return emote(id); if (key === 'djur') return djur(id); if (key === 'vild') { H.root.visible = true; item.visible = false; hold.visible = false; H.root.traverse(o => { if (o.userData.lm !== undefined) o.layers.mask = o.userData.lm; }); H.setLook({ ...base, blaze: 'ingen', legs: 'pals', maneStyle: 'lang', ...RARE.find(q => q.id === id).look }, 0, false); for (let i = 0; i < 20; i++) H.update(1 / 30, { speed: 0, steer: 0, jump: -1, mode: 'idle', react: null, slope: 0 }); return snap([[4.6, 1.9, 3.4], [0, 1.15, .12], 31]); } const it = OPTIONS[key].items.find(i => i.id === id), tack = key === 'saddle' || key === 'pad', rid = RID.includes(key);
     H.root.visible = !tack; item.visible = tack; item.clear();
     if (tack) { const m = new THREE.MeshStandardMaterial({ color: it.c, roughness: key === 'pad' ? .9 : .45, vertexColors: true, side: THREE.DoubleSide }); item.add(new THREE.Mesh(T[key], m)); if (key === 'saddle') item.add(new THREE.Mesh(T.strapDown, m), new THREE.Mesh(T.ironDown, new THREE.MeshStandardMaterial({ color: '#c9ccd0', metalness: .6, roughness: .3, vertexColors: true, side: THREE.DoubleSide }))); return snap([[2.3, 2.1, 1.5], key === 'pad' ? [0, 1.38, -.06] : [0, 1.33, -.06], key === 'pad' ? 23 : 25]); }
     const lk = { ...base, [key]: id }; if (key === 'coat') { lk.mane = MANE[id] || 'svart'; lk.legs = 'pals'; } if (key === 'wraps') { lk.legs = 'pals'; if (id === 'match') lk.pad = 'marin'; } if (['hair', 'hairStyle', 'skin'].includes(key)) lk.helmet = 'svart';
@@ -53,7 +54,7 @@ const jobs = await p.evaluate(async () => {
     for (let i = 0; i < 20; i++) { H.update(1 / 30, { speed: 0, steer: 0, jump: -1, mode: 'idle', react: null, slope: 0 }); R.update(1 / 30, { mounted: true, speed: 0, gait: 0, stride: 0, action: null, wave: -1, jump: -1, emote: null }); }
     H.root.traverse(o => { if (!o.isMesh) return; let q = o, r = false; while (q) { if (q === hold) r = true; q = q.parent; } if (o.userData.lm === undefined) o.userData.lm = o.layers.mask; o.layers.mask = rid && !r ? 0 : o.userData.lm; });
     return snap(V[key]); };
-  return [...Object.keys(OPTIONS).flatMap(k => OPTIONS[k].items.map(i => [k, i.id])), ...EMOTES.map(e => ['emote', e.id]), ...DJUR.map(d => ['djur', d.id])];
+  return [...Object.keys(OPTIONS).flatMap(k => OPTIONS[k].items.map(i => [k, i.id])), ...EMOTES.map(e => ['emote', e.id]), ...DJUR.map(d => ['djur', d.id]), ...RARE.map(q => ['vild', q.id])];
 });
 fs.mkdirSync(OUT, { recursive: true }); let n = 0;
 for (const [k, id] of jobs) { if (only.length && !only.includes(k)) continue; fs.writeFileSync(`${TMP}/${k}_${id}.png`, Buffer.from((await p.evaluate(([k, id]) => ting(k, id), [k, id])).split(',')[1], 'base64')); n++; }
