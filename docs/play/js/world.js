@@ -1,31 +1,34 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { fjarrSkuggor } from './fjarr.js?v=1798892407';
-import { setView, urvalet, thinNya, settle, shadeCull, fuse, thinned, thin, thinAll, tiles } from './urval.js?v=1798892407';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js?v=1798892407';
-import { tr, getLang } from './i18n.js?v=1798892407';
-import { buildGrass, GRASS_CLR } from './grass.js?v=1798892407';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist, touch, andas } from './util.js?v=1798892407';
-import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798892407';
-import { STENAR, addSten } from './stenar.js?v=1798892407';
-import { YTA, SPAR, SPAR_GLSL, loadYta, MARK_PRE, MARK_MAIN, MARK_SPAR, MARK_GLOW, stenMaterial } from './mark.js?v=1798892407';
-import { block } from './natur.js?v=1798892407';
-import { backe, backeK, iBacke, backeFarg, placera, vaggKrock } from './backar.js?v=1798892407';
-import { buildBackar } from './backarview.js?v=1798892407';
-import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798892407';
-import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, FALL, ISLES, headland } from './land.js?v=1798892407';
-import { SKOG, WILDJUMPS } from './tracks.js?v=1798892407';
+import { fjarrSkuggor } from './fjarr.js?v=1798893377';
+import { setView, urvalet, thinNya, settle, shadeCull, fuse, thinned, thin, thinAll, tiles } from './urval.js?v=1798893377';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js?v=1798893377';
+import { tr, getLang } from './i18n.js?v=1798893377';
+import { buildGrass, GRASS_CLR } from './grass.js?v=1798893377';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist, touch, andas } from './util.js?v=1798893377';
+import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL, SNOW } from './fx.js?v=1798893377';
+export { SNOW };
+import { STENAR, addSten } from './stenar.js?v=1798893377';
+import { buildTacke } from './tacke.js?v=1798893377';
+import { buildSno } from './sno.js?v=1798893377';
+import { YTA, SPAR, SPAR_GLSL, loadYta, MARK_PRE, MARK_MAIN, MARK_SPAR, MARK_GLOW, stenMaterial } from './mark.js?v=1798893377';
+import { block } from './natur.js?v=1798893377';
+import { backe, backeK, iBacke, backeFarg, placera, vaggKrock } from './backar.js?v=1798893377';
+import { buildBackar } from './backarview.js?v=1798893377';
+import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798893377';
+import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, FALL, ISLES, headland } from './land.js?v=1798893377';
+import { SKOG, WILDJUMPS } from './tracks.js?v=1798893377';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
-import { buildLand } from './landview.js?v=1798892407';
-import { buildSky, waterMat } from './himmel.js?v=1798892407';
-import { SPOTS } from './spots.js?v=1798892407';
-import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798892407';
-import { buildWild } from './wildview.js?v=1798892407';
-import { loadTrees, treeField, nearFade } from './trad.js?v=1798892407';
-import { buildSites } from './sitesview.js?v=1798892407';
-import { rampAt } from './land.js?v=1798892407';
-import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798892407';
-import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798892407';
+import { buildLand } from './landview.js?v=1798893377';
+import { buildSky, waterMat } from './himmel.js?v=1798893377';
+import { SPOTS } from './spots.js?v=1798893377';
+import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798893377';
+import { buildWild } from './wildview.js?v=1798893377';
+import { loadTrees, treeField, nearFade } from './trad.js?v=1798893377';
+import { buildSites } from './sitesview.js?v=1798893377';
+import { rampAt } from './land.js?v=1798893377';
+import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798893377';
+import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798893377';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
@@ -224,7 +227,31 @@ export function terrainAt(x, z) {
   if (TILES.size) { const i = cellOf(x), j = cellOf(z), T = TILES.get(j * ON + i);
     if (T) { const S = T.s, M = S + 1, gx = clamp((x + OUT / 2 - i * OCELL) / OCELL * S, 0, S - 1e-4), gz = clamp((z + OUT / 2 - j * OCELL) / OCELL * S, 0, S - 1e-4), a = gx | 0, b = gz | 0, fx = gx - a, fz = gz - b, k = b * M + a, h = T.h;
       return fx + fz <= 1 ? h[k] + (h[k + 1] - h[k]) * fx + (h[k + M] - h[k]) * fz : h[k + M + 1] + (h[k + M] - h[k + M + 1]) * (1 - fx) + (h[k + 1] - h[k + M + 1]) * (1 - fz); } }
-  return plainAt(x, z); }
+  return REL.on ? plainAt(x, z) + svall(x, z) + tuvor(x, z) : plainAt(x, z); }
+// Marken som de stora rutorna visar: samma som ovan men utan tuvor och gropar, som är mindre än rutorna.
+const grovAt = (x, z) => (isFine(x, z) ? terrainAt(x, z) : plainAt(x, z) + (REL.on ? svall(x, z) : 0));
+// ---------- Ojämn mark ----------
+// svall: mjuka vågor på 25 till 60 meter i mitten av världen. tuvor: kullar, gropar och tuvor på 2 till 10 meter överallt, högst en dryg meter.
+// Båda försvinner mjukt mot vägar, stigar, hus, banor och vatten. De slås på när allt sådant har fått sin plats.
+const REL = { on: false }, SVN = 161, SVM = new Float32Array(SVN * SVN).fill(-1), TUN = 1665, TUM = new Uint8Array(TUN * TUN);
+// Hur långt det är till närmaste ställe där marken ska vara jämn, i meter.
+function friMark(x, z) { const r2 = x * x + z * z, h = plainAt(x, z); if (h < 1.3) return 0;
+  let m = Math.min(roadDist(x, z) - 3, laneDist(x, z) - 1.8, (h - 1.3) * 8); if (m <= 0) return 0;
+  if (r2 < 800000) { const D = (a, r) => { m = Math.min(m, Math.hypot(x - a.x, z - a.z) - r); };
+    m = Math.min(m, pathDist(x, z) - 2, Math.sqrt(r2) - Z.stable.r, rectDist(x, z, Z.arena) - 2, trackDist(x, z) - RO - 2, rectDist(x, z, Z.pasture) - 1, rectDist(x, z, Z.home) - 7); if (m <= 0) return 0;
+    D(Z.mill, 7); D(Z.mount, 30); D(GLADE, GLADE.r + 3); D(PLACES[1], 13); for (const c of CABINS) D(c, 10); for (const p of PLACES.slice(3, 6)) D(p, p.r + 5); for (const p of PONDS) D(p, p.r + 5); for (const j of JUMPS) D(j, 7);
+    const rv = riverAt(x, z), k = kanalAt(x, z); if (rv) m = Math.min(m, rv.d - 9); if (k) m = Math.min(m, k.d - k.hw - 5); }
+  if (r2 > 672400) { const v = villageAt(x, z, 110); if (v) m = Math.min(m, Math.hypot(x - v.x, z - v.z) - 82); if (!clearLand(x, z) || !clearRamp(x, z) || deckNear(x, z)) return 0; const l = levelAt(x, z); if (l !== null) m = Math.min(m, (h - l - 0.5) * 6); const f = hayAt(x, z, 4); if (f) m = Math.min(m, 2); }
+  for (const a of [-5, 5]) for (const b of [-5, 5]) if (isFine(x + a, z + b)) return 0;
+  return Math.max(0, m); }
+function svall(x, z) { const r = Math.hypot(x, z); if (r > 800) return 0; const u = (x + 1000) / 12.5, v = (z + 1000) / 12.5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j;
+  const at = (a, b) => { const k = b * SVN + a; if (SVM[k] < 0) SVM[k] = smooth(5, 42, friMark(a * 12.5 - 1000, b * 12.5 - 1000)); return SVM[k]; }, m = (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g; if (m < 0.004) return 0;
+  return m * smooth(800, 730, r) * (4.6 * (noise(x * 0.021 + 13, z * 0.021 + 5) - 0.42) + 1.9 * (noise(x * 0.045 + 3, z * 0.039 + 31) - 0.5)); }
+const tuMask = (x, z) => { const u = (x + OUT / 2) / 3.125, v = (z + OUT / 2) / 3.125, i = clamp(Math.floor(u), 0, TUN - 2), j = clamp(Math.floor(v), 0, TUN - 2), f = u - i, g = v - j;
+  const at = (a, b) => { const k = b * TUN + a; if (!TUM[k]) TUM[k] = 1 + Math.round(254 * smooth(0, 7, friMark(a * 3.125 - OUT / 2, b * 3.125 - OUT / 2))); return TUM[k] - 1; }; return ((at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g) / 254; };
+function tuvor(x, z) { if (Math.abs(x) > 2590 || Math.abs(z) > 2590) return 0; const m = tuMask(x, z); if (m < 0.004) return 0; const k = 0.45 + 0.75 * smooth(0.3, 0.7, noise(x * 0.023 + 50, z * 0.023 + 9));   // en del ställen är jämnare, andra knöligare
+  const v = 0.42 + k * (1.25 * (noise(x * 0.13 + 7, z * 0.13 + 2) - 0.5) + 0.26 * smooth(0.5, 0.84, noise(x * 0.43 + 1, z * 0.43 + 17)) - 0.42 * smooth(0.64, 0.88, noise(x * 0.19 + 23, z * 0.19 + 41)));
+  return m * 0.5 * (v + Math.sqrt(v * v + 0.03)); }   // groparna får rund botten
 export const isFine = (x, z) => TILES.has(cellOf(z) * ON + cellOf(x));
 for (let j = 0; j < ON; j++) for (let i = 0; i < ON; i++) OH[j * ON + i] = fineAt(i * OCELL - OUT / 2, j * OCELL - OUT / 2);
 // Bara de rutor i backarna som har en kant delas fint. Resten ritas som vanlig mark.
@@ -761,7 +788,7 @@ function buildTerrain(q) {
   const G = 320, n = G + 1, pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = (i / G - 0.5) * SIZE, z = (j / G - 0.5) * SIZE, k = j * n + i;
-    pos[k * 3] = x; pos[k * 3 + 1] = terrainAt(x, z); pos[k * 3 + 2] = z;
+    pos[k * 3] = x; pos[k * 3 + 1] = grovAt(x, z); pos[k * 3 + 2] = z;
     uv[k * 2] = i / G; uv[k * 2 + 1] = 1 - j / G;
   }
   for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { if (isFine((i + 0.5) / G * SIZE - SIZE / 2, (j + 0.5) / G * SIZE - SIZE / 2)) continue; const a = j * n + i, b = a + 1, c = a + n, d = c + 1; idx.push(a, c, b, b, c, d); }
@@ -778,8 +805,9 @@ function buildTerrain(q) {
       // Snön: den ligger i fjällen ovanför byn när det har snöat. Samma formel finns i snowMask i life.js.
       s.uniforms.uSnow = SNOW; s.uniforms.uWet = WET; s.uniforms.uWetH = WU.uHor; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnw = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <alphatest_fragment>', `if ( uSnow > 0.004 && vSnw.z < -800.0 ) { float sr = length( vSnw.xz ), sm = max( smoothstep( 1430.0, 1560.0, -vSnw.z ), smoothstep( 36.0, 58.0, vSnw.y ) ) * smoothstep( 0.55, 0.8, -vSnw.z / sr ) * smoothstep( 830.0, 980.0, sr );
-  float sn = texture2D( uDet, vMapUv * 61.0 ).b * 0.6 + texture2D( uDet, vMapUv * 9.0 ).b * 0.4, sk = smoothstep( 0.0, 0.35, sm * uSnow * 1.35 - sn * 0.6 );
+        .replace('#include <alphatest_fragment>', `float fs = dot( vSnw.xz, vSnw.xz ) < 640000.0 ? smoothstep( 91.0, 106.0, vSnw.y ) : vSnw.z < -800.0 ? smoothstep( 168.0, 200.0, vSnw.y ) : 0.0;
+ if ( fs > 0.0 || ( uSnow > 0.004 && vSnw.z < -800.0 ) ) { float sr = length( vSnw.xz ), sm = max( smoothstep( 1430.0, 1560.0, -vSnw.z ), smoothstep( 36.0, 58.0, vSnw.y ) ) * smoothstep( 0.55, 0.8, -vSnw.z / sr ) * smoothstep( 830.0, 980.0, sr );
+  float sn = texture2D( uDet, vMapUv * 61.0 ).b * 0.6 + texture2D( uDet, vMapUv * 9.0 ).b * 0.4, sk = smoothstep( 0.0, 0.35, max( fs, vSnw.z < -800.0 ? sm * uSnow : 0.0 ) * 1.35 - sn * 0.6 );
   // I branterna ligger snön bara på avsatserna, så att berget sticker fram.
   sk *= mix( 1.0, smoothstep( 0.66, 0.9, gWn.y + gBump.y * 0.42 + ( sn - 0.5 ) * 0.25 ), smoothstep( 0.93, 0.8, gWn.y ) ); sk *= 1.0 - 0.9 * clamp( gBlot / max( uFall.w, 1.0 ) * 1.5, 0.0, 1.0 ); gSnow = sk;
   if ( sk > 0.01 ) { float dr = 0.5; ${LITE ? '' : `if ( gDist < 90.0 ) { vec2 su = vSnw.xz / 6.5, ax = dFdx( vSnw.xz ) / 6.5, ay = dFdy( vSnw.xz ) / 6.5; float q = 1.0 / 256.0, r0 = textureGrad( uRel, su, ax, ay ).b; dr = r0; gBump = mix( gBump, vec3( r0 - textureGrad( uRel, su + vec2( q, 0.0 ), ax, ay ).b, 0.0, r0 - textureGrad( uRel, su + vec2( 0.0, q ), ax, ay ).b ) * 9.0 * smoothstep( 90.0, 20.0, gDist ), sk ); } else`} gBump *= 1.0 - 0.8 * sk;
@@ -810,7 +838,7 @@ ${LITE ? ' gBump = vec3(0.0);   // på svagare enheter hoppas reliefen över, de
  diffuseColor.rgb *= 1.0 - korn * 0.26 * (smoothstep(0.35 + kw, 0.1, abs(kx - 0.9))) * smoothstep(900.0, 250.0, gDist) / (1.0 + kw * 1.5);`}
  // Under träden ligger jord, barr och gamla löv, och gräset glesnar. Kartan över kronorna visar var.
  float cano = smoothstep(0.03, 0.5, texture2D(uShM, vSnw.xz / ${OUT.toFixed(1)} + 0.5).r + (big - 0.5) * 0.45) * grassy;
- vec3 jord = vec3(0.0625); vec2 jx = dFdx(vSnw.xz), jy = dFdy(vSnw.xz); if (cano > 0.01 || (grassy < 0.99 && gDist < 70.0)) jord = textureGrad(uJord, vSnw.xz / 3.3, jx / 3.3, jy / 3.3).rgb${q.shadow < 4096 ? '' : ' * 0.62 + textureGrad(uJord, vSnw.zx / 10.7, jx.yx / 10.7, jy.yx / 10.7).rgb * 0.38'}; float jl = dot(jord, vec3(0.3, 0.59, 0.11)) * 16.0;
+ vec3 jord = vec3(0.0625); vec2 jx = dFdx(vSnw.xz), jy = dFdy(vSnw.xz); if (cano > 0.01 || gDist < 70.0) jord = textureGrad(uJord, vSnw.xz / 3.3, jx / 3.3, jy / 3.3).rgb${q.shadow < 4096 ? '' : ' * 0.62 + textureGrad(uJord, vSnw.zx / 10.7, jx.yx / 10.7, jy.yx / 10.7).rgb * 0.38'}; float jl = dot(jord, vec3(0.3, 0.59, 0.11)) * 16.0;
  float gl0 = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, gl0 * vec3(1.06, 1.1, 0.5), 0.34 * grassy);   // gräsgrönt i stället för neongrönt
  vec3 forna = mix(jord * vec3(3.6, 3.1, 2.3), jl * vec3(0.20, 0.115, 0.045), smoothstep(0.45, 0.75, d1.b) * 0.7);
  diffuseColor.rgb = mix(diffuseColor.rgb, forna, cano * 0.8);
@@ -837,7 +865,7 @@ ${MARK_GLOW}`)
 function seamNormals(geo, st) {
   const p = geo.attributes.position, n = geo.attributes.normal, H = SIZE / 2;
   for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k); if (x * x + z * z < 672400 || Math.max(Math.abs(x), Math.abs(z)) > OUT / 2 - 30) continue; let near = Math.abs(Math.abs(x) - H) < 1 || Math.abs(Math.abs(z) - H) < 1; for (let a = -1; a < 2 && !near; a += 2) for (let b = -1; b < 2; b += 2) if (isFine(x + a * st * 0.5, z + b * st * 0.5)) { near = true; break; } if (!near) continue;
-    const gx = (terrainAt(x + 3.125, z) - terrainAt(x - 3.125, z)) / 6.25, gz = (terrainAt(x, z + 3.125) - terrainAt(x, z - 3.125)) / 6.25, l = Math.hypot(gx, 1, gz); n.setXYZ(k, -gx / l, 1 / l, -gz / l); }
+    const gx = (grovAt(x + 3.125, z) - grovAt(x - 3.125, z)) / 6.25, gz = (grovAt(x, z + 3.125) - grovAt(x, z - 3.125)) / 6.25, l = Math.hypot(gx, 1, gz); n.setXYZ(k, -gx / l, 1 / l, -gz / l); }
 }
 function buildOuter(inner, q) {
   const N = OUT / OCELL, n = N + 1, H = SIZE / 2, pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
@@ -948,9 +976,10 @@ async function loadModels(scene, base, chunks, fields, q) {
   }
   const o = new THREE.Object3D(), col = new THREE.Color(), R = rng(606);
   // Ställer ut en modell på många platser, ruta för ruta. far = hur långt bort den ritas.
-  function scatter(prims, items, far, lift, shadow, sten) {
+  // nara: [var den här modellen börjar, var den slutar] när två modeller delar på avståndet.
+  function scatter(prims, items, far, lift, shadow, sten, nara = null) {
     if (!items.length) return;
-    const cells = new Map(), CS = 200, mats = prims.map(p => ditherLod(p.mat, new THREE.Vector4(0, far + 10, 1, 34)));
+    const cells = new Map(), CS = 200, mats = prims.map(p => ditherLod(p.mat, nara ? new THREE.Vector4(nara[0], nara[1] || far + 10, 10, nara[1] ? 10 : 34) : new THREE.Vector4(0, far + 10, 1, 34)));
     for (const t of items) { const key = Math.floor(t.x / CS) + ',' + Math.floor(t.z / CS); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); }
     for (const arr of cells.values()) {
       const light = arr.some(t => t.lt), ms = prims.map((p, pi) => { const m = new THREE.InstancedMesh(p.geo, mats[pi], arr.length); m.castShadow = shadow && !LITE; if (p.depth) m.customDepthMaterial = p.depth; return m; });
@@ -960,7 +989,7 @@ async function loadModels(scene, base, chunks, fields, q) {
         ms.forEach(m => { m.setMatrixAt(i, o.matrix); if (light) m.setColorAt(i, col.setScalar(t.lt || 1)); });
         cx += t.x / arr.length; cz += t.z / arr.length;
       });
-      ms.forEach(m => { m.computeBoundingSphere(); scene.add(m); thin(m, { far: far + 45 }); });
+      ms.forEach(m => { m.computeBoundingSphere(); scene.add(m); thin(m, { far: nara && nara[1] ? nara[1] + 14 : far + 45, fran: nara && nara[0] ? nara[0] - 4 : 0 }); });
       chunks.push({ x: cx, z: cz, ms, far, cur: -2 });
     }
   }
@@ -990,8 +1019,9 @@ async function loadModels(scene, base, chunks, fields, q) {
       scatter(wf[3], FERNS.filter((f, i) => i % 2 === 0).map(f => ({ ...f, s: f.s * 1.1 })), 150, 0, false);
     } catch (e) { /* blommorna är valfria */ }
     // Stenblocken har samma yta som berget. Måtten följer de gamla modellerna, så att hindren stämmer.
-    const rocks = [41, 46, 52].map((n, k) => { const geo = block(n, LITE ? 2 : 3); geo.scale(0.44, 0.56, 0.44); geo.translate(0, 0.32, 0); geo.setAttribute('aWy', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(-999), 1)); return [{ geo, mat: stenMaterial(LITE), depth: null }]; });
-    rocks.forEach((r, k) => scatter(r, ROCKS.filter(t => t.k === k).map(t => ({ ...t, lt: t.lt ? 1.15 : 0 })), 420, -0.12, true, true));
+    const rocks = det => [41, 46, 52].map(n => { const geo = block(n, det); geo.scale(0.44, 0.56, 0.44); geo.translate(0, 0.32, 0); geo.setAttribute('aWy', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(-999), 1)); return [{ geo, mat: stenMaterial(LITE), depth: null }]; });
+    // Längre bort än 45 meter räcker en enklare form: sprickorna och mossan finns i ytans ljus, inte i formen.
+    const fin = LITE ? 2 : 3, N0 = 45; [[fin, [0, N0], true], [fin - 1, [N0, 0], false]].forEach(([det, nara, nr]) => rocks(det).forEach((r, k) => scatter(r, ROCKS.filter(t => t.k === k).map(t => ({ ...t, lt: t.lt ? 1.15 : 0 })), nr ? N0 + 20 : 420, -0.12, nr, nr, nara)));
   } catch (e) { /* modellerna gick inte att läsa: de enkla träden står kvar */ }
 }
 function buildFences(scene) {
@@ -1279,7 +1309,7 @@ const WIND = { value: 0 };
 const IMP_WAIT = [];   // trädbilder som väntar på att trädens egna bilder ska läsas in   // tiden som driver vinden i löven
 // Vatten som speglar himlen: färgen blandas mellan djupet och himlen beroende på vinkeln man ser det ur,
 // små vågor rör ytan, solen glittrar och kanten mot stranden tonas ut.
-export const SNOW = { value: 0 }, SEAWIND = { value: 0 }, WET = { value: 0 }, RAIN = { value: 0 };   // snön på marken och blåsten till havs
+export const SEAWIND = { value: 0 }, WET = { value: 0 }, RAIN = { value: 0 };   // blåsten till havs och vätan
 const WU = { uWind: SEAWIND, uRain: RAIN, uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 }, uFog: { value: new THREE.Color('#a9c6e6') }, uReflTex: { value: null }, uReflVP: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } };
 const MIRRORS = [];   // allt vatten som kan spegla: sjön, dammarna och ån
 const waterMaterial = (flat, mirror, flod) => waterMat(WU, flat, mirror, LITE, flod);
@@ -1481,12 +1511,19 @@ function buildTall(scene, count) {
 }
 
 // På svagare enheter kastar bara hästar, ryttare och enstaka föremål nära ryttaren skugga. Träd och staket gör det inte.
+// Nu finns allt som marken ska vara jämn runt. Det som redan har fått en höjd flyttas med. Träd och stenar får stå lite djupare i tuvorna, det sparar tid vid laddningen.
+REL.on = true; for (const L of [TREES, BIOME_TREES, EDGE_TREES, ROCKS, BUSHES, FLOWERS, FERNS, WILDFL, ORCHARD, BACKSAK.STENAR, BACKSAK.KLIPPOR]) for (const t of L) { if (t.rel || isFine(t.x, t.z)) continue; const d = svall(t.x, t.z) + (L === FLOWERS || L === WILDFL || L === FERNS ? tuvor(t.x, t.z) : 0); if (!d) continue; if (t.h !== undefined) t.h += d; if (t.y !== undefined) t.y += d; t.rel = 1; }
 let LITE = false, treesSolid = false;
 // Byggs i steg med korta pauser emellan, så att sidan lever medan den laddar.
 export async function buildWorld(scene, q) {
   LITE = !!q.lite; await andas(0.52);
   const terrain = buildTerrain(q);
-  await andas(0.6); const outerG = buildOuter(terrain, q); scene.add(terrain); scene.add(outerG); const fineLod = buildFine(scene, terrain, outerG, q.lite ? 260 : q.shadow >= 2048 ? 700 : 420); tiles(terrain, 334); tiles(outerG, 870);
+  await andas(0.6); const outerG = buildOuter(terrain, q); scene.add(terrain); scene.add(outerG); const fineLod = buildFine(scene, terrain, outerG, q.lite ? 260 : q.shadow >= 2048 ? 700 : 420);
+  // Marklagret närmast kameran. r = den riktiga höjden, g = det som de stora rutorna visar.
+  const GP = terrain.geometry.attributes.position.array, gHojd = (x, z) => { if (Math.max(Math.abs(x), Math.abs(z)) >= SIZE / 2) return coarseAt(x, z); const u = (x + SIZE / 2) / 6.25, v = (z + SIZE / 2) / 6.25, i = Math.min(319, Math.floor(u)), j = Math.min(319, Math.floor(v)), f = u - i, g = v - j, at = (a, b) => GP[(b * 321 + a) * 3 + 1]; return f + g <= 1 ? at(i, j) + (at(i + 1, j) - at(i, j)) * f + (at(i, j + 1) - at(i, j)) * g : at(i + 1, j + 1) + (at(i, j + 1) - at(i + 1, j + 1)) * (1 - f) + (at(i + 1, j) - at(i + 1, j + 1)) * (1 - g); };
+  const tacke = buildTacke(scene, { inne: terrain, ute: outerG, lite: LITE, size: SIZE, fyll: (x, z, ut, k) => { x = clamp(x, -2599, 2599); z = clamp(z, -2599, 2599); const e = 0.01, fin = isFine(x + e, z + e) && isFine(x - e, z - e) && isFine(x + e, z - e) && isFine(x - e, z + e), kn = fin || isFine(x + e, z + e) || isFine(x - e, z - e) || isFine(x + e, z - e) || isFine(x - e, z + e); if (kn) { ut[k] = ut[k + 1] = terrainAt(x, z); ut[k + 2] = fin ? 1 : 0; ut[k + 3] = 0; return; } const g = gHojd(x, z), m = tuMask(x, z); ut[k + 1] = g; ut[k] = m > 0 ? lerp(g, terrainAt(x, z), Math.min(1, m * 1.5)) : g; ut[k + 2] = 0; ut[k + 3] = m; } });
+  const sno = typeof document === 'undefined' || !GROUND.det ? null : buildSno(scene, { hojd: terrainAt, det: GROUND.det, lite: LITE, size: SIZE, SNOW, tid: WIND, fri: (x, z) => { const h = terrainAt(x, z), l = x * x + z * z > 672400 ? levelAt(x, z) : null; if ((l !== null && h < l + 0.15) || deckNear(x, z) || caveAt(x, z, h) || houseAt(x, z, 0.8)) return 0; return smooth(1.9, 4.2, roadDist(x, z)) * smooth(0.2, 1.6, laneDist(x, z)) * (x * x + z * z < 672400 ? smooth(1.4, 3.4, pathDist(x, z)) : 1); } });
+  tiles(terrain, 350, 1, { n: 321, fran: 170, tol: 0.25 }); tiles(outerG, 870);
   await andas(0.68);
   // Träden ute i områdena tar emot, precis som i mitten. På svagare enheter ritas vartannat träd, och då är det bara de som tar emot.
   if (!treesSolid) { treesSolid = true; for (const L of [BIOME_TREES, EDGE_TREES]) L.forEach((t, i) => { if (!LITE || i % 2 === 0) addCollider(t.x, t.z, 0.3 * t.s); }); }
@@ -1508,7 +1545,7 @@ export async function buildWorld(scene, q) {
   loadModels(scene, treeBase, treeChunks, treeFields, q);
   const wild = buildWild(scene, { terrainAt, lite: LITE, FENCEP, WALLP, HAYS, dist: q.treeDist }); buildFences(scene); buildFeed(scene); buildReeds(scene); buildBackar(scene, { ...BACKSAK, hojd: terrainAt, lite: LITE, shadow: q.shadow >= 2048 && !LITE }); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
   await andas(0.82);
-  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 4096 ? 2 : q.shadow >= 2048 ? 1 : 0), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { fancy: q.shadow >= 4096, petals: q.shadow >= 2048, map: GROUND.map, det: GROUND.det, cover: coverAt, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], bl: q.blade, ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
+  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 4096 ? 2 : q.shadow >= 2048 ? 1 : 0), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { fancy: q.shadow >= 4096, petals: q.shadow >= 2048, map: GROUND.map, det: GROUND.det, cover: coverAt, size: SIZE, waterY: WATER_Y, sno: { lager: sno, gen: () => Math.round(SNOW.value * 20) * 2 + (sno && sno.pa ? 1 : 0) }, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], bl: q.blade, ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
   await andas(0.88);
   const hemi = new THREE.HemisphereLight('#a9c8ff', '#8f8a5a', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
   scene.add(hemi, sun, sun.target);
@@ -1560,11 +1597,11 @@ export async function buildWorld(scene, q) {
   function see(cam) { U.nya = trad !== treeFields.length; trad = treeFields.length; U.kor(cam, sun); if (U.nya) for (const f of treeFields) f.update(cam, _see); if (thinNya()) { setView(cam, sun, false, U.pad(), U.flytt); thinAll(true); } setView(cam, sun, false); }
   const fjarr = q.shadow ? fjarrSkuggor(scene, { terrainAt, ...(q.lite ? { far: 230, near: 32, size: 1024 } : q.shadow >= 4096 ? { far: 420, near: 46, size: touch ? 1536 : 2048 } : { far: 320, near: 40, size: 1280 }) }) : null;
   settle(scene, [sun, sun.target, water, sea.mesh, skyO.sky, sites.lantern, ...fx.filter(Boolean).map(f => f.top.parent), ...Object.values(extras.finds)]);
-  return { fjarr, natur: land.natur, terrain, water, markers, sun, hemi, makeEnv, reflect, noReflect, see, glom: U.glom, lantern: sites.lantern, ringBell: sites.ring,
+  return { sno, tacke, fjarr, natur: land.natur, terrain, water, markers, sun, hemi, makeEnv, reflect, noReflect, see, glom: U.glom, lantern: sites.lantern, ringBell: sites.ring,
     knock(id) { if (fx[id]) fx[id].t = 0; },
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
     update(dt, tod, focus, camPos, wx = { cover: 0.3, haze: 0 }, cam = null) {
-      extras.blades.rotation.z += dt * 0.5; extras.farms.update(focus.x, focus.z); land.update(dt, focus, tod, wx.px || 900); sites.update(dt, focus, wx); for (const a of APPLES) a.o.visible = Math.hypot(a.x - focus.x, a.z - focus.z) < 260; fineLod(focus.x, focus.z); wild.update(camPos.x, camPos.z);
+      extras.blades.rotation.z += dt * 0.5; extras.farms.update(focus.x, focus.z); land.update(dt, focus, tod, wx.px || 900); sites.update(dt, focus, wx); for (const a of APPLES) a.o.visible = Math.hypot(a.x - focus.x, a.z - focus.z) < 260; fineLod(focus.x, focus.z); tacke.update(focus.x, focus.z); if (sno) { sno.glimt.value.x = Math.min(1, sun.intensity / 3); sno.update(dt, focus.x, focus.z, focus.x < 2900 && (focus.z < -780 || Math.hypot(focus.x - Z.mount.x, focus.z - Z.mount.z) < 260)); } wild.update(camPos.x, camPos.z);
       { const l = TIDE.level; sea.mesh.position.y = l; sea.mesh.material.uniforms.uDy.value = l; sea.mirror.y = l; }
       // Bara de rutor som ligger inom synhåll ritas.
       for (const c of treeChunks) { const d = Math.hypot(c.x - camPos.x, c.z - camPos.z);

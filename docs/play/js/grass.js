@@ -4,9 +4,10 @@
 // Markens höjd, gräsets längd och blommorna ligger i ett rutnät om 64 x 64 punkter (200 meter) som följer kameran genom hela världen.
 // Bara de rutor som är nya räknas ut när man rider, så det kostar nästan ingenting.
 import * as THREE from 'three';
-import { SPAR, SPAR_GLSL } from './mark.js?v=1798892407';
-import { SHADE, SHADE_GLSL, backlit } from './fx.js?v=1798892407';
-import { VY, upload } from './urval.js?v=1798892407';
+import { SPAR, SPAR_GLSL } from './mark.js?v=1798893377';
+import { SHADE, SHADE_GLSL, backlit } from './fx.js?v=1798893377';
+import { VY, upload } from './urval.js?v=1798893377';
+import { TACKE, TACKE_GRAS } from './tacke.js?v=1798893377';
 
 const WN = 64, WC = 3.125;   // rutans storlek är densamma som i den finaste marken, så att stråna står exakt på den
 function groundWindow(cover) {
@@ -40,11 +41,11 @@ function layer(scene, o, count, S, blades, bw, bh, spread) {
   const cut = o.fancy || (o.petals && bw < 0.02);   // utskurna kronblad: överallt på hög nivå, bara nära på mellannivå, eftersom det kostar på mobil
   const U = { uS: { value: S }, uCam: o.uCam, uP: o.uP, uT: o.uT, uH: { value: o.win.tA }, uGo: { value: o.win.tC }, uG: { value: o.map }, uFw: { value: (bw < 0.02 ? 0.075 : 0.1) * (cut ? 1.5 : 1) }, uClr: GRASS_CLR, uDetG: { value: o.det }, uNo: o.uNo, uPonds: { value: o.ponds }, uGW: { value: new THREE.Vector3(o.size, WC, o.waterY) } };
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U, SHADE, SPAR);
+    Object.assign(s.uniforms, U, SHADE, SPAR, TACKE);
     s.vertexShader = s.vertexShader.replace('void main() {', `attribute vec4 aOff, aCen; attribute float aTip, aSide;
-uniform float uS, uT, uFw; uniform vec3 uCam, uP, uGW, uClr; uniform vec4 uNo[2]; uniform vec3 uPonds[2]; uniform highp sampler2D uH; uniform sampler2D uG, uGo;
+uniform float uS, uT, uFw; uniform vec3 uCam, uP, uGW, uClr; uniform vec4 uNo[2]; uniform vec3 uPonds[2]; uniform highp sampler2D uH; uniform sampler2D uG, uGo, uDetG;
 varying vec3 vGc, vFl, vSh; varying float vTip, vGust, vTon; varying vec2 vGuv, vFq; vec3 gPos, gNrm;
-${SHADE_GLSL(5200, false)}${SPAR_GLSL}
+${SHADE_GLSL(5200, false)}${SPAR_GLSL}${TACKE_GRAS}
 void grassCalc(){
   // Stråna ligger i ett rutnät som följer världen och viks runt kameran.
   vec2 w = uCam.xz + mod(aOff.xy - uCam.xz, uS) - 0.5 * uS;
@@ -56,7 +57,7 @@ void grassCalc(){
   float h; vec3 n;
   if (f.x + f.y <= 1.0) { h = ha + (hb - ha) * f.x + (hc - ha) * f.y; n = vec3(ha - hb, cell, ha - hc); }
   else { h = hd + (hc - hd) * (1.0 - f.x) + (hb - hd) * (1.0 - f.y); n = vec3(hc - hd, cell, hb - hd); }
-  gNrm = normalize(n);
+  gNrm = normalize(n); h = tackH(w, h, uTm.z * ${o.lite ? '0.24' : '0.3'});
   // Markens färg avgör både stråets färg och om det alls växer gräs här.
   vGuv = vec2(w.x / uGW.x + 0.5, 0.5 - w.y / uGW.x);
   bool outw = code > 15.5; if (outw) code -= 16.0; float force = code > 7.5 ? 1.0 : 0.0, hue = code - 8.0 * force;
@@ -76,6 +77,9 @@ void grassCalc(){
     p = bl + vec3(rt.x * vFq.x, vFq.y * 0.72, rt.y * vFq.x) * fz - vec3(tc2.x, 0.0, tc2.y) * vFq.y * 0.6 * fz;
     float hk = fract(aOff.w * 3.7) < 0.16 ? mod(hue + 1.0 + floor(aOff.w * 2.0), 3.0) : hue, v2 = fract(aOff.w * 11.3 + aCen.w);
     vFl = hk < 0.5 ? vec3(0.80, 0.06, 0.03) : hk < 1.5 ? vec3(0.12, 0.14, 0.72) : hk < 2.5 ? (v2 < 0.35 ? vec3(0.95, 0.58, 0.03) : vec3(0.92, 0.9, 0.8)) : vec3(0.5, 0.13, 0.42); vFl *= 0.8 + 0.4 * v2; }
+  // Där jorden är bar är gräset glest, och i groparna och på tuvorna är det olika högt.
+  vec2 rel = tackRel(w); if (rel.y > 0.02) { float ba = bart(uDetG, vGuv, rel.x, rel.y); sc *= 1.0 - step(0.16, aOff.w) * ba; p *= 1.0 - step(0.16, aOff.w) * ba; tall *= mix(1.0, 0.6, ba) * mix(1.0, mix(0.8, 1.3, smoothstep(0.1, 0.75, rel.x)), rel.y); }
+  if (rel.y > 0.02) { vec3 tn = tackN(w); gNrm = normalize(mix(gNrm, normalize(vec3(tn.x * 1.7, tn.y, tn.z * 1.7)), rel.y)); vGc *= mix(vec3(1.0), mix(vec3(0.60, 0.70, 0.62), vec3(1.22, 1.14, 0.94), smoothstep(0.05, 0.85, rel.x)), rel.y); }
   // I skuggan under träden är gräset glest och kort. Tuvor i olika höjd gör ängen ojämn.
   float cn = smoothstep(0.06, 0.5, texture2D(uShM, w / 5200.0 + 0.5).r), tuva = fract(sin(dot(floor(w * 1.4), vec2(12.9898, 78.233))) * 43758.5453); p *= 1.0 - cn * step(0.38, aOff.w); p *= smoothstep(0.5, 2.2, distance(vec3(w.x, h, w.y), cameraPosition)); tall *= mix(1.0, 0.7, cn) * (0.72 + 0.5 * tuva); vTon = fract(aCen.w * 9.1 + aOff.w * 5.3);
   // Nedtrampat gräs ligger platt åt sitt eget håll och reser sig sakta.
@@ -107,8 +111,12 @@ void main() { grassCalc();`)
   const on = new Uint8Array(B * B), was = new Uint8Array(B * B).fill(2), hs = new Float32Array(B * B * 2), hk = new Float64Array(B * B * 2).fill(NaN), sp = [0, 0], half = S / 2, lim = (0.49 * S) ** 2, H = 3.2;
   const look = (k, cx, cz, x0, x1, z0, z1, whole) => { const dx = Math.max(x0 - cx, 0, cx - x1), dz = Math.max(z0 - cz, 0, cz - z1); if (dx * dx + dz * dz > lim) return false; if (VY.all) return true;
     if (whole) { if (Math.abs(hk[k * 2] - x0) > 0.01 || Math.abs(hk[k * 2 + 1] - z0) > 0.01 || hk[k * 2] !== hk[k * 2]) { o.win.span(x0, x1, z0, z1, sp); hk[k * 2] = x0; hk[k * 2 + 1] = z0; hs[k * 2] = sp[0]; hs[k * 2 + 1] = sp[1]; } sp[0] = hs[k * 2]; sp[1] = hs[k * 2 + 1]; } else o.win.span(x0, x1, z0, z1, sp);
+    if (whole && snoad(k, Math.round(x0 * 16) / 16, x1, Math.round(z0 * 16) / 16, z1)) return false;
     const P = VY.P, a = x0 - spread - 1.6, b = x1 + spread + 1.6, c = z0 - spread - 1.6, d = z1 + spread + 1.6, e = sp[0] - 0.5, f = sp[1] + H; for (let i = 0; i < 24; i += 4) if (P[i] * (P[i] > 0 ? b : a) + P[i + 1] * (P[i + 1] > 0 ? f : e) + P[i + 2] * (P[i + 2] > 0 ? d : c) + P[i + 3] < 0) return false; return true; };
-  m.userData.pick = () => { const cx = o.uCam.value.x, cz = o.uCam.value.z; let same = true;
+  // Rutor som ligger helt under snön hoppas över. Svaret sparas per ruta tills man har ridit vidare eller snön har ändrats.
+  const sk = new Float64Array(B * B * 2).fill(NaN), sv = new Uint8Array(B * B); let sg = -1;
+  const snoad = (k, x0, x1, z0, z1) => { const q = o.sno; if (!q || !q.lager) return false; if (sk[k * 2] === x0 && sk[k * 2 + 1] === z0) return sv[k] === 1; const t = q.lager.tackt(x0, x1, z0, z1, 0.14); if (t === null) return false; sk[k * 2] = x0; sk[k * 2 + 1] = z0; sv[k] = t ? 1 : 0; return t; };
+  m.userData.pick = () => { const gen = o.sno && o.sno.lager ? o.sno.gen() : 0; if (gen !== sg) { sg = gen; sk.fill(NaN); } const cx = o.uCam.value.x, cz = o.uCam.value.z; let same = true;
     for (let j = 0; j < B; j++) { const v = (((j * bs - cz) % S) + S) % S; for (let i = 0; i < B; i++) { const k = j * B + i, u = (((i * bs - cx) % S) + S) % S, uw = u + bs > S, vw = v + bs > S; let s = false;
       for (let a = 0; a < (uw ? 2 : 1) && !s; a++) for (let b = 0; b < (vw ? 2 : 1) && !s; b++) { const x0 = cx - half + (a ? 0 : u), x1 = cx - half + (a ? u + bs - S : uw ? S : u + bs), z0 = cz - half + (b ? 0 : v), z1 = cz - half + (b ? v + bs - S : vw ? S : v + bs); s = look(k, cx, cz, x0, x1, z0, z1, !uw && !vw); }
       on[k] = s ? 1 : 0; if (on[k] !== was[k]) { was[k] = on[k]; same = false; } } }
@@ -119,7 +127,7 @@ void main() { grassCalc();`)
 // o: { map, det, cover (vad som växer i en punkt), size, waterY, rng, wind (delad tidsvärde), near, far }
 export function buildGrass(scene, o) {
   const win = groundWindow(o.cover);
-  const d = { rng: o.rng, fancy: o.fancy, petals: o.petals, uCam: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uT: o.wind, uNo: { value: [new THREE.Vector4(), new THREE.Vector4()] }, ponds: [0, 1].map(k => (o.ponds && o.ponds[k] ? new THREE.Vector3(o.ponds[k].x, o.ponds[k].z, o.ponds[k].r) : new THREE.Vector3(0, 0, -1))), win, map: o.map, det: o.det, size: o.size, waterY: o.waterY };
+  const d = { rng: o.rng, fancy: o.fancy, petals: o.petals, uCam: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uT: o.wind, uNo: { value: [new THREE.Vector4(), new THREE.Vector4()] }, ponds: [0, 1].map(k => (o.ponds && o.ponds[k] ? new THREE.Vector3(o.ponds[k].x, o.ponds[k].z, o.ponds[k].r) : new THREE.Vector3(0, 0, -1))), win, map: o.map, det: o.det, size: o.size, waterY: o.waterY, sno: o.sno };
   const near = layer(scene, d, o.near, 56, 8, o.bl[0], 0.33, 0.3), far = layer(scene, d, o.far, 190, 5, o.bl[1], 0.42, 0.9), fw = new THREE.Vector3(), mid = new THREE.Vector3(NaN, 0, 0), want = new THREE.Vector3();
   return { near, far, pick() { near.userData.pick(); far.userData.pick(); }, update(focus, cam, hoof, no) {
     // Gräset ligger mest framför kameran, där man ser det. Stråna står still i världen, det är bara fältets mitt som glider åt sidan man tittar.
