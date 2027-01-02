@@ -1,8 +1,8 @@
 // Hästens man, lugg och svans: tunna remsor med målade hårstrån som ligger i lager och följer skelettet.
 // Manen ligger mot halsens yta i stället för att skära genom den. Formen räknas ut en gång per frisyr och delas av alla hästar.
 import * as THREE from 'three';
-import { rng, lerp, clamp } from './util.js?v=1798894129';
-import { SUNV } from './fx.js?v=1798894129';
+import { rng, lerp, clamp } from './util.js?v=1798895028';
+import { SUNV } from './fx.js?v=1798895028';
 
 let _tex = null;
 // Fyra olika hårslingor bredvid varandra. Roten är uppe och tät, topparna glesnar. Den fjärde är tätare och används till det understa lagret.
@@ -28,13 +28,13 @@ function skinOf(geo, noEars) {
     weights(p) { let b = 0, bd = 1e9; for (const i of pt) { const q = (P.getX(i) - p.x) ** 2 + (P.getY(i) - p.y) ** 2 + (P.getZ(i) - p.z) ** 2; if (q < bd) { bd = q; b = i; } } return [[si.getX(b), si.getY(b), si.getZ(b), si.getW(b)], [sw.getX(b), sw.getY(b), sw.getZ(b), sw.getW(b)]]; } };
 }
 
-export function buildHair(mesh, style) {
+export function buildHair(mesh, style, eye) {
   const geo = mesh.geometry, skin = geo.userData.skin || (geo.userData.skin = skinOf(geo)), bones = mesh.skeleton.bones, R = rng(style === 'lang' ? 5 : 6);
-  const pos = [], nrm = [], tan = [], uv = [], tip = [], bi = [], bw = [], idx = [], X = new THREE.Vector3(1, 0, 0), v = (x, y, z) => new THREE.Vector3(x, y, z);
+  const pos = [], nrm = [], tan = [], uv = [], tip = [], sort = [], bi = [], bw = [], idx = [], X = new THREE.Vector3(1, 0, 0), v = (x, y, z) => new THREE.Vector3(x, y, z);
   // En remsa: punkter längs håret, utåtriktning och skelettvikter i varje punkt.
-  function card(pts, outs, wts, w, col, tip0 = 0) { const b = pos.length / 3, n = pts.length;
+  function card(pts, outs, wts, w, col, tip0 = 0, vv = 0.97, so = 0) { const b = pos.length / 3, n = pts.length;
     for (let i = 0; i < n; i++) { const t = pts[Math.min(n - 1, i + 1)].clone().sub(pts[Math.max(0, i - 1)]).normalize(), s = t.clone().cross(outs[i]).normalize(), k = i / (n - 1), ww = w * (0.75 + 0.5 * Math.sin(Math.PI * Math.min(1, k * 1.1)) - 0.25 * k);
-      for (const q of [-1, 1]) { pos.push(pts[i].x + s.x * ww * q, pts[i].y + s.y * ww * q, pts[i].z + s.z * ww * q); const o = outs[i].clone().addScaledVector(s, q * 0.35).normalize(); nrm.push(o.x, o.y, o.z); tan.push(t.x, t.y, t.z); uv.push((col + 0.5 + q * 0.47) / 4, 0.01 + k * 0.97); tip.push(lerp(tip0, 1, k)); bi.push(...wts[i][0]); bw.push(...wts[i][1]); }
+      for (const q of [-1, 1]) { pos.push(pts[i].x + s.x * ww * q, pts[i].y + s.y * ww * q, pts[i].z + s.z * ww * q); const o = outs[i].clone().addScaledVector(s, q * 0.35).normalize(); nrm.push(o.x, o.y, o.z); tan.push(t.x, t.y, t.z); uv.push((col + 0.5 + q * 0.47) / 4, 0.01 + k * vv); sort.push(so); tip.push(lerp(tip0, 1, k)); bi.push(...wts[i][0]); bw.push(...wts[i][1]); }
       if (i) { const a = b + i * 2; idx.push(a - 2, a - 1, a, a - 1, a + 1, a); } } }
   const crest = z => { const h = skin.cast(v(0.002, 3, z), v(0, -1, 0)); return h ? h.y : 1.8; };
   // ---------- Manen ----------
@@ -49,7 +49,7 @@ export function buildHair(mesh, style) {
   for (let lay = 0; lay < 3; lay++) for (let i = 0; i < n; i++) { const f = (i + lay * 0.33 + R() * 0.4) / n, z = lerp(Z0, Z1, f), mid = 0.75 + 0.35 * Math.sin(Math.PI * clamp(f * 1.05, 0, 1));
     const L = (braid ? 0.06 : long ? 0.36 : 0.15) * mid * (0.82 + R() * 0.3) * (1 - lay * 0.08); mane(z, 1, L, 0.004 + lay * 0.008, long ? 0.027 : 0.023, lay ? (R() * 3) | 0 : 3); }
   if (!braid) for (let i = 0; i < 46; i++) mane(lerp(Z0, Z1, (i + R()) / 46), -1, (long ? 0.15 : 0.08) * (0.45 + R() * 0.8) * (0.7 + 0.3 * Math.sin(i * 0.9)), 0.004 + (i % 3) * 0.005, 0.017, (R() * 3) | 0);
-  const solid = (g, at, wt) => { const b = pos.length / 3, P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < P.count; i++) { pos.push(P.getX(i) + at.x, P.getY(i) + at.y, P.getZ(i) + at.z); nrm.push(N.getX(i), N.getY(i), N.getZ(i)); tan.push(0, -1, 0); uv.push((3.5 + 0.2 * Math.sin(i * 2.4)) / 4, 0.04 + 0.05 * Math.abs(Math.sin(i * 1.7))); tip.push(0); const q = wt(i, P); bi.push(...q[0]); bw.push(...q[1]); } if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(b + g.index.getX(i)); else for (let i = 0; i < P.count; i++) idx.push(b + i); };
+  const solid = (g, at, wt) => { const b = pos.length / 3, P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < P.count; i++) { pos.push(P.getX(i) + at.x, P.getY(i) + at.y, P.getZ(i) + at.z); nrm.push(N.getX(i), N.getY(i), N.getZ(i)); tan.push(0, -1, 0); uv.push((3.5 + 0.2 * Math.sin(i * 2.4)) / 4, 0.04 + 0.05 * Math.abs(Math.sin(i * 1.7))); tip.push(0); sort.push(0); const q = wt(i, P); bi.push(...q[0]); bw.push(...q[1]); } if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(b + g.index.getX(i)); else for (let i = 0; i < P.count; i++) idx.push(b + i); };
   if (braid) for (let i = 0; i < 9; i++) { const z = lerp(Z0 + 0.03, Z1 - 0.03, i / 8), y = crest(z), p = v(0.034, y - 0.004, z), g = new THREE.SphereGeometry(1, 8, 6); g.scale(0.024, 0.03, 0.026); g.computeVertexNormals(); const q = skin.weights(p); solid(g, p, () => q); }
   // ---------- Luggen: från nacken och ner i pannan ----------
   { const ax = v(0, -0.682, 0.731), up = v(0, 0.731, 0.682), h0 = v(0, 1.87, 1.22), L0 = long ? 0.27 : braid ? 0.1 : 0.17;
@@ -65,27 +65,35 @@ export function buildHair(mesh, style) {
     for (let k = 0; k <= N; k++) { const f = k / N, t = lerp(t0, t1, f), c = line.getPointAt(Math.min(1, t)), T = line.getTangentAt(Math.min(1, t)), B = X.clone(), Nn = T.clone().cross(B).normalize(), rr = (0.026 + 0.075 * Math.sin(Math.PI * clamp(t * 0.85 + 0.08, 0, 1)) * spread) * Math.min(1, 0.55 + f * 2) + 0.012 * lay * Math.min(1, f * 4), ang = a + 0.25 * Math.sin(f * 3 + wob);
       const o = B.multiplyScalar(Math.cos(ang) * 0.85).addScaledVector(Nn, Math.sin(ang)); pts.push(c.clone().addScaledVector(o, rr)); outs.push(o.clone().normalize()); wts.push(tw(pts[k].y)); }
     card(pts, outs, wts, 0.036, lay ? (R() * 3) | 0 : 3); } }
-  const G = new THREE.BufferGeometry(), F = (n2, a, s) => G.setAttribute(n2, new THREE.Float32BufferAttribute(a, s)); F('position', pos, 3); F('normal', nrm, 3); F('aTan', tan, 3); F('uv', uv, 2); F('aTip', tip, 1); G.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(bi, 4)); F('skinWeight', bw, 4); G.setIndex(idx); return G;
+  // ---------- Det lilla: hår i öronen, ögonfransar och morrhår ----------
+  if (eye) { const ben = n => Math.max(0, bones.findIndex(b => b.name.replace('.', '') === n)), fast = n => [[ben(n), 0, 0, 0], [1, 0, 0, 0]], A = v(0, -0.682, 0.731), B = v(0, 0.731, 0.682), O = v(0, 1.87, 1.22), hd = (t, u, x) => O.clone().addScaledVector(A, t).addScaledVector(B, u).add(v(x, 0, 0));
+    // Ett strå eller en tofs: från p åt hållet d, böjs mot g.
+    const tofs = (p, d, g, L, w, col, so, n, wt, vv) => { const pts = [], outs = [], wts = [], N = 4; for (let i = 0; i <= N; i++) { const k = i / N; pts.push(p.clone().addScaledVector(d, L * k).addScaledVector(g, L * k * k * 0.5)); outs.push(n); wts.push(wt); } card(pts, outs, wts, w, col, so === 2 ? 1 : 0.25, vv || 0.97, so); };
+    for (const s of [1, -1]) { const sd = s > 0 ? 'L' : 'R';
+      { const e0 = hd(-0.072, 0.155, s * 0.052), e1 = hd(-0.150, 0.255, s * 0.077), up = e1.clone().sub(e0).normalize(), f = v(s * 0.35, 0, 1); f.addScaledVector(up, -f.dot(up)).normalize(); const sx = up.clone().cross(f); for (let i = 0; i < 9; i++) { const k = (i % 3) - 1; tofs(e0.clone().addScaledVector(up, 0.012 + 0.03 * ((i / 3) | 0)).addScaledVector(sx, k * 0.013).addScaledVector(f, 0.004), up.clone().addScaledVector(f, 0.28).addScaledVector(sx, -k * 0.3).normalize(), f.clone().multiplyScalar(-0.35), 0.036 + R() * 0.018, 0.009, i % 3, 3, f.clone(), fast('ear' + sd)); } }
+      { const c = v(s * eye[0], eye[1], eye[2]), r = eye[3] * 1.13; for (let i = 0; i < 11; i++) { const t = (i / 10 - 0.5) * 0.043, u = 0.0135 * (1 - (t / 0.027) ** 2) ** 0.6 + 0.36 * t, x = Math.sqrt(Math.max(1e-5, r * r - t * t - u * u)), p = c.clone().addScaledVector(A, t).addScaledVector(B, u).add(v(s * x, 0, 0)); tofs(p, v(s, 0, 0).addScaledVector(A, t * 9).addScaledVector(B, 0.45).normalize(), B.clone().multiplyScalar(-0.5), 0.011 + 0.004 * R(), 0.0016, 3, 2, B.clone(), fast('head'), 0.5); } }
+      for (let i = 0; i < 9; i++) { const t = 0.385 + R() * 0.05, u = 0.05 + R() * 0.07, h = skin.cast(hd(t, u, s * 0.3), v(-s, 0, 0)); if (!h) continue; tofs(h, v(s, -0.25, 0).addScaledVector(A, 0.3).normalize(), v(0, -0.5, 0), 0.016 + R() * 0.018, 0.0006, 3, 2, v(0, 1, 0), fast('head'), 0.12); } } }
+  const G = new THREE.BufferGeometry(), F = (n2, a, s) => G.setAttribute(n2, new THREE.Float32BufferAttribute(a, s)); F('position', pos, 3); F('normal', nrm, 3); F('aTan', tan, 3); F('uv', uv, 2); F('aTip', tip, 1); F('aSort', sort, 1); G.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(bi, 4)); F('skinWeight', bw, 4); G.setIndex(idx); return G;
 }
 
 // Hårets material. Det delar färg, rörelse och tovor (U) med hästens päls.
 export function hairMaterial(U) {
   const m = new THREE.MeshStandardMaterial({ map: hairTex(), alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.72, metalness: 0, envMapIntensity: 0.7 });
-  m.onBeforeCompile = s => { for (const k of ['uMane', 'uFx', 'uHT', 'uFlow', 'uTang']) s.uniforms[k] = U[k]; s.uniforms.uSunV = SUNV.uSunV;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTip; attribute vec3 aTan; uniform float uHT, uFlow; uniform vec2 uTang; varying vec3 vT, vHp; varying float vTip;')
-      .replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n vT = normalize(mat3(modelViewMatrix) * (skinMatrix * vec4(aTan, 0.0)).xyz); vHp = position; vTip = aTip;')
+  m.onBeforeCompile = s => { for (const k of ['uMane', 'uCoat', 'uFx', 'uHT', 'uFlow', 'uTang']) s.uniforms[k] = U[k]; s.uniforms.uSunV = SUNV.uSunV;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTip, aSort; varying float vSo; attribute vec3 aTan; uniform float uHT, uFlow; uniform vec2 uTang; varying vec3 vT, vHp; varying float vTip;')
+      .replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n vT = normalize(mat3(modelViewMatrix) * (skinMatrix * vec4(aTan, 0.0)).xyz); vHp = position; vTip = aTip; vSo = aSort;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
- float tk = aTip * aTip, tail = step(position.z, 0.0);
+ float tk = aTip * aTip * step(aSort, 0.5), tail = step(position.z, 0.0);
  transformed.x += sin(uHT * 2.1 + position.z * 9.0 + position.y * 4.0) * 0.014 * tk * (1.0 + 1.6 * uFlow) * (1.0 + tail);
  transformed.z -= uFlow * tk * mix(0.09, 0.14, tail); transformed.y += uFlow * tk * mix(0.05, 0.1, tail) * (0.6 + 0.4 * sin(uHT * 9.0 + position.z * 14.0));
- transformed += mix(uTang.x, uTang.y, tail) * smoothstep(0.05, 0.7, aTip) * vec3(0.045 * sin(position.y * 41.0 + position.z * 23.0), 0.03 * sin(position.z * 57.0 + position.y * 19.0), 0.04 * sin(position.y * 33.0 - position.z * 31.0));`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uMane, uSunV; uniform vec2 uFx; varying vec3 vT, vHp; varying float vTip;')
+ transformed += mix(uTang.x, uTang.y, tail) * smoothstep(0.05, 0.7, aTip) * step(aSort, 0.5) * vec3(0.045 * sin(position.y * 41.0 + position.z * 23.0), 0.03 * sin(position.z * 57.0 + position.y * 19.0), 0.04 * sin(position.y * 33.0 - position.z * 31.0));`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uMane, uCoat, uSunV; uniform vec2 uFx; varying float vSo; varying vec3 vT, vHp; varying float vTip;')
       .replace('#include <map_fragment>', `vec4 hs = texture2D(map, vMapUv); diffuseColor.a = hs.a * (1.0 + 0.25 * max(0.0, log2(max(fwidth(vMapUv.x), fwidth(vMapUv.y)) * 512.0)));
- vec3 hc = uFx.x > 0.5 ? 0.5 + 0.5 * cos(6.283 * (vHp.z * 0.9 + vHp.y * 0.7 + vec3(0.0, 0.33, 0.67))) : uMane; hc = max(hc, vec3(0.012, 0.010, 0.009));
+ vec3 hc = uFx.x > 0.5 ? 0.5 + 0.5 * cos(6.283 * (vHp.z * 0.9 + vHp.y * 0.7 + vec3(0.0, 0.33, 0.67))) : uMane; if (vSo > 2.5) hc = uCoat * 0.55 + 0.02; else if (vSo > 1.5) hc = vec3(0.0); hc = max(hc, vec3(0.012, 0.010, 0.009));
  diffuseColor.rgb = hc * (0.35 + 1.0 * hs.g) * mix(0.62, 1.12, smoothstep(0.0, 0.5, vTip));   // mörkare inne vid roten, slingor i olika ton`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
- { vec3 T = normalize(vT + normal * (hs.g - 0.7) * 0.35), H = normalize(uSunV + normalize(vViewPosition)); float th = dot(T, H), sp = sqrt(max(0.0, 1.0 - th * th)); reflectedLight.directSpecular *= 0.3; reflectedLight.directSpecular += (reflectedLight.directDiffuse * 0.8 + 0.03 * dot(reflectedLight.directDiffuse, vec3(1.0))) * pow(sp, 60.0) * hs.g; }   // glansen ligger tvärs över hårstråna`); };
+ { vec3 T = normalize(vT + normal * (hs.g - 0.7) * 0.35), H = normalize(uSunV + normalize(vViewPosition)); float th = dot(T, H), sp = sqrt(max(0.0, 1.0 - th * th)); reflectedLight.directSpecular *= 0.3; reflectedLight.directSpecular += (reflectedLight.directDiffuse * 0.8 + 0.03 * dot(reflectedLight.directDiffuse, vec3(1.0))) * (pow(sp, 60.0) + 0.35 * pow(sp, 14.0)) * hs.g * 1.25; }   // glansen ligger tvärs över hårstråna`); };
   m.customProgramCacheKey = () => 'har';
   return m;
 }
