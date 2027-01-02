@@ -3,7 +3,8 @@
 // upprepas utan skarv. Det är både snabbare och mer detaljerat än att räkna bruset på nytt i varje bildpunkt.
 import * as THREE from 'three';
 import './farg.js';
-import { clamp } from './util.js?v=1798893897';
+import { clamp } from './util.js?v=1798894025';
+import { DAL, DAL_GLSL } from './dalar.js?v=1798894025';
 
 const h2 = (x, y, s) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 // Mjukt brus och cellbrus med hela perioder, så att bilden går att lägga kant i kant.
@@ -126,9 +127,9 @@ void main(){
 // ---------- Vattnet ----------
 // flod: rinnande vatten. Det speglar bara himlen och strandens färg, men krusningarna och strimmorna följer strömmen (aFl: meter längs, meter tvärs, riktning).
 export function waterMat(WU, flat, mirror, lite, flod) {
-  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, defines: { ...(lite ? { LITE: 1 } : {}), ...(flod ? { FLOD: 1 } : {}) }, uniforms: { ...WU, uWv: { value: waveTex(lite) }, uN: { value: cloudTex(lite) }, uFlat: { value: flat }, uDy: { value: 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uMirror: { value: mirror ? 1 : 0 }, uFo: { value: new THREE.Vector4(0, 0, 1, 0) }, uStn: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector3(0, 0, 0)) } },
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, defines: { ...(lite ? { LITE: 1 } : {}), ...(flod ? { FLOD: 1 } : {}) }, uniforms: { ...WU, ...DAL, uWv: { value: waveTex(lite) }, uN: { value: cloudTex(lite) }, uFlat: { value: flat }, uDy: { value: 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uMirror: { value: mirror ? 1 : 0 }, uFo: { value: new THREE.Vector4(0, 0, 1, 0) }, uStn: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector3(0, 0, 0)) } },
     vertexShader: '#ifdef FLOD\nattribute vec4 aFl; varying vec4 vFl;\n#endif\nattribute float aDepth; uniform float uFlat, uDy; varying vec3 vWp; varying float vDepth; void main(){\n#ifdef FLOD\nvFl = aFl;\n#endif\n vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; vDepth = uFlat > 0.5 ? 1.2 : aDepth + uDy; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol; uniform vec4 uTint; uniform float uTime, uReflOn, uMirror, uWind, uRain; uniform vec4 uFo; uniform vec3 uStn[8]; uniform sampler2D uReflTex, uWv, uN; uniform mat4 uReflVP; varying vec3 vWp; varying float vDepth;
+    fragmentShader: `${DAL_GLSL}uniform vec3 uTop, uHor, uSun, uSunCol; uniform vec4 uTint; uniform float uTime, uReflOn, uMirror, uWind, uRain; uniform vec4 uFo; uniform vec3 uStn[8]; uniform sampler2D uReflTex, uWv, uN; uniform mat4 uReflVP; varying vec3 vWp; varying float vDepth;
 #ifdef FLOD
 varying vec4 vFl;
 #endif
@@ -203,6 +204,7 @@ void main(){
   vec3 col = mix(deep + cl * (1.0 - body), sky, fres) + spec;
   col = mix(col, vec3(0.95, 0.97, 0.98) * (0.15 + 0.85 * day), fo); al = max(al, fo) * smoothstep(0.0, 0.05, dep); al = max(al, clamp(dot(cl, vec3(0.3)), 0.0, 0.3));
   col = mix(col, uHor, smoothstep(300.0, 1500.0, dist) * 0.75);
+  { float da = dalen(vWp, dist); col = mix(col, uDalP[1].rgb, da); }
   gl_FragColor = vec4(col, al);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
