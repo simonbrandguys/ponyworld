@@ -235,7 +235,7 @@ function lightFx(dt) {
   if (post && !q.lite && !inside && dyn.refl > 0) { if (!touch || (reflN++ & 1) === 0) world.reflect(renderer, camera, touch ? 3 : 2, dyn.refl); } else world.noReflect();
   if (post && post.light) { const u = post.light.uniforms; _sp.copy(camera.position).addScaledVector(_sd, 800).project(camera); const front = _sp.z < 1 ? 1 : 0, off = Math.max(Math.abs(_sp.x), Math.abs(_sp.y));
     u.uSun.value.set(_sp.x * 0.5 + 0.5, _sp.y * 0.5 + 0.5); u.uRays.value = inside ? 0 : dyn.fine * front * up * clamp(1.9 - off, 0, 1) * 0.55 * (1 + 1.5 * (wHere ? wHere.mist : 0)); u.uRayCol.value.copy(sun.color);
-    const S = game ? game.S : null, sp = S && S.mode === 'ride' && playing && !menuOpen ? clamp((S.speed - 9.5) / 5, 0, 1) + (S.jump ? 0.35 : 0) : 0; fxSpeed += (sp - fxSpeed) * Math.min(1, dt * 3); u.uBlur.value = fxSpeed * dyn.fine; }
+    const S = game ? game.S : null, sp = S && S.mode === 'ride' && playing && !menuOpen ? clamp((S.speed - 9.5) / 5, 0, 1) * 0.5 + (S.jump && !S.jump.skutt ? 0.1 : 0) : 0; fxSpeed += (sp - fxSpeed) * Math.min(1, dt * 3); u.uBlur.value = fxSpeed * dyn.fine; }
   if (post && post.air) { post.air.fog.copy(scene.fog.color); post.air.far = scene.fog.far; post.air.haze = inside ? 0 : up; } }
 const draw = () => (post ? post.render() : renderer.render(scene, camera));
 // Färgton efter tid på dygnet: ett tunt färgat lager över bilden (gyllene på kvällen, rosa i gryningen, blått i skymning och natt)

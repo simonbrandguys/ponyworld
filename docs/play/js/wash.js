@@ -1,11 +1,11 @@
 // Tvätten: hästen är full av lödder och man styr slangen själv tills allt är avsköljt. Löddret som är kvar visar var man inte har varit än.
 // Kameran står still intill hästen och räknas bara från hästens plats, så att bilden aldrig hoppar.
 import * as THREE from 'three';
-import { buildHand } from './hand.js?v=1798889464';
-import { createParticles } from './narbild.js?v=1798889464';
-import { washMap, rinse, washLeft, washPaint, washNeed, CW, CH } from './care.js?v=1798889464';
-import { icon } from './icons.js?v=1798889464';
-import { clamp, lerp, smooth } from './util.js?v=1798889464';
+import { buildHand } from './hand.js?v=1798889566';
+import { createParticles } from './narbild.js?v=1798889566';
+import { washMap, rinse, washLeft, washPaint, washNeed, CW, CH } from './care.js?v=1798889566';
+import { icon } from './icons.js?v=1798889566';
+import { clamp, lerp, smooth } from './util.js?v=1798889566';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), WATER = [0.8, 0.92, 1.0], MIST = [0.88, 0.94, 0.98], FOAM = [0.95, 0.97, 1.0];
 function buildGun() { const g = new THREE.Group(), std = (c, r, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), br = std('#c79a45', 0.28, 0.85), rb = std('#2f7a55', 0.5), p = (r0, r1, h, m, y) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 20), m); q.position.y = y; q.castShadow = true; g.add(q); };
