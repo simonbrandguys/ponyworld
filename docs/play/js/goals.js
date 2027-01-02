@@ -1,5 +1,5 @@
-import { touch } from './util.js?v=1798890519';
-import { bondLevel, riderLevel } from './data.js?v=1798890519';
+import { touch } from './util.js?v=1798891503';
+import { bondLevel, riderLevel } from './data.js?v=1798891503';
 // Dagens uppdrag och dagar i rad. Tre små uppdrag väljs varje dag, lika för alla, och räknas på det man ändå gör i spelet.
 const POOL = [
   { id: 'hopp5', t: 'Hoppa över 5 hinder', k: 'jumps', n: 5, pay: 6 }, { id: 'hopp12', t: 'Hoppa över 12 hinder', k: 'jumps', n: 12, pay: 10 },

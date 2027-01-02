@@ -6,7 +6,7 @@
 // Kartorna ritas om när man har ridit en bit eller solen har flyttat sig, några saker per bild så att det aldrig hackar. Under tiden visas den förra,
 // och sedan tonas den nya in. Alla ligger i samma bild: nedre raden är den grova, övre den fina, och i varje rad finns två som turas om.
 import * as THREE from 'three';
-import { STILLA } from './urval.js?v=1798890519';
+import { STILLA } from './urval.js?v=1798891503';
 
 const M = [0, 1, 2, 3].map(() => new THREE.Matrix4()), P = [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(1, 1, 1, 1)], TEX = [null];
 // uFjP[0] = (hur mycket av den grovas högra ruta, styrka, hur mycket av den finas högra ruta, 1 när den fina finns), uFjP[1] = (en bildpunkt, marginal grov, marginal fin, flytt längs ytans normal)

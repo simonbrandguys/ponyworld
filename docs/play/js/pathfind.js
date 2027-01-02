@@ -1,7 +1,7 @@
 // Vägen över öppen mark till en punkt som inte ligger vid någon väg, till exempel en annan ryttare.
 // Söker på ett rutnät runt staket, hus och träd (A*). Kommer man inte ända fram leder vägen så nära det går.
-import { SEGS, collide, heightAt, waterAt, cliffAt } from './world.js?v=1798890519';
-import { iBacke } from './backar.js?v=1798890519';
+import { SEGS, collide, heightAt, waterAt, cliffAt } from './world.js?v=1798891503';
+import { iBacke } from './backar.js?v=1798891503';
 
 // Går det att gena från en punkt mot en annan utan att hamna vid en klippkant? Kollar de första sex metrarna.
 export function friGenvag(ax, az, bx, bz) { const d = Math.hypot(bx - ax, bz - az); if (d < 0.1 || !iBacke(ax, az)) return true; const ux = (bx - ax) / d, uz = (bz - az) / d;
