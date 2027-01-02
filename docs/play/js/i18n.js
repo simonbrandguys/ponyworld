@@ -597,6 +597,27 @@ const EN = [
   ["Hemligheter · {} av {}", "Secrets · {1} of {2}"],
   ["Händer bara ibland.", "Only happens sometimes."],
   ["Hästens tankar", "Your horse’s thoughts"],
+  // Sällsynta vildhästar
+  ["Dimhästen", "The Mist Horse"],
+  ["Natthästen", "The Night Horse"],
+  ["Solhästen", "The Sun Horse"],
+  ["Frosthästen", "The Frost Horse"],
+  ["Våghästen", "The Wave Horse"],
+  ["Åskhästen", "The Thunder Horse"],
+  ["Mosshästen", "The Moss Horse"],
+  ["Glödhästen", "The Ember Horse"],
+  ["Går vid Spegeltjärnen när det är dimma.", "Walks by the mirror tarn when it is foggy."],
+  ["Vilar i den hemliga gläntan mitt i natten.", "Rests in the secret glade in the middle of the night."],
+  ["Står på kullen norr om hagen i kvällssol.", "Stands on the hill north of the pasture in the evening sun."],
+  ["Kommer fram i fjällen när det har snöat.", "Comes out in the mountains when it has snowed."],
+  ["Går på stranden när havet har dragit sig undan.", "Walks on the beach when the sea has drawn back."],
+  ["Springer över heden när det regnar där.", "Runs across the heath when it rains there."],
+  ["Smyger i Storskogen när dimman ligger tät.", "Slips through the great forest when the fog is thick."],
+  ["Håller sig varm nära vulkanen på natten.", "Keeps warm near the volcano at night."],
+  ["Ny sida i ridboken", "New page in your riding book"],
+  ["Vildhästar · {} av {}", "Wild horses · {1} of {2}"],
+  ["Var och en visar sig bara ibland. Hovspår i marken leder fram till dem.", "Each one only shows itself now and then. Hoofprints in the ground lead to them."],
+  ["Har flyttat hem till dig", "Has moved in with you"],
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };

@@ -29,6 +29,7 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
 - Tidtagning på hinderbanan och travbanan, med rekord
 - Tolv gyllene hästskor som göms på nya platser varje dag och låser upp utrustning
 - Saker att upptäcka: 14 djur i ridboken som räknas när man sett dem på nära håll, fyra hemligheter som bara händer ibland (kvällssol, dimma, ebb, snö). Hästens tankar som ledtråd är avstängda tills vidare (`TANKAR_PA` i `js/upptack.js`)
+- Åtta sällsynta vildhästar som bara visar sig ibland, med hovspår att följa och en sida var i ridboken
 - Band till hästen som växer utan tak
 - Konto med unikt användarnamn där allt sparas
 - Hem-knappen: flyttar spelaren och hästen direkt till det egna stallet, var i världen de än är
@@ -71,6 +72,7 @@ npx serve .
 | `js/farms.js` | Gårdarna i de fyra byarna och i startbyn Solbacka: husens lägen, mått, väggar, staket och utseende |
 | `js/spots.js` | Uträknade vägar till platserna och lägen för hästskorna ute i områdena |
 | `js/interiors.js` | Inredningen i stugorna |
+| `js/vildhast.js` | De åtta sällsynta vildhästarna: när de visar sig, och hovspåren som leder dit |
 | `js/upptack.js` | Regler för djuren i samlarboken, de fyra hemligheterna och hästens tankar |
 | `js/upptackview.js` | Det som syns av dem: ugglor, silversko, glasflöte, hovspår och norrsken |
 | `js/birds.js` | Fåglar som lyfter när man kommer nära |

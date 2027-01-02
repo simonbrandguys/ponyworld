@@ -1,16 +1,16 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber, touch } from './util.js?v=1798898220';
-import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798898220';
-import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798898220';
-import { NIGHT } from './build.js?v=1798898220';
-import { dynHit } from './life.js?v=1798898220';
-import { SHAPES, bodyHit } from './krock.js?v=1798898220';
-import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798898220';
-import { stenTopp, stenVag, stenStopp, KLIV, KROPP, HOG } from './stenar.js?v=1798898220';
-import { STRAND, SKOG, trackAway } from './tracks.js?v=1798898220';
-import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798898220';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798898220';
+import { clamp, lerp, angDiff, dayNumber, touch } from './util.js?v=1798899208';
+import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798899208';
+import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798899208';
+import { NIGHT } from './build.js?v=1798899208';
+import { dynHit } from './life.js?v=1798899208';
+import { SHAPES, bodyHit } from './krock.js?v=1798899208';
+import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798899208';
+import { stenTopp, stenVag, stenStopp, KLIV, KROPP, HOG } from './stenar.js?v=1798899208';
+import { STRAND, SKOG, trackAway } from './tracks.js?v=1798899208';
+import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798899208';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798899208';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
