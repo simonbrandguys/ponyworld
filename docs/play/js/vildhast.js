@@ -1,7 +1,7 @@
 // Sällsynta vildhästar: var och en finns på en plats och bara ibland. Tiden är densamma för alla spelare.
 // Här finns reglerna och spåren som leder fram till dem. Själva hästarna går bland de andra i main.js.
-import { rng } from './util.js?v=1798898841';
-import { heightAt, surfaceAt, collide } from './world.js?v=1798898841';
+import { rng } from './util.js?v=1798899208';
+import { heightAt, surfaceAt, collide } from './world.js?v=1798899208';
 
 // when(t, wx, e): t är tiden på dygnet, wx vädret, e det som händer i områdena: { sno, mist, regn } 0 till 1 och havets nivå -1 till 1.
 // dagar: hur många dagar av sju den kan visa sig. Ordningen får inte ändras, för sparade spel räknar i den. Nya läggs sist.
@@ -12,7 +12,7 @@ export const RARE = [
   { id: 'frost', name: 'Frosthästen', x: -120, z: -1620, dagar: 3, look: { coat: 'vit', mane: 'vit', pattern: 'apel' }, when: (t, wx, e) => e.sno > 0.4, bok: 'Kommer fram i fjällen när det har snöat.' },
   { id: 'vag', name: 'Våghästen', x: -37, z: 1473, dagar: 3, look: { coat: 'skimmel', mane: 'bla', pattern: 'ingen' }, when: (t, wx, e) => e.niva < -0.25, bok: 'Går på stranden när havet har dragit sig undan.' },
   { id: 'ask', name: 'Åskhästen', x: 1495, z: -296, dagar: 3, look: { coat: 'svart', mane: 'vit', pattern: 'ingen', blaze: 'blas' }, when: (t, wx, e) => e.regn > 0.3, bok: 'Springer över heden när det regnar där.' },
-  { id: 'moss', name: 'Mosshästen', x: -1178, z: 248, dagar: 3, look: { coat: 'black', mane: 'svart', pattern: 'tigrerad', legs: 'morka' }, when: (t, wx, e) => e.mist > 0.45, bok: 'Smyger i Storskogen när dimman ligger tät.' },
+  { id: 'moss', name: 'Mosshästen', x: -1178, z: -258, dagar: 3, look: { coat: 'black', mane: 'svart', pattern: 'tigrerad', legs: 'morka' }, when: (t, wx, e) => e.mist > 0.45, bok: 'Smyger i Storskogen när dimman ligger tät.' },
   { id: 'glod', name: 'Glödhästen', x: 1084, z: -860, dagar: 3, look: { coat: 'rodskimmel', mane: 'rod', pattern: 'ingen' }, when: t => t > 0.9 || t < 0.06, bok: 'Håller sig varm nära vulkanen på natten.' }];
 export const rareSedd = (save, i) => save.vilda.includes(RARE[i].id) || rareTam(save, i);
 export const rareTam = (save, i) => !!(save.wild && save.wild['r' + i] && save.wild['r' + i].gen > 0);

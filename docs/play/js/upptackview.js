@@ -1,9 +1,9 @@
 // Det som syns av sakerna att upptäcka: ugglorna, silverskon, glasflötet, hovspåren och norrskenet. Reglerna finns i upptack.js.
 import * as THREE from 'three';
-import { heightAt, terrainAt } from './world.js?v=1798898841';
-import { KYRKA, ISSJO } from './sites.js?v=1798898841';
-import { join, ball, cone, loft, tube, wingGeo } from './pals.js?v=1798898841';
-import { STOLPAR, ugglaStolpe, ugglaUte, UGGLESTEN, FLOTE, SPARLED, skuggSpets } from './upptack.js?v=1798898841';
+import { heightAt, terrainAt } from './world.js?v=1798899208';
+import { KYRKA, ISSJO } from './sites.js?v=1798899208';
+import { join, ball, cone, loft, tube, wingGeo } from './pals.js?v=1798899208';
+import { STOLPAR, ugglaStolpe, ugglaUte, UGGLESTEN, FLOTE, SPARLED, skuggSpets } from './upptack.js?v=1798899208';
 
 const LOOK = {
   uggla: { rygg: '#6d5138', buk: '#b99c76', ans: '#a98a66', ring: '#5a402a', vinge: '#7b5d41', spets: '#3d2a1b' },

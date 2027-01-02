@@ -2,9 +2,9 @@
 // Varje bild väljs vilka träd som syns, och varje träd ritas i den nivå som passar dess avstånd. Det gör att fina träd nära kostar
 // mindre än när hela rutor av skogen ritades. Längre bort tar bilderna i fartrees.js över.
 import * as THREE from 'three';
-import { backlit, ditherLod } from './fx.js?v=1798898841';
-import { shadeCrown } from './fartrees.js?v=1798898841';
-import { shades, splitDraw, upload, seen as synlig } from './urval.js?v=1798898841';
+import { backlit, ditherLod } from './fx.js?v=1798899208';
+import { shadeCrown } from './fartrees.js?v=1798899208';
+import { shades, splitDraw, upload, seen as synlig } from './urval.js?v=1798899208';
 
 const SORT = {   // bark, löv, hur mycket ljus löven släpper igenom, vindens styrka
   ek: ['bark_ek', 'lov_ek', 1.25, 1], ask: ['bark_ek', 'lov_ask', 1.25, 1.1], bjork: ['bark_bjork', 'lov_bjork', 1.35, 1.3], gran: ['bark_ek', 'lov_gran', 0.5, 0.6], buske: ['bark_ek', 'lov_ask', 1.1, 1.5],

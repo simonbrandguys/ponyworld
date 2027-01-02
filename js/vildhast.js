@@ -12,7 +12,7 @@ export const RARE = [
   { id: 'frost', name: 'Frosthästen', x: -120, z: -1620, dagar: 3, look: { coat: 'vit', mane: 'vit', pattern: 'apel' }, when: (t, wx, e) => e.sno > 0.4, bok: 'Kommer fram i fjällen när det har snöat.' },
   { id: 'vag', name: 'Våghästen', x: -37, z: 1473, dagar: 3, look: { coat: 'skimmel', mane: 'bla', pattern: 'ingen' }, when: (t, wx, e) => e.niva < -0.25, bok: 'Går på stranden när havet har dragit sig undan.' },
   { id: 'ask', name: 'Åskhästen', x: 1495, z: -296, dagar: 3, look: { coat: 'svart', mane: 'vit', pattern: 'ingen', blaze: 'blas' }, when: (t, wx, e) => e.regn > 0.3, bok: 'Springer över heden när det regnar där.' },
-  { id: 'moss', name: 'Mosshästen', x: -1178, z: 248, dagar: 3, look: { coat: 'black', mane: 'svart', pattern: 'tigrerad', legs: 'morka' }, when: (t, wx, e) => e.mist > 0.45, bok: 'Smyger i Storskogen när dimman ligger tät.' },
+  { id: 'moss', name: 'Mosshästen', x: -1178, z: -258, dagar: 3, look: { coat: 'black', mane: 'svart', pattern: 'tigrerad', legs: 'morka' }, when: (t, wx, e) => e.mist > 0.45, bok: 'Smyger i Storskogen när dimman ligger tät.' },
   { id: 'glod', name: 'Glödhästen', x: 1084, z: -860, dagar: 3, look: { coat: 'rodskimmel', mane: 'rod', pattern: 'ingen' }, when: t => t > 0.9 || t < 0.06, bok: 'Håller sig varm nära vulkanen på natten.' }];
 export const rareSedd = (save, i) => save.vilda.includes(RARE[i].id) || rareTam(save, i);
 export const rareTam = (save, i) => !!(save.wild && save.wild['r' + i] && save.wild['r' + i].gen > 0);
