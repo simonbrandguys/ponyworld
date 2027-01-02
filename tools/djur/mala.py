@@ -1,0 +1,67 @@
+# Målar djurens yta: färgteckning, hårstrån som följer kroppen, ögon och horn. Allt bakas in i bilderna, så spelet behöver bara visa dem.
+import numpy as np
+from scipy.ndimage import gaussian_filter, map_coordinates
+ss = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1)**2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
+RG = np.random.default_rng(5); NV = 128
+def brus(sig): q = gaussian_filter(RG.standard_normal((NV,) * 3), sig, mode='wrap'); return (q / q.std()).astype(np.float32)
+B0, B1 = brus(.75), brus(1.6)
+def nz(q, f, B=None): return map_coordinates(B1 if B is None else B, ((q * f) % NV).T, order=1, mode='grid-wrap')   # f: celler per meter
+C = lambda *c: np.array(c, float) / 255
+def mix(a, b, t): return a + (b - a) * (t[:, None] if np.ndim(t) else t)
+def strak(p, d, cell, lang):  # hårstrån: bruset dras ut längs d
+  n = max(5, int(lang / cell)) | 1; k = (np.arange(n) - n // 2) * cell; w = np.hanning(n + 2)[1:-1]; s = np.zeros(len(p), np.float32)
+  for a, b in zip(k, w): s += b * nz(p + d * a, 1 / cell, B0)
+  return s / np.sqrt((w * w).sum()) / .9
+def mala(D, p, n, ao, fin):
+  """Ger färg (sRGB), lutningen av ytans strån och blankhet för varje punkt."""
+  h = D['h']; col, flode, lang, grov, hud, gl, tips, extra = globals()['f_' + D['mal']](D, p, n)
+  # flode: åt vilket håll håren ligger. lang: hårens längd. grov: hur mycket pälsen delar sig i tofsar. hud: 0 päls, 1 bar hud, klöv eller nos
+  d = flode - (flode * n).sum(1)[:, None] * n; d /= np.linalg.norm(d, axis=1)[:, None] + 1e-6
+  d = d + .22 * (np.stack([nz(p, 45), nz(p + .31, 45), nz(p + .67, 45)], 1)); d -= (d * n).sum(1)[:, None] * n; d /= np.linalg.norm(d, axis=1)[:, None] + 1e-6
+  bb = np.cross(n, d); L = np.median(lang)
+  def hojd(q): return .55 * strak(q, d, fin, L) + grov * strak(q, d, fin * 3.2, L * 2.2)
+  e = fin * .6; h0 = hojd(p); g = ((hojd(p + bb * e) - h0) / e)[:, None] * bb + ((hojd(p + d * e) - h0) / e)[:, None] * d
+  pk = (1 - hud); amp = (.00033 * (fin / .0017)) * pk; gh = g * amp[:, None]; q = np.linalg.norm(gh, axis=1); gh *= (np.minimum(q, .75) / np.maximum(q, 1e-6))[:, None]
+  if extra is not None: gh = gh + extra
+  ton = np.clip(h0, -2, 2) * pk; c = col * (1 + .115 * ton[:, None]); c = mix(c, tips, np.clip(.16 * (h0 - .5), 0, .35) * pk); c *= (1 + .07 * nz(p, 22) * pk)[:, None]
+  c *= (.50 + .50 * ao**.9)[:, None]; return np.clip(c, 0, 1), gh, np.clip(gl, 0, 1)
+def nx(n): return np.abs(n[:, 0])
+def huvudmatt(D, p):
+  h = D['h']; t, u = h.tu(p); ex, ey, ez, r = D['oga']; do = np.linalg.norm(np.c_[np.abs(p[:, 0]), p[:, 1:]] - np.array([ex, ey, ez]), axis=1) / r
+  e0, e1 = D['ora']; l = np.linalg.norm(e1 - e0); a = (e1 - e0) / l; q = p - e0; et = (q @ a) / l; er = np.linalg.norm(q - (q @ a)[:, None] * a, axis=1); ora = ss(.05, .2, et) * (er < D['orb']); return t, u, do, et, ora
+def f_radjur(D, p, n):
+  x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; t, u, do, et, ora = huvudmatt(D, p); nj = nz(p, 30) * .5 + nz(p, 90) * .25; hk = ss(-.05, .02, t) * ss(.99, 1.085, y + .35 * (z - .5) + .02 * nj) * (1 - ora)
+  rygg, sida, buk = C(118, 80, 52), C(146, 102, 68), C(200, 170, 134)
+  up = n[:, 1]; c = mix(sida, rygg, ss(.2, .9, up + .12 * nj)); c = mix(c, buk, ss(.0, -.75, up + .15 * nj) * ss(.40, .55, y)); c = mix(c, C(172, 120, 76), ss(.58, .38, y) * .8); c = mix(c, C(122, 80, 50), ss(.16, .05, y) * .6)
+  c = mix(c, buk, ss(.050, .02, x + .008 * nj) * ss(.4, .1, z * 0 + up) * ss(.56, .70, y) * ss(.30, .36, z) * ss(1.0, .8, y) * .55)
+  sp = ss(.088, .066, np.hypot(x * .95, (y - .775) * .78) + .007 * nj) * ss(-.36, -.40, z); c = mix(c, C(240, 228, 206), sp)   # den ljusa spegeln bak
+  a = mix(C(146, 98, 62), C(112, 84, 64), ss(.02, .12, t) * ss(.02, .05, u)); a = mix(a, C(176, 138, 102), ss(.02, -.02, u) * .8); a = mix(a, C(214, 190, 158), ss(2.3, 1.5, do) * .55); a = mix(a, C(226, 212, 190), ss(.005, -.018, u) * ss(.06, .11, t))
+  a = mix(a, C(48, 36, 30), ss(.150, .172, t + .006 * nj) * ss(-.004, .008, u)); a = mix(a, C(232, 222, 206), ss(.155, .168, t) * ss(.004, -.006, u) * ss(-.03, -.012, u)); a = mix(a, C(230, 220, 204), ss(.0045, .0015, np.abs(t - .150 + .1 * (u - .02))) * ss(.010, .016, u) * .55)
+  c = mix(c, a, hk); nos = ss(.178, .184, t) * ss(.004, .010, u) * (y > .9); c = mix(c, C(26, 20, 19), nos); c = mix(c, C(28, 20, 16), ss(1.42, 1.18, do))
+  e0, e1 = D['ora']; fr = np.array([.75, .05, 1.]); fr /= np.linalg.norm(fr); inn = ss(.1, .6, (n * np.array([np.sign(1), 1, 1])) @ fr) * ss(.1, .25, et) * ora
+  oc = mix(C(122, 78, 48), C(58, 40, 30), ss(.72, 1., et)); oc = mix(oc, C(214, 190, 164), inn * .9); oc = mix(oc, C(122, 92, 78), inn * ss(.35, .15, et) * .6); c = mix(c, oc, ora)
+  klov = ss(.056, .049, y); c = mix(c, C(34, 28, 25), klov); hud = np.clip(klov + nos + ss(1.35, 1.1, do), 0, 1); gl = np.clip(.55 * klov + .8 * nos + .6 * ss(1.3, 1.1, do), 0, 1)
+  f = np.zeros_like(p); f[:] = (0, -.45, -.9); ben = ss(.66, .54, y) + ss(.20, .30, z) * ss(.55, .6, y); f = mix(f, np.array([0, -1, -.12]), np.clip(ben, 0, 1)); hals = ss(.84, .98, y); f = mix(f, np.array([0, -.9, -.45]), hals); f = mix(f, -h_A(D) * 1. + np.array([0, .12, 0]), hk); f = mix(f, (e1 - e0) / np.linalg.norm(e1 - e0), ora)
+  lang = np.full(len(p), .017); grov = .17 * (1 - hk) * ss(.3, .6, y) + .08; return c, f, lang, grov, hud, gl, C(226, 184, 134), None
+def h_A(D): return D['h'].A
+def f_rav(D, p, n):
+  x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; t, u, do, et, ora = huvudmatt(D, p); nj = nz(p, 60) * .5 + nz(p, 160) * .25; hk = ss(-.03, .015, t) * ss(.425, .465, y + .35 * (z - .33) + .01 * nj) * (1 - ora); up = n[:, 1]
+  rod, rygg, vit, svart = C(192, 96, 38), C(160, 72, 28), C(238, 228, 212), C(34, 25, 22)
+  c = mix(rod, rygg, ss(.3, .95, up + .15 * nj)); c = mix(c, C(196, 128, 74), ss(.3, -.3, up) * .5); c = mix(c, vit, ss(-.25, -.8, up + .2 * nj) * ss(.2, .24, y) * .85)
+  br = ss(.052, .030, x + .012 * nj) * ss(-.015, .025, z - .17 - .62 * np.clip(y - .24, 0, 1)) * ss(.24, .28, y) * ss(.8, .4, up - 2 * np.clip(z - .29, 0, .2)) * (1 - hk); c = mix(c, vit, br)   # vit bringa och hals
+  sv = ss(-.285, -.32, z); c = mix(c, mix(C(182, 92, 42), C(120, 62, 34), ss(.0, .9, up + .3 * nj) * .7 + .2 * ss(.2, 1.2, nz(p, 120))), sv); c = mix(c, vit, ss(-.625, -.665, z + .016 * nj))
+  strumpa = ss(.170, .105, y + .010 * nj) * (1 - sv); c = mix(c, svart, strumpa)
+  a = mix(C(196, 102, 44), C(176, 84, 34), ss(.02, .05, u)); a = mix(a, C(206, 132, 74), ss(.07, .13, t) * .5); kind = ss(.006, -.008, u - .10 * np.clip(t - .05, 0, 1) + .004 * nj - .010 * ss(.05, .02, t)) * (1 - ss(.035, .0, t) * ss(.338, .322, z + .006 * nj)); a = mix(a, vit, kind); a = mix(a, C(70, 44, 32), ss(.0075, .003, np.abs(u - .006 + .18 * (t - .085))) * ss(.072, .085, t) * ss(.115, .095, t) * .7)
+  c = mix(c, a, hk); nos = ss(.164, .169, t) * ss(-.006, -.001, u) * (y > .38); c = mix(c, C(20, 16, 16), nos); mun = ss(.0022, .0008, np.abs(u + .0105 + .03 * (t - .17))) * ss(.085, .10, t) * hk; c = mix(c, C(40, 26, 22), mun * .85); c = mix(c, C(26, 17, 14), ss(1.55, 1.2, do))
+  e0, e1 = D['ora']; fr = np.array([.42, 0, 1.]); fr /= np.linalg.norm(fr); inn = ss(.1, .6, n @ fr) * ss(.1, .25, et) * ora
+  oc = mix(C(186, 96, 42), C(30, 22, 20), ss(.18, .42, et + .04 * nj)); oc = mix(oc, C(222, 204, 182), inn * .85); oc = mix(oc, C(96, 66, 56), inn * ss(.45, .2, et) * .6); c = mix(c, oc, ora)
+  hud = np.clip(nos + ss(1.45, 1.15, do), 0, 1); gl = np.clip(.85 * nos + .6 * ss(1.35, 1.1, do), 0, 1)
+  f = np.zeros_like(p); f[:] = (0, -.35, -.94); ben = np.clip(ss(.28, .20, y) + .7 * ss(.16, .22, z) * ss(.25, .3, y), 0, 1); f = mix(f, np.array([0, -1, -.25]), ben * (1 - sv)); f = mix(f, np.array([0, -.35, -.93]), sv); f = mix(f, -h_A(D) + np.array([0, .1, 0]), hk); f[:, 0] += hk * ss(.06, .0, t) * .8; f = mix(f, (e1 - e0) / np.linalg.norm(e1 - e0), ora)
+  lang = np.full(len(p), .021); grov = .12 + .36 * (1 - hk) * ss(.18, .24, y) * (1 - ora); return c, f, lang, grov, hud, gl, C(242, 196, 140), None
+OGON = dict(radjur=((62, 36, 20), (24, 13, 8), (.56, .25)), rav=((206, 138, 44), (96, 52, 14), (.13, .36)))
+def oga(R, D):  # ögat: iris med strålar och pupill. (ljus, mörk, pupillens halva bredd och höjd)
+  lj, mo, pu = OGON[D['mal']]; Y, X = np.mgrid[0:R, 0:R]; x, y = (X + .5) / R * 2 - 1, (Y + .5) / R * 2 - 1; r = np.hypot(x, y) / .74; a = np.arctan2(y, x); st = .5 + .25 * np.sin(a * 23) + .25 * np.sin(a * 41 + 1); k = ss(.35, .95, r + .18 * (st - .5))[..., None]
+  c = C(*lj) * (1 - k) + C(*mo) * k; c = c * (.85 + .3 * st[..., None]); ut = ss(.96, 1.08, r)[..., None]; c = c * (1 - ut) + C(20, 13, 10) * ut; pp = ss(1.15, .88, np.sqrt((x / pu[0])**2 + (y / pu[1])**2))[..., None]; return np.clip(c * (1 - pp) + C(5, 4, 4) * pp, 0, 1)
+def horn(R, W, D):
+  Y, X = np.mgrid[0:R, 0:W]; a, l = Y / R, X / W; q = np.c_[np.cos(a.ravel() * 6.283) * .02, np.sin(a.ravel() * 6.283) * .02, l.ravel() * .25]; f = nz(q * np.array([1, 1, .25]), 420, B0).reshape(R, W); k = nz(q, 260).reshape(R, W) * ss(.55, .1, l)
+  hh = .6 * f + .9 * k; c = mix(C(92, 68, 48), C(206, 184, 150), ss(.55, 1., l).ravel()).reshape(R, W, 3) * (1 + .16 * hh[..., None]); gx = np.gradient(hh, axis=1); gy = np.gradient(hh, axis=0); return np.clip(c, 0, 1), np.stack([.5 - .22 * gx, .5 - .22 * gy], -1)

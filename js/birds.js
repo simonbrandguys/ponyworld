@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { rng, clamp } from './util.js';
 import { heightAt, surfaceAt, CORE as LIMIT } from './world.js';
 import { SHAPES, yieldTo } from './krock.js';
+import { buildFlock } from './djur.js';
 import { wildGeo, birdGeo, wingGeo, foldedWing, furMat, furry } from './pals.js';
 
 const KINDS = [
@@ -82,10 +83,11 @@ export function buildBirds(scene, flocks = 9) {
 }
 
 // Vilda djur: rådjur och harar som springer undan, ankor på sjön och en räv som bara visar sig i skymningen.
-export function buildAnimals(scene, lite) {
-  const R = rng(55), list = [], ducks = [], LAY = lite ? 4 : 9;
+export function buildAnimals(scene, lite, o = {}) {
+  const R = rng(55), list = [], ducks = [], LAY = lite ? 4 : 9, FL = {}, flock = (k, id, n) => (FL[k] = buildFlock(scene, id, n, { enkel: lite, skugga: !lite, touch: o.touch })); flock('deer', 'radjur', 6); flock('fox', 'rav', 2);
   const mk = (kind, buck = false) => {
-    const g = new THREE.Group(), G = wildGeo(kind, buck, LAY), legs = [], P = { deer: { h: 0.85, sp: 11, d: 24 }, hare: { h: 0.2, sp: 8.5, d: 10 }, fox: { h: 0.34, sp: 9, d: 16 } }[kind], part = (geo, par) => { const m = new THREE.Mesh(geo, furMat()); m.castShadow = !lite; par.add(m); };
+    if (FL[kind]) { const g = new THREE.Group(); scene.add(g); return { g, F: FL[kind], P: { deer: { h: 0.85, sp: 11, d: 24 }, fox: { h: 0.34, sp: 9, d: 16 } }[kind], kind, horn: buck, i: list.length, x: 0, z: 0, yaw: R() * 6, run: 0, ph: R(), fart: 0, ned: 0, vrid: 0, lyft: 0, mark: [0, 0, 0, 0], T: 0, ga: 0, vila: R() * 8 }; }
+    const g = new THREE.Group(), G = wildGeo(kind, buck, LAY), legs = [], P = { hare: { h: 0.2, sp: 8.5, d: 10 } }[kind], part = (geo, par) => { const m = new THREE.Mesh(geo, furMat()); m.castShadow = !lite; par.add(m); };
     part(G.body, g); G.legs.forEach(([x, z, b], i) => { const lp = new THREE.Group(); lp.position.set(x, G.hip, z); part(b ? G.b : G.f, lp); g.add(lp); legs.push(lp); });
     scene.add(g);
     return { g, legs, P, kind, x: 0, z: 0, yaw: R() * 6, run: 0, ph: R() * 6 };
@@ -100,15 +102,30 @@ export function buildAnimals(scene, lite) {
     scene.add(g); ducks.push({ g, a: R() * 6, r: 18 + R() * 40, sp: 0.02 + R() * 0.03 });
   }
   let T = 0;
-  return { list, ducks, update(dt, px, pz, speed, tod, lake) {
+  // De formade djuren: betar, går några steg, lyssnar när någon närmar sig och springer undan. Varje fot ställs på marken.
+  const _m = new THREE.Matrix4(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), ETT = new THREE.Vector3(1, 1, 1);
+  function rora(a, dt, d, px, pz) {
+    a.T = T; const vill = a.run > 0 ? a.P.sp : a.ga > 0 ? (a.kind === 'fox' ? 0.9 : 1.0) : 0; a.fart += clamp(vill - a.fart, -14 * dt, 16 * dt); if (Math.abs(a.fart) < 0.01) a.fart = 0;
+    const vaksam = d < a.P.d * 1.9 + 6; if (a.run <= 0) { if (a.ga > 0) { a.ga -= dt; a.yaw += a.sv * dt; } else if ((a.vila -= dt) < 0) { a.vila = 5 + Math.random() * 9; if (!vaksam) { a.ga = 2 + Math.random() * 3; a.sv = (Math.random() - 0.5) * 0.7; } } }
+    if (a.fart > 0) { const nx = a.x + Math.sin(a.yaw) * a.fart * dt, nz = a.z + Math.cos(a.yaw) * a.fart * dt; if (heightAt(nx, nz) < 0.3 || Math.hypot(nx, nz) > LIMIT - 30 || nx > 1500) { a.yaw += a.run > 0 ? 1.4 : 0.5; a.ga = Math.min(a.ga, 1); } else { a.x = nx; a.z = nz; } }
+    const bet = a.run <= 0 && a.ga <= 0 && !vaksam && Math.sin(T * 0.21 + a.i * 2.3) > (a.kind === 'fox' ? 0.5 : -0.35) ? 1 : 0; a.ned += (bet - a.ned) * Math.min(1, dt * 1.8);
+    let mot = vaksam && a.run <= 0 ? Math.atan2(px - a.x, pz - a.z) - a.yaw : Math.sin(T * 0.31 + a.i * 1.9) * 0.7 * (a.run > 0 ? 0 : 1); mot = Math.atan2(Math.sin(mot), Math.cos(mot)); a.vrid += (clamp(mot, -1.25, 1.25) - a.vrid) * Math.min(1, dt * 3); a.lyft += ((vaksam ? 1 : 0) - a.lyft) * Math.min(1, dt * 4);
+    a.F.steg(a, dt);
+  }
+  function rita(a, d) { const M = a.F.M; if (!M) { a.F.ladda(); a.g.position.y = heightAt(a.x, a.z); return; } const s = Math.sin(a.yaw), c = Math.cos(a.yaw), J = M.J, h = (x, z) => heightAt(a.x + c * x + s * z, a.z - s * x + c * z), zf = J.fram[4][1], zb = J.bak[4][1], bx = J.piv[J.ben[0]][0]; let lut = 0, y;
+    if (d < 40) { const H = [h(bx, zf), h(-bx, zf), h(bx, zb), h(-bx, zb)], f = (H[0] + H[1]) / 2, b = (H[2] + H[3]) / 2; lut = Math.atan2(f - b, zf - zb); y = f - zf * (f - b) / (zf - zb); for (let i = 0; i < 4; i++) a.mark[i] = clamp((H[i] - (i < 2 ? f : b)) * Math.cos(lut), -0.12 * M.hojd, 0.12 * M.hojd); }
+    else { const f = h(0, zf), b = h(0, zb); lut = Math.atan2(f - b, zf - zb); y = f - zf * (f - b) / (zf - zb); a.mark.fill(0); }
+    a.g.position.set(a.x, y, a.z); _e.set(-lut, a.yaw, 0); _m.compose(a.g.position, _q.setFromEuler(_e), ETT); a.F.add(_m, a, d); }
+  return { list, ducks, FL, update(dt, px, pz, speed, tod, lake) {
     T += dt;
     for (const d of ducks) { const a = d.a + T * d.sp, x = lake.x + Math.cos(a) * d.r, z = lake.z + Math.sin(a) * d.r, ex = x - px, ez = z - pz, e = Math.hypot(ex, ez) || 1, w = Math.max(0, 3 - e), k = Math.min(1, dt * 5); d.ox = (d.ox || 0) + (ex / e * w - (d.ox || 0)) * k; d.oz = (d.oz || 0) + (ez / e * w - (d.oz || 0)) * k;   // ankorna simmar undan för den som kommer simmande
       d.g.position.set(x + d.ox, 0.05 + Math.sin(T * 2 + d.a) * 0.015, z + d.oz); d.g.rotation.y = -a + Math.PI; }
     for (const a of list) {
       const dx = a.x - px, dz = a.z - pz, d = Math.hypot(dx, dz);
       a.g.visible = a.kind !== 'fox' || tod > 0.8 || tod < 0.12;   // samma tider som ravUte i upptack.js
-      if (d > 260 || !a.g.visible) continue;
+      if (d > (a.F ? 220 : 260) || !a.g.visible) continue;
       if (a.run <= 0 && d < a.P.d + speed) { a.run = 4 + Math.random() * 2; a.yaw = Math.atan2(dx, dz) + (Math.random() - 0.5); }
+      if (a.F) { if (a.run > 0) a.run -= dt; rora(a, dt, d, px, pz); if (d < 8) { const p = { x: a.x, z: a.z }; if (yieldTo(p, a, a.yaw, a.kind === 'deer' ? SHAPES.radjur : SHAPES.liten, dt + 0.05, a)) { a.x = p.x; a.z = p.z; } } rita(a, d); continue; }
       if (a.run > 0) {
         a.run -= dt;
         const nx = a.x + Math.sin(a.yaw) * a.P.sp * dt, nz = a.z + Math.cos(a.yaw) * a.P.sp * dt, h = heightAt(nx, nz);
@@ -119,5 +136,6 @@ export function buildAnimals(scene, lite) {
       if (d < 8) { const p = { x: a.x, z: a.z }; if (yieldTo(p, a, a.yaw, a.kind === 'deer' ? SHAPES.radjur : SHAPES.liten, dt + 0.05, a)) { a.x = p.x; a.z = p.z; } }
       a.g.position.x = a.x; a.g.position.z = a.z; a.g.rotation.y = a.yaw;
     }
+    for (const k in FL) FL[k].klar();
   } };
 }
