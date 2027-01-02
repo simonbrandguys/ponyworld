@@ -1,10 +1,10 @@
 // Det som syns av de levande ytorna: gärdsgårdarna, höladorna, hässjorna och stenmurarna. Formen och reglerna finns i wild.js och world.js.
 import * as THREE from 'three';
-import { thin } from './urval.js?v=1798889566';
+import { thin } from './urval.js?v=1798890127';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { kit, mats } from './build.js?v=1798889566';
-import { ditherLod } from './fx.js?v=1798889566';
-import { rng } from './util.js?v=1798889566';
+import { kit, mats } from './build.js?v=1798890127';
+import { ditherLod } from './fx.js?v=1798890127';
+import { rng } from './util.js?v=1798890127';
 
 // ---------- Gärdsgårdar och stenmurar ----------
 // Många likadana delar ritas ihop, ruta för ruta. Nära används den fina delen, längre bort en enkel, och de tonas över i varandra.

@@ -1,7 +1,7 @@
 // Avslutet: när hästen är färdigryktad eller sadlad glider kameran ut till en fin bild, pälsen glänser till, hästen sträcker på sig och bandet växer på ett kort.
 import * as THREE from 'three';
-import { icon } from './icons.js?v=1798889566';
-import { clamp, lerp } from './util.js?v=1798889566';
+import { icon } from './icons.js?v=1798890127';
+import { clamp, lerp } from './util.js?v=1798890127';
 
 export function createFinale(o) {
   const F = { on: false, k: 0, t: 0, dur: 3.4, side: 1, shine: false }, tgt = new THREE.Vector3(), want = new THREE.Vector3(), el = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; };

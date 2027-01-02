@@ -316,7 +316,8 @@ export function createGame(save, cb) {
       if (ner) { const deep = deepAt(S.x, S.z, S.jy), hard = -j.vy > 9 && !deep; let ok = j.clean || j.fence; S.jump = null; S.jy = undefined; hovKvar(j.y); S.kliv = null; cb.sfx(deep ? 'plask' : 'land'); if (cb.landed) cb.landed(j.fall ? clamp(-j.vy / 14, 0, 1) : 0, deep);
         if (hard) S.speed *= 0.8;
         // Längre i luften än ett vanligt hopp ger poäng, mer ju längre man svävar.
-        if (j.air > 1) { const pts = Math.min(40, Math.round(6 + (j.air - 1) * 25)), rek = j.air > (save.bestAir || 1.15); if (rek) save.bestAir = Math.round(j.air * 100) / 100; addPoints(pts); train('hopp', 1); cb.air(pts, j.air, rek); ok = !hard; } if (ok && !j.sta) { S.boost = 1.6; S.speed = Math.min(12.5, S.speed + 1.6); cb.sfx('boost'); } }
+        if (j.air > 1) { const pts = Math.min(40, Math.round(6 + (j.air - 1) * 25)), forr = save.bestAir || 0, rek = forr > 0 && j.air >= forr + 0.05; if (j.air > forr) save.bestAir = Math.round(j.air * 100) / 100;   // det första hoppet är inget rekord, och några hundradelar räknas inte heller
+          addPoints(pts); train('hopp', 1); cb.air(pts, j.air, rek); ok = !hard; } if (ok && !j.sta) { S.boost = 1.6; S.speed = Math.min(12.5, S.speed + 1.6); cb.sfx('boost'); } }
       return;
     }
     const up = S.speed > 4 ? KLIV.fort : KLIV.hast, m0 = heightAt(S.x, S.z, hov()), h0 = S.swim ? m0 : Math.max(m0, sta(S.x, S.z, hov(), up)), surf = h0 > m0 + 0.04 || (S.kliv && S.kliv.f > 0.08) ? 'rock' : surfaceAt(S.x, S.z, m0), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
