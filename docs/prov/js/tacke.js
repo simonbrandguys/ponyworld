@@ -2,7 +2,7 @@
 // Den stora marken är gjord av rutor på 6 eller 25 meter. Närmast kameran sänks den undan, och lagret tar över med rutor på drygt en halv meter.
 // Höjderna räknas ut i world.js och läggs i en bild som viks runt världen, så att bara de nya raderna räknas när man rider.
 import * as THREE from 'three';
-import { VY } from './urval.js?v=1798893535';
+import { VY } from './urval.js?v=1798893897';
 
 const mod = (a, n) => ((a % n) + n) % n, STEG = 2.5;
 // En nivå: cell är rutans storlek i meter, N antalet rutor per sida. fyll(x, z, ut, k) skriver fyra tal för en punkt.
@@ -55,8 +55,14 @@ export const BART_GLSL = `float bart(sampler2D s, vec2 uv, float rel, float m){ 
 
 // ---------- Marken ----------
 // r = markens riktiga höjd, g = höjden i den stora marken, b = 1 inne i de finare rutorna som ritas för sig, a = hur ojämn marken får vara här, 0 till 1.
-export const TACKE = { uA: { value: null }, uAk: { value: new THREE.Vector4(0, 0, 1, 1) }, uB: { value: null }, uBk: { value: new THREE.Vector4(0, 0, 1, 1) }, uTm: { value: new THREE.Vector4(0, 0, 0, 0) } };   // uTm: mitten, halva sidan och 1 när lagret är på
-const LAS = `uniform highp sampler2D uA, uB; uniform vec4 uAk, uBk, uTm;
+export const TACKE = { uA: { value: null }, uAk: { value: new THREE.Vector4(0, 0, 1, 1) }, uB: { value: null }, uBk: { value: new THREE.Vector4(0, 0, 1, 1) }, uTm: { value: new THREE.Vector4(0, 0, 0, 0) }, uSol: { value: new THREE.Vector4(1, 0, 1, 0) } };   // uTm: mitten, halva sidan och 1 när lagret är på
+// Skuggan från tuvor och drivor: fyra steg mot solen. Är marken där högre än solstrålen ligger platsen i skugga. uSol = (riktning mot solen, lutning, styrka).
+export const SKUGG_GLSL = `uniform vec4 uSol;
+vec2 tkQ(vec4 k, vec2 c, float d){ return mod(floor(clamp(c + uSol.xy * max(d / k.z, 1.0), k.xy, k.xy + k.w - 3.0 - 5.0 / k.z) + 0.5), k.w); }
+float tkM(float m){ return smoothstep(0.0, 0.16, m) * uSol.w; }
+float tkS(highp sampler2D s, vec4 k, vec2 c, float y){ if (uSol.w < 0.02) return 0.0; float m = -1.0; for (int i = 0; i < 4; i++) { float d = i == 0 ? 1.0 : i == 1 ? 2.0 : i == 2 ? 3.5 : 6.0; m = max(m, (texelFetch(s, ivec2(tkQ(k, c, d)), 0).r - y) / max(d, k.z) - uSol.z); } return tkM(m); }
+`;
+const LAS = SKUGG_GLSL + `uniform highp sampler2D uA, uB; uniform vec4 uAk, uBk, uTm;
 float tkE(vec2 w){ vec2 q = abs(w - uTm.xy); return smoothstep(uTm.z - 13.0, uTm.z - 33.0, max(q.x, q.y)); }
 float tkY(vec4 t, vec2 w){ return mix(t.g, t.r, tkE(w)); }
 float tkL(highp sampler2D s, vec4 k, vec2 w){ vec2 u = w / k.z, i = floor(u), f = u - i; float e = tkE(w); vec4 m = vec4(0.0);
@@ -76,16 +82,16 @@ export function buildTacke(scene, { inne, ute, fyll, lite, size }) {
   const ny = (im, key, f) => { const m = im.clone(); m.map = im.map; m.onBeforeCompile = (s, r) => { im.onBeforeCompile(s, r); Object.assign(s.uniforms, TACKE); f(s); }; m.customProgramCacheKey = () => 'tacke-' + key; return m; };
   for (const [im, ut] of [[inne.material, 0], [ute.material, 1]]) for (const k of [0, 1]) {
     const mat = ny(im, ut + '-' + k, s => { const S = k ? 'uB' : 'uA', K = k ? 'uBk' : 'uAk';
-      s.vertexShader = s.vertexShader.replace('void main() {', LAS + `varying vec2 vRel; vec3 tP, tN;
+      s.vertexShader = s.vertexShader.replace('void main() {', LAS + `varying vec3 vRel; vec3 tP, tN;
 vec4 tF(vec2 c){ return texelFetch(${S}, ivec2(mod(c, ${K}.w)), 0); }
 void tackCalc(){ vec2 c = ${K}.xy + position.xz, w = c * ${K}.z; vec4 t = tF(c); float y = tkY(t, w), s = ${K}.z;
  tN = normalize(vec3(tkY(tF(c - vec2(1.0, 0.0)), w) - tkY(tF(c + vec2(1.0, 0.0)), w), 2.0 * s, tkY(tF(c - vec2(0.0, 1.0)), w) - tkY(tF(c + vec2(0.0, 1.0)), w)));
  ${k ? '' : `vec2 q = abs(w - uTm.xy); float kk = smoothstep(${(A.R - 4).toFixed(2)}, ${(A.R - 0.7).toFixed(2)}, max(q.x, q.y)); if (kk > 0.0) y = mix(y, tkL(uB, uBk, w), kk);`}
- vRel = vec2(t.r - t.g, t.a * tkE(w)); float mx = max(abs(w.x), abs(w.y)); y -= 0.6 * t.b + 0.5 * position.y + ${ut ? `step(mx, ${(H - 0.1).toFixed(1)})` : `step(${(H + 0.1).toFixed(1)}, mx)`} * 6.0; tP = vec3(w.x, y, w.y); }
+ vRel = vec3(t.r - t.g, t.a * tkE(w), tkS(${S}, ${K}, c, t.r) * tkE(w)); float mx = max(abs(w.x), abs(w.y)); y -= 0.6 * t.b + 0.5 * position.y + ${ut ? `step(mx, ${(H - 0.1).toFixed(1)})` : `step(${(H + 0.1).toFixed(1)}, mx)`} * 6.0; tP = vec3(w.x, y, w.y); }
 void main() { tackCalc();`)
         .replace('#include <uv_vertex>', `vMapUv = vec2(tP.x / ${size.toFixed(1)} + 0.5, 0.5 - tP.z / ${size.toFixed(1)});`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = tN;').replace('#include <begin_vertex>', 'vec3 transformed = tP;').replace('vSnw = ( modelMatrix * vec4( position, 1.0 ) ).xyz;', 'vSnw = tP;');
       // Groparna är lite mörkare och fuktigare, topparna torrare.
-      s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec2 vRel;\n' + BART_GLSL + 'void main() {').replace('// Regnet gör marken mörk', '{ float ba = bart(uDet, vMapUv, vRel.x, vRel.y) * grassy * smoothstep(75.0, 35.0, gDist); diffuseColor.rgb = mix(diffuseColor.rgb, jord * vec3(2.0, 1.85, 1.35), ba * 0.7); }\n diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.66, 0.73, 0.64), vec3(1.2, 1.12, 0.96), smoothstep(0.0, 0.8, vRel.x)), vRel.y * (1.0 - gBerg));\n // Regnet gör marken mörk'); });
+      s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec3 vRel;\n' + BART_GLSL + 'void main() {').replace('// Regnet gör marken mörk', '{ float ba = bart(uDet, vMapUv, vRel.x, vRel.y) * grassy * smoothstep(75.0, 35.0, gDist); diffuseColor.rgb = mix(diffuseColor.rgb, jord * vec3(2.0, 1.85, 1.35), ba * 0.7); }\n diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.66, 0.73, 0.64), vec3(1.2, 1.12, 0.96), smoothstep(0.0, 0.8, vRel.x)), vRel.y * (1.0 - gBerg)) * mix(vec3(1.0), vec3(0.5, 0.57, 0.7), vRel.z);\n // Regnet gör marken mörk'); });
     mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -1;
     for (const m of lager(k ? B : A, k ? A.N / 4 : 0, mat)) { m.renderOrder = 1; scene.add(m); ms.push({ m, ut }); } }
   // Den stora marken sänks där lagret ligger ovanpå.

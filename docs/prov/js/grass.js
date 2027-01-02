@@ -4,10 +4,10 @@
 // Markens höjd, gräsets längd och blommorna ligger i ett rutnät om 64 x 64 punkter (200 meter) som följer kameran genom hela världen.
 // Bara de rutor som är nya räknas ut när man rider, så det kostar nästan ingenting.
 import * as THREE from 'three';
-import { SPAR, SPAR_GLSL } from './mark.js?v=1798893535';
-import { SHADE, SHADE_GLSL, backlit } from './fx.js?v=1798893535';
-import { VY, upload } from './urval.js?v=1798893535';
-import { TACKE, TACKE_GRAS } from './tacke.js?v=1798893535';
+import { SPAR, SPAR_GLSL } from './mark.js?v=1798893897';
+import { SHADE, SHADE_GLSL, backlit } from './fx.js?v=1798893897';
+import { VY, upload } from './urval.js?v=1798893897';
+import { TACKE, TACKE_GRAS } from './tacke.js?v=1798893897';
 
 const WN = 64, WC = 3.125;   // rutans storlek är densamma som i den finaste marken, så att stråna står exakt på den
 function groundWindow(cover) {
@@ -91,7 +91,7 @@ void grassCalc(){
   float wv = sin(uT * 1.6 + w.x * 0.33 + w.y * 0.27) * 0.22 + sin(uT * 3.3 + w.x * 1.1 + aOff.w * 6.0) * 0.08 + vGust * 0.42;
   vec2 away = w + p.xz - uP.xz; float dd = max(length(away), 0.05), push = (1.0 - smoothstep(0.4, 1.7, dd)) * 0.9 / max(1.0, tall * 0.7);
   p.x += p.y * (wv + push * away.x / dd); p.z += p.y * (wv * 0.6 + push * away.y / dd); p.y *= (1.0 - 0.55 * push) * (1.0 - 0.12 * vGust);
-  gPos = vec3(w.x + p.x, h + p.y, w.y + p.z); vTip = aTip; vSh = treeShade(w, dist) * (1.0 - 0.28 * tk);
+  gPos = vec3(w.x + p.x, h + p.y, w.y + p.z); vTip = aTip; vSh = treeShade(w, dist) * (1.0 - 0.28 * tk); if (rel.y > 0.02) vSh *= mix(vec3(1.0), vec3(0.5, 0.57, 0.7), rel.y * tkS(uB, uBk, w / uBk.z, h + 0.1));
 }
 void main() { grassCalc();`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = gNrm;')
