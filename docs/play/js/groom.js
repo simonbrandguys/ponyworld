@@ -1,10 +1,10 @@
 // Ryktläget: kameran går nära, putslådan öppnas och man drar redskapet över hästen med fingret eller musen.
 // Reglerna för smuts och redskap finns i care.js. Här finns kameran, redskapen i handen, hovarna, dammet och knapparna.
 import * as THREE from 'three';
-import { sweep, status, cleanOf, setClean, zoneAt, toolFor, dirtiest, TOOLS } from './care.js?v=1798889566';
-import { buildHand } from './hand.js?v=1798889566';
-import { icon } from './icons.js?v=1798889566';
-import { clamp, lerp, rng } from './util.js?v=1798889566';
+import { sweep, status, cleanOf, setClean, zoneAt, toolFor, dirtiest, TOOLS } from './care.js?v=1798890127';
+import { buildHand } from './hand.js?v=1798890127';
+import { icon } from './icons.js?v=1798890127';
+import { clamp, lerp, rng } from './util.js?v=1798890127';
 
 const NAMES = { skrapa: 'Skrapa', rotborste: 'Rotborste', mjuk: 'Mjuk borste', svamp: 'Svamp', kam: 'Mankam', hov: 'Hovkrats' };
 // Tre moment: pälsen, håret och hovarna. Rätt borste hamnar i handen av sig själv, beroende på vad som sitter i pälsen just där.
