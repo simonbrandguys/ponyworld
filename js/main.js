@@ -1,5 +1,6 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
+import { fargTon } from './farg.js';
 import { clamp, lerp, angDiff, rng, smooth, touch } from './util.js';
 import { HOME, HOME as YARDPOS } from './world.js';
 import { buildHome, YARD, MOVE, BIG } from './home.js';
@@ -189,7 +190,7 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: q.aa && touch && qName !== 'high', stencil: false, powerPreference: 'high-performance' }); }
 catch (e) { $('#acctLoading').textContent = getLang() === 'sv' ? 'Den här enheten kan inte visa 3D-grafik i webbläsaren.' : 'This device can’t show 3D graphics in the browser.'; throw e; }
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; fargTon(renderer);
 renderer.shadowMap.enabled = !!q.shadow; renderer.shadowMap.type = q.lite ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 let pixelRatio = Math.min(devicePixelRatio || 1, q.pr);
 // Upplösningen anpassar sig: går det trögt i en tung scen sänks den några procent en stund, och höjs igen när det flyter.

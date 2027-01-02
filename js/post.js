@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { SUNV } from './fx.js';
+import { FARG_GLSL, GYLLENE } from './farg.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 // Sista steget: solstrålar genom dis och trädkronor, oskärpa ut mot kanterna i hög fart, sedan skärmens färger och den filmiska tonen.
@@ -10,6 +11,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 const SLUT = `uniform sampler2D tDiffuse; uniform vec2 uSun; uniform float uRays, uBlur, uAspect; uniform vec3 uRayCol; uniform float uVig, uSat, uWarm;
 #include <tonemapping_pars_fragment>
 #include <colorspace_pars_fragment>
+${GYLLENE ? FARG_GLSL : 'vec3 farg(vec3 c){ return c; }'}
 vec3 stralar(vec3 c){
   if (uBlur > 0.01) { vec2 d = vUv - 0.5; float k = uBlur * smoothstep(0.16, 0.72, length(d)) * 0.02; vec3 a = c; for (int i = 1; i <= 6; i++) a += texture2D(tDiffuse, vUv - d * k * float(i)).rgb; c = a / 7.0; }
   if (uRays > 0.01) { vec2 dl = uSun - vUv; float dist = length(dl * vec2(uAspect, 1.0)); vec2 st = dl / 22.0 * 0.92, q = vUv; float w = 1.0, acc = 0.0;
@@ -23,6 +25,7 @@ vec3 ton(vec3 c){
   c = mix(vec3(l), c, uSat);                                   // lite mer färg
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.12); c = pow(c, vec3(0.9));                   // mjuk kontrastkurva
   c += uWarm * (vec3(0.034, 0.012, -0.03) * smoothstep(0.42, 1.0, l) + vec3(-0.02, 0.002, 0.034) * smoothstep(0.5, 0.0, l));   // varma högdagrar, svala skuggor
+  c = farg(clamp(c, 0.0, 1.0));
   vec2 q = vUv - 0.5; c *= 1.0 - uVig * smoothstep(0.35, 0.95, length(q * vec2(1.15, 1.0)) * 1.25);   // mörkare hörn
   return clamp(c, 0.0, 1.0);
 }

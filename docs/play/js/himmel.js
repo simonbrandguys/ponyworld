@@ -2,7 +2,8 @@
 // undersidor, bulliga toppar, skuggsida och ljusa kanter mot solen. Allt brus ligger färdigräknat i två små bilder som kan
 // upprepas utan skarv. Det är både snabbare och mer detaljerat än att räkna bruset på nytt i varje bildpunkt.
 import * as THREE from 'three';
-import { clamp } from './util.js?v=1798883576';
+import './farg.js';
+import { clamp } from './util.js?v=1798884292';
 
 const h2 = (x, y, s) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 // Mjukt brus och cellbrus med hela perioder, så att bilden går att lägga kant i kant.
@@ -112,6 +113,7 @@ void main(){
   c = mix(c + star * uNight + disc, cc + disc * 0.06, A);
   c += (hash(gl_FragCoord.xy * 1.37) - 0.5) / 255.0;                       // tar bort ränder i mjuka toningar
   gl_FragColor = vec4(c, 1.0);
+#include <farg_fragment>
 #include <colorspace_fragment>
 }`,
   });
