@@ -287,7 +287,10 @@ export function createGame(save, cb) {
     // Hängbron är för smal för galopp.
     const dk = deckAt(S.x, S.z, h0), da = dk ? null : deckAt(S.x + fx * 3.5, S.z + fz * 3.5, h0);
     if (dk && dk.d.hang) target = Math.min(target, 3.6); if (da && da.d.hang && S.speed > 6.3) { S.speed = 0.4; S.gait = 0; target = 0; cb.sfx('snort'); say('hang', `${save.horseName} vägrar galoppera ut på hängbron. Ta den i skritt eller trav.`, 6); }
-    if (S.boost > 0) { S.boost -= dt; if (S.gait >= 2) target *= 1.28; }
+    // Full fart: håller man spaken längst ut, eller W eller Shift, i två sekunder sträcker hästen ut. På banorna gäller vanlig galopp, så att rekorden går att jämföra.
+    { const pa = input.full && S.gait === 3 && !S.auto && !S.spook && !S.course.active && !S.lap.active && !S.tk.id && target > 6; S.fullT = pa ? (S.fullT || 0) + dt : 0; const f = S.fullT > 2; if (f && !S.full) { cb.sfx('boost'); if (cb.full) cb.full(); } S.full = f; if (f) target *= 1.43; }
+    if (S.boost > 0) { S.boost -= dt; if (S.gait >= 2 && !S.full) target *= 1.28; }
+    target = Math.min(target, 14);
     S.speed += clamp(target - S.speed, -5.5 * dt, 3.2 * dt);
     // Uppe i bergen ylar vargarna. Då blir hästen rädd, vänder och galopperar ner mot dalen av sig själv,
     // och först en bit ner går den att styra igen.
@@ -300,7 +303,7 @@ export function createGame(save, cb) {
       if (rr < LIMIT - 70 || S.spook.t > 14) { S.spook = null; S.gait = 2; msgT.calm = -99; say('calm', `${save.horseName} lugnar sig. Du styr igen.`, 0); } }
     S.steer = lerp(S.steer, steerIn, Math.min(1, dt * 8));
     const g = S.speed < 0.15 ? 0 : S.speed < 2.9 ? 1 : S.speed < 6.3 ? 2 : 3;
-    S.yaw -= S.steer * TURN[g] * (1 + 0.03 * (lv('smid') - 1)) * (0.88 + 0.04 * tl('smid')) * dt;
+    S.yaw -= S.steer * TURN[g] * (S.full ? 0.9 : 1) * (1 + 0.03 * (lv('smid') - 1)) * (0.88 + 0.04 * tl('smid')) * dt;
     if (S.speed > 2.9 && Math.abs(S.steer) > 0.35) train('smid', Math.abs(S.steer) * dt / 6);
     const p = { x: S.x + Math.sin(S.yaw) * S.speed * dt, z: S.z + Math.cos(S.yaw) * S.speed * dt };
     // Strömmen i floden för hästen med sig när den simmar.
@@ -527,7 +530,7 @@ export function createGame(save, cb) {
   }
   function tickStats(dt) {
     const g = S.speed < 0.15 ? 0 : S.speed < 2.9 ? 1 : S.speed < 6.3 ? 2 : 3, moving = S.mode === 'ride' && g > 0;
-    st.energy = clamp(st.energy + [0.45, 0.12, -0.07, -0.36][g] * (g >= 2 ? (1 - 0.035 * (lv('kond') - 1)) * (1.12 - 0.04 * tl('kond')) : 1) * dt, 0, 100);
+    st.energy = clamp(st.energy + [0.45, 0.12, -0.07, S.full ? -0.5 : -0.36][g] * (g >= 2 ? (1 - 0.035 * (lv('kond') - 1)) * (1.12 - 0.04 * tl('kond')) : 1) * dt, 0, 100);
     st.mood = clamp(st.mood - 0.012 * dt, 0, 100);
     const surf = S.mode === 'ride' ? S.surface : 'grass';
     tickCare(dt, moving, g, surf); tickTack(dt, moving, g);
