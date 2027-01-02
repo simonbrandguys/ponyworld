@@ -2,9 +2,9 @@
 // Spåren kommer ur samma bild som alla andra spår (mark.js). Längre bort målas snön bara på marken, som förut.
 // Vinden blåser snett över fjällen, så drivorna ligger på tvären med en lång och en brant sida.
 import * as THREE from 'three';
-import { noise, smooth, lerp, snowMask, fastSno } from './util.js?v=1798893535';
-import { niva, lager, mitt } from './tacke.js?v=1798893535';
-import { SPAR, SPAR_GLSL, YTA, MARK_SPAR } from './mark.js?v=1798893535';
+import { noise, smooth, lerp, snowMask, fastSno } from './util.js?v=1798893897';
+import { niva, lager, mitt } from './tacke.js?v=1798893897';
+import { SPAR, SPAR_GLSL, YTA, MARK_SPAR } from './mark.js?v=1798893897';
 
 export const VIND = [0.84, 0.54];
 // Snöns djup i meter när det är som mest snö.
