@@ -83,8 +83,9 @@ import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, bell, horn, tune
 import { createNet } from './net.js';
 import { buildAlive } from './alive.js';
 import { buildStank } from './stank.js';
+import { VIND } from './sno.js';
 import { buildLyktor, LYKT_COST } from './lykta.js';
-import { buildSpar, TRAMP, HOV, KANGA, KLOV, TUFS } from './mark.js';
+import { buildSpar, TRAMP, HOV, KANGA, KLOV, TUFS, PLOG } from './mark.js';
 import { buildPost } from './post.js';
 import { buildForbered } from './forbered.js';
 import { MATNING, mat, matRuta } from './matning.js';
@@ -727,7 +728,7 @@ function buyCarrots() { if (save.carrots >= 10) { toast('Du kan bära högst 10 
 
 // ---------- Ljud och återkoppling ----------
 const alive = buildAlive(scene);
-horse.onHoof = (i, g) => { if (!playing) return; const S = game.S, snowy = S.z < -800 && snowAt(S.x, S.z, S.y, lifeMs()) > 0.4, sf = snowy ? 'snow' : S.surface; if (!(S.swim && i % 2)) hoof(S.swim ? 'swim' : snowy ? 'sand' : sf, g, snowy ? 0.45 : 1); };
+horse.onHoof = (i, g) => { if (!playing) return; const S = game.S, snowy = snowAt(S.x, S.z, S.y, lifeMs()) > 0.4, sf = snowy ? 'snow' : S.surface; if (!(S.swim && i % 2)) hoof(S.swim ? 'swim' : snowy ? 'sand' : sf, g, snowy ? 0.45 : 1); };
 // ---------- Lyktan ----------
 // Man köper den en gång. När det mörknar kommer en knapp fram för att ta fram den. Den syns för andra genom utseendet som ändå skickas.
 const lyktor = buildLyktor(scene), _lh = new THREE.Vector3(), _gh = [0, 1, 2].map(() => new THREE.Vector3()); let lyktaPa = false, morkN = 0;
@@ -744,14 +745,17 @@ const spar = buildSpar(renderer, qName === 'high' ? { px: 2048, size: 56 } : { p
 const _tp = new THREE.Vector3(), TON = { sand: [0.80, 0.70, 0.50], dirt: [0.52, 0.41, 0.28], rock: [0.5, 0.48, 0.45] };
 function landar(x, y, z, yaw, v, tung, sort, hw, hl) {
   if (!playing || x > 2900) return; const d = Math.hypot(x - camera.position.x, z - camera.position.z); if (d > 42 || !spar.near(x, z)) return;
-  const g = heightAt(x, z, y), sno = z < -800 && snowAt(x, z, g, lifeMs()) > 0.35, yta = sno ? 'snow' : surfaceAt(x, z, g), wet = WET.value, fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const g = heightAt(x, z, y), sno = snowAt(x, z, g, lifeMs()) > 0.35, yta = sno ? 'snow' : surfaceAt(x, z, g), wet = WET.value, fx = Math.sin(yaw), fz = Math.cos(yaw);
   const brygga = g - terrainAt(x, z) > 0.1, c = yta === 'dirt' || yta === 'sand' ? markFarg(x, z, g) : null, ton = c || TON[yta] || TON.dirt, nog = d < 14 ? 1 : d < 26 ? 0.55 : 0.25;
-  if (!brygga && yta !== 'water') { const sno2 = sno ? 1.45 : yta === 'sand' ? 1.25 : 1, s = { snow: 1, sand: 0.95, dirt: 0.62 + 0.3 * Math.min(1, wet), grass: 0.55 + 0.35 * Math.min(1, wet), rock: 0 }[yta] * Math.min(1, 0.72 + tung * 0.3);
-    spar.stamp(x, z, yaw + (Math.random() - 0.5) * 0.14, sort, hw * sno2, hl * sno2, s, Math.min(1, v / 9) * 0.9); if (sno && tung > 0.5) spar.stamp(x, z, yaw, HOV, hw * 2.1, hl * 2.4, 0.3); if (yta === 'grass') spar.stamp(x, z, yaw, TUFS, 0.16 + 0.24 * tung, 0.2 + 0.3 * tung, 0.5 + 0.5 * Math.min(1, tung + v * 0.05)); }
+  if (!brygga && yta !== 'water') { const sno2 = sno ? 1.2 : yta === 'sand' ? 1.25 : 1, s = { snow: 0.9, sand: 0.95, dirt: 0.62 + 0.3 * Math.min(1, wet), grass: 0.55 + 0.35 * Math.min(1, wet), rock: 0 }[yta] * Math.min(1, 0.72 + tung * 0.3);
+    spar.stamp(x, z, yaw + (Math.random() - 0.5) * 0.14, sort, hw * sno2, hl * sno2, s, Math.min(1, v / 9) * 0.9); if (sno) spar.stamp(x, z, yaw, PLOG, hw * 1.9, hl * (tung > 0.5 ? 2.5 : 1.7), 0.6); if (yta === 'grass') spar.stamp(x, z, yaw, TUFS, 0.16 + 0.24 * tung, 0.2 + 0.3 * tung, 0.5 + 0.5 * Math.min(1, tung + v * 0.05)); }
   if (brygga && yta !== 'water') { if (v > 4 && wet < 0.3) stank.slag(x, g, z, fx, fz, v * 0.3, tung * 0.4, 'dirt', TON.sand, nog); return; }
   let y2 = g; if (yta === 'water') { const w = waterAt(x, z); if (w !== null && w > g) y2 = w; if (y2 - g > 1.6) return; }
+  if (sno && world.sno) y2 += 0.7 * world.sno.topp(x, z);
   stank.slag(x, y2, z, fx, fz, v, tung, yta, ton, nog, wet);
 }
+// Vinden lyfter lite snö från drivornas krön runt omkring.
+let yrT = 0; function snoYr(dt) { if (!world.sno || (yrT -= dt) > 0) return; yrT = q.lite ? 0.16 : 0.05; const a = Math.random() * 6.28, r = 3 + Math.random() * 17, x = camera.position.x + Math.cos(a) * r, z = camera.position.z + Math.sin(a) * r, t = world.sno.topp(x, z); if (t < 0.38) return; const v = 2.2 + Math.random() * 2; stank.yr(x, heightAt(x, z) + t + 0.05, z, VIND[0] * v, VIND[1] * v); }
 TRAMP.hov = (h, i, v) => { const r = h.root; if (!r.visible || Math.abs(r.position.x - camera.position.x) > 44 || Math.abs(r.position.z - camera.position.z) > 44) return; const k = r.scale.x || 1, yaw = r.rotation.y;
   if (!h.hoofPos(i, _tp)) { const o = i > 1 ? -0.55 : 0.5, sd = i % 2 ? -0.2 : 0.2; _tp.set(r.position.x + Math.sin(yaw) * o + Math.cos(yaw) * sd, r.position.y, r.position.z + Math.cos(yaw) * o - Math.sin(yaw) * sd); }
   if (h === horse && game.S.swim) return; landar(_tp.x, r.position.y, _tp.z, yaw, v, k, HOV, 0.155 * k, 0.16 * k); };
@@ -2224,7 +2228,7 @@ function tick(dt) {
       tideHud(px, pz); ambience(dt, ride ? S.speed : 0, { water: wat * (1 - S.cave), dusk, forest: fo > 0.58, ...placeEnv(px, pz, S) });
       updateHome(dt, px, pz, T);
       updateCull(dt);
-      alive.uK.value = renderer.domElement.height * 0.42; spar.update(dt, camera.position.x, camera.position.z); stank.update(dt, renderer.domElement.height * 0.5 / Math.tan(camera.fov * Math.PI / 360), 0.35 + 0.65 * Math.min(1, world.sun.intensity / 3));
+      alive.uK.value = renderer.domElement.height * 0.42; spar.update(dt, camera.position.x, camera.position.z); snoYr(dt); stank.update(dt, renderer.domElement.height * 0.5 / Math.tan(camera.fov * Math.PI / 360), 0.35 + 0.65 * Math.min(1, world.sun.intensity / 3));
       if (!S.inside) { alive.update(dt, camera.position, { forest: fo, dusk, water: Math.min(1, wat), meadow: Math.hypot(px - Z.meadow.x, pz - Z.meadow.z) < Z.meadow.r + 20 || !!bloomAt(px, pz) }, T); if (!photo) updateArea(dt, px, pz); updateMoon(dt, px, pz); fogT -= dt; if (fogT <= 0) { fogT = 0.6; reveal(px, pz); updateBoards(); } } }
     updateGhosts(dt); sendPresence();
     saveT += dt;

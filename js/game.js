@@ -174,7 +174,9 @@ export function createGame(save, cb) {
     const f = upp(0.35, 0.85 + far), b = upp(-0.95, -0.35), up = 1 - Math.exp(-dt * (9 + sp * 1.6)), ner = 1 - Math.exp(-dt * (7 + sp * 0.9));
     P.f = lerp(P.f, f, f > P.f ? up : ner); P.b = lerp(P.b, b, b > P.b ? up : ner); if (P.f < 1e-3 && P.b < 1e-3) P.f = P.b = 0;
     const r = P.f - P.b; P.lut = clamp(Math.atan2(r, 1.5), -0.32, 0.32); P.lyft = clamp(Math.max(f, b) * 2.2, 0, 1);
-    return mark + (P.f + P.b) / 2;   // en låg sten mitt under magen lyfter inte hästen, det är hovarna som räknas
+    // Hästen är två meter lång och bärs av alla fyra benen. Kroppen följer markens medelhöjd, så att den glider över tuvorna i stället för att studsa på dem.
+    let m = mark; if (!hitInfo.under) { let t = mark * 1.5, w = 1.5; for (const [u, k] of [[0.6, 1.4], [-0.6, 1.4], [1.2, 1.1], [-1.2, 1.1], [1.8, 0.6], [-1.8, 0.6]]) { const g = heightAt(S.x + fx * u, S.z + fz * u, h); t += k * clamp(g, mark - 0.5 * Math.abs(u) - 0.1, mark + 0.5 * Math.abs(u) + 0.1); w += k; } m = mark + clamp(t / w - mark, -0.16, 0.16); }
+    return m + (P.f + P.b) / 2;   // en låg sten mitt under magen lyfter inte hästen, det är hovarna som räknas
   }
   // En sten rakt fram: hur långt dit och hur hög den är över marken där man står. Annars null.
   function stenFram(y, a, b, lag, hog) { const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw); if (hitInfo.under) return null;

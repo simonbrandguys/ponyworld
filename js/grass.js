@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { SPAR, SPAR_GLSL } from './mark.js';
 import { SHADE, SHADE_GLSL, backlit } from './fx.js';
 import { VY, upload } from './urval.js';
+import { TACKE, TACKE_GRAS } from './tacke.js';
 
 const WN = 64, WC = 3.125;   // rutans storlek är densamma som i den finaste marken, så att stråna står exakt på den
 function groundWindow(cover) {
@@ -40,11 +41,11 @@ function layer(scene, o, count, S, blades, bw, bh, spread) {
   const cut = o.fancy || (o.petals && bw < 0.02);   // utskurna kronblad: överallt på hög nivå, bara nära på mellannivå, eftersom det kostar på mobil
   const U = { uS: { value: S }, uCam: o.uCam, uP: o.uP, uT: o.uT, uH: { value: o.win.tA }, uGo: { value: o.win.tC }, uG: { value: o.map }, uFw: { value: (bw < 0.02 ? 0.075 : 0.1) * (cut ? 1.5 : 1) }, uClr: GRASS_CLR, uDetG: { value: o.det }, uNo: o.uNo, uPonds: { value: o.ponds }, uGW: { value: new THREE.Vector3(o.size, WC, o.waterY) } };
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U, SHADE, SPAR);
+    Object.assign(s.uniforms, U, SHADE, SPAR, TACKE);
     s.vertexShader = s.vertexShader.replace('void main() {', `attribute vec4 aOff, aCen; attribute float aTip, aSide;
-uniform float uS, uT, uFw; uniform vec3 uCam, uP, uGW, uClr; uniform vec4 uNo[2]; uniform vec3 uPonds[2]; uniform highp sampler2D uH; uniform sampler2D uG, uGo;
+uniform float uS, uT, uFw; uniform vec3 uCam, uP, uGW, uClr; uniform vec4 uNo[2]; uniform vec3 uPonds[2]; uniform highp sampler2D uH; uniform sampler2D uG, uGo, uDetG;
 varying vec3 vGc, vFl, vSh; varying float vTip, vGust, vTon; varying vec2 vGuv, vFq; vec3 gPos, gNrm;
-${SHADE_GLSL(5200, false)}${SPAR_GLSL}
+${SHADE_GLSL(5200, false)}${SPAR_GLSL}${TACKE_GRAS}
 void grassCalc(){
   // Stråna ligger i ett rutnät som följer världen och viks runt kameran.
   vec2 w = uCam.xz + mod(aOff.xy - uCam.xz, uS) - 0.5 * uS;
@@ -56,7 +57,7 @@ void grassCalc(){
   float h; vec3 n;
   if (f.x + f.y <= 1.0) { h = ha + (hb - ha) * f.x + (hc - ha) * f.y; n = vec3(ha - hb, cell, ha - hc); }
   else { h = hd + (hc - hd) * (1.0 - f.x) + (hb - hd) * (1.0 - f.y); n = vec3(hc - hd, cell, hb - hd); }
-  gNrm = normalize(n);
+  gNrm = normalize(n); h = tackH(w, h, uTm.z * ${o.lite ? '0.24' : '0.3'});
   // Markens färg avgör både stråets färg och om det alls växer gräs här.
   vGuv = vec2(w.x / uGW.x + 0.5, 0.5 - w.y / uGW.x);
   bool outw = code > 15.5; if (outw) code -= 16.0; float force = code > 7.5 ? 1.0 : 0.0, hue = code - 8.0 * force;
@@ -76,6 +77,9 @@ void grassCalc(){
     p = bl + vec3(rt.x * vFq.x, vFq.y * 0.72, rt.y * vFq.x) * fz - vec3(tc2.x, 0.0, tc2.y) * vFq.y * 0.6 * fz;
     float hk = fract(aOff.w * 3.7) < 0.16 ? mod(hue + 1.0 + floor(aOff.w * 2.0), 3.0) : hue, v2 = fract(aOff.w * 11.3 + aCen.w);
     vFl = hk < 0.5 ? vec3(0.80, 0.06, 0.03) : hk < 1.5 ? vec3(0.12, 0.14, 0.72) : hk < 2.5 ? (v2 < 0.35 ? vec3(0.95, 0.58, 0.03) : vec3(0.92, 0.9, 0.8)) : vec3(0.5, 0.13, 0.42); vFl *= 0.8 + 0.4 * v2; }
+  // Där jorden är bar är gräset glest, och i groparna och på tuvorna är det olika högt.
+  vec2 rel = tackRel(w); if (rel.y > 0.02) { float ba = bart(uDetG, vGuv, rel.x, rel.y); sc *= 1.0 - step(0.16, aOff.w) * ba; p *= 1.0 - step(0.16, aOff.w) * ba; tall *= mix(1.0, 0.6, ba) * mix(1.0, mix(0.8, 1.3, smoothstep(0.1, 0.75, rel.x)), rel.y); }
+  if (rel.y > 0.02) { vec3 tn = tackN(w); gNrm = normalize(mix(gNrm, normalize(vec3(tn.x * 1.7, tn.y, tn.z * 1.7)), rel.y)); vGc *= mix(vec3(1.0), mix(vec3(0.60, 0.70, 0.62), vec3(1.22, 1.14, 0.94), smoothstep(0.05, 0.85, rel.x)), rel.y); }
   // I skuggan under träden är gräset glest och kort. Tuvor i olika höjd gör ängen ojämn.
   float cn = smoothstep(0.06, 0.5, texture2D(uShM, w / 5200.0 + 0.5).r), tuva = fract(sin(dot(floor(w * 1.4), vec2(12.9898, 78.233))) * 43758.5453); p *= 1.0 - cn * step(0.38, aOff.w); p *= smoothstep(0.5, 2.2, distance(vec3(w.x, h, w.y), cameraPosition)); tall *= mix(1.0, 0.7, cn) * (0.72 + 0.5 * tuva); vTon = fract(aCen.w * 9.1 + aOff.w * 5.3);
   // Nedtrampat gräs ligger platt åt sitt eget håll och reser sig sakta.

@@ -89,7 +89,7 @@ export const MARK_GLOW = ` { float bl = clamp(gBlot / max(uFall.w, 1.0) * 1.3, 0
 // ---------- Spårbilden ----------
 // Alla hästar, ryttare och djur ropar hit när en hov, fot eller klöv landar. main.js bestämmer vad som händer där.
 export const TRAMP = { hov: null, fot: null, klov: null };
-export const HOV = 0, KANGA = 1, KLOV = 2, TUFS = 3;
+export const HOV = 0, KANGA = 1, KLOV = 2, TUFS = 3, PLOG = 4;
 // Bilden ligger fast i världen och viks runt, så att inget behöver flyttas när man rider. Bara remsorna som kommer in i kanten suddas.
 export function buildSpar(renderer, { px, size }) {
   const rt = new THREE.WebGLRenderTarget(px, px, { depthBuffer: false, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
@@ -101,6 +101,7 @@ export function buildSpar(renderer, { px, size }) {
     fragmentShader: `varying vec2 vU; varying vec3 vK;   // vK: sort, styrka, hur hårt det sparkas bakåt
 float el(vec2 p, vec2 c, vec2 r){ return length((p - c) / r); }
 void main(){ vec2 p = vU; float d = 0.0, rim = 0.0, t = vK.x;
+ if (t > 3.5) { float l = length(p); gl_FragColor = vec4(smoothstep(0.78, 0.25, l) * vK.y, smoothstep(0.55, 0.8, l) * smoothstep(1.0, 0.82, l) * 0.8 * vK.y, 0.0, 1.0); return; }
  if (t > 2.5) { gl_FragColor = vec4(0.0, 0.0, smoothstep(1.0, 0.25, length(p)) * vK.y, 1.0); return; }
  float e;   // avstånd där 1 är avtryckets kant
  if (t < 0.5) { e = el(p, vec2(0.0), vec2(0.60, 0.66)); float in1 = smoothstep(1.0, 0.86, e), fr = smoothstep(0.17, 0.05, abs(p.x) + max(p.y, -0.5) * 0.3) * smoothstep(0.34, 0.1, p.y); d = in1 * mix(0.62, 1.0, smoothstep(0.52, 0.72, e)); d *= 1.0 - 0.5 * fr * in1; d *= 1.0 - 0.45 * smoothstep(-0.38, -0.6, p.y) * smoothstep(0.24, 0.1, abs(p.x)); }
