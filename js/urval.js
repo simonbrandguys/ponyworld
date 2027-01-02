@@ -18,9 +18,11 @@ export function seen(x, y, z, r) { const P = VY.P; for (let i = 0; i < 24; i += 
 export function shades(x, y, z, r) { if (VY.all) return true; const P = VY.P, R = r + 1.5;
   for (let i = 0; i < 24; i += 4) { const a = P[i] * x + P[i + 1] * y + P[i + 2] * z + P[i + 3], b = P[i] * VY.dx + P[i + 1] * VY.dy + P[i + 2] * VY.dz; if (a + Math.max(0, b * 300) < -R) return false; } return true; }
 const _sp = new THREE.Sphere();
+// STILLA.set: sådant som redan har sin skugga i den sparade kartan (se fjarr.js). Börjar det röra sig ritas det här igen.
+export const STILLA = { set: null };
 // Samma urval för allt som ritas i skuggkartan: hus, staket, hästar och människor.
 export function shadeCull(light) { const sh = light.shadow, get = sh.getFrustum.bind(sh);
-  const F = { intersectsObject(o) { if (o.boundingSphere !== undefined) { if (o.boundingSphere === null) o.computeBoundingSphere(); _sp.copy(o.boundingSphere); } else { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); _sp.copy(o.geometry.boundingSphere); }
+  const F = { intersectsObject(o) { if (STILLA.set && STILLA.set.has(o) && o.userData.rot.userData.still) return false; if (o.boundingSphere !== undefined) { if (o.boundingSphere === null) o.computeBoundingSphere(); _sp.copy(o.boundingSphere); } else { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); _sp.copy(o.geometry.boundingSphere); }
     _sp.applyMatrix4(o.matrixWorld); return get().intersectsSphere(_sp) && shades(_sp.center.x, _sp.center.y, _sp.center.z, _sp.radius); } }; sh.getFrustum = () => F; }
 export function casts(x, y, z, r) { const s = VY.sun, e = s[7]; return e > 0 && shades(x, y, z, r) && Math.abs(x * s[0] + z * s[1] - s[5]) < e + r && Math.abs(x * s[2] + y * s[3] + z * s[4] - s[6]) < e + r; }
 // De som bara behövs för sin skugga ligger sist i listan: skuggkartan ritar alla, bilden bara de första.

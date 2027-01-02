@@ -1,10 +1,11 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
+import { fjarrSkuggor } from './fjarr.js';
 import { setView, settle, shadeCull, fuse, thinned, thin, thinAll, tiles } from './urval.js';
 import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js';
 import { tr, getLang } from './i18n.js';
 import { buildGrass, GRASS_CLR } from './grass.js';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist } from './util.js';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist, touch } from './util.js';
 import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js';
 import { YTA, SPAR, SPAR_GLSL, loadYta, MARK_PRE, MARK_MAIN, MARK_SPAR, MARK_GLOW, stenMaterial } from './mark.js';
 import { block } from './natur.js';
@@ -1536,8 +1537,9 @@ export function buildWorld(scene, q) {
   // Väljer ut det som syns i den här bilden. Körs sist, när kameran står där den ska.
   const _see = new THREE.Vector3();
   function see(cam) { setView(cam, sun, false); for (const f of treeFields) f.update(cam, _see); if (grass) grass.pick(); thinAll(); }
+  const fjarr = q.shadow ? fjarrSkuggor(scene, { terrainAt, ...(q.lite ? { far: 230, near: 32, size: 1024 } : q.shadow >= 4096 ? { far: 420, near: 46, size: touch ? 1536 : 2048 } : { far: 320, near: 40, size: 1280 }) }) : null;
   settle(scene, [sun, sun.target, water, sea.mesh, skyO.sky, sites.lantern, ...fx.filter(Boolean).map(f => f.top.parent), ...Object.values(extras.finds)]);
-  return { natur: land.natur, terrain, water, markers, sun, hemi, makeEnv, reflect, noReflect, see, lantern: sites.lantern, ringBell: sites.ring,
+  return { fjarr, natur: land.natur, terrain, water, markers, sun, hemi, makeEnv, reflect, noReflect, see, lantern: sites.lantern, ringBell: sites.ring,
     knock(id) { if (fx[id]) fx[id].t = 0; },
     hideFind(id) { if (extras.finds[id]) extras.finds[id].visible = false; },
     update(dt, tod, focus, camPos, wx = { cover: 0.3, haze: 0 }, cam = null) {

@@ -8,6 +8,8 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
 - Hopp som laddas: håll in knappen och släpp mitt i ringen för högsta hoppet. Felfria hopp ger poäng
 - Luftfärd: från kanter och klippor upp till 14 meter (20 ner i djupt vatten) flyger hästen fritt, och mer än
   1,1 sekunder i luften ger poäng. Gränserna står överst under Luftfärd i `js/game.js`
+- Skuggor från det som står still: kullar, klippor och hus skuggar landskapet på några hundra meters håll. Kartorna sparas mellan bilderna och ritas om lite i taget (`js/fjarr.js`), så den vanliga skuggkartan ritar bara det som rör sig
+- När hästen står still och i menyer ritas 30 bilder per sekund i stället för 60, för att spara batteri (`lugn` i `js/main.js`)
 - Färgsättningen Gyllene timme ligger i `js/farg.js`. Lägg till `?farg=gammal` i adressen för att jämföra med de tidigare färgerna
 - En startby med hus för allt hästen behöver: putsplats och butik vid stallet, tvättstall, foderbod, sadelmakare, hovslagare och veterinär
 - Tre stugor att gå in i
