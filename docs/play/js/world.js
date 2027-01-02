@@ -1,28 +1,28 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { fjarrSkuggor } from './fjarr.js?v=1798886601';
-import { setView, urvalet, thinNya, settle, shadeCull, fuse, thinned, thin, thinAll, tiles } from './urval.js?v=1798886601';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js?v=1798886601';
-import { tr, getLang } from './i18n.js?v=1798886601';
-import { buildGrass, GRASS_CLR } from './grass.js?v=1798886601';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist, touch } from './util.js?v=1798886601';
-import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798886601';
-import { YTA, SPAR, SPAR_GLSL, loadYta, MARK_PRE, MARK_MAIN, MARK_SPAR, MARK_GLOW, stenMaterial } from './mark.js?v=1798886601';
-import { block } from './natur.js?v=1798886601';
-import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798886601';
-import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, FALL, ISLES, headland } from './land.js?v=1798886601';
-import { SKOG, WILDJUMPS } from './tracks.js?v=1798886601';
+import { fjarrSkuggor } from './fjarr.js?v=1798888563';
+import { setView, urvalet, thinNya, settle, shadeCull, fuse, thinned, thin, thinAll, tiles } from './urval.js?v=1798888563';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js?v=1798888563';
+import { tr, getLang } from './i18n.js?v=1798888563';
+import { buildGrass, GRASS_CLR } from './grass.js?v=1798888563';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist, touch, andas } from './util.js?v=1798888563';
+import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798888563';
+import { YTA, SPAR, SPAR_GLSL, loadYta, MARK_PRE, MARK_MAIN, MARK_SPAR, MARK_GLOW, stenMaterial } from './mark.js?v=1798888563';
+import { block } from './natur.js?v=1798888563';
+import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798888563';
+import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, FALL, ISLES, headland } from './land.js?v=1798888563';
+import { SKOG, WILDJUMPS } from './tracks.js?v=1798888563';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
-import { buildLand } from './landview.js?v=1798886601';
-import { buildSky, waterMat } from './himmel.js?v=1798886601';
-import { SPOTS } from './spots.js?v=1798886601';
-import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798886601';
-import { buildWild } from './wildview.js?v=1798886601';
-import { loadTrees, treeField, nearFade } from './trad.js?v=1798886601';
-import { buildSites } from './sitesview.js?v=1798886601';
-import { rampAt } from './land.js?v=1798886601';
-import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798886601';
-import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798886601';
+import { buildLand } from './landview.js?v=1798888563';
+import { buildSky, waterMat } from './himmel.js?v=1798888563';
+import { SPOTS } from './spots.js?v=1798888563';
+import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798888563';
+import { buildWild } from './wildview.js?v=1798888563';
+import { loadTrees, treeField, nearFade } from './trad.js?v=1798888563';
+import { buildSites } from './sitesview.js?v=1798888563';
+import { rampAt } from './land.js?v=1798888563';
+import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798888563';
+import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798888563';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
@@ -1466,10 +1466,12 @@ function buildTall(scene, count) {
 
 // På svagare enheter kastar bara hästar, ryttare och enstaka föremål nära ryttaren skugga. Träd och staket gör det inte.
 let LITE = false, treesSolid = false;
-export function buildWorld(scene, q) {
-  LITE = !!q.lite;
+// Byggs i steg med korta pauser emellan, så att sidan lever medan den laddar.
+export async function buildWorld(scene, q) {
+  LITE = !!q.lite; await andas(0.52);
   const terrain = buildTerrain(q);
-  const outerG = buildOuter(terrain, q); scene.add(terrain); scene.add(outerG); const fineLod = buildFine(scene, terrain, outerG, q.lite ? 260 : q.shadow >= 2048 ? 700 : 420); tiles(terrain, 334); tiles(outerG, 870);
+  await andas(0.6); const outerG = buildOuter(terrain, q); scene.add(terrain); scene.add(outerG); const fineLod = buildFine(scene, terrain, outerG, q.lite ? 260 : q.shadow >= 2048 ? 700 : 420); tiles(terrain, 334); tiles(outerG, 870);
+  await andas(0.68);
   // Träden ute i områdena tar emot, precis som i mitten. På svagare enheter ritas vartannat träd, och då är det bara de som tar emot.
   if (!treesSolid) { treesSolid = true; for (const L of [BIOME_TREES, EDGE_TREES]) L.forEach((t, i) => { if (!LITE || i % 2 === 0) addCollider(t.x, t.z, 0.3 * t.s); }); }
   // Havet söder om kusten: samma vatten som i sjön, i ett glest rutnät som vet djupet i varje punkt.
@@ -1485,11 +1487,13 @@ export function buildWorld(scene, q) {
   const water = MOB(wg, waterMaterial(0), scene); water.position.set(Z.lake.x, WATER_Y, Z.lake.z); MIRRORS.push({ x: Z.lake.x, z: Z.lake.z, r: Z.lake.r, y: WATER_Y, mat: water.material, mesh: water });
   buildKanaler(scene);
   const land = buildLand(scene, { waterMaterial, MIRRORS, terrainAt, surfaceAt, lake: Z.lake, kanal: KANAL, bro: BRIDGE, lite: LITE, far: q.treeDist, shadow: q.shadow >= 2048 && !LITE, addCollider, WU, free: clearRamp, vag: (x, z) => Math.min(roadDist(x, z), laneDist(x, z) + 2, pathDist(x, z)) }), sites = buildSites(scene, { terrainAt, lite: LITE });
-  const treeBase = buildTrees(scene, q.trees), treeChunks = [], treeFields = [];
+  await andas(0.74); const treeBase = buildTrees(scene, q.trees), treeChunks = [], treeFields = [];
   treeShadeMap([[TREES, t => 2.8 * t.s], [EDGE_TREES, (t, i) => (t.sp ? 2.4 : 2.9) * t.s], [BIOME_TREES, t => (t.sp ? 2.4 : 2.9) * t.s]].map(([l, f], i) => [LITE && i ? l.filter((t, k) => k % 2 === 0) : l, f]), OUT, LITE ? 1024 : q.shadow >= 4096 ? 4096 : 2048);
   loadModels(scene, treeBase, treeChunks, treeFields, q);
   const wild = buildWild(scene, { terrainAt, lite: LITE, FENCEP, WALLP, HAYS, dist: q.treeDist }); buildFences(scene); buildFeed(scene); buildReeds(scene); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
+  await andas(0.82);
   const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 4096 ? 2 : q.shadow >= 2048 ? 1 : 0), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { fancy: q.shadow >= 4096, petals: q.shadow >= 2048, map: GROUND.map, det: GROUND.det, cover: coverAt, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], bl: q.blade, ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
+  await andas(0.88);
   const hemi = new THREE.HemisphereLight('#a9c8ff', '#8f8a5a', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
   scene.add(hemi, sun, sun.target);
   if (q.shadow) {

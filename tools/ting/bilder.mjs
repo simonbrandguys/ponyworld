@@ -1,5 +1,5 @@
-// Gör bilderna på allt man kan välja och köpa (assets/ting/<del>_<sak>.webp) ur spelets egna modeller.
-// Kör från repots rot när en ny sak har lagts till i js/data.js:  node tools/ting/bilder.mjs [del ...]
+// Gör bilderna på allt man kan välja och köpa (assets/ting/<del>_<sak>.webp), och på varje emote (emote_<id>.webp), ur spelets egna modeller.
+// Kör från repots rot när en ny sak har lagts till i js/data.js eller js/emotes.js:  node tools/ting/bilder.mjs [del ...]
 // Kräver playwright, python3 med Pillow, och three 0.160 uppackat (sätt THREE_DIR till mappen).
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process'; import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -13,7 +13,7 @@ await new Promise(r => srv.on('listening', r));
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 320, height: 320 } });
 p.on('pageerror', e => console.log('fel', e.message)); await p.goto(`http://127.0.0.1:${srv.address().port}/`);
 const jobs = await p.evaluate(async () => {
-  const THREE = await import('three'), { buildHorse, loadHorseModel, HORSE_OPT } = await import('/js/horse.js'), { buildRider, loadRiderModels } = await import('/js/rider.js'), { tackGeos } = await import('/js/tackmesh.js'), { OPTIONS, defaultSave } = await import('/js/data.js');
+  const THREE = await import('three'), { buildHorse, loadHorseModel, HORSE_OPT } = await import('/js/horse.js'), { buildRider, loadRiderModels } = await import('/js/rider.js'), { tackGeos } = await import('/js/tackmesh.js'), { OPTIONS, defaultSave } = await import('/js/data.js'), { EMOTES, EMOTE } = await import('/js/emotes.js');
   await Promise.all([loadHorseModel(), loadRiderModels()]);
   const R3 = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R3.setSize(320, 320); R3.toneMapping = THREE.ACESFilmicToneMapping; R3.toneMappingExposure = 1;
   HORSE_OPT.blob = false; const H = buildHorse(), R = buildRider(), hold = new THREE.Group(), sc = new THREE.Scene(), item = new THREE.Group(), T = tackGeos(); hold.add(R.root); H.seat.add(hold); sc.add(H.root, item, new THREE.HemisphereLight('#eaf2ff', '#a08a68', 1.6));
@@ -29,7 +29,13 @@ const jobs = await p.evaluate(async () => {
     const g = col => { sc.background = new THREE.Color(col); R3.render(sc, c); x.drawImage(R3.domElement, 0, 0); return x.getImageData(0, 0, 320, 320); }, B = g('#000'), W = g('#fff'), O = x.createImageData(320, 320);
     for (let i = 0; i < B.data.length; i += 4) { const px = i / 4 % 320, py = i / 1280 | 0, e = Math.min(1, px / 44, (319 - px) / 44, (319 - py) / 44, py / 26), soft = e * e * (3 - 2 * e);   // det som går utanför bilden tonar ut i stället för att klippas rakt av
       const a = 255 - Math.max(0, (W.data[i] - B.data[i] + W.data[i + 1] - B.data[i + 1] + W.data[i + 2] - B.data[i + 2]) / 3); O.data[i + 3] = a * soft; for (let k = 0; k < 3; k++) O.data[i + k] = a > 3 ? Math.min(255, B.data[i + k] * 255 / a) : 0; } x.putImageData(O, 0, 0); return cv.toDataURL('image/png'); };
-  window.ting = (key, id) => { const it = OPTIONS[key].items.find(i => i.id === id), tack = key === 'saddle' || key === 'pad', rid = RID.includes(key);
+  // Emotes: sekunden som visar rörelsen bäst, och vid behov egen kamera. Hästens egna visas till häst, resten till fots.
+  const EM = { hej: [1], jubel: [.57], dans: [1.5], klapp: [.5, [[1.1, .9, 3.4], [0, .42, 0], 17]], tumme: [1, [[1.1, .9, 3.4], [0, .42, 0], 17]], hjarta: [2, [[.5, .6, 3.6], [0, .5, 0], 19]], stegra: [1, [[5.6, 1.8, 3], [0, 1.75, -.1], 36]], snurra: [.7, [[4.2, 2.4, 4], [0, 1.5, .2], 36]], kyss: [.7, [[1.1, .9, 3.4], [0, .42, 0], 17]], bug: [1.6, [[2.6, .5, 2.8], [0, -.2, 0], 27]], sitt: [3, [[2.6, .2, 2.8], [0, -.45, .05], 22]], piruett: [3], blomma: [4.9, [[1.2, .8, 3.4], [0, .42, .1], 18]], kyckling: [4, [[.6, .7, 3.7], [0, .2, 0], 22]], robot: [1.9, [[.6, .7, 3.7], [0, .3, 0], 21]], floss: [1.07], kapphast: [5.3, [[2.6, .5, 2.8], [0, -.02, .15], 31]], gitarr: [5.2], skratt: [1, [[2, .7, 3], [0, .1, .05], 24]], somna: [3.5], kosack: [1.16, [[2, .2, 3.2], [0, -.28, .1], 25]], volt: [.97, [[3.2, 1, 2], [0, 1, 0], 26]], hjulning: [.93, [[0, .1, 4], [.85, -.1, 0], 31]], jonglera: [3.3, [[.8, .9, 3.6], [0, .55, .1], 18]], cirkus: [3.9, [[6, 2.4, 2.2], [0, 1.95, 0], 36]], hastdans: [2.85, [[4.8, 1.8, 3.8], [0, 1.6, .1], 37]], flin: [1.6, [[2.6, 2.1, 3.6], [0, 2.25, .9], 20]] };
+  const emote = id => { const [t, cam] = EM[id] || [EMOTE[id].dur / 2], ride = EMOTE[id].cat === 'hast' || EMOTE[id].on === 'ride', hm = () => H.update(1 / 30, { speed: 0, steer: 0, jump: -1, mode: 'idle', react: null, slope: 0 }); const lk = { ...base, top: 'rod' };
+    H.root.visible = ride; item.visible = false; hold.visible = true; H.setLook(lk, 55, true); R.setLook(lk); H.root.traverse(o => { if (o.userData.lm !== undefined) o.layers.mask = o.userData.lm; }); if (ride) H.seat.add(hold); else sc.add(hold);
+    const upd = em => { hm(); R.update(1 / 30, { mounted: ride, speed: 0, gait: 0, stride: 0, action: null, wave: -1, jump: -1, emote: em }); }; for (let i = 0; i < 40; i++) upd(null); if (ride && EMOTE[id].horse) H.trick(EMOTE[id].horse); for (let q = 0; q <= t; q += 1 / 30) upd({ kind: id, t: q });
+    return snap(cam || [[1.3, .6, 4], [0, .05, 0], 25.5]); };
+  window.ting = (key, id) => { if (key === 'emote') return emote(id); const it = OPTIONS[key].items.find(i => i.id === id), tack = key === 'saddle' || key === 'pad', rid = RID.includes(key);
     H.root.visible = !tack; item.visible = tack; item.clear();
     if (tack) { const m = new THREE.MeshStandardMaterial({ color: it.c, roughness: key === 'pad' ? .9 : .45, vertexColors: true, side: THREE.DoubleSide }); item.add(new THREE.Mesh(T[key], m)); if (key === 'saddle') item.add(new THREE.Mesh(T.strapDown, m), new THREE.Mesh(T.ironDown, new THREE.MeshStandardMaterial({ color: '#c9ccd0', metalness: .6, roughness: .3, vertexColors: true, side: THREE.DoubleSide }))); return snap([[2.3, 2.1, 1.5], key === 'pad' ? [0, 1.38, -.06] : [0, 1.33, -.06], key === 'pad' ? 23 : 25]); }
     const lk = { ...base, [key]: id }; if (key === 'coat') { lk.mane = MANE[id] || 'svart'; lk.legs = 'pals'; } if (key === 'wraps') { lk.legs = 'pals'; if (id === 'match') lk.pad = 'marin'; } if (['hair', 'hairStyle', 'skin'].includes(key)) lk.helmet = 'svart';
@@ -37,7 +43,7 @@ const jobs = await p.evaluate(async () => {
     for (let i = 0; i < 20; i++) { H.update(1 / 30, { speed: 0, steer: 0, jump: -1, mode: 'idle', react: null, slope: 0 }); R.update(1 / 30, { mounted: true, speed: 0, gait: 0, stride: 0, action: null, wave: -1, jump: -1, emote: null }); }
     H.root.traverse(o => { if (!o.isMesh) return; let q = o, r = false; while (q) { if (q === hold) r = true; q = q.parent; } if (o.userData.lm === undefined) o.userData.lm = o.layers.mask; o.layers.mask = rid && !r ? 0 : o.userData.lm; });
     return snap(V[key]); };
-  return Object.keys(OPTIONS).flatMap(k => OPTIONS[k].items.map(i => [k, i.id]));
+  return [...Object.keys(OPTIONS).flatMap(k => OPTIONS[k].items.map(i => [k, i.id])), ...EMOTES.map(e => ['emote', e.id])];
 });
 fs.mkdirSync(OUT, { recursive: true }); let n = 0;
 for (const [k, id] of jobs) { if (only.length && !only.includes(k)) continue; fs.writeFileSync(`${TMP}/${k}_${id}.png`, Buffer.from((await p.evaluate(([k, id]) => ting(k, id), [k, id])).split(',')[1], 'base64')); n++; }
