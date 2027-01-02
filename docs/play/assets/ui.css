@@ -34,6 +34,7 @@ input::placeholder{color:#66736b;font-weight:500;opacity:1}
 #card{width:min(38rem,100%);margin:auto 0;text-shadow:var(--ts)}
 #card h1{display:flex;align-items:center;gap:1.4rem;font-size:6rem;letter-spacing:-.035em;line-height:1} #card .emblem{width:5.4rem;height:5.4rem;flex:0 0 auto}
 #card .tag,#welcome{margin:1rem 0 2.4rem;font-size:1.9rem;font-weight:500} #acctBack:not(.hide)~*,#card:has(#acctBack:not(.hide)) .tag{margin-bottom:0} #welcome{margin-top:.2rem}
+#acctLoading{font-size:1.7rem;font-weight:600} #acctLoading i{display:block;width:min(26rem,70vw);height:.6rem;margin-top:1.2rem;border-radius:.6rem;background:rgba(255,255,255,.24);overflow:hidden} #acctLoading b{display:block;height:100%;border-radius:inherit;background:var(--gold);transform:scaleX(.04);transform-origin:0 50%;will-change:transform}
 #card label{display:block;font-size:1.4rem;font-weight:600;margin:0 0 .5rem} #card input:not([type=checkbox]){width:100%}
 #acctTabs{display:flex;gap:2.2rem;margin-bottom:1.4rem} #acctTabs button{position:relative;height:4.4rem;font-size:1.8rem;font-weight:500} #acctTabs button.on{font-weight:700}
 #acctTabs button.on::after,#tabs button.on::after,.cats button.on::after,.seg button.on::after{content:"";position:absolute;left:0;right:0;bottom:.6rem;height:.25rem;background:var(--gold)}

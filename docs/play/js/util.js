@@ -46,3 +46,5 @@ export function segDist(px, pz, s) {
   return { d: Math.hypot(px - cx, pz - cz), cx, cz };
 }
 export const dayNumber = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+// Släpper fram webbläsaren en kort stund mitt i ett långt arbete, så att laddningsstapeln hinner ritas. p är hur långt laddningen har kommit, 0 till 1, och s hur många sekunder nästa steg brukar ta.
+export const andas = (p, s = 1) => { if (typeof window !== 'undefined' && window.pwLadda) { window.pwDel = 1; window.pwLadda(p, s); } return new Promise(r => { let k = 0; const f = () => { if (!k) { k = 1; r(); } }; requestAnimationFrame(() => setTimeout(f)); setTimeout(f, 60); }); };

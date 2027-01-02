@@ -28,6 +28,8 @@ V=$(date +%s)
 sed -i "s#src=\"js/main.js\"#src=\"js/main.js?v=$V\"#" docs/play/index.html
 sed -i "s#href=\"assets/ui.css\"#href=\"assets/ui.css?v=$V\"#" docs/play/index.html
 sed -i -E "s#(from '\./[a-z0-9_]+\.js)'#\1?v=$V'#g" docs/play/js/*.js
+# Alla moduler hämtas på en gång, i stället för att upptäckas steg för steg. De stora modellerna hämtas samtidigt, men får vänta på koden.
+python3 tools/forladda.py docs/play "$V"
 echo "version $STAMP"
 # Finns det inget prov just nu leder /prov/ till det vanliga spelet.
 if [ -d prov ]; then tools/build_prov.sh || true; else mkdir -p docs/prov && echo '<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=../play/"><title>Ponyria</title><a href="../play/">Ponyria</a>' > docs/prov/index.html; fi

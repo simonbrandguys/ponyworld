@@ -16,8 +16,8 @@
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <meta name="claude:search" content="Ponyria är ett hästspel i 3D som spelas i webbläsaren på mobil och dator. Man rider sin häst i skritt, trav och galopp genom en öppen värld med hagar, skog, sjö, hinderbana och travbana, sitter av för att klappa, mata och borsta hästen, och väljer utseende på häst, utrustning och ryttare. Spelet sparas på ett konto med eget användarnamn. Ridspel, horse game, open world.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400..800&display=swap" rel="stylesheet">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400..800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<script type="importmap">{"imports":{"three":"./assets/three/three.module.min.js","three/addons/":"./assets/three/"}}</script>
 <style>
 :root{--panel:rgba(13,24,18,.66);--ink:#fff;--soft:rgba(255,255,255,.8);--line:rgba(255,255,255,.24);--green:#7fbf5a;--green-d:#5f9a40;--gold:#FFD873;--red:#ff9a86;--r:6px;--dark:#12201A}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -68,10 +68,11 @@ input,select{font:inherit;color:inherit}
   <div id="card">
     <h1><svg class="emblem" viewBox="0 0 100 100" aria-hidden="true"><use href="#emblem"/></svg><span>Ponyria</span></h1>
     <p class="tag">Din häst. Din värld.</p>
-    <div id="acctLoading">Hämtar ditt konto …</div>
+    <div id="acctLoading">Laddar spelet …<i><b></b></i></div>
     <!-- Det här syns medan spelet laddas, innan js/i18n.js finns. Därför sätts språket redan här. Samma texter som i språkfilerna. Svenskan sparas i .sv, så att trDom kan byta språk sedan. -->
+    <script>/* Stapeln glider mot nästa steg i förväg: webbläsaren ritar den själv, så den rör sig även medan spelet räknar. */window.pwLadda=function(p,s){var b=document.querySelector('#acctLoading b');if(b){b.style.transition='transform '+(s||1)+'s cubic-bezier(.2,.6,.4,1)';b.style.transform='scaleX('+p+')'}};requestAnimationFrame(function(){requestAnimationFrame(function(){if(!window.pwDel)pwLadda(.4,7)})});</script>
     <script>(function(){var l;try{l=localStorage.getItem('ponyworld.lang')}catch(e){}l=l||(navigator.language||'en').toLowerCase().slice(0,2);if(l=='nb'||l=='nn')l='no';if(l=='sv')return;
-    var T={en:['Your horse. Your world.','Loading your account …'],de:['Dein Pferd. Deine Welt.','Dein Konto wird geladen …'],nl:['Jouw paard. Jouw wereld.','Je account wordt geladen …'],no:['Din hest. Din verden.','Henter kontoen din …'],da:['Din hest. Din verden.','Henter din konto …'],fi:['Sinun hevosesi. Sinun maailmasi.','Haetaan tiliäsi …'],fr:['Ton cheval. Ton monde.','Chargement de ton compte …']};
+    var T={en:['Your horse. Your world.','Loading the game …'],de:['Dein Pferd. Deine Welt.','Das Spiel wird geladen …'],nl:['Jouw paard. Jouw wereld.','Het spel wordt geladen …'],no:['Din hest. Din verden.','Laster inn spillet …'],da:['Din hest. Din verden.','Indlæser spillet …'],fi:['Sinun hevosesi. Sinun maailmasi.','Peliä ladataan …'],fr:['Ton cheval. Ton monde.','Chargement du jeu …']};
     if(!T[l])l='en';document.documentElement.lang=l;['#card .tag','#acctLoading'].forEach(function(q,i){var n=document.querySelector(q).firstChild;n.sv=n.nodeValue;n.nodeValue=T[l][i]})})()</script>
     <div id="acctBack" class="hide">
       <p id="welcome"></p>
