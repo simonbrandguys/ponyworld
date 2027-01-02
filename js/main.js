@@ -89,6 +89,7 @@ import { buildAlive } from './alive.js';
 import { buildStank } from './stank.js';
 import { VIND } from './sno.js';
 import { MARK } from './hovar.js';
+import { buildTryck } from './tryck.js';
 import { KVAL } from './gang.js';
 import { stenTopp } from './stenar.js';
 import { buildLyktor, LYKT_COST } from './lykta.js';
@@ -792,7 +793,7 @@ function updateLyktor(dt) { const S = game && game.S, m = lyktMork(), L = [], in
   lyktor.update(dt, L, m); }
 // ---------- Spår och stänk ----------
 // Varje hov, fot och klöv i närheten lämnar ett avtryck och rör upp det som ligger på marken: egen häst, andra spelare, vilda flockar, folket i byarna och djuren.
-const spar = buildSpar(renderer, qName === 'high' ? { px: 2048, size: 56 } : { px: 1024, size: q.lite ? 32 : 40 }), stank = buildStank(scene, !!q.lite);
+const spar = buildSpar(renderer, qName === 'high' ? { px: 2048, size: 56 } : { px: 1024, size: q.lite ? 32 : 40 }), stank = buildStank(scene, !!q.lite), tryck = buildTryck(scene, !!q.lite);
 const _tp = new THREE.Vector3(), TON = { sand: [0.80, 0.70, 0.50], dirt: [0.52, 0.41, 0.28], rock: [0.5, 0.48, 0.45] };
 function landar(x, y, z, yaw, v, tung, sort, hw, hl) {
   if (!playing || x > 2900) return; const d = Math.hypot(x - camera.position.x, z - camera.position.z); if (d > 42 || !spar.near(x, z)) return;
@@ -809,6 +810,15 @@ function landar(x, y, z, yaw, v, tung, sort, hw, hl) {
 let yrT = 0; function snoYr(dt) { if (!world.sno || (yrT -= dt) > 0) return; yrT = q.lite ? 0.16 : 0.05; const a = Math.random() * 6.28, r = 3 + Math.random() * 17, x = camera.position.x + Math.cos(a) * r, z = camera.position.z + Math.sin(a) * r, t = world.sno.topp(x, z); if (t < 0.38) return; const v = 2.2 + Math.random() * 2; stank.yr(x, heightAt(x, z) + t + 0.05, z, VIND[0] * v, VIND[1] * v); }
 MARK.ludd = r => Math.hypot(r.position.x - camera.position.x, r.position.z - camera.position.z) * camera.fov < 300; MARK.nara = r => r.visible && Math.abs(r.position.x - camera.position.x) < 32 && Math.abs(r.position.z - camera.position.z) < 32;
 MARK.at = (x, z, y) => { const h = heightAt(x, z, y); return hitInfo.under ? h : Math.max(h, stenTopp(x, z, y, 0.65)); };
+// Där en häst står still trycks det mjuka upp runt hovarna: jord, gräs, sand, lera och snö. På sten, broar och i vatten händer inget.
+const VALL = { snow: [1.5, 0.035], sand: [1.05, 0.026], dirt: [0.95, 0.02], grass: [1.0, 0.024] };   // hur hög vallen blir och hur djupt hoven sjunker, i meter
+MARK.sta = (L, x, y, z, yaw, k) => { let s = L.vall; if (s && Math.abs(s.x - x) + Math.abs(s.z - z) > 0.06) { if (s.on) s.on = false; s = null; } if (s) { s.sedan = 0; if (s.on && (s.spar += 1) > 2400) { s.spar = 0; s.tryck(); } return s.djup || 0; }
+  const g = heightAt(x, z, y), tom = { x, z, djup: 0, spar: 0, tryck() {} }; L.vall = tom; if (x > 2900 || Math.abs(y - g) > 0.12 || hitInfo.under || g - terrainAt(x, z) > 0.1) return 0;
+  const sno = snowAt(x, z, g, lifeMs()) > 0.35, yta = sno ? 'snow' : surfaceAt(x, z, g), v = VALL[yta]; if (!v) return 0; const wet = Math.min(1, WET.value);
+  const ton = yta === 'snow' ? [0.90, 0.93, 0.97] : yta === 'grass' ? [0.41, 0.36, 0.20] : (markFarg(x, z, g) || (yta === 'sand' ? [0.78, 0.68, 0.48] : [0.46, 0.34, 0.22])), m = sno ? 1 : 1 - 0.4 * wet, e = 0.25;
+  const u = tryck.satt(L, x, g + (sno && world.sno ? Math.min(0.06, world.sno.topp(x, z)) : 0), z, yaw, k, { ton: ton.map(t => t * m), hog: v[0] * (1 + 0.25 * wet), nx: clamp((heightAt(x - e, z, y) - heightAt(x + e, z, y)) / (2 * e), -0.7, 0.7), nz: clamp((heightAt(x, z - e, y) - heightAt(x, z + e, y)) / (2 * e), -0.7, 0.7) }); if (!u) return 0; L.vall = u; u.sedan = 0; u.spar = 0; u.djup = v[1] * k;
+  // Själva avtrycket och det nedtrampade gräset ligger i spårbilden. Det görs om ibland så länge hästen står kvar.
+  u.tryck = () => { if (!spar.near(x, z)) return; spar.stamp(x, z, yaw, HOV, 0.155 * k, 0.16 * k, 0.9); if (sno) spar.stamp(x, z, yaw, PLOG, 0.28 * k, 0.3 * k, 0.6); if (yta === 'grass') spar.stamp(x, z, yaw, TUFS, 0.3 * k, 0.34 * k, 1); }; u.tryck(); return u.djup; };
 TRAMP.hov = (h, i, v) => { const r = h.root; if (!r.visible || Math.abs(r.position.x - camera.position.x) > 44 || Math.abs(r.position.z - camera.position.z) > 44) return; const k = r.scale.x || 1, yaw = r.rotation.y;
   if (!h.hoofPos(i, _tp)) { const o = i > 1 ? -0.55 : 0.5, sd = i % 2 ? -0.2 : 0.2; _tp.set(r.position.x + Math.sin(yaw) * o + Math.cos(yaw) * sd, r.position.y, r.position.z + Math.cos(yaw) * o - Math.sin(yaw) * sd); }
   if (h === horse && game.S.swim) return; landar(_tp.x, r.position.y, _tp.z, yaw, v, k, HOV, 0.155 * k, 0.16 * k); };
@@ -2289,7 +2299,7 @@ function tick(dt) {
       tideHud(px, pz); ambience(dt, ride ? S.speed : 0, { water: wat * (1 - S.cave), dusk, forest: fo > 0.58, ...placeEnv(px, pz, S) });
       updateHome(dt, px, pz, T);
       updateCull(dt);
-      alive.uK.value = renderer.domElement.height * 0.42; spar.update(dt, camera.position.x, camera.position.z); snoYr(dt); stank.update(dt, renderer.domElement.height * 0.5 / Math.tan(camera.fov * Math.PI / 360), 0.35 + 0.65 * Math.min(1, world.sun.intensity / 3));
+      alive.uK.value = renderer.domElement.height * 0.42; spar.update(dt, camera.position.x, camera.position.z); snoYr(dt); tryck.update(dt); stank.update(dt, renderer.domElement.height * 0.5 / Math.tan(camera.fov * Math.PI / 360), 0.35 + 0.65 * Math.min(1, world.sun.intensity / 3));
       if (!S.inside) { alive.update(dt, camera.position, { forest: fo, dusk, water: Math.min(1, wat), meadow: Math.hypot(px - Z.meadow.x, pz - Z.meadow.z) < Z.meadow.r + 20 || !!bloomAt(px, pz) }, T); if (!photo) updateArea(dt, px, pz); updateMoon(dt, px, pz); fogT -= dt; if (fogT <= 0) { fogT = 0.6; reveal(px, pz); updateBoards(); } } }
     updateGhosts(dt); sendPresence();
     saveT += dt;

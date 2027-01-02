@@ -1,8 +1,8 @@
 // Hästens man, lugg och svans: tunna remsor med målade hårstrån som ligger i lager och följer skelettet.
 // Manen ligger mot halsens yta i stället för att skära genom den. Formen räknas ut en gång per frisyr och delas av alla hästar.
 import * as THREE from 'three';
-import { rng, lerp, clamp } from './util.js?v=1798899208';
-import { SUNV } from './fx.js?v=1798899208';
+import { rng, lerp, clamp } from './util.js?v=1798900098';
+import { SUNV } from './fx.js?v=1798900098';
 
 // Ögonlocken: huden ovanför ögat glider ner över ögongloben. uEye är ögats mitt och storlek i modellens mått, uLiv.xy hur stängda vänster och höger öga är.
 export const LOCK = `uniform vec4 uEye, uLiv, uSv;
