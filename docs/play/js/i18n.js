@@ -136,7 +136,7 @@ const EN = [
   ['Häst', 'Horse'], ['Välj', 'Choose'], ['Välj vad du vill göra', 'Choose what to do'], ['Klappa', 'Pat'], ['Borsta', 'Brush'], ['Mata', 'Feed'], ['Morot', 'Carrot'], ['Morötter', 'Carrots'], ['Hovar', 'Hooves'], ['Prata', 'Talk'], ['Drick', 'Drink'], ['Dörr', 'Door'], ['Köp', 'Buy'], ['Använd', 'Use'], ['Ropa', 'Call'], ['Rid', 'Ride'], ['Byt häst', 'Swap horse'], ['Avbryt', 'Cancel'],
   ['saknas', 'short by'], ['Används', 'In use'], ['visas nu. Vill du köpa?', 'is shown now. Do you want to buy it?'], ['du saknar', 'you are short by'], ['hästskor', 'horseshoes'], ['Ångra', 'Undo'], ['Okej', 'OK'], ['är din!', 'is yours!'],
   ['Välj en rubrik här ovanför för att ändra hur hästen ser ut.', 'Pick a heading above to change how the horse looks.'], ['Band till hästen', 'Bond with the horse'],
-  ['Energi: ge hästen en morot eller hö, låt den dricka, eller skritta en stund.', 'Energy: give the horse a carrot or hay, let it drink, or walk for a while.'], ['Humör: klappa hästen, prata med den och sköt om den.', 'Mood: pat the horse, talk to it and care for it.'], ['Renhet: sitt av och borsta hästen, eller duscha den i stallet.', 'Cleanliness: dismount and brush the horse, or wash it in the stable.'],
+  ['Energi: ge hästen en morot eller hö, låt den dricka eller äta högt gräs, eller skritta en stund.', 'Energy: give the horse a carrot or hay, let it drink or eat tall grass, or walk for a while.'], ['Humör: klappa hästen, prata med den och sköt om den.', 'Mood: pat the horse, talk to it and care for it.'], ['Renhet: sitt av och borsta hästen, eller duscha den i stallet.', 'Cleanliness: dismount and brush the horse, or wash it in the stable.'],
   ['Hoppning: hoppa över hinder, så hoppar hästen högre med tiden.', 'Jumping: jump fences and the horse jumps higher over time.'], ['Snabbhet: galoppera långa sträckor.', 'Speed: gallop long distances.'], ['Kondition: rid länge i trav och galopp.', 'Stamina: ride for a long time at trot and gallop.'], ['Smidighet: sväng mycket i fart, till exempel på hinderbanan.', 'Agility: turn a lot at speed, for example on the course.'],
   ['Dagens uppdrag', 'Today’s quests'], ['Uppdrag klart', 'Quest done'], ['klara i dag', 'done today'], ['kvar', 'to go'], ['alla uppdrag klara', 'all quests done'], ['Dagar i rad', 'Days in a row'], ['Nya uppdrag kommer varje dag.', 'New quests arrive every day.'], ['Dag', 'Day'], ['i rad', 'in a row'], ['Dagens gåva', 'Today’s gift'],
   ['Hoppa över 5 hinder', 'Jump 5 fences'], ['Hoppa över 12 hinder', 'Jump 12 fences'], ['Rid 1 kilometer', 'Ride 1 kilometre'], ['Rid 3 kilometer', 'Ride 3 kilometres'], ['Sköt om din häst 3 gånger', 'Care for your horse 3 times'], ['Prata med din häst 2 gånger', 'Talk to your horse twice'], ['Låt hästen dricka vid vatten', 'Let the horse drink at water'], ['Öppna en Pony Box', 'Open a Pony Box'],
@@ -543,6 +543,10 @@ const EN = [
   ["Stå stilla först.", "Stand still first."],
   ["Det är för trångt här inne.", "There isn’t enough room in here."],
   ["Grafiken är för tung för den här enheten. Ladda om sidan, så startar spelet med lättare grafik.", "The graphics are too heavy for this device. Reload the page and the game will start with lighter graphics."],
+  ["Låt hästen äta gräs", "Let the horse eat grass"],
+  ["Ät gräs", "Graze"],
+  ["{} äter av det höga gräset och blir piggare.", "{1} eats the tall grass and perks up."],
+  ["{} har ätit upp här. Lite längre bort finns mer högt gräs.", "{1} has finished the grass here. There’s more tall grass a little further on."],
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };
