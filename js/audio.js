@@ -123,6 +123,7 @@ export function sfx(name) {
   else if (name === 'gtool') { burst(420, 2, 0.06, 0.3); tone(330, 0, 0.07, 0.05, 'triangle', 0.8); }
   else if (name === 'gstep') { burst(140, 1.4, 0.1, 0.5); burst(600, 1.4, 0.06, 0.12); }
   else if (name === 'door') { burst(160, 2, 0.12, 0.5); tone(180, 0.05, 0.25, 0.08, 'triangle', 0.7); }
+  else if (name === 'clap') { const r = 0.92 + Math.random() * 0.16; burst(1150 * r, 1.1, 0.05, 0.3); burst(2300 * r, 0.9, 0.03, 0.16); }   // handklapp
   else if (name === 'hop') burst(240, 1.2, 0.08, 0.35);
   else if (name === 'anvil') { for (let i = 0; i < 4; i++) { tone(1900, 0.5 + i * 0.6, 0.25, 0.1, 'triangle', 0.98); tone(2850, 0.5 + i * 0.6, 0.18, 0.05); } }
   else if (name === 'wash') { for (let i = 0; i < 16; i++) after(name, () => burst(2600 + Math.random() * 1500, 0.6, 0.3, 0.14, 'highpass'), i * 250); }
