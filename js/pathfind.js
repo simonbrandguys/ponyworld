@@ -30,11 +30,11 @@ export function findPath(sx, sz, tx, tz) {
     for (const [dx, dz, L] of DIRS) { const nx = cx + dx, nz = cz + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue; const j = nz * W + nx; if (done[j]) continue; const st = look(j); if (st === 2) continue;
       if (dx && dz && (look(cz * W + nx) === 2 || look(nz * W + cx) === 2)) continue;
       if (st === 1 && Math.abs(hs[j] - hs[i]) > L * C * 0.8) continue;   // för brant
-      if (brant(i) || brant(j)) { const x = px(i), z = pz(i), ux = dx / L, uz = dz / L; if (kant(x, z, ux, uz) || kant(x + ux, z + uz, ux, uz)) continue; }
+      if (brant(i) || brant(j)) { const x = i === s ? sx : px(i), z = i === s ? sz : pz(i), ux = dx / L, uz = dz / L; if (kant(x, z, ux, uz) || kant(x + ux, z + uz, ux, uz)) continue; }
       const c = g[i] + L * C * (st === 3 ? 4 : 1); if (c < g[j]) { g[j] = c; from[j] = i; push(j, c + hd(j) * 1.2); } } }
   const ids = []; for (let i = best; i >= 0; i = from[i]) ids.unshift(i);
   // Räta ut: hoppa över punkter så länge det är fritt rakt fram.
-  const clear = (a, b) => { const d = Math.hypot(px(a) - px(b), pz(a) - pz(b)), m = Math.ceil(d / 0.9); let h = hs[a]; for (let k = 1; k <= m; k++) { const f = k / m, i = cell(px(a) + (px(b) - px(a)) * f, pz(a) + (pz(b) - pz(a)) * f); if (look(i) === 2 || (look(i) === 3 && state[a] !== 3) || Math.abs(hs[i] - h) > 2.2) return false; if (iBacke(px(i), pz(i))) { const x = px(a) + (px(b) - px(a)) * f, z = pz(a) + (pz(b) - pz(a)) * f; tmp.x = x; tmp.z = z; if ((brant(i) && kant(x, z, (px(b) - px(a)) / d, (pz(b) - pz(a)) / d)) || (Math.hypot(x - sx, z - sz) > 3 && collide(tmp, RAD, false, 0, segs))) return false; } h = hs[i]; } return true; };
+  const clear = (a, b) => { const ax = a === s ? sx : px(a), az = a === s ? sz : pz(a), d = Math.hypot(ax - px(b), az - pz(b)) || 1, m = Math.ceil(d / 0.9); let h = hs[a]; for (let k = a === s ? 0 : 1; k <= m; k++) { const f = k / m, i = cell(ax + (px(b) - ax) * f, az + (pz(b) - az) * f); if ((k && look(i) === 2) || (look(i) === 3 && state[a] !== 3) || Math.abs(hs[i] - h) > 2.2) return false; if (iBacke(px(i), pz(i))) { const x = ax + (px(b) - ax) * f, z = az + (pz(b) - az) * f; tmp.x = x; tmp.z = z; if ((brant(i) && kant(x, z, (px(b) - ax) / d, (pz(b) - az) / d)) || (Math.hypot(x - sx, z - sz) > 3 && collide(tmp, RAD, false, 0, segs))) return false; } h = hs[i]; } return true; };
   const pts = []; let a = 0; while (a < ids.length - 1) { let b = Math.min(ids.length - 1, a + 40); while (b > a + 1 && !clear(ids[a], ids[b])) b--; pts.push({ x: px(ids[b]), z: pz(ids[b]), fine: true }); a = b; }
   return { pts, left: hd(best), n };
 }

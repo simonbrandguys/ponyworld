@@ -550,9 +550,9 @@ export const BUSHES = [], FLOWERS = [], ROCKS = [], FERNS = [], WILDFL = [];
     const h = terrainAt(x, z); if (h < 4 || h > 62) continue; n++; ROCKS.push({ x, z, h: h - 0.12 * s, lt: 2.1, s, rot, k: ROCKS.length % 3 }); addCollider(x, z, 0.36 * s, true); for (let k = 0; k < 3; k++) { const a = R() * 6.28, q = s * (0.55 + R() * 0.5), px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q; ROCKS.push({ x: px, z: pz, h: terrainAt(px, pz), lt: 2.1, s: 0.7 + R() * 1.1, rot: R() * 6, k: ROCKS.length % 3 }); } }
 }
 // Backarna: klippblock, sten, trädgrupper och buskar.
-const BACKSAK = placera(terrainAt, (x, z, pad) => clearOfZones(x, z, pad) && pathDist(x, z) > pad && roadDist(x, z) > pad + 1, isFine);
-for (const t of BACKSAK.KLIPPOR) addCollider(t.x, t.z, t.s * 0.85);
-for (const t of BACKSAK.STENAR) if (t.s > 0.55) addCollider(t.x, t.z, t.s * 0.75);
+const BACKSAK = placera(terrainAt, (x, z, pad) => clearOfZones(x, z, pad) && pathDist(x, z) > pad, isFine);
+for (const t of BACKSAK.KLIPPOR) addCollider(t.x, t.z, Math.max(t.b, t.d) * 0.95, true);
+for (const t of BACKSAK.STENAR) if (t.s > 0.4) addCollider(t.x, t.z, t.s, true);
 vaggKrock(terrainAt, addWall);
 BIOME_TREES.push(...BACKSAK.TRAD); BUSHES.push(...BACKSAK.BUSK);
 // Sakerna till samlarboken ligger på fasta platser: fjädrar, svampar och blommor.
