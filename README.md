@@ -31,7 +31,7 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
 - Band till hästen som växer utan tak
 - Konto med unikt användarnamn där allt sparas
 - Hem-knappen: flyttar spelaren och hästen direkt till det egna stallet, var i världen de än är
-- 27 emotes till fots och till häst, från att buga och slänga en kyss till bakåtvolt, käpphäst och att stå på hästryggen. Knapp 1 på datorn, pratbubblan på mobilen
+- 27 emotes till fots och till häst (tio har alla från början, resten köps för hästskor eller hittas i världen), från att buga och slänga en kyss till bakåtvolt, käpphäst och att stå på hästryggen. Knapp 1 på datorn, pratbubblan på mobilen
 - Samridning: andra som har spelet öppet samtidigt syns i världen
 
 ## Köra spelet lokalt
@@ -88,7 +88,8 @@ npx serve .
 | `js/rider.js` | Ryttarens modell, kläder och rörelser |
 | `js/talk.js` | Samtalet med hästen: väljer bland färdigskrivna repliker och tolkar det spelaren skriver |
 | `js/talk_xx.js` | Hästens repliker, en fil per språk. Kontrollera dem med `node tools/check_talk.mjs` |
-| `js/emotes.js` | Emotes: listan och rörelserna. En ny läggs sist i listan, och får sin bild av `node tools/ting/bilder.mjs emote` |
+| `js/emoljud.js` | Ljuden till emotes: vad som låter och när |
+| `js/emotes.js` | Emotes: listan, priserna och rörelserna. En ny läggs sist i listan, och får sin bild av `node tools/ting/bilder.mjs emote` |
 | `js/social.js` | Väljaren för emotes, hälsningar och chatt med ordfilter |
 | `js/i18n.js` | Språk: svenska och engelska |
 | `js/data.js` | Allt som går att välja och låsa upp, samt sparningens innehåll |

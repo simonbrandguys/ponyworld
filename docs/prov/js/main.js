@@ -1,28 +1,28 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
-import { fargTon } from './farg.js?v=1798893897';
-import { clamp, lerp, angDiff, rng, smooth, touch, andas } from './util.js?v=1798893897';
-import { tallAt, HOME, HOME as YARDPOS } from './world.js?v=1798893897';
-import { buildHome, YARD, MOVE, BIG } from './home.js?v=1798893897';
-import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, MITT, HOUSES, BLDGS, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, SEGS, collectList, atStable, collide, redrawSigns } from './world.js?v=1798893897';
-import { findPath, friGenvag } from './pathfind.js?v=1798893897';
-import { SHAPES, BODIES, ME, inside as bodyAt, yieldTo, detour } from './krock.js?v=1798893897';
-import { buildHorse, HORSE_OPT, loadHorseModel } from './horse.js?v=1798893897';
-import { GRASS_CLR } from './grass.js?v=1798893897';
-import { createGroom } from './groom.js?v=1798893897';
-import { createTacking } from './tacking.js?v=1798893897';
-import { createFinale } from './finale.js?v=1798893897';
-import { createWash } from './wash.js?v=1798893897';
-import { VSTATIONS } from './world.js?v=1798893897';
-import { createNarbild } from './narbild.js?v=1798893897';
-import { createSigns, natureOf } from './signs.js?v=1798893897';
-import { unpack, pack, setClean } from './care.js?v=1798893897';
-import { buildRider, HIP, loadRiderModels } from './rider.js?v=1798893897';
-import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798893897';
-import { buildInteriors } from './interiors.js?v=1798893897';
-import { buildBirds, buildAnimals } from './birds.js?v=1798893897';
-import { OPTIONS, colorOf, TABS, defaultSave, normalizeSave, normalizeHome, STABLES, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, homeSig, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798893897';
-import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onSaved, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798893897';
+import { fargTon } from './farg.js?v=1798894025';
+import { clamp, lerp, angDiff, rng, smooth, touch, andas } from './util.js?v=1798894025';
+import { tallAt, HOME, HOME as YARDPOS } from './world.js?v=1798894025';
+import { buildHome, YARD, MOVE, BIG } from './home.js?v=1798894025';
+import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, MITT, HOUSES, BLDGS, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, SEGS, collectList, atStable, collide, redrawSigns } from './world.js?v=1798894025';
+import { findPath, friGenvag } from './pathfind.js?v=1798894025';
+import { SHAPES, BODIES, ME, inside as bodyAt, yieldTo, detour } from './krock.js?v=1798894025';
+import { buildHorse, HORSE_OPT, loadHorseModel } from './horse.js?v=1798894025';
+import { GRASS_CLR } from './grass.js?v=1798894025';
+import { createGroom } from './groom.js?v=1798894025';
+import { createTacking } from './tacking.js?v=1798894025';
+import { createFinale } from './finale.js?v=1798894025';
+import { createWash } from './wash.js?v=1798894025';
+import { VSTATIONS } from './world.js?v=1798894025';
+import { createNarbild } from './narbild.js?v=1798894025';
+import { createSigns, natureOf } from './signs.js?v=1798894025';
+import { unpack, pack, setClean } from './care.js?v=1798894025';
+import { buildRider, HIP, loadRiderModels } from './rider.js?v=1798894025';
+import { createGame, fmtTime, CHARGE_T } from './game.js?v=1798894025';
+import { buildInteriors } from './interiors.js?v=1798894025';
+import { buildBirds, buildAnimals } from './birds.js?v=1798894025';
+import { OPTIONS, colorOf, TABS, defaultSave, normalizeSave, normalizeHome, STABLES, bondLevel, bondNext, riderLevel, riderNext, BOX, boxPool, horseTraits, STALL, HORSE_KEYS, rosettes, homeSig, SKILLS, TAL, rollTalents, talSum, isStar, stars, seedOf, skillLevel, skillPart, SKILL_MAX } from './data.js?v=1798894025';
+import { initAccount, claimUsername, saveGame, accountMode, validName, serverAuth, logout, getAuth, fetchHome, onSaved, onGift, cheatBonus, onInvite, INVITE } from './save.js?v=1798894025';
 { const q = new URLSearchParams(location.search).get('inv'); if (q && /^[\p{L}\p{N}_]{3,16}$/u.test(q)) { try { localStorage.setItem('ponyworld.inv', q); } catch (e) { /* ingen lagring */ } } }
 onInvite((names, by) => { const fresh = names.filter(n => !(save.inv || []).includes(n)), mine = by && save.invBy !== by ? by : '', k = fresh.length + (mine ? 1 : 0); if (!k) return;
   save.inv = [...(save.inv || []), ...fresh]; if (mine) save.invBy = mine; save.shoes += INVITE.shoes * k; game.riderXp(INVITE.xp * k);
@@ -79,37 +79,38 @@ function inviteCard() {
   c.append(a, t, b); return c;
 }
 onGift((n, id) => { if ((save.gifts || []).includes(id)) return; save.shoes += n; save.gifts = [...(save.gifts || []), id]; sfx('good'); toast(`Du fick ${n} hästskor att testa med.`); });
-import { initAudio, resumeAudio, setSound, hoof, sfx, ambience, bell, horn, tuneBeat, critter, setVolume, getVolume, musicState } from './audio.js?v=1798893897';
-import { createNet } from './net.js?v=1798893897';
-import { buildAlive } from './alive.js?v=1798893897';
-import { buildStank } from './stank.js?v=1798893897';
-import { VIND } from './sno.js?v=1798893897';
-import { buildLyktor, LYKT_COST } from './lykta.js?v=1798893897';
-import { buildSpar, TRAMP, HOV, KANGA, KLOV, TUFS, PLOG } from './mark.js?v=1798893897';
-import { buildPost } from './post.js?v=1798893897';
-import { buildForbered } from './forbered.js?v=1798893897';
-import { MATNING, mat, matRuta } from './matning.js?v=1798893897';
-import { SUNV } from './fx.js?v=1798893897';
-import { BUILD } from './config.js?v=1798893897';
-import { buildWeather } from './weather.js?v=1798893897';
-import { buildFyrverkeri } from './fyrverkeri.js?v=1798893897';
-import { WET, waterAt, terrainAt, markFarg, forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798893897';
-import { bloomAt } from './wild.js?v=1798893897';
-import { LINKS } from './spots.js?v=1798893897';
-import { TRACKS, SKOG, STRAND, WILDJUMPS, CUTS } from './tracks.js?v=1798893897';
-import { stenVag, stenKamera } from './stenar.js?v=1798893897';
-import { buildTracks } from './tracksview.js?v=1798893897';
-import { createLife, HERDS, follow as trail, walkTo, weatherHere, areaNow as areaSky, snowAt, SKY, FOLD, FLOCK, MARKET, marketOpen, marketMin, marketWeek, STALLS, BOATS, boatAt, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD } from './life.js?v=1798893897';
-import { buildLife } from './lifeview.js?v=1798893897';
-import { TOWERS, RESTS, BORG, RING, KYRKA, inChurch, caveAt, towerAt, nearTower, caveDark } from './sites.js?v=1798893897';
-import { rampAt, inMyr, FLOWS, DECKS, SPANG, TARN, POOL, FALL, MYR, VOLC, CRATER, LIGHT, ISLES, SPRINGS, GORGE, flowAt, tideInfo } from './land.js?v=1798893897';
-import { askHorse, loadTalk, horseKnows } from './talk.js?v=1798893897';
-import { buildWheel } from './wheel.js?v=1798893897';
-import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js?v=1798893897';
-import { icon } from './icons.js?v=1798893897';
-import { tr, setLang, getLang, LANGS, trDom, loadLang, autoLang } from './i18n.js?v=1798893897';
-import { EMOTES, EMOTE, canEmote } from './emotes.js?v=1798893897';
-import { QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798893897';
+import { initAudio, resumeAudio, setSound, hoof, sfx, emoteSound, ambience, bell, horn, tuneBeat, critter, setVolume, getVolume, musicState } from './audio.js?v=1798894025';
+import { createNet } from './net.js?v=1798894025';
+import { buildAlive } from './alive.js?v=1798894025';
+import { buildStank } from './stank.js?v=1798894025';
+import { VIND } from './sno.js?v=1798894025';
+import { buildLyktor, LYKT_COST } from './lykta.js?v=1798894025';
+import { buildSpar, TRAMP, HOV, KANGA, KLOV, TUFS, PLOG } from './mark.js?v=1798894025';
+import { buildPost } from './post.js?v=1798894025';
+import { buildForbered } from './forbered.js?v=1798894025';
+import { MATNING, mat, matRuta } from './matning.js?v=1798894025';
+import { SUNV } from './fx.js?v=1798894025';
+import { BUILD } from './config.js?v=1798894025';
+import { buildWeather } from './weather.js?v=1798894025';
+import { buildFyrverkeri } from './fyrverkeri.js?v=1798894025';
+import { WET, waterAt, terrainAt, markFarg, forestAt, riverAt, JUMPS, surfaceAt } from './world.js?v=1798894025';
+import { bloomAt } from './wild.js?v=1798894025';
+import { LINKS } from './spots.js?v=1798894025';
+import { TRACKS, SKOG, STRAND, WILDJUMPS, CUTS } from './tracks.js?v=1798894025';
+import { stenVag, stenKamera } from './stenar.js?v=1798894025';
+import { buildTracks } from './tracksview.js?v=1798894025';
+import { createLife, HERDS, follow as trail, walkTo, weatherHere, areaNow as areaSky, snowAt, SKY, FOLD, FLOCK, MARKET, marketOpen, marketMin, marketWeek, STALLS, BOATS, boatAt, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD } from './life.js?v=1798894025';
+import { buildLife } from './lifeview.js?v=1798894025';
+import { TOWERS, RESTS, BORG, RING, KYRKA, inChurch, caveAt, towerAt, nearTower, caveDark } from './sites.js?v=1798894025';
+import { rampAt, inMyr, FLOWS, DECKS, SPANG, TARN, POOL, FALL, MYR, VOLC, CRATER, LIGHT, ISLES, SPRINGS, GORGE, flowAt, tideInfo } from './land.js?v=1798894025';
+import { askHorse, loadTalk, horseKnows } from './talk.js?v=1798894025';
+import { buildWheel } from './wheel.js?v=1798894025';
+import { startDay, questList, claimQuests, streakPay, TIERS, achList, achReady, claimAch, achNext, tipFor, dayNow } from './goals.js?v=1798894025';
+import { icon } from './icons.js?v=1798894025';
+import { tr, setLang, getLang, LANGS, trDom, loadLang, autoLang } from './i18n.js?v=1798894025';
+import { EMOTES, EMOTE, canEmote, ownsEmote } from './emotes.js?v=1798894025';
+import { SOUNDS } from './emoljud.js?v=1798894025';
+import { QUICK, cleanChat, makeBubble, initSocialUI } from './social.js?v=1798894025';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = tr(text); return e; };
@@ -1886,13 +1887,14 @@ $('#photoSave').addEventListener('click', () => {
 let chatOn = pref('ponyworld.chat', '1') !== '0', myEmote = null, emoteStamp = 0, chatStamp = 0, chatText = '', chatQ = -1, lastChat = 0, follow = null;
 const myBubble = makeBubble(); scene.add(myBubble.sprite);
 const social = initSocialUI($('#hud') || document.body, { tr,
-  onEmote: id => doEmote(id), canDo: e => !!game && canEmote(e, onSaddle(), horseBy()), onQuick: i => sayChat(QUICK[i], i), onChat: v => sayChat(v, -1), onName: n => { if (n === save.username) return false; showCard(peerByName(n), n); return true; } });
+  onEmote: id => doEmote(id), onTry: id => doEmote(id, true), onBuy: buyEmote, owns: e => ownsEmote(e, save), purse: () => save.shoes, shoe: () => ic('shoe'), canDo: e => !!game && canEmote(e, onSaddle(), horseBy()), onQuick: i => sayChat(QUICK[i], i), onChat: v => sayChat(v, -1), onName: n => { if (n === save.username) return false; showCard(peerByName(n), n); return true; } });
 social.build(chatOn);
 // Emotes: rörelserna ligger i emotes.js. Här bestäms när de får göras och när de avbryts. Kameran rörs inte.
 const HORSE_BY = 12;
 const onSaddle = () => game.S.mode === 'ride' || !!wildS.ride;
 const horseBy = () => { const S = game.S; return S.mode === 'foot' && !S.inside && !wildS.ride && S.speed < 0.2 && !S.hmove && Math.hypot(S.fx - S.x, S.fz - S.z) < HORSE_BY; };   // står hästen stilla bredvid?
-function doEmote(id) {
+// prov: man provar en emote man inte har än. Då ser och hör bara man själv den.
+function doEmote(id, prov = false) {
   if (!playing || menuOpen) return false;
   const S = game.S, E = EMOTE[id], up = onSaddle(), by = horseBy(); if (!E || S.swim || S.react || nearOn()) return false;
   if (!canEmote(E, up, by)) { toast(E.on === 'foot' ? 'Sitt av hästen först.' : E.on === 'ride' ? 'Sitt upp på hästen först.' : 'Hästen behöver stå bredvid dig.'); return false; }
@@ -1900,12 +1902,23 @@ function doEmote(id) {
   if (S.inside && (id === 'hjulning' || id === 'kapphast')) { toast('Det är för trångt här inne.'); return false; }
   if (id === 'hej') game.action('wave');
   if (E.horse && !wildS.ride && (up || by)) horse.trick(E.horse);
-  myEmote = { kind: id, t: 0, mode: S.mode, n: 0 }; emoteStamp = Date.now();
+  myEmote = { kind: id, t: 0, mode: S.mode, n: 0, prov }; if (!prov) emoteStamp = Date.now();
+}
+function buyEmote(id, from) {
+  const E = EMOTE[id]; if (!E.cost || ownsEmote(E, save)) return false; if (save.shoes < E.cost) { toast(`${tr('Du behöver')} ${E.cost} ${tr('hästskor')}. ${tr('Du har')} ${save.shoes}.`); sfx('no'); return false; }
+  const r = from.getBoundingClientRect(), x0 = save.rxp || 0; save.shoes -= E.cost; game.buyXp(E.cost); save.owned.push('emote:' + id); emoKnown.add(id); cb.saveSoon(); celebrate((save.rxp || 0) - x0, r, tr(E.name)); return true;
+}
+// Har man hittat en ny emote ute i världen? Meddelandet väntar tills andra meddelanden är borta.
+const emoKnown = new Set(); let emoWho = null, emoT = 0;
+function foundEmotes(dt) {
+  if (!playing || (emoT -= dt) > 0) return; emoT = 1;
+  if (emoWho !== save) { emoWho = save; emoKnown.clear(); for (const e of EMOTES) if (ownsEmote(e, save)) emoKnown.add(e.id); return; }
+  if (toastT > 0 || menuOpen) return; const e = EMOTES.find(q => !emoKnown.has(q.id) && ownsEmote(q, save)); if (e) { emoKnown.add(e.id); sfx('good'); toast(`Ny emote: ${tr(e.name)}`, 6000); }
 }
 function updateEmote(dt) {
-  const S = game && game.S, E = myEmote && EMOTE[myEmote.kind], up = E && onSaddle();
+  const S = game && game.S, E = myEmote && EMOTE[myEmote.kind], up = E && onSaddle(); foundEmotes(dt);
   if (E) {
-    myEmote.t += dt; const snd = E.snd || []; while (myEmote.n < snd.length && myEmote.t >= snd[myEmote.n][0]) sfx(snd[myEmote.n++][1]);
+    myEmote.t += dt; const snd = SOUNDS[E.id] || []; while (myEmote.n < snd.length && myEmote.t >= snd[myEmote.n][0]) emoteSound(snd[myEmote.n++][1]);
     const moved = S.mode !== myEmote.mode || S.swim || S.react || nearOn() || (E.still && (up ? S.speed > 0.6 || S.jump : S.fspeed > 0.6 || S.fj >= 0));
     if (moved || myEmote.t >= E.dur) { if (moved) horse.untrick(); myEmote = null; }
   }
@@ -2016,7 +2029,7 @@ function updateGhosts(dt) {
     if (sig !== g.lookSig) { g.lookSig = sig; g.h.setLook(d.look, d.m ? 55 : d.tk, !!d.m); g.r.setLook(d.look); }
     if (d.wt !== g.wt) { g.wt = d.wt; g.wave = 0; }
     const muted = save.muted.includes(d.n);
-    if (d.et !== g.et) { const old = g.et < 0; g.et = d.et; const E = EMOTES[d.em]; if (E && !muted && (!old || E.hold)) { g.emote = { kind: E.id, t: old ? 3 : 0, m: d.m }; if (E.horse && !old && (d.m || Math.hypot(d.fx - d.x, d.fz - d.z) < HORSE_BY)) g.h.trick(E.horse); } }
+    if (d.et !== g.et) { const old = g.et < 0; g.et = d.et; const E = EMOTES[d.em]; if (E && !muted && (!old || E.hold)) { g.emote = { kind: E.id, t: old ? 3 : 0, m: d.m, n: old ? 999 : 0 }; if (E.horse && !old && (d.m || Math.hypot(d.fx - d.x, d.fz - d.z) < HORSE_BY)) g.h.trick(E.horse); } }
     if (d.ct !== g.ct) { g.ct = d.ct; const t = d.q >= 0 ? QUICK[d.q] : chatOn ? d.c : ''; if (t && !muted) g.bub.show(tr(t)); }   // raden i chatten kommer från hearChat, även för den som är långt bort
     if (d.st !== g.st) { g.st = d.st; const s = d.sr === save.day && game.S.shoes.find(q => q.id === d.sh); if (s) startFade(s, false); }
     if (d.bx !== g.bx) { g.bx = d.bx; const S = game.S, near = Math.hypot(g.x - (S.mode === 'ride' ? S.x : S.fx), g.z - (S.mode === 'ride' ? S.z : S.fz)) < 45; playBox(() => { const x = g.x + Math.sin(g.yaw) * 3.4 + Math.cos(g.yaw) * 2.6, z = g.z + Math.cos(g.yaw) * 3.4 - Math.sin(g.yaw) * 2.6; return { x, y: heightAt(x, z), z }; }, d.bt, d.bl, d.bc, near); }
@@ -2024,7 +2037,10 @@ function updateGhosts(dt) {
       if (d.cn && d.cn.toLowerCase() === save.username.toLowerCase()) { const kd = CARE_KINDS[d.ck] || 'pat'; horse.emote('happy', 2.2); spawnFx(kd === 'feed' ? 'feed' : kd); sfx(kd === 'pat' ? 'snort' : kd === 'feed' ? 'crunch' : 'brush');
         const st = save.stats; st.mood = clamp(st.mood + 4, 0, 100); if (kd === 'brush') st.clean = clamp(st.clean + 10, 0, 100); if (kd === 'feed') st.energy = clamp(st.energy + 10, 0, 100);
         toast([`${d.n} klappar ${save.horseName}.`, `${d.n} borstar ${save.horseName}.`, `${d.n} ger ${save.horseName} en morot.`][d.ck] || ''); cb.saveSoon(); } }
-    if (g.emote) { const E = EMOTE[g.emote.kind]; g.emote.t += dt; if (g.emote.t >= E.dur || d.m !== g.emote.m || (E.hold && d.em < 0) || (E.still && g.emote.t > 0.4 && (d.m ? d.sp : g.foot || 0) > 0.6)) { if (g.emote.t < E.dur) g.h.untrick(); g.emote = null; } }
+    if (g.emote) { const E = EMOTE[g.emote.kind], snd = SOUNDS[E.id] || []; g.emote.t += dt;
+      // Andras emotes hörs när man är nära, och svagare ju längre bort de är.
+      while (g.emote.n < snd.length && g.emote.t >= snd[g.emote.n][0]) { const S = game.S, r = S.mode === 'ride', k = 1 - Math.hypot(g.x - (r ? S.x : S.fx), g.z - (r ? S.z : S.fz)) / 28; if (k > 0 && !S.inside) emoteSound(snd[g.emote.n][1], 0.6 * k * k); g.emote.n++; }
+      if (g.emote.t >= E.dur || d.m !== g.emote.m || (E.hold && d.em < 0) || (E.still && g.emote.t > 0.4 && (d.m ? d.sp : g.foot || 0) > 0.6)) { if (g.emote.t < E.dur) g.h.untrick(); g.emote = null; } }
     g.bub.update(dt);
     if (g.wave >= 0) { g.wave += dt / 1.6; if (g.wave > 1) g.wave = -1; }
     // Läget spelas upp jämnt ur kön av lägen, se glide.js.
@@ -2054,7 +2070,7 @@ function sendPresence() {
   if (!net) return;
   const S = game.S, r = v => Math.round(v * 100) / 100;
   if (S.wave >= 0 && S.wave < 0.1) waveStamp = Math.floor(S.time * 10);
-  net.send({ x: r(S.x), y: r(S.mode === 'ride' ? S.y : S.fy), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, jt: S.jump ? r(S.jump.t) : -1, fj: S.mode === 'foot' && S.fj >= 0 ? r(S.fj) : -1, jp: S.jump ? r(S.jump.peak) : 0, ja: S.jump && S.jump.fall ? 1 : 0, jd: S.jump ? r(S.jump.dur) : 0, cn: careOut.to, ck: careOut.k, cs: careOut.s, n: save.username, hn: save.horseName, lv: riderLevel(save.rxp || 0), dr: r(1 - save.stats.clean / 100), tk: save.stats.tk ?? 55, l: lyktaPa && save.lykta && !S.inside ? { ...save.look, lykta: 1 } : save.look, e: myEmote ? EMOTE[myEmote.kind].old : 0, em: myEmote ? EMOTE[myEmote.kind].i : -1, et: emoteStamp, q: chatQ, c: chatText, ct: chatStamp, sh: pickId, sr: save.day, st: pickStamp, bx: boxStamp, ...boxSend, hm: myHm(), hv: homeS.in && !homeS.visit ? homeV : 0 });
+  net.send({ x: r(S.x), y: r(S.mode === 'ride' ? S.y : S.fy), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, jt: S.jump ? r(S.jump.t) : -1, fj: S.mode === 'foot' && S.fj >= 0 ? r(S.fj) : -1, jp: S.jump ? r(S.jump.peak) : 0, ja: S.jump && S.jump.fall ? 1 : 0, jd: S.jump ? r(S.jump.dur) : 0, cn: careOut.to, ck: careOut.k, cs: careOut.s, n: save.username, hn: save.horseName, lv: riderLevel(save.rxp || 0), dr: r(1 - save.stats.clean / 100), tk: save.stats.tk ?? 55, l: lyktaPa && save.lykta && !S.inside ? { ...save.look, lykta: 1 } : save.look, e: myEmote && !myEmote.prov ? EMOTE[myEmote.kind].old : 0, em: myEmote && !myEmote.prov ? EMOTE[myEmote.kind].i : -1, et: emoteStamp, q: chatQ, c: chatText, ct: chatStamp, sh: pickId, sr: save.day, st: pickStamp, bx: boxStamp, ...boxSend, hm: myHm(), hv: homeS.in && !homeS.visit ? homeV : 0 });
 }
 
 // ---------- Bildruta för bildruta ----------

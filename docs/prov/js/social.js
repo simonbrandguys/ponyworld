@@ -1,13 +1,13 @@
 // Tillsammans: väljaren för emotes, färdiga hälsningar och fri chatt med ordfilter.
 // Allt skickas som en del av ryttarens närvaro, så inget sparas någonstans.
-import { icon } from './icons.js?v=1798893897';
+import { icon } from './icons.js?v=1798894025';
 import * as THREE from 'three';
-import { EMOTES, EMOTE_CATS } from './emotes.js?v=1798893897';
+import { EMOTES, EMOTE_CATS } from './emotes.js?v=1798894025';
 
 export const QUICK = ['Hej!', 'Ska vi rida ihop?', 'Ska vi hoppa?', 'Följ mig!', 'Snyggt hopp!', 'Fin häst!', 'Tack!', 'Hej då!'];
 
-export { cleanChat } from './filter.js?v=1798893897';
-import { cleanChat } from './filter.js?v=1798893897';
+export { cleanChat } from './filter.js?v=1798894025';
+import { cleanChat } from './filter.js?v=1798894025';
 
 // ---------- Pratbubbla över huvudet ----------
 export function makeBubble() {
@@ -30,7 +30,7 @@ export function makeBubble() {
 }
 
 // ---------- Knappen och panelen ----------
-export function initSocialUI(root, { onEmote, canDo, onQuick, onChat, onName, tr }) {
+export function initSocialUI(root, { onEmote, onTry, onBuy, owns, purse, shoe, canDo, onQuick, onChat, onName, tr }) {
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
   const btn = el('button', 'rb'); btn.append(icon('talk')); btn.id = 'btnChat'; btn.setAttribute('aria-label', 'Prata och emotes');
   const panel = el('div', 'pop hide'); panel.id = 'social';
@@ -46,11 +46,22 @@ export function initSocialUI(root, { onEmote, canDo, onQuick, onChat, onName, tr
   const fresh = () => { stuck = new Set(down); if (field) field.value = ''; showHist(); };
   // Flikar: fyra sorters emotes, och chatten. Den flik man hade senast är öppen nästa gång.
   let tab = 'fin'; const tabs = el('div', 'stabs'), page = el('div'), cards = []; let chatPage = [];
-  const pick = t => { tab = t; for (const b of tabs.children) b.classList.toggle('on', b.dataset.t === t); if (t === 'chatt') { page.className = ''; page.replaceChildren(...chatPage); showHist(); } else { page.className = 'ems scroll'; page.replaceChildren(...cards.filter(c => c.e.cat === t).map(c => c.b)); page.scrollTop = 0; } dim(); };
-  const dim = () => { for (const c of cards) c.b.classList.toggle('dim', !canDo(c.e)); };   // det som inte går just nu är nedtonat, men går att trycka på för att få veta varför
+  const pick = t => { tab = t; for (const b of tabs.children) b.classList.toggle('on', b.dataset.t === t); if (t === 'chatt') { page.className = ''; page.replaceChildren(...chatPage); showHist(); } else { list(); page.scrollTop = 0; } dim(); };
+  // De man har ligger överst. Under dem visas resten, med priset eller att de finns att hitta.
+  const list = () => { const c = cards.filter(q => q.e.cat === tab), mine = c.filter(q => owns(q.e)), rest = c.filter(q => !owns(q.e)); for (const q of c) { const lock = !owns(q.e); q.b.classList.toggle('lock', lock); q.p.replaceChildren(...(!lock ? [] : q.e.cost ? [shoe(), String(q.e.cost)] : [tr('Hittas')])); }
+    page.className = 'ems scroll'; page.replaceChildren(...mine.map(q => q.b), ...(rest.length ? [el('div', 'emh', tr('Har du inte än')), ...rest.map(q => q.b)] : [])); };
+  // En man inte har: prova den, och köp den eller läs var den finns.
+  const offer = ({ e, src }) => {
+    const i = new Image(); i.alt = ''; i.src = src; const t = el('div', 'emt'), r = el('div', 'srow emk'), back = el('button', 'sm alt', tr('Tillbaka')), prova = el('button', 'sm alt', tr('Prova')), miss = e.cost - purse();
+    t.append(el('b', '', tr(e.name)), el('span', '', e.cost ? (miss > 0 ? `${miss} ${tr('kvar att samla')}` : tr('När du provar är det bara du som ser den.')) : `${tr('Hittas ute i världen.')} ${tr(e.tip)}`));
+    back.addEventListener('click', () => pick(tab)); prova.addEventListener('click', () => { if (onTry(e.id) !== false) close(); }); r.append(back, prova);
+    if (e.cost) { const k = el('button', 'sm', tr('Köp') + ' '); k.append(shoe(), String(e.cost)); k.disabled = miss > 0; k.addEventListener('click', () => { if (onBuy(e.id, k)) pick(tab); }); r.append(k); }
+    const top = el('div', 'emo'); top.append(i, t); page.className = ''; page.replaceChildren(top, r);
+  };
+  const dim = () => { for (const c of cards) c.b.classList.toggle('dim', owns(c.e) && !canDo(c.e)); };   // det som inte går just nu är nedtonat, men går att trycka på för att få veta varför
   const build = (chatOn) => {
     tabs.replaceChildren(...[...EMOTE_CATS, ['chatt', 'Chatt']].map(([t, name]) => { const b = el('button', '', tr(name)); b.dataset.t = t; b.addEventListener('click', () => pick(t)); return b; }));
-    cards.length = 0; for (const e of EMOTES) { const b = el('button', 'em'), i = new Image(); i.decoding = 'async'; i.draggable = false; i.alt = ''; i.src = `assets/ting/emote_${e.id}.webp`; b.append(i, el('span', '', tr(e.name))); b.addEventListener('click', () => { if (onEmote(e.id) !== false) close(); }); cards.push({ e, b }); }
+    cards.length = 0; for (const e of EMOTES) { const b = el('button', 'em'), i = new Image(); i.decoding = 'async'; i.draggable = false; i.alt = ''; i.src = `assets/ting/emote_${e.id}.webp`; const p = el('em'), c = { e, b, p, src: i.src }; b.append(i, el('span', '', tr(e.name)), p); b.addEventListener('click', () => { if (!owns(e)) offer(c); else if (onEmote(e.id) !== false) close(); }); cards.push(c); }
     const qk = el('div', 'srow wrap'); QUICK.forEach((q, i) => { const b = el('button', 'qk', tr(q)); b.addEventListener('click', () => { onQuick(i); close(); }); qk.append(b); });
     chatPage = [histBox, qk]; field = null;
     if (chatOn) {
@@ -65,7 +76,7 @@ export function initSocialUI(root, { onEmote, canDo, onQuick, onChat, onName, tr
   // Samma historik visas under Vänner i menyn.
   const show = (box, name) => { extra = box; me = name; fill(box); requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; }); };
   const close = () => panel.classList.add('hide');
-  btn.addEventListener('click', () => { panel.classList.toggle('hide'); if (!panel.classList.contains('hide')) { fresh(); dim(); } });
+  btn.addEventListener('click', () => { panel.classList.toggle('hide'); if (!panel.classList.contains('hide')) { fresh(); pick(tab); } });
   // Öppnar direkt på chatten ('chatt') eller på den senaste fliken med emotes ('emotes'). Är den redan framme stängs den.
   let lastEm = 'fin'; const openAt = what => { const shut = panel.classList.contains('hide'), chat = tab === 'chatt'; if (!chat) lastEm = tab; if (!shut && what === 'emotes' && !chat) { close(); return; } panel.classList.remove('hide'); fresh(); pick(what === 'chatt' ? 'chatt' : chat ? lastEm : tab); };
   root.append(btn, panel, log);

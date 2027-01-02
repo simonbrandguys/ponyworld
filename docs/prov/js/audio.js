@@ -3,8 +3,9 @@ let ctx = null, master = null, noiseBuf = null, wind = null, water = null, on = 
 // Fyra reglage: musik, natur (vind, vatten, fåglar), hästar (hovar, frustanden, gnägg) och övriga ljud.
 const VOL = { music: 0.6, amb: 0.8, horse: 0.8, fx: 0.8 }, BUS = {};
 const HORSE_SFX = { nicker: 1, neigh2: 1, drink: 1, snort: 1, land: 1, crunch: 1, brush: 1, hop: 1, whinny: 1, wash: 1, stroke: 1, curry: 1, sponge: 1, comb: 1, pick: 1, picksoft: 1, clod: 1, gstep: 1, soft2: 1, saddle: 1, buckle: 1, bit: 1, leather: 1, scratch: 1, sigh: 1, lips: 1, scrape: 1, yawn: 1 }, AMB_SFX = { wolf: 1, flutter: 1 };
-const use = k => { dst = BUS[k] || master; };
-const after = (name, fn, ms) => setTimeout(() => { use(HORSE_SFX[name] ? 'horse' : AMB_SFX[name] ? 'amb' : 'fx'); fn(); use('fx'); }, ms);
+let far = null;   // ljud från någon annan går genom en egen, svagare kanal
+const use = k => { dst = far || BUS[k] || master; };
+const after = (name, fn, ms) => { const f = far; setTimeout(() => { far = f; use(HORSE_SFX[name] ? 'horse' : AMB_SFX[name] ? 'amb' : 'fx'); fn(); far = null; use('fx'); }, ms); };
 // Musiken spelas som den laddades upp, utan extra förstärkning.
 const busGain = k => VOL[k] * VOL[k];
 export function setVolume(k, v) { if (!(k in VOL)) return; VOL[k] = Math.max(0, Math.min(1, v)); if (BUS[k]) { BUS[k].gain.cancelScheduledValues(0); BUS[k].gain.value = busGain(k); } }   // kvadrat: reglaget känns jämnare för örat
@@ -141,6 +142,29 @@ export function sfx(name) {
 }
 // Platsernas egna ljud. Fallet är ett brett, tungt brus. Havet är vågor som rullar in och drar sig tillbaka.
 // Vulkanen mullrar lågt och bubblar. I grottorna droppar det från taket, med ett eko efter varje droppe.
+// En röst: en brummande ton genom tre resonanser, som formar den till en vokal.
+const VOWEL = { a: [850, 1350, 2800], e: [480, 2100, 2900], i: [320, 2500, 3200], o: [480, 880, 2700] };
+function voice(v, f0, f1, dur, vol) {
+  const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.04, dur * 0.3)); g.gain.setValueAtTime(vol, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  VOWEL[v].forEach((f, i) => { const b = ctx.createBiquadFilter(), a = ctx.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 6; a.gain.value = [3, 1.9, 0.8][i]; o.connect(b).connect(a).connect(g); });
+  g.connect(dst || master); o.start(t); o.stop(t + dur + 0.05);
+}
+// Elgitarr: grundton och kvint, rejält överstyrda.
+let fuzz = null;
+function guitar(f0, dur, vol) {
+  if (!fuzz) fuzz = Float32Array.from({ length: 513 }, (_, i) => Math.tanh((i / 256 - 1) * 7));
+  const sh = ctx.createWaveShaper(), lp = ctx.createBiquadFilter(), pre = ctx.createGain(), g = ctx.createGain(), t = ctx.currentTime; sh.curve = fuzz; lp.type = 'lowpass'; lp.frequency.value = 2600; pre.gain.value = 0.35;
+  for (const m of [1, 1.5, 2.005]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f0 * m; o.connect(pre); o.start(t); o.stop(t + dur + 0.05); }
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.setValueAtTime(vol, t + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); pre.connect(sh).connect(lp).connect(g).connect(dst || master);
+}
+// Ett ljud ur listan i emoljud.js. k: 1 för en själv, mindre för andra ryttare längre bort.
+export function emoteSound(s, k = 1) {
+  if (!ctx || !on || k < 0.03) return;
+  if (k < 1) { far = ctx.createGain(); far.gain.value = k * busGain('fx'); far.connect(master); }
+  if (typeof s === 'string') sfx(s); else { use('fx'); for (const q of s) { if (q[0] === 't') tone(q[1], 0, q[2], q[3], q[4], q[5]); else if (q[0] === 'b') burst(q[1], q[2], q[3], q[4], q[5]); else if (q[0] === 'v') voice(q[1], q[2], q[3], q[4], q[5]); else guitar(q[1], q[2], q[3]); } }
+  far = null; use('fx');
+}
 let PL = null, waveT = 0, bubT = 0, dripT = 2;
 function initPlaces() {
   const loop = (parts, rate) => { const g = ctx.createGain(); g.gain.value = 0; g.connect(BUS.amb); const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = rate; for (const [type, fr, q, v] of parts) { const f = ctx.createBiquadFilter(), k = ctx.createGain(); f.type = type; f.frequency.value = fr; f.Q.value = q; k.gain.value = v; s.connect(f).connect(k).connect(g); } s.start(0, Math.random()); return g.gain; };

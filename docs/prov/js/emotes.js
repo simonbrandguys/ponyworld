@@ -10,38 +10,41 @@
 // P.prop      saker i bild: blomma, käpphäst och morötter
 
 // old: rörelsen som äldre flikar visar i stället. cat: fliken i väljaren. on: till fots (foot), till häst (ride) eller båda.
-// horse: det hästen gör, se trick i js/horse.js. hold: pågår tills man rör sig. snd: [sekund, ljud].
+// horse: det hästen gör, se trick i js/horse.js. hold: pågår tills man rör sig. Ljuden ligger i emoljud.js.
+// cost: köps för så många hästskor. place: följer med när man hittar platsen (se PLACES i world.js), och tip är ledtråden. Utan något av dem är den gratis.
 // Ordningen skickas över nätet. Lägg därför alltid nya SIST.
 export const EMOTES = [
   { id: 'hej', name: 'Vinka', cat: 'fin', dur: 2.6, old: 0 },
   { id: 'jubel', name: 'Jubla', cat: 'fin', dur: 2.9, old: 1, still: true },
   { id: 'dans', name: 'Dansa', cat: 'tokig', dur: 7, old: 2, still: true },
-  { id: 'klapp', name: 'Applådera', cat: 'fin', dur: 2.8, old: 3, snd: Array.from({ length: 8 }, (_, i) => [0.3 + i * 0.3, 'clap']) },
+  { id: 'klapp', name: 'Applådera', cat: 'fin', dur: 2.8, old: 3 },
   { id: 'tumme', name: 'Tummen upp', cat: 'fin', dur: 2.2, old: 4 },
   { id: 'hjarta', name: 'Hjärta', cat: 'fin', dur: 3.4, old: 5 },
-  { id: 'stegra', name: 'Stegra', cat: 'hast', dur: 2.1, old: 6, still: true, horse: 'stegra', snd: [[0.05, 'snort']] },
+  { id: 'stegra', name: 'Stegra', cat: 'hast', dur: 2.1, old: 6, still: true, horse: 'stegra' },
   { id: 'snurra', name: 'Snurra', cat: 'hast', dur: 1.9, old: 7, still: true, horse: 'snurra' },
-  { id: 'kyss', name: 'Slängkyss', cat: 'fin', dur: 2.8, old: 5 },
-  { id: 'bug', name: 'Buga', cat: 'fin', dur: 3.4, old: 0, still: true, horse: 'bock' },
+  { id: 'kyss', name: 'Slängkyss', cat: 'fin', dur: 2.8, old: 5, cost: 50 },
+  { id: 'bug', name: 'Buga', cat: 'fin', dur: 3.4, old: 0, still: true, horse: 'bock', cost: 40 },
   { id: 'sitt', name: 'Sitt ner', cat: 'fin', dur: 900, old: 0, on: 'foot', still: true, hold: true },
   { id: 'piruett', name: 'Piruett', cat: 'konst', dur: 4.4, old: 2, on: 'foot', still: true },
-  { id: 'blomma', name: 'Plocka en blomma', cat: 'fin', dur: 6.2, old: 5, on: 'foot', still: true },
-  { id: 'kyckling', name: 'Kycklingdans', cat: 'tokig', dur: 6.4, old: 2, still: true, snd: [4.8, 5.15, 5.5, 5.85].map(t => [t, 'clap']) },
-  { id: 'robot', name: 'Robot', cat: 'tokig', dur: 6, old: 2, still: true },
-  { id: 'floss', name: 'Floss', cat: 'tokig', dur: 5, old: 2, on: 'foot', still: true },
-  { id: 'kapphast', name: 'Käpphäst', cat: 'tokig', dur: 6.4, old: 2, on: 'foot', still: true, snd: [...Array.from({ length: 14 }, (_, i) => [0.5 + i * 0.3, 'hop']), [4.9, 'neigh2']] },
-  { id: 'gitarr', name: 'Luftgitarr', cat: 'tokig', dur: 5.6, old: 2, still: true },
-  { id: 'skratt', name: 'Skratta', cat: 'tokig', dur: 3.8, old: 1 },
-  { id: 'somna', name: 'Somna', cat: 'tokig', dur: 5.4, old: 0, still: true },
-  { id: 'kosack', name: 'Kosackdans', cat: 'konst', dur: 5.6, old: 2, on: 'foot', still: true, snd: [[4.95, 'land']] },
-  { id: 'volt', name: 'Bakåtvolt', cat: 'konst', dur: 3, old: 1, still: true, snd: [[0.5, 'hop'], [1.38, 'land']] },
-  { id: 'hjulning', name: 'Hjulning', cat: 'konst', dur: 4.6, old: 1, on: 'foot', still: true, snd: [[0.75, 'hop'], [1.45, 'land'], [2.3, 'hop'], [3, 'land']] },
-  { id: 'jonglera', name: 'Jonglera morötter', cat: 'konst', dur: 7.6, old: 1, still: true, snd: [[5.66, 'crunch'], [6.2, 'crunch']] },
-  { id: 'cirkus', name: 'Stå på hästryggen', cat: 'konst', dur: 7, old: 1, on: 'ride', still: true },
-  { id: 'hastdans', name: 'Hästdans', cat: 'hast', dur: 6.4, old: 2, still: true, horse: 'dans' },
-  { id: 'flin', name: 'Hästflin', cat: 'hast', dur: 3.2, old: 1, still: true, horse: 'flin', snd: [[0.5, 'nicker']] },
+  { id: 'blomma', name: 'Plocka en blomma', cat: 'fin', dur: 6.2, old: 5, on: 'foot', still: true, place: 'orchard', tip: 'I en lund där det doftar äpplen.' },
+  { id: 'kyckling', name: 'Kycklingdans', cat: 'tokig', dur: 6.4, old: 2, still: true, place: 'mill', tip: 'Vid en kvarn där ingen mal längre.' },
+  { id: 'robot', name: 'Robot', cat: 'tokig', dur: 6, old: 2, still: true, cost: 80 },
+  { id: 'floss', name: 'Floss', cat: 'tokig', dur: 5, old: 2, on: 'foot', still: true, cost: 100 },
+  { id: 'kapphast', name: 'Käpphäst', cat: 'tokig', dur: 6.4, old: 2, on: 'foot', still: true, cost: 100 },
+  { id: 'gitarr', name: 'Luftgitarr', cat: 'tokig', dur: 5.6, old: 2, still: true, cost: 120 },
+  { id: 'skratt', name: 'Skratta', cat: 'tokig', dur: 3.8, old: 1, cost: 60 },
+  { id: 'somna', name: 'Somna', cat: 'tokig', dur: 5.4, old: 0, still: true, place: 'oak', tip: 'Under ett riktigt gammalt träd.' },
+  { id: 'kosack', name: 'Kosackdans', cat: 'konst', dur: 5.6, old: 2, on: 'foot', still: true, cost: 150 },
+  { id: 'volt', name: 'Bakåtvolt', cat: 'konst', dur: 3, old: 1, still: true, place: 'vrak', tip: 'På en ö där ett skepp har gått på grund.' },
+  { id: 'hjulning', name: 'Hjulning', cat: 'konst', dur: 4.6, old: 1, on: 'foot', still: true, cost: 150 },
+  { id: 'jonglera', name: 'Jonglera morötter', cat: 'konst', dur: 7.6, old: 1, still: true, cost: 200 },
+  { id: 'cirkus', name: 'Stå på hästryggen', cat: 'konst', dur: 7, old: 1, on: 'ride', still: true, place: 'ring', tip: 'I en cirkel av gamla stenar.' },
+  { id: 'hastdans', name: 'Hästdans', cat: 'hast', dur: 6.4, old: 2, still: true, horse: 'dans', cost: 250 },
+  { id: 'flin', name: 'Hästflin', cat: 'hast', dur: 3.2, old: 1, still: true, horse: 'flin', place: 'foals', tip: 'Där fölen springer och leker.' },
 ];
 export const EMOTE = Object.fromEntries(EMOTES.map((e, i) => [e.id, Object.assign(e, { i })]));
+// Äger spelaren den? Köpta står i save.owned, och de man hittar hör till platserna i save.places. En som läggs in i save.owned på annat sätt, som en belöning, räknas också.
+export const ownsEmote = (e, save) => (!e.cost && !e.place) || save.owned.includes('emote:' + e.id) || (!!e.place && save.places.includes(e.place));
 export const EMOTE_CATS = [['fin', 'Fina'], ['tokig', 'Tokiga'], ['konst', 'Konster'], ['hast', 'Hästen']];
 // Går den att göra just nu? horseNear: hästen står stilla i närheten när man är till fots.
 export const canEmote = (e, mounted, horseNear) => (e.on === 'foot' ? !mounted : e.on === 'ride' ? mounted : e.cat !== 'hast' || mounted || horseNear);
