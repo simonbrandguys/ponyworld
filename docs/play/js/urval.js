@@ -53,9 +53,10 @@ const clampPad = f => Math.min(0.22, 0.035 + f * 4.5);
 // ---------- Många likadana saker som står stilla ----------
 const LIST = [];
 // far: där materialet redan har tonat bort saken helt. pad: så mycket vinden kan flytta den.
-export function thin(im, { far = 0, pad = 0.6 } = {}) {
+// fran: närmare än så ritas saken av en finare modell.
+export function thin(im, { far = 0, pad = 0.6, fran = 0 } = {}) {
   const n = im.count, geo = im.geometry; if (!geo.boundingSphere) geo.computeBoundingSphere(); if (!im.boundingSphere && im.frustumCulled) im.computeBoundingSphere();
-  const T = { im, n, far, pad, c: geo.boundingSphere.center, r: geo.boundingSphere.radius, S: new Float32Array(n * 4), ids: new Int32Array(n).fill(-1), cur: -1, tmp: new Int32Array(n), sh: new Int32Array(n), at: [] };
+  const T = { im, n, far, pad, fran, c: geo.boundingSphere.center, r: geo.boundingSphere.radius, S: new Float32Array(n * 4), ids: new Int32Array(n).fill(-1), cur: -1, tmp: new Int32Array(n), sh: new Int32Array(n), at: [] };
   const own = [im.instanceMatrix, im.instanceColor, ...Object.values(geo.attributes).filter(a => a.isInstancedBufferAttribute)].filter(Boolean); T.at = own.map(a => { a.setUsage(THREE.DynamicDrawUsage); return { a, src: a.array.slice(), k: a.itemSize }; });
   T.measure = () => { const M = T.at[0].src; for (let i = 0; i < n; i++) { const o = i * 16, c = T.c; T.S[i * 4] = M[o] * c.x + M[o + 4] * c.y + M[o + 8] * c.z + M[o + 12]; T.S[i * 4 + 1] = M[o + 1] * c.x + M[o + 5] * c.y + M[o + 9] * c.z + M[o + 13]; T.S[i * 4 + 2] = M[o + 2] * c.x + M[o + 6] * c.y + M[o + 10] * c.z + M[o + 14];
       const s = Math.sqrt(Math.max(M[o] ** 2 + M[o + 1] ** 2 + M[o + 2] ** 2, M[o + 4] ** 2 + M[o + 5] ** 2 + M[o + 6] ** 2, M[o + 8] ** 2 + M[o + 9] ** 2 + M[o + 10] ** 2)); T.S[i * 4 + 3] = s < 0.0015 ? -1 : T.r * s + pad; } T.cur = -1; T.gen = -1; };   // -1: krympt till ingenting, ritas aldrig
@@ -70,6 +71,7 @@ export function thinAll(bara = false) { if (!bara) GEN++;
     const S = T.S, L = T.tmp; let a = 0, b = 0;
     for (let i = 0; i < T.n; i++) { const o = i * 4, r = S[o + 3]; if (r < 0) continue; const x = S[o], y = S[o + 1], z = S[o + 2];
       if (T.far && (x - VY.x) ** 2 + (z - VY.z) ** 2 > (T.far + r) ** 2) continue;
+      if (T.fran && !VY.all && (x - VY.x) ** 2 + (z - VY.z) ** 2 < T.fran * T.fran) continue;
       if (VY.all || seen(x, y, z, r)) L[a++] = i; else if (im.castShadow && casts(x, y, z, r)) T.sh[b++] = i; }
     for (let k = 0; k < b; k++) L[a + k] = T.sh[k]; const n = a + b; im.userData.seen = a; im.userData.all = im.count = n; let same = n === T.cur; for (let k = 0; same && k < n; k++) same = L[k] === T.ids[k];
     if (same || !n) continue; T.cur = n; T.ids.set(n === T.n ? L : L.subarray(0, n));
@@ -78,15 +80,26 @@ export function thinAll(bara = false) { if (!bara) GEN++;
 
 // ---------- Stora ytor ----------
 // Delar en stor yta i rutor som väljs bort var för sig. Punkterna och materialet är desamma, så skarvarna syns inte. Ytan själv finns kvar som förälder.
-export function tiles(mesh, size, pad = 1) {
+// grov: { n: punkter per rad, fran: avstånd i meter, tol: största höjdskillnad }. På håll ritas jämna ställen med större trianglar.
+// Ljuset räknas fortfarande med de fina formernas riktning, så skillnaden syns inte.
+export function tiles(mesh, size, pad = 1, grov = null) {
   const g = mesh.geometry, p = g.attributes.position, ix = g.index.array, cells = new Map();
   for (let i = 0; i < ix.length; i += 3) { const x = (p.getX(ix[i]) + p.getX(ix[i + 1]) + p.getX(ix[i + 2])) / 3, z = (p.getZ(ix[i]) + p.getZ(ix[i + 1]) + p.getZ(ix[i + 2])) / 3, k = Math.floor(x / size) + ',' + Math.floor(z / size); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(ix[i], ix[i + 1], ix[i + 2]); }
   const box = new THREE.Box3(), v = new THREE.Vector3();
-  for (const c of cells.values()) { const q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(p.count > 65535 ? new THREE.Uint32BufferAttribute(c, 1) : new THREE.Uint16BufferAttribute(c, 1));
+  for (const c of cells.values()) { const q = new THREE.BufferGeometry(), nf = c.length; if (grov) { const l = glesa(g, c, grov); for (const i of l) c.push(i); } for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(p.count > 65535 ? new THREE.Uint32BufferAttribute(c, 1) : new THREE.Uint16BufferAttribute(c, 1));
     box.makeEmpty(); for (const i of c) box.expandByPoint(v.fromBufferAttribute(p, i)); q.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); q.boundingSphere.radius += pad;
-    const m = new THREE.Mesh(q, mesh.material); m.receiveShadow = mesh.receiveShadow; m.castShadow = mesh.castShadow; m.renderOrder = mesh.renderOrder; m.userData.keep = true; mesh.add(m); }
+    const m = new THREE.Mesh(q, mesh.material); m.receiveShadow = mesh.receiveShadow;
+    if (grov) { q.setDrawRange(0, nf); const nt = c.length - nf, b = q.boundingSphere; m.onBeforeRender = (r, s, cam) => { if (cam.position.distanceTo(b.center) - b.radius > grov.fran) q.setDrawRange(nf, nt); else q.setDrawRange(0, nf); }; } m.castShadow = mesh.castShadow; m.renderOrder = mesh.renderOrder; m.userData.keep = true; mesh.add(m); }
   mesh.layers.mask = 0; mesh.userData.keep = true; return mesh;
 }
+
+// Slår ihop fyra, sexton eller sextiofyra rutor till en där marken är nästan plan. Skarvarna blir mindre än en bildpunkt på det avståndet.
+function glesa(g, c, { n, tol }) { const Y = g.attributes.position.array, N = g.attributes.normal.array, har = new Map(), ut = [];   // har: rutans första hörn och var den står
+  for (let t = 0; t < c.length;) { if (t + 5 < c.length && c[t + 5] === c[t] + n + 1 && c[t + 2] === c[t] + 1) { har.set(c[t], t); t += 6; } else { ut.push(c[t], c[t + 1], c[t + 2]); t += 3; } }
+  const jamn = (a, s) => { const b = a + s, d = a + s * n, e = d + s; for (let j = 0; j <= s; j++) for (let i = 0; i <= s; i++) { const k = a + j * n + i, f = i / s, h = j / s, w = f + h <= 1 ? [1 - f - h, f, h, 0] : [0, 1 - h, 1 - f, f + h - 1]; if (Math.abs(Y[a * 3 + 1] * w[0] + Y[b * 3 + 1] * w[1] + Y[d * 3 + 1] * w[2] + Y[e * 3 + 1] * w[3] - Y[k * 3 + 1]) > tol) return false;
+      let x = 0, y = 0, z = 0; [a, b, d, e].forEach((q, m) => { x += N[q * 3] * w[m]; y += N[q * 3 + 1] * w[m]; z += N[q * 3 + 2] * w[m]; }); if ((x * N[k * 3] + y * N[k * 3 + 1] + z * N[k * 3 + 2]) / (Math.hypot(x, y, z) || 1) < 0.9945) return false; } return true; };
+  for (const s of [8, 4, 2]) for (const a of [...har.keys()]) { if (!har.has(a) || (a % n) % s || Math.floor(a / n) % s) continue; let ok = true; for (let j = 0; j < s && ok; j++) for (let i = 0; i < s && ok; i++) ok = har.has(a + j * n + i); if (!ok || !jamn(a, s)) continue; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) har.delete(a + j * n + i); ut.push(a, a + s * n, a + s, a + s, a + s * n, a + s * n + s); }
+  for (const t of har.values()) for (let e = 0; e < 6; e++) ut.push(c[t + e]); return ut; }
 
 // ---------- Sammanslagning ----------
 // Delar som står still och har samma material blir ett enda föremål, och ritas då med ett anrop i stället för tjugo.
