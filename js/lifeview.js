@@ -1,34 +1,16 @@
 // Det som syns av livet i områdena: djuren, vagnen, båtarna, marknaden och vädret. Reglerna finns i life.js.
 import * as THREE from 'three';
 import { TRAMP } from './mark.js';
-import { loft, tint, ball, tube, cone, eyes, join, ear, leg as leg0, hair, furry, furMat } from './pals.js';
+import { loft, ball, tube, cone, eyes, join, furry, furMat } from './pals.js';
+import { buildFlock, placera } from './djur.js';
 import { kit, mats } from './build.js';
 import { clamp, lerp, smooth, rng, noise } from './util.js';
 import { heightAt, terrainAt, HOUSES, SNOW, SEAWIND, WET, RAIN } from './world.js';
 import { MARKET, STALLS, FOLD, GULLS } from './life.js';
 
 const C = c => new THREE.Color(c);
-const leg = (len, r0, r1, c0, c1, hoof, f = 0.014) => leg0(len, r0, r1, c0, c1, hoof, 0, f);
-export const SPEC = {
-  // Renen: låg och lång, ljus man, vit bakdel och stora svepande horn.
-  ren: { hip: 0.72, legs: [[0.13, 0.4], [-0.13, 0.4], [0.13, -0.42], [-0.13, -0.42]], neck: [0, 0.98, 0.52], down: 1.15,
-    body: () => join([loft([[-0.66, 0.92, 0.05, 0.07], [-0.6, 0.9, 0.17, 0.2], [-0.42, 0.89, 0.23, 0.26], [-0.1, 0.85, 0.25, 0.27], [0.2, 0.86, 0.23, 0.28], [0.42, 0.9, 0.2, 0.27], [0.56, 0.95, 0.14, 0.2], [0.62, 0.98, 0.1, 0.13]], 10, (z, a) => (z < -0.55 ? '#efe9dc' : z > 0.4 ? '#cfc6b4' : a > 0.78 ? '#d8cfbd' : a > 0.5 ? '#6e5c4a' : '#7d6a56'), (x, y, z) => (z > 0.35 ? 0.045 : 0.026)), ball('#efe9dc', 0, 0.98, -0.68, 0.05, 0.09, 0.05, 9, 0.03)]),
-    head: () => join([loft([[-0.06, -0.02, 0.12, 0.19], [0.1, 0.04, 0.11, 0.17], [0.27, 0.1, 0.09, 0.13], [0.36, 0.13, 0.09, 0.11], [0.5, 0.09, 0.075, 0.09], [0.64, 0.04, 0.055, 0.06], [0.69, 0.03, 0.035, 0.04]], 8, (z, a) => (z < 0.3 ? (a > 0.55 ? '#efe8da' : '#c9bfac') : z > 0.6 ? '#e8e0d2' : '#5f4f40'), (x, y, z) => (z < 0.3 ? 0.045 : z < 0.55 ? 0.012 : 0)), loft([[0.12, -0.1, 0.03, 0.02], [0.16, -0.24, 0.015, 0.02]], 5, () => '#efe8da', 0.04), ...eyes(0.075, 0.15, 0.42), ...[-1, 1].map(s => ear(s * 0.07, 0.17, 0.3, 0.15, 0.04, -0.2, s * -1.1, '#6e5c4a', '#cfc2ac')),
-      ...[-1, 1].flatMap(s => [tube('#a08a6a', [[s * 0.05, 0.22, 0.32], [s * 0.14, 0.42, 0.16], [s * 0.3, 0.66, 0.1], [s * 0.33, 0.9, 0.28], [s * 0.24, 1.04, 0.44]], 0.021, 10), tube('#a08a6a', [[s * 0.06, 0.26, 0.31], [s * 0.1, 0.32, 0.5], [s * 0.04, 0.38, 0.62]], 0.016, 5), tube('#a08a6a', [[s * 0.33, 0.86, 0.24], [s * 0.4, 1.0, 0.12]], 0.015, 3), tube('#a08a6a', [[s * 0.32, 0.96, 0.34], [s * 0.36, 1.1, 0.3]], 0.014, 3), tube('#a08a6a', [[s * 0.16, 0.46, 0.15], [s * 0.2, 0.54, 0.0]], 0.014, 3)])]),
-    leg: () => leg(0.72, 0.085, 0.035, '#6e5c4a', '#4d4035', '#1d1916') },
-  // Älgen: hög bog, långa ljusa ben, tung mule med skägg och skovelhorn.
-  alg: { hip: 1.16, legs: [[0.2, 0.58], [-0.2, 0.58], [0.18, -0.62], [-0.18, -0.62]], neck: [0, 1.72, 0.78], down: 0.8,
-    body: () => join([loft([[-0.98, 1.42, 0.06, 0.1], [-0.9, 1.4, 0.22, 0.28], [-0.62, 1.4, 0.32, 0.38], [-0.15, 1.38, 0.36, 0.41], [0.25, 1.46, 0.35, 0.47], [0.52, 1.56, 0.31, 0.5], [0.74, 1.62, 0.23, 0.38], [0.88, 1.66, 0.16, 0.24]], 11, (z, a) => (a > 0.8 ? '#6a5442' : a < 0.25 ? '#4d3a2c' : '#5c4635'), (x, y, z) => (z > 0.3 && y > 1.7 ? 0.06 : 0.032)), ball('#3a2b20', 0, 1.42, -1.0, 0.05, 0.09, 0.05, 9, 0.03)]),
-    head: () => join([loft([[-0.1, 0.0, 0.17, 0.27], [0.12, 0.03, 0.16, 0.23], [0.34, 0.08, 0.13, 0.17], [0.5, 0.07, 0.12, 0.15], [0.72, 0.0, 0.1, 0.125], [0.9, -0.08, 0.115, 0.14], [1.02, -0.14, 0.11, 0.12], [1.08, -0.17, 0.07, 0.07]], 9, z => (z < 0.3 ? '#3f2f23' : z > 0.85 ? '#5a4636' : '#4a3829'), (x, y, z) => (z < 0.3 ? 0.035 : z < 0.75 ? 0.014 : 0)), loft([[0.28, -0.14, 0.04, 0.05], [0.32, -0.34, 0.035, 0.05], [0.34, -0.46, 0.012, 0.03]], 6, () => '#32251b', 0.035), ...eyes(0.115, 0.13, 0.5, 0.028), ...[-1, 1].map(s => ear(s * 0.11, 0.17, 0.28, 0.27, 0.06, -0.2, s * -1.0, '#4a3829', '#8d7660')),
-      ...[-1, 1].flatMap(s => { const palm = new THREE.SphereGeometry(1, 9, 6); palm.scale(0.3, 0.05, 0.24); palm.rotateZ(s * 0.5); palm.translate(s * 0.62, 0.42, 0.18); return [tube('#8a7354', [[s * 0.08, 0.22, 0.34], [s * 0.24, 0.26, 0.3], [s * 0.42, 0.32, 0.22]], 0.035, 5, 6), tint(palm, '#9a8260'), ...[[0.9, 0.62, 0.02], [0.93, 0.66, 0.2], [0.84, 0.62, 0.38], [0.62, 0.5, 0.5], [0.44, 0.42, 0.52]].map(p => tube('#a68e6b', [[s * lerp(0.62, p[0], 0.55), lerp(0.42, p[1], 0.5), lerp(0.18, p[2], 0.6)], [s * p[0], p[1], p[2]]], 0.026, 2, 5))]; })]),
-    leg: () => leg(1.16, 0.135, 0.05, '#463426', '#a99a86', '#1d1916') },
-  // Fåret: en rund ullboll på korta svarta ben, svart ansikte och hängande öron.
-  far: { hip: 0.38, legs: [[0.12, 0.2], [-0.12, 0.2], [0.12, -0.22], [-0.12, -0.22]], neck: [0, 0.68, 0.34], down: 1.2,
-    body: () => { const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position, c = [], a = C('#f1ebdd'), b = C('#c9bfa9'), q = new THREE.Color(); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 0.93 + 0.17 * noise(x * 3.7 + 9, y * 3.7 + z * 4.3 + 5); p.setXYZ(i, x * 0.29 * n, 0.6 + y * 0.27 * n, z * 0.44 * n); q.copy(b).lerp(a, clamp(0.5 + y * 0.6, 0, 1) * clamp(n * 1.1 - 0.15, 0, 1)); c.push(q.r, q.g, q.b); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.deleteAttribute('uv'); if (!g.index) g.setIndex([...Array(p.count).keys()]); g.computeVertexNormals(); return hair(round(g), 0.055); },
-    head: () => join([ball('#eee7d8', 0, 0.09, 0.02, 0.115, 0.11, 0.12, 9, 0.035), loft([[0.0, 0.03, 0.09, 0.1], [0.1, 0.02, 0.085, 0.095], [0.2, -0.03, 0.065, 0.075], [0.3, -0.09, 0.045, 0.05], [0.33, -0.11, 0.025, 0.03]], 8, () => '#2a2422'), ...eyes(0.072, 0.04, 0.14, 0.017), ...[-1, 1].map(s => ear(s * 0.075, 0.055, 0.07, 0.12, 0.035, -0.1, s * -1.75, '#2a2422', '#6b5148'))]),
-    leg: () => leg(0.38, 0.045, 0.024, '#2a2422', '#2a2422', '#15110f', 0.004) } };
-// Ytan är en kula utan delade hörn: normalerna räknas ur formen, så att ullen ser mjuk ut i stället för kantig.
-const round = g => { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / 0.084, y = (p.getY(i) - 0.6) / 0.073, z = p.getZ(i) / 0.194, l = Math.hypot(x, y, z) || 1; n.setXYZ(i, x / l, y / l, z / l); } return g; };
+// Djurens storlek i spelet: höftens höjd och var klövarna sätter spår. Formerna ligger i assets/djur/.
+export const SPEC = { ren: { hip: 0.92 }, alg: { hip: 1.42 }, far: { hip: 0.6 } };
 // Sälen: en slät torped med fenor, prickar och lyft huvud.
 export const sealGeo = () => { const c = (z, a, y, t) => (noise(z * 9 + 4, t * 3.1 + 7) > 0.6 && a < 0.62 ? '#4b4f52' : a > 0.66 ? '#c9c6bb' : '#868a89'); return join([loft([[-0.86, 0.1, 0.05, 0.03], [-0.72, 0.12, 0.1, 0.08], [-0.45, 0.19, 0.2, 0.17], [-0.05, 0.25, 0.29, 0.25], [0.3, 0.29, 0.27, 0.26], [0.52, 0.37, 0.19, 0.21], [0.66, 0.46, 0.15, 0.16], [0.78, 0.52, 0.135, 0.135], [0.9, 0.51, 0.1, 0.095], [0.97, 0.49, 0.06, 0.05]], 14, c, 0.007), ...eyes(0.085, 0.565, 0.85, 0.026), ball('#1c1a1a', 0, 0.51, 0.975, 0.03, 0.022, 0.02, 6), ...[-1, 1].flatMap(s => [ball('#6b6f70', s * 0.32, 0.07, 0.2, 0.17, 0.028, 0.085, 7), ball('#6b6f70', s * 0.09, 0.09, -0.98, 0.06, 0.022, 0.17, 7)])]); };
 export const gullBody = () => join([loft([[-0.27, 0.13, 0.03, 0.012], [-0.17, 0.13, 0.05, 0.035], [-0.03, 0.13, 0.075, 0.07], [0.09, 0.145, 0.065, 0.065], [0.16, 0.185, 0.042, 0.046], [0.215, 0.21, 0.042, 0.042], [0.255, 0.205, 0.02, 0.022]], 8, (z, a) => (z < -0.2 ? '#22262a' : a < 0.4 && z < 0.08 ? '#a9b2b9' : '#f6f6f2')), cone('#e8a92b', 0, 0.2, 0.29, 0.016, 0.085, Math.PI / 2), ...eyes(0.034, 0.222, 0.22, 0.009), ...[-1, 1].map(s => tube('#e0a08a', [[s * 0.03, 0.08, 0], [s * 0.03, 0, 0.01]], 0.007, 1, 4))]);
@@ -40,18 +22,15 @@ export function buildLife(scene, o) {
   const skinM = furMat(), FL = lite ? 4 : touch ? 6 : 10, wingM = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const inst = (g, m, n) => { const i = new THREE.InstancedMesh(g, m, n); i.frustumCulled = false; i.castShadow = shade; i.count = 0; i.visible = false; scene.add(i); return i; };
   const near = touch ? 200 : 240;
-  // ---------- Djuren: tre ritningar per art, hur många de än är ----------
-  const herd = {}; for (const [k, n] of [['ren', 9], ['alg', 3], ['far', 14]]) { const s = SPEC[k]; herd[k] = { s, n, made: false, st: Array.from({ length: n }, () => ({ ph: R() * 6, down: 0, k: k === 'far' ? 0.94 + R() * 0.14 : 0.92 + R() * 0.16 })) }; }
-  function drawHerd(k, list, dt) { const H = herd[k], s = H.s; let c = 0; const any = list.some(a => a.live); if (!any) { if (H.made) H.body.visible = H.head.visible = H.leg.visible = false; return; }
-    if (!H.made) { H.made = true; H.body = inst(furry(s.body(), FL, k === 'far' ? 42 : 110), skinM, H.n); H.head = inst(furry(s.head(), FL, k === 'far' ? 55 : 130), skinM, H.n); H.leg = inst(furry(s.leg(), FL, 150), skinM, H.n * 4); }
-    for (const a of list) { if (!a.live) continue; const q = H.st[a.i]; const y = heightAt(a.x, a.z), sl = Math.atan2(heightAt(a.x + Math.sin(a.yaw) * 0.6, a.z + Math.cos(a.yaw) * 0.6) - heightAt(a.x - Math.sin(a.yaw) * 0.6, a.z - Math.cos(a.yaw) * 0.6), 1.2), sp = a.speed || 0, run = smooth(3, 6, sp);
-      q.ph += dt * (sp / (s.hip * 1.25)) * lerp(2.9, 2.0, run); if (sp > 0.25 && TRAMP.klov) { const st = Math.floor(q.ph / (Math.PI / 2)); if (st !== q.st) { q.st = st; const [lx, lz] = s.legs[[0, 3, 1, 2][st & 3]], c = Math.cos(a.yaw), v = Math.sin(a.yaw); TRAMP.klov(a.x + c * lx * q.k + v * lz * q.k, y, a.z - v * lx * q.k + c * lz * q.k, a.yaw, sp, s.hip * q.k); } } const bob = Math.abs(Math.sin(q.ph)) * s.hip * lerp(0.03, 0.16, run) * Math.min(1, sp);
-      const eat = a.graze && Math.sin(T * 0.17 + a.i * 2.3) > -0.45 ? 1 : 0; q.down += (eat - q.down) * Math.min(1, dt * 1.6);
-      _o.position.set(a.x, y + bob, a.z); _o.rotation.set(-sl, a.yaw, 0, 'YXZ'); _o.scale.setScalar(q.k); _o.updateMatrix(); _p.copy(_o.matrix); H.body.setMatrixAt(c, _p);
-      _o.position.set(...s.neck); _o.rotation.set(lerp(run * 0.25 + Math.sin(q.ph * 2) * 0.05 * Math.min(1, sp) + Math.sin(T * 0.7 + a.i) * 0.04 - 0.08, s.down + Math.sin(T * 3 + a.i) * 0.05, q.down), a.look ? Math.sin(T * 0.4) * 0.2 : Math.sin(T * 0.31 + a.i * 1.9) * 0.3 * (1 - run), 0, 'YXZ'); _o.scale.setScalar(1); _o.updateMatrix(); H.head.setMatrixAt(c, _q.multiplyMatrices(_p, _o.matrix));
-      s.legs.forEach(([lx, lz], i) => { const f = i < 2, ph = q.ph + (run > 0.5 ? (f ? 0 : 2.4) + (i % 2) * 0.5 : [0, Math.PI, Math.PI * 1.5, Math.PI * 0.5][i]), sw = Math.sin(ph) * lerp(0.42, 0.8, run) * Math.min(1, sp * 1.2); _o.position.set(lx, s.hip, lz); _o.rotation.set(sw, 0, 0); _o.scale.setScalar(1); _o.updateMatrix(); H.leg.setMatrixAt(c * 4 + i, _q.multiplyMatrices(_p, _o.matrix)); });
-      c++; }
-    for (const [m, n] of [[H.body, c], [H.head, c], [H.leg, c * 4]]) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; } }
+  // ---------- Djuren: en ritning per art, hur många de än är ----------
+  const herd = {}; for (const [k, n] of [['ren', 9], ['alg', 3], ['far', 14]]) herd[k] = { F: buildFlock(scene, k, n, { enkel: lite, skugga: shade, touch }), st: Array.from({ length: n }, (_, i) => ({ i, k: k === 'far' ? 0.92 + R() * 0.14 : 0.92 + R() * 0.16, ph: R(), fart: 0, ned: 0, vrid: 0, lyft: 0, T: 0, horn: k === 'alg' ? i !== 1 : i % 4 !== 3, mark: [0, 0, 0, 0], x: 0, z: 0, yaw: 0 })) };
+  function drawHerd(k, list, dt, P) { const { F, st } = herd[k];
+    for (const a of list) { if (!a.live) continue; const q = st[a.i], d = Math.hypot(a.x - P.x, a.z - P.z); q.x = a.x; q.z = a.z; q.yaw = a.yaw; q.T = T; q.fart += ((a.speed || 0) / q.k - q.fart) * Math.min(1, dt * 7); if (q.fart < 0.02) q.fart = 0;
+      const f = F.steg(q, dt); if (f >= 0 && TRAMP.klov && d < 60) { const J = F.M.J, lx = J.piv[J.ben[f]][0], lz = J[f < 2 ? 'fram' : 'bak'][4][1], c = Math.cos(a.yaw), v = Math.sin(a.yaw); TRAMP.klov(a.x + (c * lx + v * lz) * q.k, heightAt(a.x, a.z), a.z + (c * lz - v * lx) * q.k, a.yaw, a.speed, SPEC[k].hip * q.k); }
+      const eat = a.graze && !a.look && Math.sin(T * 0.17 + a.i * 2.3) > -0.45 ? 1 : 0; q.ned += (eat - q.ned) * Math.min(1, dt * 1.6);
+      let mot = a.look ? Math.atan2(P.x - a.x, P.z - a.z) - a.yaw : Math.sin(T * 0.31 + a.i * 1.9) * 0.6; mot = Math.atan2(Math.sin(mot), Math.cos(mot)); q.vrid += (clamp(mot, -1.2, 1.2) - q.vrid) * Math.min(1, dt * 2.5); q.lyft += ((a.look ? 1 : 0) - q.lyft) * Math.min(1, dt * 3);
+      placera(F, q, d, q.k); }
+    F.klar(); }
   let seal = null, gull = null; let T = 0;
   // Måsarnas platser på taken: nocken på två av husen i Måsvik och två stenar på stranden.
   { const hs = HOUSES.filter(q => q.vil.id === 'kust'); const free = GULLS.filter(g => !g.ring && !g.p); free.forEach((g, i) => { const b = hs[[0, 2, 4, 1][i % 4]]; g.p = [b.x, b.z, 'tak', null, b]; }); }
@@ -154,7 +133,7 @@ void main(){ vec3 B = vec3(26.0, 16.0, 26.0), p = position * B; p.y -= uT * (15.
     // P = spelaren, W = vädret här (weatherHere), li = ljuset 0 till 1, inside = inomhus eller i en grotta
     update(dt, L, P, W, cam, px, li, inside) {
       T += dt; U.uT.value = (U.uT.value + dt) % 9000; U.uCam.value.copy(cam); U.uPx.value = px; U.uL.value = 0.35 + 0.65 * li;
-      drawHerd('ren', L.ren, dt); drawHerd('alg', L.alg, dt); drawHerd('far', L.far, dt); drawSmall(L, P); drawWagon(L, dt, P); drawBoats(L, dt, P); drawMarket(L, dt, P);
+      drawHerd('ren', L.ren, dt, P); drawHerd('alg', L.alg, dt, P); drawHerd('far', L.far, dt, P); drawSmall(L, P); drawWagon(L, dt, P); drawBoats(L, dt, P); drawMarket(L, dt, P);
       herd.reed.visible = P.z > 1000;
       SNOW.value = W.cover; SEAWIND.value += ((W.gust || 0) - SEAWIND.value) * Math.min(1, dt * 0.8);
       U.uA.value = inside ? 0 : W.snow; snow.visible = U.uA.value > 0.01; UR.uA.value = inside ? 0 : W.rain; rain.visible = UR.uA.value > 0.01;

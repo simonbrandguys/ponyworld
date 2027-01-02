@@ -2,3 +2,4 @@
 assets/horse.glb
 assets/horse2.glb
 server/wrangler.local.jsonc
+__pycache__/

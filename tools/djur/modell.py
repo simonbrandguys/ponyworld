@@ -112,11 +112,11 @@ def vikter(P, Tn):
   W = np.zeros((len(P), nb)); yz = P[:, 1:]; s, d, cum = kedja(yz, ry); WT = delar(s, cum[1:6], D['mjukt']); ordn = [1, 0, 2, 3, 4, 5]
   # delarna längs ryggen: bak, mitten, fram, hals, hals, huvud
   for i, o in enumerate(ordn): W[:, o] = WT[:, i]
-  ss_, ds, cs = kedja(yz, sv); far = ss(-.02, .04, -(yz[:, 1] - sv[0][1]) / 1.) * (yz[:, 0] > D['bak'][1][0] * .5) * (yz[:, 1] < sv[0][1]) if len(sv) > 3 else ss(0, .02, sv[0][1] - yz[:, 1]) * (np.abs(P[:, 0]) < .022) * (ds < .05)
+  ss_, ds, cs = kedja(yz, sv); far = ss(-.02, .04, -(yz[:, 1] - sv[0][1]) / 1.) * (yz[:, 0] > D['bak'][1][0] * .5) * (yz[:, 1] < sv[0][1]) if len(sv) > 3 else ss(0, .02, sv[0][1] - yz[:, 1]) * (np.abs(P[:, 0]) < D.get('svb', .022)) * (ds < D.get('svd', .05))
   WS = delar(ss_, cs[1:-1], [(cs[i + 1] - cs[i]) * .35 for i in range(len(cs) - 2)]); W *= (1 - far)[:, None]; W[:, sv0:sv0 + WS.shape[1]] += WS * far[:, None]
   for J, q0, rad in ((D['fram'], BEN[0], D['radf']), (D['bak'], BEN[2], D['radb'])):
     s, d, cum = kedja(yz, J); lb = [(cum[2] - cum[1]) * .16, (cum[2] - cum[1]) * .17, (cum[4] - cum[3]) * .22]; lb[0] *= 1.5; WB = delar(s, cum[1:4], lb)
-    y1 = J[1][0]; ov = ss(rad[0] * 1.5, rad[0] * .6, d) * ss(J[0][0] + rad[0] * .6, J[0][0] - rad[0] * .9, yz[:, 0]) * ss(.0, D['benx'] * .55, np.abs(P[:, 0])); ned = (d < rad[1] * 1.6) * ss(y1 + rad[1] * .2, y1 - rad[1] * .9, yz[:, 0]); mg = np.maximum(ov * .92, ned); mg *= (np.abs(yz[:, 1] - J[1][1]) < .5 * abs(D['fram'][1][1] - D['bak'][1][1])) * (1 - far)
+    y1 = J[1][0]; ov = ss(rad[0] * 1.5, rad[0] * .6, d) * ss(J[0][0] + rad[0] * .6, J[0][0] - rad[0] * .9, yz[:, 0]) * ss(.0, D['benx'] * .55, np.abs(P[:, 0])); ned = (d < rad[1] * 1.6) * ss(y1 + rad[1] * .2, y1 - rad[1] * .9, yz[:, 0]) * (ss(D['benx'] * .35, D['benx'] * .7, np.abs(P[:, 0])) if D.get('lag') else 1); mg = np.maximum(ov * .92, ned); mg *= ((yz[:, 1] - zm) * (J[1][1] - zm) > 0) * (1 - far)
     W *= (1 - mg)[:, None]; W[:, q0:q0 + 4] += WB * mg[:, None]
   ax = e1 - e0; l = np.linalg.norm(ax); ax = ax / l; q = P - e0; tt = q @ ax; dr = np.linalg.norm(q - tt[:, None] * ax, axis=1); m = ss(.02 * l, .22 * l, tt) * (dr < D['orb']); W *= (1 - m)[:, None]; W[:, 6] += m
   A = [set() for _ in P]
@@ -155,7 +155,7 @@ def gor(P, N, T, UV, fint):
       for i in range(len(Q)):
         u_ = np.cross(tg[i], [0, 0, 1.]); u_ /= np.linalg.norm(u_); v_ = np.cross(tg[i], u_)
         for j in range(ns + 1):
-          ph = 2 * math.pi * j / ns; nn = u_ * math.cos(ph) + v_ * math.sin(ph); s_ = np.array([sx, 1, 1]); out.append(((Q[i, :3] + nn * Q[i, 3]) * s_, nn * s_, np.array([REM + .004 + min(.99, lng[i] / D.get('hornl', .25)) * (1 - REM - .008), (.04 + .92 * j / ns) * REM]), WH, 2))
+          ph = 2 * math.pi * j / ns; nn = u_ * math.cos(ph) + v_ * math.sin(ph); s_ = np.array([sx, 1, 1]); out.append(((Q[i, :3] + u_ * math.cos(ph) * Q[i, 3] + v_ * math.sin(ph) * Q[i, -1]) * s_, nn * s_, np.array([REM + .004 + min(.99, lng[i] / D.get('hornl', .25)) * (1 - REM - .008), (.04 + .92 * j / ns) * REM]), WH, 2))
       for i in range(len(Q) - 1):
         for j in range(ns):
           a = base + i * (ns + 1) + j; q = [[a, a + 1, a + ns + 2], [a, a + ns + 2, a + ns + 1]]

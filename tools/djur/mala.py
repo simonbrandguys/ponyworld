@@ -58,10 +58,48 @@ def f_rav(D, p, n):
   hud = np.clip(nos + ss(1.45, 1.15, do), 0, 1); gl = np.clip(.85 * nos + .6 * ss(1.35, 1.1, do), 0, 1)
   f = np.zeros_like(p); f[:] = (0, -.35, -.94); ben = np.clip(ss(.28, .20, y) + .7 * ss(.16, .22, z) * ss(.25, .3, y), 0, 1); f = mix(f, np.array([0, -1, -.25]), ben * (1 - sv)); f = mix(f, np.array([0, -.35, -.93]), sv); f = mix(f, -h_A(D) + np.array([0, .1, 0]), hk); f[:, 0] += hk * ss(.06, .0, t) * .8; f = mix(f, (e1 - e0) / np.linalg.norm(e1 - e0), ora)
   lang = np.full(len(p), .021); grov = .12 + .36 * (1 - hk) * ss(.18, .24, y) * (1 - ora); return c, f, lang, grov, hud, gl, C(242, 196, 140), None
-OGON = dict(radjur=((62, 36, 20), (24, 13, 8), (.56, .25)), rav=((206, 138, 44), (96, 52, 14), (.13, .36)))
+def drag(D, p, ben, hk, ora, hals):   # hårens riktning: bakåt på kroppen, neråt på benen, bakåt från nosen, utåt på öronen
+  f = np.zeros_like(p); f[:] = (0, -.45, -.9); f = mix(f, np.array([0, -1, -.12]), np.clip(ben, 0, 1)); f = mix(f, np.array([0, -.9, -.45]), hals); f = mix(f, -h_A(D) + np.array([0, .12, 0]), hk); e0, e1 = D['ora']; return mix(f, (e1 - e0) / np.linalg.norm(e1 - e0), ora)
+def oron(D, p, n, et, ora, ut, spets, inne, djup, fram):
+  fr = np.array(fram, float); fr /= np.linalg.norm(fr); inn = ss(.1, .6, n @ fr) * ss(.1, .25, et) * ora; c = mix(ut, spets, ss(.7, 1., et)); c = mix(c, inne, inn * .9); return mix(c, djup, inn * ss(.4, .15, et) * .65)
+def f_alg(D, p, n):
+  x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; t, u, do, et, ora = huvudmatt(D, p); nj = nz(p, 15) * .5 + nz(p, 45) * .25; up = n[:, 1]; hk = ss(-.10, .05, t) * ss(1.38, 1.52, y) * ss(.92, 1.04, z + .3 * (y - 1.6)) * (1 - ora)
+  c = mix(C(84, 62, 46), C(104, 78, 58), ss(.2, .95, up + .12 * nj)); c = mix(c, C(58, 42, 32), ss(1.45, 1.1, y + .05 * nj)); c = mix(c, C(112, 86, 64), ss(.1, .9, z) * ss(1.6, 1.85, y + .03 * nj) * .7); c = mix(c, C(50, 37, 29), ss(.62, .95, z) * ss(1.62, 1.40, y))
+  c = mix(c, C(168, 150, 128), ss(.98, .78, y + .05 * nj)); c = mix(c, C(140, 122, 102), ss(.25, .1, y) * .6)
+  a = mix(C(84, 62, 46), C(70, 52, 40), ss(.05, .3, t)); a = mix(a, C(112, 92, 74), ss(.42, .58, t) * .8); a = mix(a, C(120, 98, 78), ss(2.4, 1.5, do) * .5); a = mix(a, C(52, 38, 30), ss(-.06, -.13, u) * .6); c = mix(c, a, hk)
+  nos = ss(.594, .612, t) * ss(.000, .025, u) * ss(-.075, -.045, u + .5 * (t - .6) * 0); c = mix(c, C(40, 32, 29), nos * .9); mun = ss(.010, .004, np.abs(u + .088)) * ss(.42, .47, t) * hk; c = mix(c, C(34, 26, 23), mun * .8); c = mix(c, C(24, 17, 14), ss(1.42, 1.18, do))
+  c = mix(c, oron(D, p, n, et, ora, C(92, 70, 54), C(58, 44, 36), C(168, 148, 126), C(104, 82, 68), (.55, .1, 1.)), ora); klov = ss(.112, .100, y); c = mix(c, C(32, 27, 25), klov); hud = np.clip(klov + nos * .8 + ss(1.35, 1.1, do), 0, 1); gl = np.clip(.5 * klov + .5 * nos + .6 * ss(1.3, 1.1, do), 0, 1)
+  skagg = ss(.06, .03, x) * ss(1.60, 1.52, y) * ss(1.0, 1.04, z); f = drag(D, p, ss(1.25, 1.02, y) + skagg, hk, ora, ss(.25, .5, z) * ss(1.1, 1.3, y)); man = ss(.05, .4, z) * ss(1.5, 1.8, y); f[:, 1] += man * (1 - hk) * .4
+  return c, f, np.full(len(p), .034), .10 + .16 * (1 - hk) * ss(.7, 1.1, y), hud, gl, C(170, 134, 102), None
+def f_ren(D, p, n):
+  x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; t, u, do, et, ora = huvudmatt(D, p); nj = nz(p, 24) * .5 + nz(p, 70) * .25; up = n[:, 1]; hk = ss(-.05, .03, t) * ss(.86, .95, y) * ss(.66, .73, z + .3 * (y - 1.)) * (1 - ora)
+  c = mix(C(122, 102, 82), C(104, 84, 66), ss(.2, .9, up + .15 * nj)); c = mix(c, C(168, 148, 124), ss(.03, .008, np.abs(y - .82 + .04 * nj - .05 * z)) * ss(.35, .2, np.abs(z)) * .45); c = mix(c, C(206, 192, 168), ss(-.2, -.8, up + .2 * nj) * ss(.5, .62, y) * .8)
+  c = mix(c, C(214, 203, 182), ss(.10, .46, z + .22 * (y - .9) + .07 * nj) * ss(.62, .72, y)); c = mix(c, C(238, 231, 216), ss(.53, .47, x * 0 + .59 + z * -.0 - ss(-.50, -.58, z + .02 * nj) * .14) * ss(.72, .78, y) * 1.)
+  c = mix(c, C(96, 78, 64), ss(.62, .50, y + .02 * nj)); c = mix(c, C(214, 202, 182), ss(.155, .13, y) * ss(.085, .095, y) * .8)
+  a = mix(C(196, 182, 158), C(104, 84, 68), ss(-.02, .09, t + .02 * nj)); a = mix(a, C(222, 212, 194), ss(.275, .315, t + .008 * nj)); a = mix(a, C(200, 186, 162), ss(-.055, -.085, u)); a = mix(a, C(188, 168, 142), ss(2.1, 1.5, do) * .6); c = mix(c, a, hk)
+  nos = ss(.330, .338, t) * ss(-.012, .0, u) * (y > .8); c = mix(c, C(84, 68, 60), nos * .8); mun = ss(.006, .002, np.abs(u + .030)) * ss(.245, .27, t) * hk; c = mix(c, C(70, 54, 46), mun * .7); c = mix(c, C(26, 19, 16), ss(1.42, 1.18, do))
+  c = mix(c, oron(D, p, n, et, ora, C(140, 120, 98), C(92, 76, 62), C(222, 212, 194), C(150, 124, 106), (.6, 0, 1.)), ora); klov = ss(.085, .076, y); c = mix(c, C(36, 31, 29), klov); hud = np.clip(klov + nos * .6 + ss(1.35, 1.1, do), 0, 1); gl = np.clip(.5 * klov + .35 * nos + .6 * ss(1.3, 1.1, do), 0, 1)
+  man = ss(.25, .42, z) * ss(.6, .7, y) * (1 - hk); f = drag(D, p, ss(.72, .60, y) + man * .8, hk, ora, ss(.2, .35, z) * ss(.65, .8, y)); return c, f, np.full(len(p), .030), .10 + .18 * (1 - hk) * ss(.45, .65, y) + .16 * man, hud, gl, C(232, 216, 188), None
+def f_far(D, p, n):
+  x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; t, u, do, et, ora = huvudmatt(D, p); nj = nz(p, 60) * .5 + nz(p, 160) * .25; up = n[:, 1]; lugg = ss(.012, .026, u - .55 * np.clip(t, 0, .1) + .004 * nj) * ss(.040, .020, t); hk = ss(.000, .012, t + .004 * nj) * ss(-.095, -.075, u) * (1 - ora) * (1 - lugg) * (z > .3); ben = ss(.345, .315, y + .008 * nj)
+  ull = np.clip(1 - hk - ora - ben, 0, 1); c = mix(C(226, 214, 190), C(246, 240, 226), ss(-.5, .7, up)); c = c * (1 - .16 * ss(.3, -1.4, nz(p, 46)))[:, None]; c = mix(c, C(196, 178, 148), ss(.44, .33, y + .02 * nj) * .5)
+  sv = mix(C(46, 39, 36), C(62, 52, 47), ss(.0, 1., up)); c = mix(c, sv, np.clip(hk + ben, 0, 1)); c = mix(c, C(82, 68, 60), hk * ss(.16, .20, t) * .5); nos = ss(.203, .210, t) * ss(-.010, -.002, u) * hk; c = mix(c, C(24, 20, 19), nos); mun = ss(.0035, .001, np.abs(u + .020)) * ss(.155, .17, t) * hk; c = mix(c, C(20, 16, 15), mun * .7); c = mix(c, C(18, 14, 12), ss(1.42, 1.18, do))
+  c = mix(c, oron(D, p, n, et, ora, C(52, 44, 40), C(40, 34, 31), C(122, 96, 86), C(92, 70, 62), (.25, -.1, 1.)), ora); klov = ss(.053, .046, y); c = mix(c, C(24, 21, 20), klov); hud = np.clip(klov + nos + ss(1.35, 1.1, do) + .85 * (hk + ben), 0, 1); gl = np.clip(.5 * klov + .55 * nos + .6 * ss(1.3, 1.1, do), 0, 1)
+  f = drag(D, p, ben, hk, ora, np.zeros(len(p))); q = np.stack([nz(p + o, 75) for o in (.0, .37, .71)], 1); f = mix(f, q, ull)   # ullen krullar sig åt alla håll
+  return c, f, np.full(len(p), .012), .10 + .40 * ull, hud, gl, C(252, 248, 238), None
+def f_hare(D, p, n):
+  x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; t, u, do, et, ora = huvudmatt(D, p); nj = nz(p, 90) * .5 + nz(p, 260) * .25; up = n[:, 1]; hk = ss(-.018, .006, t) * ss(.19, .212, y) * (1 - ora)
+  c = mix(C(158, 122, 84), C(122, 94, 66), ss(.1, .9, up + .05 * nj)); c = mix(c, C(78, 60, 46), ss(.35, 1.6, nz(p, 430) + .4 * up) * .35 * ss(.08, .14, y)); c = mix(c, C(236, 228, 214), ss(-.25, -.7, up + .15 * nj) * ss(.03, .05, y)); c = mix(c, C(178, 134, 90), ss(.03, .10, z) * ss(.25, .19, y) * ss(.11, .14, y) * .7); c = mix(c, C(172, 136, 98), ss(.09, .05, y) * ss(-.3, .1, up) * .7)
+  sv = ss(-.190, -.198, z); c = mix(c, mix(C(242, 238, 230), C(40, 32, 28), ss(.25, .6, up + .1 * nj)), sv)
+  a = mix(C(150, 116, 82), C(128, 98, 70), ss(.0, .02, u)); a = mix(a, C(196, 168, 134), ss(2.0, 1.45, do) * .8); a = mix(a, C(232, 222, 206), ss(-.022, -.030, u)); a = mix(a, C(206, 182, 150), ss(.068, .082, t) * .7); c = mix(c, a, hk)
+  nos = ss(.0885, .0915, t) * ss(-.009, -.005, u) * (y > .2); c = mix(c, C(112, 78, 70), nos); mun = ss(.0016, .0005, np.abs(u + .0135)) * ss(.066, .074, t) * hk; c = mix(c, C(70, 48, 40), mun * .8); c = mix(c, C(30, 22, 17), ss(1.36, 1.14, do))
+  o = oron(D, p, n, et, ora, C(150, 118, 84), C(150, 118, 84), C(214, 184, 164), C(176, 134, 116), (.55, .05, 1.)); o = mix(o, C(28, 23, 21), ss(.84, .90, et + .02 * nj)); c = mix(c, o, ora); hud = np.clip(nos + ss(1.3, 1.1, do), 0, 1); gl = np.clip(.4 * nos + .6 * ss(1.28, 1.08, do), 0, 1)
+  f = drag(D, p, ss(.085, .055, y) * .7, hk, ora, np.zeros(len(p))); tass = ss(.028, .016, y); f = mix(f, np.array([0, -.1, 1.]), tass); return c, f, np.full(len(p), .0115), .12 + .20 * (1 - hk) * ss(.05, .09, y) * (1 - ora), hud, gl, C(226, 190, 142), None
+OGON = dict(radjur=((62, 36, 20), (24, 13, 8), (.56, .25)), rav=((206, 138, 44), (96, 52, 14), (.13, .36)),
+  alg=((58, 36, 22), (22, 13, 9), (.55, .25)), ren=((66, 42, 26), (26, 16, 11), (.55, .24)), far=((128, 96, 54), (62, 42, 24), (.52, .20)), hare=((184, 122, 48), (104, 60, 22), (.36, .38)))
 def oga(R, D):  # ögat: iris med strålar och pupill. (ljus, mörk, pupillens halva bredd och höjd)
   lj, mo, pu = OGON[D['mal']]; Y, X = np.mgrid[0:R, 0:R]; x, y = (X + .5) / R * 2 - 1, (Y + .5) / R * 2 - 1; r = np.hypot(x, y) / .74; a = np.arctan2(y, x); st = .5 + .25 * np.sin(a * 23) + .25 * np.sin(a * 41 + 1); k = ss(.35, .95, r + .18 * (st - .5))[..., None]
   c = C(*lj) * (1 - k) + C(*mo) * k; c = c * (.85 + .3 * st[..., None]); ut = ss(.96, 1.08, r)[..., None]; c = c * (1 - ut) + C(20, 13, 10) * ut; pp = ss(1.15, .88, np.sqrt((x / pu[0])**2 + (y / pu[1])**2))[..., None]; return np.clip(c * (1 - pp) + C(5, 4, 4) * pp, 0, 1)
 def horn(R, W, D):
   Y, X = np.mgrid[0:R, 0:W]; a, l = Y / R, X / W; q = np.c_[np.cos(a.ravel() * 6.283) * .02, np.sin(a.ravel() * 6.283) * .02, l.ravel() * .25]; f = nz(q * np.array([1, 1, .25]), 420, B0).reshape(R, W); k = nz(q, 260).reshape(R, W) * ss(.55, .1, l)
-  hh = .6 * f + .9 * k; c = mix(C(92, 68, 48), C(206, 184, 150), ss(.55, 1., l).ravel()).reshape(R, W, 3) * (1 + .16 * hh[..., None]); gx = np.gradient(hh, axis=1); gy = np.gradient(hh, axis=0); return np.clip(c, 0, 1), np.stack([.5 - .22 * gx, .5 - .22 * gy], -1)
+  hh = .6 * f + .9 * k; c = mix(C(92, 68, 48), C(206, 184, 150), ss(*D.get('hornm', (.55, 1.)), l).ravel()).reshape(R, W, 3) * (1 + .16 * hh[..., None]); gx = np.gradient(hh, axis=1); gy = np.gradient(hh, axis=0); return np.clip(c, 0, 1), np.stack([.5 - .22 * gx, .5 - .22 * gy], -1)

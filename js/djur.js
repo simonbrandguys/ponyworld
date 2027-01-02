@@ -3,12 +3,17 @@
 // Benen löses så att klövarna står still på marken medan de bär, på samma sätt som hästens, men med mått från varje djurs egna leder.
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from './util.js';
+import { heightAt } from './world.js';
 
 const TAU = Math.PI * 2, sm = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, fr = x => x - Math.floor(x);
-// steg: steglängd mot benlängd och fart. lyft: hur högt foten går. hopp: kroppens gung i språng. boj: hur mycket ryggen böjs i språng. ton: hur mycket färgen skiljer mellan djuren.
+// steg: steglängd mot benlängd och fart. lyft: hur högt foten går. hopp: kroppens gung i språng. boj: hur mycket ryggen böjs i språng. skutt: hoppar fram i alla farter. ton: hur mycket färgen skiljer mellan djuren.
 export const ARTER = {
   radjur: { steg: 2.6, lyft: 1, hopp: 0.13, boj: 0.16, ton: 0.10, svans: 0.5, nara: 15 },
   rav: { steg: 2.5, lyft: 0.8, hopp: 0.07, boj: 0.26, ton: 0.06, svans: 0.16, fot: 0.5, nara: 11 },
+  alg: { steg: 2.5, lyft: 1, hopp: 0.07, boj: 0.08, ton: 0.10, svans: 0.5, nara: 20 },
+  ren: { steg: 2.6, lyft: 0.9, hopp: 0.08, boj: 0.10, ton: 0.14, svans: 0.5, nara: 15 },
+  far: { boja: 1.8, steg: 2.5, lyft: 0.8, hopp: 0.10, boj: 0.10, ton: 0.08, svans: 0.5, nara: 11 },
+  hare: { steg: 3.4, lyft: 0.8, hopp: 0.22, boj: 0.30, ton: 0.08, svans: 0.5, fot: 0.3, nara: 8, skutt: true },
 };
 // Gångarterna: när fötterna slår i marken (vänster fram, höger fram, vänster bak, höger bak), hur stor del av steget de bär, och lyftet mot benlängden.
 const GANG = [{ slag: [0.75, 0.25, 0.5, 0], bar: 0.62, lyft: 0.12 }, { slag: [0, 0.5, 0.5, 0], bar: 0.44, lyft: 0.18 }, { slag: [0.5, 0.58, 0, 0.07], bar: 0.26, lyft: 0.3 }];
@@ -50,23 +55,31 @@ const rotTill = (A, o, P, po, p, rx, ry, rz, s = 1) => { // A[o] = P[po] * (vrid
   for (let r = 0; r < 3; r++) { const q = po + r * 4, u = o + r * 4, x = P[q], y = P[q + 1], z = P[q + 2]; A[u] = x * a + y * d + z * g; A[u + 1] = x * b + y * e + z * h; A[u + 2] = x * c + y * f + z * i; A[u + 3] = x * tx + y * ty + z * tz + P[q + 3]; } };
 const R2 = (y, z, a) => { const c = Math.cos(a), s = Math.sin(a); return [y * c - z * s, y * s + z * c]; }, vin = (y, z) => Math.atan2(z, y), nrm = a => Math.atan2(Math.sin(a), Math.cos(a));
 const NOLL = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]);
+// Ställer djuret på marken: kroppen följer lutningen och varje fot får sin egen höjd. k: djurets storlek, pos: får platsen om någon vill ha den.
+const _m = new THREE.Matrix4(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
+export function placera(F, a, d, k = 1, pos = _p) { const M = F.M; pos.set(a.x, heightAt(a.x, a.z), a.z); if (!M) { F.ladda(); return; }
+  const s = Math.sin(a.yaw), c = Math.cos(a.yaw), J = M.J, h = (x, z) => heightAt(a.x + c * x + s * z, a.z - s * x + c * z), zf = J.fram[4][1] * k, zb = J.bak[4][1] * k, bx = J.piv[J.ben[0]][0] * k; let lut = 0, y;
+  if (d < 40) { const H = [h(bx, zf), h(-bx, zf), h(bx, zb), h(-bx, zb)], f = (H[0] + H[1]) / 2, b = (H[2] + H[3]) / 2; lut = Math.atan2(f - b, zf - zb); y = f - zf * (f - b) / (zf - zb); for (let i = 0; i < 4; i++) a.mark[i] = clamp((H[i] - (i < 2 ? f : b)) * Math.cos(lut) / k, -0.12 * M.hojd, 0.12 * M.hojd); }
+  else { const f = h(0, zf), b = h(0, zb); lut = Math.atan2(f - b, zf - zb); y = f - zf * (f - b) / (zf - zb); a.mark.fill(0); }
+  pos.y = y; _e.set(-lut, a.yaw, 0); _m.compose(pos, _q.setFromEuler(_e), _s.setScalar(k)); F.add(_m, a, d); }
 function rigg(M) { const J = M.J; M.hojd = J.fram[0][0];
-  const ben = (L, f) => { const [S, E, K, F, H] = L, l1 = Math.hypot(E[0] - S[0], E[1] - S[1]), l2 = Math.hypot(K[0] - E[0], K[1] - E[1]); return { S, E, K, F, H, l1, l2, f, sida: Math.sign((K[0] - S[0]) * (E[1] - S[1]) - (K[1] - S[1]) * (E[0] - S[0])), a1: vin(E[0] - S[0], E[1] - S[1]), a2: vin(K[0] - E[0], K[1] - E[1]), aL: vin(F[0] - S[0], F[1] - S[1]) }; };
+  const ben = (L, f) => { const [S, E, K, F, H] = L, l1 = Math.hypot(E[0] - S[0], E[1] - S[1]), l2 = Math.hypot(K[0] - E[0], K[1] - E[1]); return { S, E, K, F, H, l1, l2, f, platt: !f && K[0] < 0.25 * S[0], sida: Math.sign((K[0] - S[0]) * (E[1] - S[1]) - (K[1] - S[1]) * (E[0] - S[0])), a1: vin(E[0] - S[0], E[1] - S[1]), a2: vin(K[0] - E[0], K[1] - E[1]), aL: vin(F[0] - S[0], F[1] - S[1]) }; };
   M.ben = [ben(J.fram, 1), ben(J.fram, 1), ben(J.bak, 0), ben(J.bak, 0)];
   // Betet: hur mycket halsen ska böjas, och kroppen luta, för att nosen ska nå marken.
   const P = J.piv, nos = (k, n) => { const t = [0, n, 0, 0, 0, 0]; let q = [J.nos[1], J.nos[2]]; const v = [[5, 0.95 - 1.35 * k - n], [4, 0.35 * k], [3, k], [0, n]]; for (const [b, a] of v) { const p = P[b], r = R2(q[0] - p[1], q[1] - p[2], a); q = [p[1] + r[0], p[2] + r[1]]; } return q[0]; };
-  let k = 0, n = 0; while (nos(k, n) > 0.03 * M.hojd && k < 1.35) k += 0.01; while (nos(k, n) > 0.03 * M.hojd && n < 0.3) n += 0.005; M.bete = { k, n, h: 0.95 - 1.35 * k - n };
+  let k = 0, n = 0; while (nos(k, n) > 0.03 * M.hojd && k < (M.art.boja || 1.35)) k += 0.01; while (nos(k, n) > 0.03 * M.hojd && n < 0.3) n += 0.005; M.bete = { k, n, h: 0.95 - 1.35 * k - n };
 }
 // Löser ett ben. ty, tz: dit foten ska, i den kroppsdelens mått som benet sitter i. vik: hur mycket benet viks. fot: fotens egen vinkel. Ger vridningen av benets fyra delar.
 const ut4 = [0, 0, 0, 0];
-function losBen(B, ty, tz, vik, fot) { let q = R2(B.F[0] - B.H[0], B.F[1] - B.H[1], fot); const fy = ty + q[0], fz = tz + q[1], lin = nrm(vin(fy - B.S[0], fz - B.S[1]) - B.aL), c = lin * 0.9 + vik * (B.f ? 1.5 : 0.75); q = R2(B.K[0] - B.F[0], B.K[1] - B.F[1], c);
+function losBen(B, ty, tz, vik, fot) { let q = R2(B.F[0] - B.H[0], B.F[1] - B.H[1], fot); const fy = ty + q[0], fz = tz + q[1], lin = nrm(vin(fy - B.S[0], fz - B.S[1]) - B.aL); let c = lin * 0.9 + vik * (B.f ? 1.5 : 0.75); q = R2(B.K[0] - B.F[0], B.K[1] - B.F[1], c);
+  if (B.platt && q[0] < B.K[0] - B.F[0]) { c = 0; q = [B.K[0] - B.F[0], B.K[1] - B.F[1]]; }   // haren går på hela foten: hälen får inte ner i marken
   const ky = fy + q[0] - B.S[0], kz = fz + q[1] - B.S[1], d = clamp(Math.hypot(ky, kz), Math.abs(B.l1 - B.l2) + 1e-3, (B.l1 + B.l2) * 0.9995), a = Math.acos(clamp((B.l1 * B.l1 + d * d - B.l2 * B.l2) / (2 * B.l1 * d), -1, 1)), g = vin(ky, kz), u = g + a * B.sida, ey = Math.cos(u) * B.l1, ez = Math.sin(u) * B.l1, r = d / (Math.hypot(ky, kz) || 1), w = vin(ky * r - ey, kz * r - ez);
   ut4[0] = nrm(u - B.a1); ut4[1] = nrm(w - B.a2); ut4[2] = c; ut4[3] = fot; return ut4; }
 
 const _b = new Float32Array(64 * 12), v = { rx: new Float32Array(64), ry: new Float32Array(64), rz: new Float32Array(64) };
 // a: { ph, fart (m/s), ned (0–1 betar), vrid, lyft (huvudet), T, i, mark: [höjd under varje fot], horn }. Fyller raden r i bilden med skelettet.
 export function stall(M, a, ut, r) {
-  const { J, art, hojd: H } = M, P = J.piv, n = P.length, { rx, ry, rz } = v, u = a.fart / Math.sqrt(9.8 * H), g1 = smooth(0.75, 1.0, u), g2 = smooth(1.7, 2.1, u), on = smooth(0.02, 0.18, u), ph = a.ph, T = a.T, i0 = a.i * 1.7; rx.fill(0); ry.fill(0); rz.fill(0);
+  const { J, art, hojd: H } = M, P = J.piv, n = P.length, { rx, ry, rz } = v, u = a.fart / Math.sqrt(9.8 * H), g1 = art.skutt ? 1 : smooth(0.75, 1.0, u), g2 = art.skutt ? 1 : smooth(1.7, 2.1, u), on = smooth(0.02, 0.18, u), ph = a.ph, T = a.T, i0 = a.i * 1.7; rx.fill(0); ry.fill(0); rz.fill(0);
   const G = [(1 - g1), g1 * (1 - g2), g1 * g2], steg = M.stegl(u), c1 = Math.cos(TAU * (ph - 0.25)), c2 = Math.cos(TAU * 2 * (ph - 0.3)), ned = a.ned * (1 - smooth(0.3, 0.6, u));
   let y0 = on * H * (G[0] * 0.012 * Math.cos(TAU * 2 * ph) + G[1] * 0.03 * Math.cos(TAU * 2 * (ph - 0.47)) - G[2] * art.hopp * (0.55 * c2 + 0.2)) - H * 0.012, lut = -on * G[2] * 0.15 * c1 + M.bete.n * ned, bj = on * G[2] * art.boj * Math.cos(TAU * (ph - 0.93));
   rx[0] = lut; rx[1] = -bj; rx[2] = bj * 0.7; rz[1] = on * G[0] * 0.03 * Math.sin(TAU * ph); rz[2] = -rz[1];
@@ -100,7 +113,7 @@ export function buildFlock(scene, id, max, o) {
       const mat = material(tex, M.farg, M.lut, o.enkel), dm = djupMat(tex); ms = M.geo.map(g0 => { const g = new THREE.BufferGeometry(); for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]); g.setIndex(g0.index); g.setAttribute('rad', new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage)); const q = new THREE.InstancedMesh(g, mat, max); q.customDepthMaterial = dm; q.castShadow = !!o.skugga; q.receiveShadow = !o.enkel; q.frustumCulled = false; q.count = 0; q.visible = false; for (let i = 0; i < max; i++) q.setColorAt(i, farg.set('#fff')); scene.add(q); return q; }); }).catch(e => console.warn('djur', id, e)); };
   return { id, ladda, get M() { return M; }, get nat() { return ms; },
     // Stegets läge när djuret har gått dt sekunder i sin fart. Ger numret på foten som just slog i marken, eller -1.
-    steg(a, dt) { if (!M) return -1; const u = a.fart / Math.sqrt(9.8 * M.hojd), p0 = a.ph || 0; a.ph = fr(p0 + dt * a.fart / M.stegl(u)); const G = GANG[u > 1.9 ? 2 : u > 0.87 ? 1 : 0]; if (u < 0.1) return -1; for (let f = 0; f < 4; f++) if (fr(a.ph - G.slag[f]) < fr(p0 - G.slag[f])) return f; return -1; },
+    steg(a, dt) { if (!M) return -1; const u = a.fart / Math.sqrt(9.8 * M.hojd), p0 = a.ph || 0; a.ph = fr(p0 + dt * a.fart / M.stegl(u)); const G = GANG[art.skutt || u > 1.9 ? 2 : u > 0.87 ? 1 : 0]; if (u < 0.1) return -1; for (let f = 0; f < 4; f++) if (fr(a.ph - G.slag[f]) < fr(p0 - G.slag[f])) return f; return -1; },
     add(m, a, avst) { if (!M) { ladda(); return; } if (n >= max) return; const l = o.enkel || avst > art.nara * (o.touch ? 0.65 : 1) ? 1 : 0, q = ms[l], k = nn[l]++; stall(M, a, D, n * M.J.piv.length * 12); q.setMatrixAt(k, m); q.geometry.attributes.rad.array[k] = n++; const t = 1 - art.ton * (0.5 + 0.5 * Math.sin(a.i * 7.3 + 1)); q.instanceColor.setXYZ(k, t * (1 + 0.03 * Math.sin(a.i * 3.1)), t, t); },
     klar() { if (!ms) return; for (let l = 0; l < 2; l++) { const q = ms[l]; q.count = nn[l]; q.visible = nn[l] > 0; if (nn[l]) { q.instanceMatrix.needsUpdate = q.instanceColor.needsUpdate = q.geometry.attributes.rad.needsUpdate = true; } } if (n) tex.needsUpdate = true; n = 0; nn[0] = nn[1] = 0; } };
 }
