@@ -1,4 +1,4 @@
-import { normalizeCare } from './care.js?v=1798894025';
+import { normalizeCare } from './care.js?v=1798894129';
 // Allt som går att välja på häst, utrustning och ryttare. cost = pris i hästskor (0 = ingår).
 // mkt = säljs bara på marknaden i Ljungtorp, den veckan i tur (1 till 3).
 export const OPTIONS = {
@@ -148,7 +148,7 @@ export function defaultSave() {
       helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a', body: 'tjej' },
     owned: [], friends: [], muted: [], seen: [], fog: [...Array(28).fill(0), 2], moons: 0, shoes: 20, carrots: 3,
     stats: { energy: 100, mood: 80, clean: 90 },
-    bondXp: 0, dist: 0, jumps: 0, points: 0, boxes: 0, pity: 0, shoesFound: 0, bestStreak: 0, cleanJumps: 0, cares: 0, q: { day: 0 }, found: [], places: [], towers: [], chests: [], stamps: {}, stampDay: {},
+    bondXp: 0, dist: 0, jumps: 0, points: 0, boxes: 0, pity: 0, shoesFound: 0, bestStreak: 0, cleanJumps: 0, cares: 0, q: { day: 0 }, found: [], places: [], towers: [], chests: [], djur: [], hemligt: [], tanke: { t: 0, ids: [] }, stamps: {}, stampDay: {},
     best: { course: 0, lap: 0, strand: 0, skog: 0 },
     pos: { x: 1.5, z: -231, yaw: Math.PI },   // en ny spelare börjar hemma på sin egen gård, vänd mot stallet
     gard: 0, gava: 1,   // gard: hur långt man har kommit i visningen av gården (3 = klar). gava: den första Pony Boxen står kvar och väntar vid stallet.
@@ -180,6 +180,8 @@ export function normalizeSave(raw) {
   out.found = Array.isArray(raw.found) ? raw.found.filter(n => Number.isInteger(n)).slice(0, 40) : [];
   out.places = Array.isArray(raw.places) ? raw.places.filter(s => typeof s === 'string').slice(0, 40) : [];
   for (const k of ['towers', 'chests']) out[k] = Array.isArray(raw[k]) ? raw[k].filter(s => typeof s === 'string').slice(0, 20) : [];   // torn man har klättrat upp i och kistor man har öppnat
+  for (const k of ['djur', 'hemligt']) out[k] = Array.isArray(raw[k]) ? [...new Set(raw[k].filter(s => typeof s === 'string'))].slice(0, 40) : [];   // djur man har sett och hemligheter man har hittat
+  out.tanke = raw.tanke && typeof raw.tanke === 'object' ? { t: +raw.tanke.t || 0, ids: Array.isArray(raw.tanke.ids) ? raw.tanke.ids.filter(s => typeof s === 'string').slice(0, 40) : [] } : { t: 0, ids: [] };   // hästens tankar: när den senaste kom, och vilka som är sagda
   out.stamps = raw.stamps && typeof raw.stamps === 'object' ? { sjo: +raw.stamps.sjo || 0, terrang: +raw.stamps.terrang || 0, fjall: +raw.stamps.fjall || 0, fjallstig: +raw.stamps.fjallstig || 0 } : {};
   out.stampDay = raw.stampDay && typeof raw.stampDay === 'object' ? { sjo: +raw.stampDay.sjo || 0, terrang: +raw.stampDay.terrang || 0, fjall: +raw.stampDay.fjall || 0, fjallstig: +raw.stampDay.fjallstig || 0 } : {};
   out.q = raw.q && typeof raw.q === 'object' ? { day: +raw.q.day || 0, cj: +raw.q.cj || 0, dist: +raw.q.dist || 0, cares: +raw.q.cares || 0, sf: +raw.q.sf || 0, apples: +raw.q.apples || 0, moon: +raw.q.moon || 0, ring: +raw.q.ring || 0, sheep: +raw.q.sheep || 0, fav: +raw.q.fav || 0, done: Array.isArray(raw.q.done) ? raw.q.done.filter(s => typeof s === 'string').slice(0, 8) : [] } : { day: 0 };

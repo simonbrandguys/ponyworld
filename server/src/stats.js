@@ -20,12 +20,40 @@ export function touchPlay(p, now) {
 export function prunePlay(p, now) { p.list = p.list.filter(v => now - v[1] < KEEP).slice(-MAX_VISITS); return p.list.length ? p.list[0][1] + KEEP : 0; }
 export const newPlay = now => ({ since: now, total: 0, visits: 0, list: [] });
 
+// ---------- Hur stor andel som kommer tillbaka ----------
+// Dagar räknas i svensk tid. Dag 0 är dagen då kontot skapades, dag 1 dagen efter, och så vidare.
+const MEASURED = Date.UTC(2026, 11, 30, 23);   // speltiden mäts från kvällen den 30 december 2026. Konton från före den 31 räknas inte med, för deras första dagar är okända.
+const dayFmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' });
+export const dayOf = t => Date.parse(dayFmt.format(t) + 'T00:00:00Z') / 864e5;
+// players: [{ k, d0 }], days: [{ k, n }]. Bara spelare vars dag redan har gått räknas i nämnaren. Ger en rad per vecka (måndag till söndag), nyast först, och en för alla.
+export function returnTable(players, days, today) {
+  const by = new Map(); for (const d of days) { if (!by.has(d.k)) by.set(d.k, new Set()); by.get(d.k).add(d.n); }
+  const row = w => ({ w, new: 0, d1: [0, 0], week: [0, 0], d7: [0, 0], d30: [0, 0] }), all = row(null), weeks = new Map();
+  for (const p of players) { const w = Math.floor((p.d0 + 3) / 7) * 7 - 3, s = by.get(p.k) || new Set(), age = today - p.d0; if (!weeks.has(w)) weeks.set(w, row(w));
+    for (const r of [all, weeks.get(w)]) { r.new++;
+      for (const [key, n] of [['d1', 1], ['d7', 7], ['d30', 30]]) if (age > n) { r[key][1]++; if (s.has(n)) r[key][0]++; }
+      if (age > 7) { r.week[1]++; if ([1, 2, 3, 4, 5, 6, 7].some(n => s.has(n))) r.week[0]++; } } }
+  return { all, weeks: [...weeks.values()].sort((a, b) => b.w - a.w) };
+}
+
 // Listan över spelare, och utskicket av mejl.
 export class Stats extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.tries = new Map();
     ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS players (k TEXT PRIMARY KEY, name TEXT NOT NULL, created INTEGER NOT NULL)');
+    // Vilka dagar efter den första som en spelare har varit inne. Raderas efter 90 dagar, precis som besökstiderna.
+    ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS days (k TEXT NOT NULL, n INTEGER NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (k, n))');
   }
+  // times: när spelaren har varit inne. Anropas när ett nytt besök börjar eller en ny dag har börjat.
+  came(name, created, times) { const k = name.toLowerCase(), d0 = dayOf(created), today = dayOf(Date.now());
+    if (this.swept !== today) { this.swept = today; this.ctx.storage.sql.exec('DELETE FROM days WHERE t < ?', Date.now() - KEEP); }
+    for (const t of times) { const n = dayOf(t) - d0; if (n >= 1 && n <= 30) this.ctx.storage.sql.exec('INSERT OR IGNORE INTO days (k, n, t) VALUES (?, ?, ?)', k, n, t); } }
+  async returns() { const now = Date.now(), sql = this.ctx.storage.sql; sql.exec('DELETE FROM days WHERE t < ?', now - KEEP);
+    const players = sql.exec('SELECT k, created FROM players WHERE created >= ? AND created >= ?', MEASURED, now - KEEP).toArray().map(p => ({ k: p.k, d0: dayOf(p.created) }));
+    return returnTable(players, sql.exec('SELECT k, n FROM days').toArray(), dayOf(now)); }
+  // Spelare som var inne innan dagarna började räknas: deras sparade besök läses in en gång, några åt gången.
+  async missing() { const at = (await this.ctx.storage.get('filled')) || ''; return at === true ? [] : this.ctx.storage.sql.exec('SELECT k, name FROM players WHERE k > ? ORDER BY k LIMIT 40', at).toArray(); }
+  async filled(list, last) { for (const p of list) this.came(p.name, p.created, p.times); await this.ctx.storage.put('filled', last || true); }
   add(name, created) { this.ctx.storage.sql.exec('INSERT OR IGNORE INTO players (k, name, created) VALUES (?, ?, ?)', name.toLowerCase(), name, created); }
   count() { return this.ctx.storage.sql.exec('SELECT COUNT(*) AS n FROM players').one().n; }
   async registered(name, created, origin) {
@@ -52,7 +80,7 @@ export class Stats extends DurableObject {
     await this.ctx.storage.put('mailState', { t: Date.now(), err });
   }
   async test() { if (this.env.RESEND_API_KEY) await this.send('Testmejl från Ponyria', 'Mejlen från Ponyria fungerar.', '<p>Mejlen från Ponyria fungerar.</p>'); }
-  remove(name) { this.ctx.storage.sql.exec('DELETE FROM players WHERE k = ?', name.toLowerCase()); }
+  remove(name) { for (const t of ['players', 'days']) this.ctx.storage.sql.exec(`DELETE FROM ${t} WHERE k = ?`, name.toLowerCase()); }
   async setMail(on) { await this.ctx.storage.put('mailOff', !on); }
   async overview(page) {
     const st = this.ctx.storage;
@@ -94,6 +122,14 @@ const loginPage = (u, msg = '', status = 200) => page('Ponyria: speltid', `<h1>P
 
 const player = async (env, name) => (await env.ACCOUNT.get(env.ACCOUNT.idFromName(name.toLowerCase())).playStats());
 
+const pct = ([a, b]) => (b ? `${Math.round(a / b * 100)} % <small>(${a} av ${b})</small>` : '<small>för tidigt</small>');
+const dayName = d => new Intl.DateTimeFormat('sv-SE', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(d * 864e5);
+function returnsHtml(o) {
+  const tr = (name, r) => `<tr><td>${name}</td><td>${r.new}</td><td>${pct(r.d1)}</td><td>${pct(r.week)}</td><td>${pct(r.d7)}</td><td>${pct(r.d30)}</td></tr>`;
+  return `<h2>Kommer de tillbaka?</h2><div class="wrap"><table><tr><th>Började spela</th><th>Nya</th><th>Dagen efter</th><th>Någon gång inom 7 dagar</th><th>Just dag 7</th><th>Just dag 30</th></tr>${tr('<b>Alla</b>', o.all)}${o.weeks.map(r => tr(`${dayName(r.w)}–${dayName(r.w + 6)}`, r)).join('')}</table></div>
+<p class="note">Räknar konton skapade från den 31 december 2026 och högst 90 dagar bakåt. En spelare räknas med först när dagen har passerat. Med få spelare svänger procenten mycket, så titta på antalen inom parentes.</p>`;
+}
+
 export async function statsPage(req, env, url) {
   const key = env.STATS_KEY || '';
   if (key.length < MIN_KEY) return page('Ponyria: speltid', `<h1>Ponyria: speltid</h1><p>Sidan är inte påslagen. Lägg in hemligheten STATS_KEY med minst ${MIN_KEY} tecken i Cloudflare.</p>`, 503);
@@ -130,8 +166,13 @@ ${p && p.since - s.created > 60e3 ? `<p class="note">Speltiden räknas från ${w
   }
   const n = Math.max(0, Math.min(1e5, Math.floor(+url.searchParams.get('p') || 0))), o = await stats.overview(n);
   const rows = await Promise.all(o.rows.map(async r => ({ ...r, s: await player(env, r.name).catch(() => null) })));
+  for (let i = 0; i < 5; i++) { const old = await stats.missing(); if (!old.length) { await stats.filled([], ''); break; }
+    const got = (await Promise.all(old.map(async r => { const s = await player(env, r.name).catch(() => null); return s && s.play ? { name: s.name, created: s.created, times: s.play.list.flat() } : null; }))).filter(Boolean);
+    await stats.filled(got, old.length === 40 ? old[39].k : ''); }
+  const back = returnsHtml(await stats.returns());
   const mail = !o.key ? 'Mejl skickas inte: hemligheten RESEND_API_KEY saknas i Cloudflare.' : o.off ? 'Mejl om nya spelare är avstängda.' : `Mejl om nya spelare skickas till ${esc(env.MAIL_TO)}.`;
   return page('Ponyria: spelare', `<h1>Spelare (${o.total})</h1><form class="box" method="post" action="/stats/mail"><p>${mail}</p>${o.state && o.state.err ? `<p class="box warn">Senaste mejlet kom inte iväg (${when(o.state.t)}). Kontrollera nyckeln, och att Resend-kontot är skapat med mottagarens adress. ${esc(o.state.err)}</p>` : ''}${o.key ? `<button name="on" value="${o.off ? 1 : 0}">${o.off ? 'Slå på mejlen' : 'Stäng av mejlen'}</button> <button formaction="/stats/test">Skicka testmejl</button>` : ''}${o.state && !o.state.err ? `<p class="note">Senaste mejlet skickades ${when(o.state.t)}.</p>` : ''}</form>
+${n ? '' : back}<h2>Alla spelare</h2>
 <div class="wrap"><table><tr><th>Namn</th><th>Speltid</th><th>Besök</th><th>Senast inne</th><th>Ändrat stallet</th><th>Skapade konto</th></tr>${rows.map(({ name, created, s }) => { const p = s && s.play, l = p && p.list[p.list.length - 1]; return `<tr><td><a href="/stats?u=${encodeURIComponent(name)}">${esc(name)}</a></td><td>${p ? long(p.total) : ''}</td><td>${p ? p.visits : 0}</td><td>${l ? when(l[1]) : ''}</td><td>${s ? (s.mine ? 'Ja' : 'Nej') : ''}</td><td>${when(created)}</td></tr>`; }).join('')}</table></div>
 <p>${n > 0 ? `<a href="/stats?p=${n - 1}">Nyare</a> ` : ''}${(n + 1) * PAGE < o.total ? `<a href="/stats?p=${n + 1}">Äldre</a>` : ''}</p><p class="note">Konton som skapades innan sidan fanns dyker upp här nästa gång de spelar.</p>`);
 }

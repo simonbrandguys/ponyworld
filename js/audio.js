@@ -187,6 +187,11 @@ export function critter(kind, k) { if (k < 0.03) return; use('amb'); const r = 0
   else if (kind === 'sal') { tone(190 * r, 0, 0.3, 0.09 * k, 'sawtooth', 0.7); tone(170 * r, 0.42, 0.4, 0.08 * k, 'sawtooth', 0.6); } use('fx'); }
 // Kyrkklockan: flera toner som klingar ut olika fort. k är hur nära man är.
 export function bell(k = 1) { if (k < 0.02) return; use('fx'); for (let n = 0; n < 3; n++) for (const [m, v, d] of [[0.5, 0.11, 4.2], [1, 0.15, 3.2], [1.19, 0.08, 2.4], [1.5, 0.06, 2], [2, 0.08, 1.6], [2.74, 0.04, 1]]) tone(262 * m, n * 1.7, d, v * k * (1 - n * 0.2), 'sine', 0.998); }
+// Samma klocka på håll i dimman: ett slag i taget, och man hör varifrån det kommer. pan: -1 vänster, 1 höger.
+function fran(pan, fn) { if (!ctx || !on) return; use('amb'); const ut = dst; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(ut); dst = p; setTimeout(() => p.disconnect(), 8000); } fn(); use('fx'); }
+export function klockslag(k, pan) { if (k < 0.01) return; fran(pan, () => { for (const [m, v, d] of [[0.5, 0.12, 5], [1, 0.15, 3.6], [1.19, 0.07, 2.6], [1.5, 0.05, 2], [2, 0.05, 1.5]]) tone(262 * m, 0, d, v * k, 'sine', 0.999); }); }
+// Kattugglan: ett långt hoo, en paus och sedan ett darrande.
+export function ugglerop(k, pan) { if (k < 0.03) return; const r = 0.96 + Math.random() * 0.08; fran(pan, () => { tone(392 * r, 0, 0.75, 0.075 * k, 'sine', 0.93); tone(380 * r, 1.9, 0.13, 0.04 * k); for (let i = 0; i < 9; i++) tone((375 + (i % 2) * 14) * r, 2.2 + i * 0.1, 0.12, (0.045 + i * 0.003) * k); tone(385 * r, 3.1, 0.7, 0.06 * k, 'sine', 0.9); }); }
 // Fyrverkerier långt borta. Avståndet tar bort allt ljust i ljudet: kvar blir en dov duns, ett muller och ekot mellan bergen.
 // Ljuden räknas fram en gång, ett i taget så att spelet inte hackar, och spelas sedan upp som färdiga ljud. Allt är dovt, så låg ljudkvalitet räcker.
 let BOOM = null;

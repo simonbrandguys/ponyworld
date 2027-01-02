@@ -5,7 +5,7 @@
 //  - Lobby:   håller reda på vilken värld varje ryttare är i, så att stallkompisar kan hitta varandra, räknar hur många som är online och skickar chatten vidare mellan världarna.
 import { DurableObject } from 'cloudflare:workers';
 import { cleanChat } from './filter.js';   // kopia av js/filter.js, så att servern klarar sig själv
-import { Stats, statsPage, touchPlay, prunePlay, newPlay } from './stats.js';   // mejl om nya spelare och sidan med speltid
+import { Stats, statsPage, touchPlay, prunePlay, newPlay, dayOf } from './stats.js';   // mejl om nya spelare och sidan med speltid
 export { Stats };
 
 const MAX_RIDERS = 200, MAX_BYTES = 2400, MAX_PER_SEC = 12, ROUND_MS = 900e3, PICK_WINDOW = 9500;
@@ -164,7 +164,8 @@ export class Account extends DurableObject {
   // Speltiden räknas från sparningarna. Får aldrig stoppa en sparning, så fel fångas här.
   async played(acc, now) {
     try {
-      const st = this.ctx.storage, p = (await st.get('play')) || newPlay(now), fresh = touchPlay(p, now); await st.put('play', p);
+      const st = this.ctx.storage, p = (await st.get('play')) || newPlay(now), fresh = touchPlay(p, now), day = dayOf(now), came = fresh || p.day !== day; p.day = day; await st.put('play', p);
+      if (came) this.ctx.waitUntil(this.env.STATS.get(this.env.STATS.idFromName('stats')).came(acc.name, acc.created, [now]).catch(e => console.error('Statistik:', e && e.message)));
       if (fresh && !(await st.getAlarm())) await st.setAlarm(prunePlay(p, now));
       if (fresh && !p.idx) this.ctx.waitUntil((async () => { await this.env.STATS.get(this.env.STATS.idFromName('stats')).add(acc.name, acc.created); const q = await st.get('play'); if (q) { q.idx = 1; await st.put('play', q); } })().catch(e => console.error('Statistik:', e && e.message)));
     } catch (e) { console.error('Statistik:', e && e.message); }

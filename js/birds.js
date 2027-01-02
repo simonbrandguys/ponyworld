@@ -39,7 +39,7 @@ export function buildBirds(scene, flocks = 9) {
   }
   for (let i = 0; i < 4; i++) { const b = makeBird(HOK, true); b.cx = (R() - 0.5) * 900; b.cz = (R() - 0.5) * 900; b.r = 50 + R() * 60; b.h = 70 + R() * 50; b.ph = R() * 6; scene.add(b.g); soar.push(b); }
   let T = 0;
-  return { update(dt, px, pz, speed, onFlee) {
+  return { flocks: list, update(dt, px, pz, speed, onFlee) {
     T += dt;
     for (const b of soar) {
       const a = T * 0.12 + b.ph;
@@ -100,13 +100,13 @@ export function buildAnimals(scene, lite) {
     scene.add(g); ducks.push({ g, a: R() * 6, r: 18 + R() * 40, sp: 0.02 + R() * 0.03 });
   }
   let T = 0;
-  return { list, update(dt, px, pz, speed, tod, lake) {
+  return { list, ducks, update(dt, px, pz, speed, tod, lake) {
     T += dt;
     for (const d of ducks) { const a = d.a + T * d.sp, x = lake.x + Math.cos(a) * d.r, z = lake.z + Math.sin(a) * d.r, ex = x - px, ez = z - pz, e = Math.hypot(ex, ez) || 1, w = Math.max(0, 3 - e), k = Math.min(1, dt * 5); d.ox = (d.ox || 0) + (ex / e * w - (d.ox || 0)) * k; d.oz = (d.oz || 0) + (ez / e * w - (d.oz || 0)) * k;   // ankorna simmar undan för den som kommer simmande
       d.g.position.set(x + d.ox, 0.05 + Math.sin(T * 2 + d.a) * 0.015, z + d.oz); d.g.rotation.y = -a + Math.PI; }
     for (const a of list) {
       const dx = a.x - px, dz = a.z - pz, d = Math.hypot(dx, dz);
-      a.g.visible = a.kind !== 'fox' || tod > 0.8;
+      a.g.visible = a.kind !== 'fox' || tod > 0.8 || tod < 0.12;   // samma tider som ravUte i upptack.js
       if (d > 260 || !a.g.visible) continue;
       if (a.run <= 0 && d < a.P.d + speed) { a.run = 4 + Math.random() * 2; a.yaw = Math.atan2(dx, dz) + (Math.random() - 0.5); }
       if (a.run > 0) {
