@@ -14,6 +14,7 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
   1,1 sekunder i luften ger poäng. Gränserna står överst under Luftfärd i `js/game.js`
 - Skuggor från det som står still: kullar, klippor och hus skuggar landskapet på några hundra meters håll. Kartorna sparas mellan bilderna och ritas om lite i taget (`js/fjarr.js`), så den vanliga skuggkartan ritar bara det som rör sig
 - Ojämn mark och levande snö: vågor, tuvor och gropar med riktig höjd som mjuknar mot vägar, hus och vatten, ritade i ett fint lager runt spelaren (`js/tacke.js`). Snön ligger i vindformade drivor, trycks ner av hovar och fötter och yr upp när man rider (`js/sno.js`). Träd och stenar blir vita när det snöar. Bara det som syns ritas, och på håll har mark och stenar enklare former men samma ljus (`glesa` i `js/urval.js`)
+- Dimma som lägger sig i dalar och sänkor, tätast på morgonen och kvällen (`js/dalar.js`), och skuggor från tuvor och drivor när solen står lågt (`SKUGG_GLSL` i `js/tacke.js`)
 - När hästen står still och i menyer ritas 30 bilder per sekund i stället för 60, för att spara batteri (`lugn` i `js/main.js`)
 - Färgsättningen Gyllene timme ligger i `js/farg.js`. Lägg till `?farg=gammal` i adressen för att jämföra med de tidigare färgerna
 - En startby med hus för allt hästen behöver: putsplats och butik vid stallet, tvättstall, foderbod, sadelmakare, hovslagare och veterinär
