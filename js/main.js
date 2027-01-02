@@ -1096,7 +1096,7 @@ let toastT = 0, saveSoonT = -1;
 function toast(msg, ms) { const t = $('#toast'); t.textContent = tr(msg); t.classList.add('on'); toastT = ms ? ms / 1000 : 4; }
 let popT = 0;
 function pop(pts, perfect, streak) {
-  const e = $('#pop');
+  const e = $('#pop'); e.classList.remove('liten');
   e.textContent = `+${pts}` + tr(perfect ? ' Perfekt!' : ' Felfritt') + (streak > 1 ? ' · ' + tr(`${streak} i rad`) : '');
   e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); popT = 1.6;
   // Ett fint hopp ska kännas: hästen blir stolt, kameran ger en liten knuff och det gnistrar.
@@ -1141,7 +1141,8 @@ const cb = { toast, wash() { const S = game.S; if (nearOn() || S.mode !== 'foot'
   care(kind) { if (!(['farrier', 'vet', 'hay', 'wash', 'feed'].includes(kind) && horse.skin)) spawnFx(kind === 'hay' ? 'feed' : kind === 'vet' ? 'pat' : kind === 'farrier' ? 'brush' : kind); horse.emote('happy', 2.2); if (save.tut === 3) { save.tut = 4; tutT = 0; } },
   jumped() { sfx('hop'); }, landed(k, deep) { camShake = Math.max(camShake, k * (deep ? 0.3 : 0.7)); },
   full() { setPref('ponyworld.fullfart', '1'); if (save.full) return; save.full = 1; cb.saveSoon(); toast('Full fart! Nu springer hästen så fort den kan.'); },
-  air(pts, sec, rek) { const e = $('#pop'); e.textContent = `+${pts} ${tr('Luftfärd')} ${sec.toFixed(1).replace('.', getLang() === 'en' ? '.' : ',')} s${rek ? ' · ' + tr('Rekord!') : ''}`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); popT = 2; horse.emote(rek ? 'proud' : 'happy', 1.4); camKick = rek ? 1 : 0.6; if (rek) sfx('good'); },
+  // Bara ett rekord får den stora texten mitt i bilden. Annars räcker en liten rad längre upp.
+  air(pts, sec, rek) { const e = $('#pop'), t = `${sec.toFixed(1).replace('.', getLang() === 'en' ? '.' : ',')} s`; e.textContent = `+${pts} ${tr('Luftfärd')} ${t}${rek ? ' · ' + tr('Rekord!') : ''}`; e.classList.remove('on'); e.classList.toggle('liten', !rek); void e.offsetWidth; e.classList.add('on'); popT = 2; horse.emote(rek ? 'proud' : 'happy', 1.4); camKick = rek ? 1 : 0.4; if (rek) sfx('good'); },
   find(id) { world.hideFind(id); },
   bell(k) { bell(k); world.ringBell(); },
   tower(t) { revealFar(t); showArea(t.name, 'Kartan tänds runt tornet'); toast('Du ser långt härifrån. Platser du inte har varit på är märkta med frågetecken på kartan.', 7000); },

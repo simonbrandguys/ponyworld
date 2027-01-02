@@ -2,10 +2,10 @@
 // Man står på hästens vänstra sida, som på riktigt. Ordningen är schabrak, sadel, gjord i två hål och sedan träns. Av går det i omvänd ordning.
 // Man behöver inte pricka något: ett tryck gör hela rörelsen, och släpper man efter halva vägen går den klart av sig själv.
 import * as THREE from 'three';
-import { TK } from './tackmesh.js?v=1798890353';
-import { icon } from './icons.js?v=1798890353';
-import { buildHand } from './hand.js?v=1798890353';
-import { clamp, lerp, smooth } from './util.js?v=1798890353';
+import { TK } from './tackmesh.js?v=1798890372';
+import { icon } from './icons.js?v=1798890372';
+import { buildHand } from './hand.js?v=1798890372';
+import { clamp, lerp, smooth } from './util.js?v=1798890372';
 
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 const svg = (t, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); return e; };
