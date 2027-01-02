@@ -5,7 +5,7 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
 ## Vad som finns
 
 - Ridning i halt, skritt, trav och galopp
-- Backarna norr om stallgården: klippor, avsatser, raviner och trädgrupper (`js/backar.js`, `js/backarview.js`)
+- Åtta höjder runt om i mitten: klippor, avsatser, raviner och trädgrupper (`js/backar.js`, `js/backarview.js`)
 - Hopp som laddas: håll in knappen och släpp mitt i ringen för högsta hoppet. Felfria hopp ger poäng
 - Laddning: three.js ligger i `assets/three/`, alla moduler förladdas (`tools/forladda.py`), världen byggs i steg med en stapel som rör sig, och första bilden ritas när grafiken är färdigbyggd
 - Full fart: håll spaken längst ut, eller W eller Shift, i två sekunder i galopp så springer hästen drygt 40 procent fortare
