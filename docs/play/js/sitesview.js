@@ -1,9 +1,9 @@
 // Det som syns av ruinerna, grottorna, tornen, rastplatserna och de hemliga platserna. Formen och reglerna finns i sites.js.
 import * as THREE from 'three';
-import { kit, mats, NIGHT } from './build.js?v=1798892175';
-import { addSten } from './stenar.js?v=1798892175';
-import { clamp, lerp, rng, noise } from './util.js?v=1798892175';
-import { WALLS, BLOCKS, STONES, RING, BORG, KYRKA, TOWER, TOWERS, RESTS, CAVES, CHEST, GLANTA, ISSJO, VRAK } from './sites.js?v=1798892175';
+import { kit, mats, NIGHT } from './build.js?v=1798892407';
+import { addSten } from './stenar.js?v=1798892407';
+import { clamp, lerp, rng, noise } from './util.js?v=1798892407';
+import { WALLS, BLOCKS, STONES, RING, BORG, KYRKA, TOWER, TOWERS, RESTS, CAVES, CHEST, GLANTA, ISSJO, VRAK } from './sites.js?v=1798892407';
 
 export function buildSites(scene, W) {
   const { terrainAt, lite } = W, BM = mats(), R = rng(8181), T = { value: 0 };

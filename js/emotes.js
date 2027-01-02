@@ -10,36 +10,36 @@
 // P.prop      saker i bild: blomma, käpphäst och morötter
 
 // old: rörelsen som äldre flikar visar i stället. cat: fliken i väljaren. on: till fots (foot), till häst (ride) eller båda.
-// horse: det hästen gör, se trick i js/horse.js. show: kameran går runt och visar den framifrån. hold: pågår tills man rör sig. snd: [sekund, ljud].
+// horse: det hästen gör, se trick i js/horse.js. hold: pågår tills man rör sig. snd: [sekund, ljud].
 // Ordningen skickas över nätet. Lägg därför alltid nya SIST.
 export const EMOTES = [
   { id: 'hej', name: 'Vinka', cat: 'fin', dur: 2.6, old: 0 },
   { id: 'jubel', name: 'Jubla', cat: 'fin', dur: 2.9, old: 1, still: true },
-  { id: 'dans', name: 'Dansa', cat: 'tokig', dur: 7, old: 2, still: true, show: true },
+  { id: 'dans', name: 'Dansa', cat: 'tokig', dur: 7, old: 2, still: true },
   { id: 'klapp', name: 'Applådera', cat: 'fin', dur: 2.8, old: 3, snd: Array.from({ length: 8 }, (_, i) => [0.3 + i * 0.3, 'clap']) },
   { id: 'tumme', name: 'Tummen upp', cat: 'fin', dur: 2.2, old: 4 },
   { id: 'hjarta', name: 'Hjärta', cat: 'fin', dur: 3.4, old: 5 },
   { id: 'stegra', name: 'Stegra', cat: 'hast', dur: 2.1, old: 6, still: true, horse: 'stegra', snd: [[0.05, 'snort']] },
   { id: 'snurra', name: 'Snurra', cat: 'hast', dur: 1.9, old: 7, still: true, horse: 'snurra' },
   { id: 'kyss', name: 'Slängkyss', cat: 'fin', dur: 2.8, old: 5 },
-  { id: 'bug', name: 'Buga', cat: 'fin', dur: 3.4, old: 0, still: true, show: true, horse: 'bock' },
-  { id: 'sitt', name: 'Sitt ner', cat: 'fin', dur: 900, old: 0, on: 'foot', still: true, hold: true, show: true },
-  { id: 'piruett', name: 'Piruett', cat: 'konst', dur: 4.4, old: 2, on: 'foot', still: true, show: true },
-  { id: 'blomma', name: 'Plocka en blomma', cat: 'fin', dur: 6.2, old: 5, on: 'foot', still: true, show: true },
-  { id: 'kyckling', name: 'Kycklingdans', cat: 'tokig', dur: 6.4, old: 2, still: true, show: true, snd: [4.8, 5.15, 5.5, 5.85].map(t => [t, 'clap']) },
-  { id: 'robot', name: 'Robot', cat: 'tokig', dur: 6, old: 2, still: true, show: true },
-  { id: 'floss', name: 'Floss', cat: 'tokig', dur: 5, old: 2, on: 'foot', still: true, show: true },
-  { id: 'kapphast', name: 'Käpphäst', cat: 'tokig', dur: 6.4, old: 2, on: 'foot', still: true, show: true, snd: [...Array.from({ length: 14 }, (_, i) => [0.5 + i * 0.3, 'hop']), [4.9, 'neigh2']] },
-  { id: 'gitarr', name: 'Luftgitarr', cat: 'tokig', dur: 5.6, old: 2, still: true, show: true },
+  { id: 'bug', name: 'Buga', cat: 'fin', dur: 3.4, old: 0, still: true, horse: 'bock' },
+  { id: 'sitt', name: 'Sitt ner', cat: 'fin', dur: 900, old: 0, on: 'foot', still: true, hold: true },
+  { id: 'piruett', name: 'Piruett', cat: 'konst', dur: 4.4, old: 2, on: 'foot', still: true },
+  { id: 'blomma', name: 'Plocka en blomma', cat: 'fin', dur: 6.2, old: 5, on: 'foot', still: true },
+  { id: 'kyckling', name: 'Kycklingdans', cat: 'tokig', dur: 6.4, old: 2, still: true, snd: [4.8, 5.15, 5.5, 5.85].map(t => [t, 'clap']) },
+  { id: 'robot', name: 'Robot', cat: 'tokig', dur: 6, old: 2, still: true },
+  { id: 'floss', name: 'Floss', cat: 'tokig', dur: 5, old: 2, on: 'foot', still: true },
+  { id: 'kapphast', name: 'Käpphäst', cat: 'tokig', dur: 6.4, old: 2, on: 'foot', still: true, snd: [...Array.from({ length: 14 }, (_, i) => [0.5 + i * 0.3, 'hop']), [4.9, 'neigh2']] },
+  { id: 'gitarr', name: 'Luftgitarr', cat: 'tokig', dur: 5.6, old: 2, still: true },
   { id: 'skratt', name: 'Skratta', cat: 'tokig', dur: 3.8, old: 1 },
-  { id: 'somna', name: 'Somna', cat: 'tokig', dur: 5.4, old: 0, still: true, show: true },
-  { id: 'kosack', name: 'Kosackdans', cat: 'konst', dur: 5.6, old: 2, on: 'foot', still: true, show: true, snd: [[4.95, 'land']] },
-  { id: 'volt', name: 'Bakåtvolt', cat: 'konst', dur: 3, old: 1, still: true, show: true, snd: [[0.5, 'hop'], [1.38, 'land']] },
-  { id: 'hjulning', name: 'Hjulning', cat: 'konst', dur: 4.6, old: 1, on: 'foot', still: true, show: true, snd: [[0.75, 'hop'], [1.45, 'land'], [2.3, 'hop'], [3, 'land']] },
-  { id: 'jonglera', name: 'Jonglera morötter', cat: 'konst', dur: 7.6, old: 1, still: true, show: true, snd: [[5.66, 'crunch'], [6.2, 'crunch']] },
-  { id: 'cirkus', name: 'Stå på hästryggen', cat: 'konst', dur: 7, old: 1, on: 'ride', still: true, show: true },
-  { id: 'hastdans', name: 'Hästdans', cat: 'hast', dur: 6.4, old: 2, still: true, show: true, horse: 'dans' },
-  { id: 'flin', name: 'Hästflin', cat: 'hast', dur: 3.2, old: 1, still: true, show: true, horse: 'flin', snd: [[0.5, 'nicker']] },
+  { id: 'somna', name: 'Somna', cat: 'tokig', dur: 5.4, old: 0, still: true },
+  { id: 'kosack', name: 'Kosackdans', cat: 'konst', dur: 5.6, old: 2, on: 'foot', still: true, snd: [[4.95, 'land']] },
+  { id: 'volt', name: 'Bakåtvolt', cat: 'konst', dur: 3, old: 1, still: true, snd: [[0.5, 'hop'], [1.38, 'land']] },
+  { id: 'hjulning', name: 'Hjulning', cat: 'konst', dur: 4.6, old: 1, on: 'foot', still: true, snd: [[0.75, 'hop'], [1.45, 'land'], [2.3, 'hop'], [3, 'land']] },
+  { id: 'jonglera', name: 'Jonglera morötter', cat: 'konst', dur: 7.6, old: 1, still: true, snd: [[5.66, 'crunch'], [6.2, 'crunch']] },
+  { id: 'cirkus', name: 'Stå på hästryggen', cat: 'konst', dur: 7, old: 1, on: 'ride', still: true },
+  { id: 'hastdans', name: 'Hästdans', cat: 'hast', dur: 6.4, old: 2, still: true, horse: 'dans' },
+  { id: 'flin', name: 'Hästflin', cat: 'hast', dur: 3.2, old: 1, still: true, horse: 'flin', snd: [[0.5, 'nicker']] },
 ];
 export const EMOTE = Object.fromEntries(EMOTES.map((e, i) => [e.id, Object.assign(e, { i })]));
 export const EMOTE_CATS = [['fin', 'Fina'], ['tokig', 'Tokiga'], ['konst', 'Konster'], ['hast', 'Hästen']];
