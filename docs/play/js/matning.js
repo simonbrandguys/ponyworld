@@ -3,7 +3,7 @@
 export const MATNING = typeof location !== 'undefined' && /[?&]test=grafik\b/.test(location.search);
 
 // frame(): räknar och ritar en hel bild. set: { scale(k), fine(k) } ändrar upplösning och effekter. Ger rader med namn och millisekunder.
-export async function mat({ renderer, scene, frame, scale, effects, mirror, onStep }) {
+export async function mat({ renderer, scene, frame, scale, effects, mirror, far, onStep }) {
   const gl = renderer.getContext(), px = new Uint8Array(4), sm = renderer.shadowMap, paus = ms => new Promise(r => setTimeout(r, ms));
   const klar = () => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };   // väntar tills grafikkortet är färdigt
   const mid = a => a.sort((x, y) => x - y)[a.length >> 1];
@@ -11,7 +11,7 @@ export async function mat({ renderer, scene, frame, scale, effects, mirror, onSt
   const gras = o => !!o.geometry.attributes.aOff, trad = o => o.isInstancedMesh && !o.frustumCulled && !!o.userData.still;
   const skugga = on => { const r = sm.render; sm.render = on ? r : () => {}; return () => { sm.render = r; }; };
   const prov = [['Allt', () => () => {}], ['Halva upplösningen', () => { scale(0.5); return () => scale(1); }], ['Utan effekter', () => { effects(false); return () => effects(true); }], ['Utan skuggritning', () => skugga(false)],
-    ['Utan gräs', () => hide(gras)], ['Utan träd', () => hide(trad)], ['Utan vattenspegling', () => { mirror(false); return () => mirror(true); }], ['Ingenting ritat', () => hide(() => true)], ['Allt igen', () => () => {}]];
+    ['Utan fjärrskuggor', () => { far(false); return () => far(true); }], ['Utan gräs', () => hide(gras)], ['Utan träd', () => hide(trad)], ['Utan vattenspegling', () => { mirror(false); return () => mirror(true); }], ['Ingenting ritat', () => hide(() => true)], ['Allt igen', () => () => {}]];
   const ut = [];
   for (const [namn, pa] of prov) { onStep(ut, namn); const av = pa(), cpu = [], all = []; await paus(150);
     try { for (let i = 0; i < 34; i++) { const t0 = performance.now(); frame(); const t1 = performance.now(); klar(); const t2 = performance.now(); if (i > 9) { cpu.push(t1 - t0); all.push(t2 - t0); } await paus(0); } } finally { av(); }

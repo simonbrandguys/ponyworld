@@ -1,5 +1,6 @@
 // Startar spelet och kopplar ihop värld, häst, ryttare, spelregler, konto, ljud och skärmens knappar.
 import * as THREE from 'three';
+import { fargTon } from './farg.js';
 import { clamp, lerp, angDiff, rng, smooth, touch } from './util.js';
 import { HOME, HOME as YARDPOS } from './world.js';
 import { buildHome, YARD, MOVE, BIG } from './home.js';
@@ -189,7 +190,7 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: q.aa && touch && qName !== 'high', stencil: false, powerPreference: 'high-performance' }); }
 catch (e) { $('#acctLoading').textContent = getLang() === 'sv' ? 'Den här enheten kan inte visa 3D-grafik i webbläsaren.' : 'This device can’t show 3D graphics in the browser.'; throw e; }
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; fargTon(renderer);
 renderer.shadowMap.enabled = !!q.shadow; renderer.shadowMap.type = q.lite ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 let pixelRatio = Math.min(devicePixelRatio || 1, q.pr);
 // Upplösningen anpassar sig: går det trögt i en tung scen sänks den några procent en stund, och höjs igen när det flyter.
@@ -220,6 +221,7 @@ function lightFx(dt) {
   // Bara skuggor som kan synas ritas, så vrids kameran måste de räknas om även när man står still.
   { const sm = renderer.shadowMap; if (!sm.needsUpdate && (Math.abs(_cq.dot(camera.quaternion)) < 0.999998 || _cp.distanceToSquared(camera.position) > 0.0025)) sm.needsUpdate = sm.enabled; if (sm.needsUpdate) { _cq.copy(camera.quaternion); _cp.copy(camera.position); } }
   const sun = world.sun; _sd.subVectors(sun.position, sun.target.position).normalize(); const up = clamp((_sd.y + 0.05) / 0.3, 0, 1), inside = !!(game && game.S.inside);
+  if (world.fjarr) world.fjarr.update(renderer, dt, focus, _sd, inside);
   SUNV.uSunV.value.copy(_sd).transformDirection(camera.matrixWorldInverse); SUNV.uSunC.value.copy(sun.color).multiplyScalar(inside ? 0 : up * Math.min(1, sun.intensity / 3.4) * 0.9);
   envT -= dt; if (envT <= 0) { envT = q.lite ? 120 : touch ? 45 : 9; world.makeEnv(renderer); }
   // Speglingen ritar världen en gång till. På mobil räcker det varannan bild och i lägre upplösning: vattnet krusar sig ändå.
@@ -1111,7 +1113,8 @@ function groomBegin(tab) { const S = game.S; if (nearOn() || S.mode !== 'foot' |
   const left = (S.fx - S.x) * Math.cos(S.yaw) - (S.fz - S.z) * Math.sin(S.yaw) >= 0; game.syncCare(); if (ryk.begin(left ? 1 : -1, false, tab)) { stripTack(); $('#hud').classList.add('hide'); wheel.close(); sfx('gtool'); } }
 const cb = { toast, wash() { const S = game.S; if (nearOn() || S.mode !== 'foot' || !horse.skin) return false; closeTalk(); if (menuOpen) closeMenu(); if (document.pointerLockElement) document.exitPointerLock(); /* man står mellan hästen och huset, för på andra sidan är bommen i vägen */ const v = VSTATIONS.find(s => s.id === 'wash' && Math.hypot(s.h.x - S.x, s.h.z - S.z) < 3), x = v ? v.p.x : S.fx, z = v ? v.p.z : S.fz, left = (x - S.x) * Math.cos(S.yaw) - (z - S.z) * Math.sin(S.yaw) >= 0; if (!duscha.begin(S, left ? 1 : -1, v && v.vil !== MITT.id ? 0.085 : 0)) return false; $('#hud').classList.add('hide'); wheel.close(); return true; }, groom() { groomBegin(); }, tack() { dress(); }, spook() { horse.emote('alert', 3); horse.scared = 1; camShake = 0.9; auto = null; }, skillUp() { horse.emote('proud', 2.4); camKick = 0.4; }, sfx(n) { sfx(n); if (n === 'boost') camKick = 0.5; if (n === 'whistle') setTimeout(() => sfx('whinny'), 750); if (n === 'snort') { horse.emote('annoyed', 1.6); camShake = 0.5; } }, shoes: showShoes, pick(s) { fades.delete(s.id); startFade(s, true); pickId = s.id; pickStamp = Date.now(); lastPick = { id: s.id, v: s.v }; if (s.v >= 5) spawnFx('brush'); }, saveSoon() { saveSoonT = homeCompany() ? (saveSoonT > 0 ? Math.min(saveSoonT, 0.5) : 0.5) : 1.2; }, points: pop, knock(id) { world.knock(id); horse.emote('annoyed', 1.5); camShake = 1; },
   care(kind) { if (!(['farrier', 'vet', 'hay', 'wash', 'feed'].includes(kind) && horse.skin)) spawnFx(kind === 'hay' ? 'feed' : kind === 'vet' ? 'pat' : kind === 'farrier' ? 'brush' : kind); horse.emote('happy', 2.2); if (save.tut === 3) { save.tut = 4; tutT = 0; } },
-  jumped() { sfx('hop'); },
+  jumped() { sfx('hop'); }, landed(k, deep) { camShake = Math.max(camShake, k * (deep ? 0.3 : 0.7)); },
+  air(pts, sec, rek) { const e = $('#pop'); e.textContent = `+${pts} ${tr('Luftfärd')} ${sec.toFixed(1).replace('.', getLang() === 'en' ? '.' : ',')} s${rek ? ' · ' + tr('Rekord!') : ''}`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); popT = 2; horse.emote(rek ? 'proud' : 'happy', 1.4); camKick = rek ? 1 : 0.6; if (rek) sfx('good'); },
   find(id) { world.hideFind(id); },
   bell(k) { bell(k); world.ringBell(); },
   tower(t) { revealFar(t); showArea(t.name, 'Kartan tänds runt tornet'); toast('Du ser långt härifrån. Platser du inte har varit på är märkta med frågetecken på kartan.', 7000); },
@@ -1381,7 +1384,7 @@ function updateHud(dt) {
   // Kom igång-tips
   if (save.tut === 0 && S.speed > 1) save.tut = 1;
   else if (save.tut === 1 && S.speed > 6.5) save.tut = 2;
-  else if (save.tut === 2 && S.jump) save.tut = 3;
+  else if (save.tut === 2 && S.jump && !S.jump.edge) save.tut = 3;
   else if (save.tut === 4 && tutShow) { tutT += 0.12; if (tutT > 14) { save.tut = 5; cb.saveSoon(); } }
   // En ny spelare börjar hemma: öppna presenten, och sedan vänder hästen sig mot grinden. Efter det är det tyst, så att spelaren får upptäcka själv.
   if (save.gard < 3) { const g0 = save.gard; if (!homeS.in) save.gard = 3; else if (!homeS.visit) { if (save.gard === 0 && !save.gava && !boxBusy && !$('#boxOv') && !menuOpen) { save.gard = 1; gardT = 0; gardTurn = S.mode === 'ride'; for (const f of boxFx) f.t = Math.max(f.t, 9); } else if (save.gard === 1 && !menuOpen && (gardT += 0.12) > 14) save.gard = 3; home.gateLight(save.gard === 1); } if (save.gard === 3) home.gateLight(false); if (save.gard !== g0) cb.saveSoon(); }
@@ -1415,7 +1418,7 @@ function updateCalm(list) {
   // Tidvattnet: när man kommer till havet och när det vänder.
   const tide = tideTxt.replace(/\d+/g, ''); if (tide !== c.tide) { c.tide = tide; if (tide) hold('tide', 7); } calmShow('#tide', live('tide'));
   // Knapparna nere till höger.
-  if (S.jump && !c.jumping) larde('jump'); c.jumping = !!S.jump; if (wheel.open && !c.wheel) larde('wheel'); c.wheel = wheel.open;
+  if (S.jump && !S.jump.edge && !c.jumping) larde('jump'); c.jumping = !!S.jump; if (wheel.open && !c.wheel) larde('wheel'); c.wheel = wheel.open;
   const still = S.speed < 0.15; if (still && !c.still) hold('still', 4); c.still = still || (c.still && S.speed < 0.6);
   if (mountBtn.cur.split(',')[1] !== c.mount) { if (c.mount === 'Sitt av' || c.mount === 'Sitt upp') { if (!S.called) larde('mount'); } c.mount = mountBtn.cur.split(',')[1]; hold('mount', 4); }
   if (lyktBtn.cur !== c.lamp) { c.lamp = lyktBtn.cur; hold('lamp', 5); }
@@ -1974,7 +1977,7 @@ function updateGhosts(dt) {
     const p = d.track.at(performance.now(), dt); if (!p) continue;
     g.x = p.x; g.z = p.z; g.yaw = p.yaw; g.fx = p.fx; g.fz = p.fz; g.fyaw = p.fyaw; g.jt = p.jt;
     { const c = inChurch(g.x, g.z); if (c && !g.church) { const S = game.S, k = 1 - Math.hypot(g.x - (S.mode === 'ride' ? S.x : S.fx), g.z - (S.mode === 'ride' ? S.z : S.fz)) / 150; if (k > 0) { bell(k * k); world.ringBell(); } } g.church = c; }   // kyrkklockan hörs när andra rider in också
-    const y = heightAt(g.x, g.z, p.y) + (g.jt >= 0 ? Math.sin(Math.PI * g.jt) * p.jp : 0);
+    const y = p.air ? Math.max(p.ay, heightAt(g.x, g.z, p.y)) : heightAt(g.x, g.z, p.y) + (g.jt >= 0 ? Math.sin(Math.PI * g.jt) * p.jp : 0);
     g.h.root.position.set(g.x, y, g.z); g.h.root.rotation.y = g.yaw + g.h.spin();
     g.h.setDirt(d.dr || 0, (seedOf(d.hn || '') % 997) / 40); g.h.update(dt, { speed: p.sp, steer: 0, jump: g.jt >= 0 ? g.jt : -1, mode: 'idle', react: null, slope: 0, sign: (g.sg || (g.sg = createSigns(natureOf(seedOf(d.hn || d.n || ''))))).tick(dt, { still: p.sp < 0.15, ridden: !!p.m, dist: 9, carrots: 0, bond: 1 }) });
     if (p.m) { if (g.holder.parent !== g.h.seat) { g.h.seat.add(g.holder); g.holder.position.set(0, 0, 0); g.holder.rotation.y = 0; } }
@@ -1997,7 +2000,7 @@ function sendPresence() {
   if (!net) return;
   const S = game.S, r = v => Math.round(v * 100) / 100;
   if (S.wave >= 0 && S.wave < 0.1) waveStamp = Math.floor(S.time * 10);
-  net.send({ x: r(S.x), y: r(S.mode === 'ride' ? S.y : S.fy), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, jt: S.jump ? r(S.jump.t) : -1, fj: S.mode === 'foot' && S.fj >= 0 ? r(S.fj) : -1, jp: S.jump ? r(S.jump.peak) : 0, jd: S.jump ? r(S.jump.dur) : 0, cn: careOut.to, ck: careOut.k, cs: careOut.s, n: save.username, hn: save.horseName, lv: riderLevel(save.rxp || 0), dr: r(1 - save.stats.clean / 100), tk: save.stats.tk ?? 55, l: lyktaPa && save.lykta && !S.inside ? { ...save.look, lykta: 1 } : save.look, e: Math.max(0, EMOTES.findIndex(e => myEmote && e[0] === myEmote.kind)), et: emoteStamp, q: chatQ, c: chatText, ct: chatStamp, sh: pickId, sr: save.day, st: pickStamp, bx: boxStamp, ...boxSend, hm: myHm(), hv: homeS.in && !homeS.visit ? homeV : 0 });
+  net.send({ x: r(S.x), y: r(S.mode === 'ride' ? S.y : S.fy), z: r(S.z), yaw: r(S.yaw), sp: r(S.speed), m: S.mode === 'ride' ? 1 : 0, fx: r(S.inside ? S.ret.x : S.fx), fz: r(S.inside ? S.ret.z : S.fz), fyaw: r(S.fyaw), wt: waveStamp, jt: S.jump ? r(S.jump.t) : -1, fj: S.mode === 'foot' && S.fj >= 0 ? r(S.fj) : -1, jp: S.jump ? r(S.jump.peak) : 0, ja: S.jump && S.jump.fall ? 1 : 0, jd: S.jump ? r(S.jump.dur) : 0, cn: careOut.to, ck: careOut.k, cs: careOut.s, n: save.username, hn: save.horseName, lv: riderLevel(save.rxp || 0), dr: r(1 - save.stats.clean / 100), tk: save.stats.tk ?? 55, l: lyktaPa && save.lykta && !S.inside ? { ...save.look, lykta: 1 } : save.look, e: Math.max(0, EMOTES.findIndex(e => myEmote && e[0] === myEmote.kind)), et: emoteStamp, q: chatQ, c: chatText, ct: chatStamp, sh: pickId, sr: save.day, st: pickStamp, bx: boxStamp, ...boxSend, hm: myHm(), hv: homeS.in && !homeS.visit ? homeV : 0 });
 }
 
 // ---------- Bildruta för bildruta ----------
@@ -2012,7 +2015,7 @@ const focus = new THREE.Vector3(), want = new THREE.Vector3();
 let shadowN = 0;
 function tick(dt) {
   // Står man still eller rör sig sakta räcker det att räkna om skuggorna varannan bild.
-  if (renderer.shadowMap.enabled) { const S0 = game && game.S, slow = !S0 || (S0.mode === 'ride' ? S0.speed : S0.fspeed) < 2.5; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !slow || (shadowN++ & 1) === 0; }
+  if (renderer.shadowMap.enabled) { const S0 = game && game.S, slow = !S0 || (S0.mode === 'ride' ? S0.speed : S0.fspeed) < 2.5; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !slow || ro.on || (shadowN++ & 1) === 0; }
   if (photo) dt = 0;
   // Tiden på dygnet följer klockan, så att alla spelare har dag och natt samtidigt. Ett dygn i spelet är 25 minuter.
   T += dt; tod = todTest === null ? (Date.now() / 1500e3) % 1 : (todTest = (todTest + dt / 1500) % 1);
@@ -2166,7 +2169,7 @@ function tick(dt) {
     saveT += dt;
     if (saveSoonT > 0) { saveSoonT -= dt; if (saveSoonT <= 0) saveNow(); }
     if (saveT > 20) saveNow();
-    if (!fpsDone && T > 3) { fpsAcc += dt; fpsN++; if (fpsN > 240) { fpsDone = true; if (fpsN / fpsAcc < 27 && (pixelRatio > 1 || q.shadow)) { HORSE_OPT.blob = true; pixelRatio = Math.min(pixelRatio, 1); resize(); world.sun.castShadow = false; } else if (fpsN / fpsAcc < 22) { pixelRatio = 0.75; resize(); } } }
+    if (!fpsDone && !ro.on && T > 3) { fpsAcc += dt; fpsN++; if (fpsN > 240) { fpsDone = true; if (fpsN / fpsAcc < 27 && (pixelRatio > 1 || q.shadow)) { HORSE_OPT.blob = true; pixelRatio = Math.min(pixelRatio, 1); resize(); world.sun.castShadow = false; } else if (fpsN / fpsAcc < 22) { pixelRatio = 0.75; resize(); } } }
   }
 }
 function saveNow() { if (!game) return; saveT = 0; saveSoonT = -1; game.syncSave(); saveGame(save); }
@@ -2179,7 +2182,7 @@ function adaptRes(now) {
   // men orkar datorn inte med det väntar spelet längre och längre innan det provar igen. Den som ändå ligger under 30 bilder
   // per sekund får ännu lite lägre upplösning. Efterbehandlingen stängs aldrig av helt: då måste grafikkortet bygga om alla sina program, och spelet stannar i flera sekunder. Hjälper inget (till exempel när
   // skärmen själv är låst till 30 bilder per sekund) går allt tillbaka och anpassningen stängs av.
-  const d = now - dyn.last; dyn.last = now; if (!playing || document.hidden || d <= 0 || d > 250) { dyn.acc = dyn.n = 0; return; }
+  const d = now - dyn.last; dyn.last = now; if (!playing || ro.on || document.hidden || d <= 0 || d > 250) { dyn.acc = dyn.n = 0; return; }
   dyn.acc += d; dyn.n++; if (dyn.acc < 1500) return; const fps = (dyn.n * 1000) / dyn.acc; dyn.acc = dyn.n = 0; dyn.fps = fps;
   if (dyn.show) fpsBox.textContent = `${Math.round(fps)} fps · ${Math.round(dyn.k * 100)} % · ${qName}${dyn.fx ? ' −' + dyn.fx : ''}`;
   if (navigator.webdriver) return;
@@ -2196,12 +2199,23 @@ function adaptRes(now) {
     if (dyn.k === 1 && !dyn.fx && ++dyn.good === 80 && !QUAL[qPref] && qName !== 'high') setPref('ponyworld.qhint', qName === 'low' ? 'med' : 'high'); }
   else dyn.upT = 0;
 }
+// Lugnt är det när hästen och ryttaren står still, kameran inte rör sig och ingen har rört skärmen på en stund. I menyerna räcker en kort stund.
+const ro = { act: 0, on: false, p: new THREE.Vector3(), q: new THREE.Quaternion() };
+for (const e of ['pointerdown', 'pointermove', 'keydown', 'keyup', 'wheel', 'touchstart', 'touchmove']) addEventListener(e, () => { ro.act = performance.now(); ro.on = false; }, { passive: true, capture: true });
+function lugn(now) {
+  const S = playing && game ? game.S : null; if (!S) return ro.on = false;
+  if (!menuOpen && ((S.mode === 'ride' ? S.speed : S.fspeed) > 0.05 || S.jump || S.auto || photo || input.mx || input.my)) ro.act = now;
+  const c = camera; if (!menuOpen && (ro.p.distanceToSquared(c.position) > 4e-5 || Math.abs(ro.q.dot(c.quaternion)) < 0.9999995)) ro.act = now;
+  ro.p.copy(c.position); ro.q.copy(c.quaternion); return ro.on = now - ro.act > (menuOpen ? 400 : 1500);
+}
 const fpsBox = (() => { const b = el('div'); b.id = 'fpsBox'; b.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:60;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font:700 12px/1.2 monospace;pointer-events:none'; b.style.display = dyn.show ? '' : 'none'; document.body.append(b); return b; })();
 function frame(now) {
   if (!loop) { adaptRes(now); return; }
   requestAnimationFrame(frame); if (mater) return;
   // Telefoner med 120 Hz-skärm vill ha dubbelt så många bilder som andra. Det syns knappt, men gör telefonen varm, så där ritas varannan: 60 bilder per sekund, som på alla andra.
   if (touch && now - last < 10.6) return;
+  // Händer inget räcker 30 bilder per sekund: då ritas hälften så många bilder, och telefonen får vila. Vid minsta beröring är det 60 igen.
+  if (lugn(now) && now - last < 28) return;
   adaptRes(now);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (dt > 0) { tick(dt); lightFx(dt); forbered.step(dt, playing); draw(); }
@@ -2212,7 +2226,7 @@ const forbered = buildForbered(renderer, scene, camera, () => (post ? post.targe
 function startMatning() {
   const visa = matRuta(() => `${qName} ${renderer.domElement.width}x${renderer.domElement.height} · ${renderer.info.programs.length} program`), k0 = dyn.k, fx0 = dyn.fx, vanta = setInterval(() => { if (!playing || forbered.left) return; clearInterval(vanta); mater = true; dyn.k = 1; dyn.fx = 0; dyn.fine = dyn.refl = 1; resize();
     const ett = () => { tick(1 / 60); renderer.shadowMap.needsUpdate = renderer.shadowMap.enabled; lightFx(1 / 60); draw(); };
-    mat({ renderer, scene, frame: ett, scale: v => { dyn.k = v; resize(); }, effects: on => { dyn.fx = on ? 0 : 2; dyn.fine = on ? 1 : 0; dyn.refl = 1; }, mirror: on => { dyn.fx = on ? 0 : 1; dyn.refl = on ? 1 : 0; }, onStep: visa })
+    mat({ renderer, scene, frame: ett, scale: v => { dyn.k = v; resize(); }, effects: on => { dyn.fx = on ? 0 : 2; dyn.fine = on ? 1 : 0; dyn.refl = 1; }, far: on => { if (world.fjarr) world.fjarr.on = on; }, mirror: on => { dyn.fx = on ? 0 : 1; dyn.refl = on ? 1 : 0; }, onStep: visa })
       .then(ut => visa(ut, '')).catch(e => visa([], 'fel ' + e.message)).finally(() => { dyn.k = k0; dyn.fx = fx0; resize(); mater = false; last = performance.now(); }); }, 500);
 }
 if (MATNING) startMatning();
@@ -2298,6 +2312,6 @@ async function boot(hotData) {
   if (hot && hot.ready) hot.ready(d => boot(d || {})); else boot((hot && hot.data) || {});
 }
 // För test: stega spelet utan att vänta på riktiga bildrutor.
-window.__pw = { spar, stank, lyktaVaxla, lyktaPa: () => lyktaPa, swapHorse, nature: () => mySigns().N, get signs() { return mySigns(); }, get sad() { return sad; }, get ryk() { return ryk; }, get wash() { return duscha; }, tracksView, life, lifeView, lifeClock, get wHere() { return wHere; }, lifeLib: { WET, HERDS, SKY, MARKET, areaNow: areaSky, weatherHere, FOLD, FLOCK, STALLS, boatAt, BOATS, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD, marketWeek }, openMenu, act, actionList, villagers, scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
+window.__pw = { world, ro, lugn, spar, stank, lyktaVaxla, lyktaPa: () => lyktaPa, swapHorse, nature: () => mySigns().N, get signs() { return mySigns(); }, get sad() { return sad; }, get ryk() { return ryk; }, get wash() { return duscha; }, tracksView, life, lifeView, lifeClock, get wHere() { return wHere; }, lifeLib: { WET, HERDS, SKY, MARKET, areaNow: areaSky, weatherHere, FOLD, FLOCK, STALLS, boatAt, BOATS, wagonAt, REINDEER, MOOSE, SEALS, WSTOPS, WPERIOD, marketWeek }, openMenu, act, actionList, villagers, scene, camera, THREE, heightAt, renderer, musicState, get net() { return net; }, npcs, wildS, Zlake: Z.lake, tagTest(x, z, y, n, s, lv) { const t = nameTag(n, s); drawTag(t, n, s, lv); t.position.set(x, heightAt(x, z) + y, z); scene.add(t); return t; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, q: qName, pr: pixelRatio }), ghosts, horse, home, shoeGroup, studio, startTravel, TRAVEL, get auto() { return auto; }, applyLook, get game() { return game; }, get save() { return save; }, cam, begin, openMenu, closeMenu,
   RB, rainbowAt, lightFx, rare: () => npcs.filter(n => n.rare), stop() { loop = false; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); }, render() { world.see(camera); draw(); }, weather, setTod(v) { tod = todTest = v; } };
 Object.assign(window.__pw, { dyn, adaptRes, forbered, fyrverkeri });

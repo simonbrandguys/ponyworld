@@ -1,10 +1,10 @@
 // Samridning: visar andra ryttare som har spelet öppet just nu.
 // Allt som kommer från andra spelare behandlas som opålitligt och städas innan det används.
-import { clamp } from './util.js?v=1798843728';
-import { normalizeSave } from './data.js?v=1798843728';
-import { cleanChat } from './filter.js?v=1798843728';
-import { SERVER } from './config.js?v=1798843728';
-import { makeTrack } from './glide.js?v=1798843728';
+import { clamp } from './util.js?v=1798885219';
+import { normalizeSave } from './data.js?v=1798885219';
+import { cleanChat } from './filter.js?v=1798885219';
+import { SERVER } from './config.js?v=1798885219';
+import { makeTrack } from './glide.js?v=1798885219';
 
 const num = (v, a, b, d = 0) => (typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d);
 function clean(p) {
@@ -13,7 +13,7 @@ function clean(p) {
     fx: num(p.fx, -4000, 4000), fz: num(p.fz, -4000, 4000), fyaw: num(p.fyaw, -1e4, 1e4), wt: num(p.wt, 0, 1e15),
     n: typeof p.n === 'string' ? p.n.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16) : '',
     fj: num(p.fj, -1, 1, -1), ts: num(p.ts, 0, 1e15),   // när läget skickades, enligt den andra spelarens klocka
-    jt: num(p.jt, -1, 1, -1), jp: num(p.jp, 0, 4), jd: num(p.jd, 0, 2), cn: typeof p.cn === 'string' ? p.cn.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16) : '', ck: Number.isInteger(p.ck) ? clamp(p.ck, 0, 2) : 0, cs: num(p.cs, 0, 1e15),
+    jt: num(p.jt, -1, 1, -1), jp: num(p.jp, 0, 4), ja: p.ja ? 1 : 0, jd: num(p.jd, 0, 2), cn: typeof p.cn === 'string' ? p.cn.replace(/[^A-Za-z0-9_åäöÅÄÖ]/g, '').slice(0, 16) : '', ck: Number.isInteger(p.ck) ? clamp(p.ck, 0, 2) : 0, cs: num(p.cs, 0, 1e15),
     dr: num(p.dr, 0, 1), tk: Number.isInteger(p.tk) ? p.tk & 63 : 55, lv: Number.isInteger(p.lv) ? clamp(p.lv, 1, 999) : 0,
     hn: typeof p.hn === 'string' ? cleanChat(p.hn.replace(/[^A-Za-z0-9åäöÅÄÖéü \-]/g, '')).slice(0, 16) : '',   // hästens namn, tvättat som chatten
     e: Number.isInteger(p.e) ? clamp(p.e, 0, 7) : 0, et: num(p.et, 0, 1e15), q: Number.isInteger(p.q) ? clamp(p.q, -1, 7) : -1, c: p.q >= 0 ? '' : cleanChat(typeof p.c === 'string' ? p.c : ''), ct: num(p.ct, 0, 1e15),

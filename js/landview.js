@@ -39,6 +39,7 @@ void main(){ float y = 1.0 - vU.y, fall = y * 5.0 + y * y * 3.0, s1 = n(vec2(vU.
  // Klart och grönblått där vattnet är slätt, vitt där det slits sönder. Nere kokar det.
  float vit = smoothstep(0.32, 0.66, s + 0.17 * smoothstep(0.35, 1.0, y) - 0.12 * smoothstep(0.12, 0.0, y));
  vec3 c = mix(vec3(0.13, 0.33, 0.38), vec3(0.34, 0.58, 0.64), s2); c = mix(c, vec3(0.80, 0.90, 0.94), vit); c = mix(c, vec3(0.60, 0.77, 0.83), vit * smoothstep(0.55, 0.25, s2) * 0.75); c = mix(c, vec3(0.97), smoothstep(0.55, 0.85, s2 * 0.6 + s1 * 0.5) * vit); c *= uL; c = mix(c, uFog, smoothstep(300.0, 1400.0, vD) * 0.7); c *= 1.0 - 0.12 * uTunn; gl_FragColor = vec4(c, e * (0.72 + 0.28 * vit) * smoothstep(1.0, 0.97, y) * mix(1.0, smoothstep(0.0, 0.1, y) * (0.12 + 0.75 * smoothstep(0.38, 0.66, n(vec2(vU.x * 5.0 + sin(y * 9.0), y * 14.0 - uT * 2.2)) * 0.6 + s1 * 0.4)), uTunn));
+#include <farg_fragment>
 #include <colorspace_fragment>
 }` });
   let tunnMat = null;
@@ -59,6 +60,7 @@ void main(){ float y = 1.0 - vU.y, fall = y * 5.0 + y * y * 3.0, s1 = n(vec2(vU.
   // ---------- Glöden i vulkanen ----------
   const lava = new THREE.ShaderMaterial({ uniforms: { uT: T }, vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `uniform float uT; varying vec2 vP; float h(vec2 p){ p = fract(p * vec2(0.1031, 0.103)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void main(){ vec2 p = vP * 0.22 + 50.0; float a = n(p + vec2(uT * 0.05, 0.0)) * 0.6 + n(p * 2.3 - vec2(0.0, uT * 0.07)) * 0.4, c = 1.0 - smoothstep(0.0, 0.14, abs(a - 0.5)); vec3 k = mix(vec3(0.07, 0.03, 0.03), vec3(1.5, 0.42, 0.05), c) + vec3(1.4, 1.0, 0.3) * pow(c, 6.0) + vec3(0.25, 0.04, 0.0) * (0.6 + 0.4 * sin(uT)); gl_FragColor = vec4(k, 1.0);
+#include <farg_fragment>
 #include <colorspace_fragment>
 }` });
   { const g = new THREE.CircleGeometry(22, 32); g.rotateX(-Math.PI / 2); add(g, lava).position.set(VOLC.x, terrainAt(VOLC.x, VOLC.z) + 1.6, VOLC.z); }
