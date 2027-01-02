@@ -6,7 +6,8 @@ import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chi
 import { tr, getLang } from './i18n.js';
 import { buildGrass, GRASS_CLR } from './grass.js';
 import { clamp, lerp, smooth, rng, noise, fbm, segDist, touch, andas } from './util.js';
-import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js';
+import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL, SNOW } from './fx.js';
+export { SNOW };
 import { STENAR, addSten } from './stenar.js';
 import { buildTacke } from './tacke.js';
 import { buildSno } from './sno.js';
@@ -975,9 +976,10 @@ async function loadModels(scene, base, chunks, fields, q) {
   }
   const o = new THREE.Object3D(), col = new THREE.Color(), R = rng(606);
   // Ställer ut en modell på många platser, ruta för ruta. far = hur långt bort den ritas.
-  function scatter(prims, items, far, lift, shadow, sten) {
+  // nara: [var den här modellen börjar, var den slutar] när två modeller delar på avståndet.
+  function scatter(prims, items, far, lift, shadow, sten, nara = null) {
     if (!items.length) return;
-    const cells = new Map(), CS = 200, mats = prims.map(p => ditherLod(p.mat, new THREE.Vector4(0, far + 10, 1, 34)));
+    const cells = new Map(), CS = 200, mats = prims.map(p => ditherLod(p.mat, nara ? new THREE.Vector4(nara[0], nara[1] || far + 10, 10, nara[1] ? 10 : 34) : new THREE.Vector4(0, far + 10, 1, 34)));
     for (const t of items) { const key = Math.floor(t.x / CS) + ',' + Math.floor(t.z / CS); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); }
     for (const arr of cells.values()) {
       const light = arr.some(t => t.lt), ms = prims.map((p, pi) => { const m = new THREE.InstancedMesh(p.geo, mats[pi], arr.length); m.castShadow = shadow && !LITE; if (p.depth) m.customDepthMaterial = p.depth; return m; });
@@ -987,7 +989,7 @@ async function loadModels(scene, base, chunks, fields, q) {
         ms.forEach(m => { m.setMatrixAt(i, o.matrix); if (light) m.setColorAt(i, col.setScalar(t.lt || 1)); });
         cx += t.x / arr.length; cz += t.z / arr.length;
       });
-      ms.forEach(m => { m.computeBoundingSphere(); scene.add(m); thin(m, { far: far + 45 }); });
+      ms.forEach(m => { m.computeBoundingSphere(); scene.add(m); thin(m, { far: nara && nara[1] ? nara[1] + 14 : far + 45, fran: nara && nara[0] ? nara[0] - 4 : 0 }); });
       chunks.push({ x: cx, z: cz, ms, far, cur: -2 });
     }
   }
@@ -1017,8 +1019,9 @@ async function loadModels(scene, base, chunks, fields, q) {
       scatter(wf[3], FERNS.filter((f, i) => i % 2 === 0).map(f => ({ ...f, s: f.s * 1.1 })), 150, 0, false);
     } catch (e) { /* blommorna är valfria */ }
     // Stenblocken har samma yta som berget. Måtten följer de gamla modellerna, så att hindren stämmer.
-    const rocks = [41, 46, 52].map((n, k) => { const geo = block(n, LITE ? 2 : 3); geo.scale(0.44, 0.56, 0.44); geo.translate(0, 0.32, 0); geo.setAttribute('aWy', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(-999), 1)); return [{ geo, mat: stenMaterial(LITE), depth: null }]; });
-    rocks.forEach((r, k) => scatter(r, ROCKS.filter(t => t.k === k).map(t => ({ ...t, lt: t.lt ? 1.15 : 0 })), 420, -0.12, true, true));
+    const rocks = det => [41, 46, 52].map(n => { const geo = block(n, det); geo.scale(0.44, 0.56, 0.44); geo.translate(0, 0.32, 0); geo.setAttribute('aWy', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(-999), 1)); return [{ geo, mat: stenMaterial(LITE), depth: null }]; });
+    // Längre bort än 45 meter räcker en enklare form: sprickorna och mossan finns i ytans ljus, inte i formen.
+    const fin = LITE ? 2 : 3, N0 = 45; [[fin, [0, N0], true], [fin - 1, [N0, 0], false]].forEach(([det, nara, nr]) => rocks(det).forEach((r, k) => scatter(r, ROCKS.filter(t => t.k === k).map(t => ({ ...t, lt: t.lt ? 1.15 : 0 })), nr ? N0 + 20 : 420, -0.12, nr, nr, nara)));
   } catch (e) { /* modellerna gick inte att läsa: de enkla träden står kvar */ }
 }
 function buildFences(scene) {
@@ -1306,7 +1309,7 @@ const WIND = { value: 0 };
 const IMP_WAIT = [];   // trädbilder som väntar på att trädens egna bilder ska läsas in   // tiden som driver vinden i löven
 // Vatten som speglar himlen: färgen blandas mellan djupet och himlen beroende på vinkeln man ser det ur,
 // små vågor rör ytan, solen glittrar och kanten mot stranden tonas ut.
-export const SNOW = { value: 0 }, SEAWIND = { value: 0 }, WET = { value: 0 }, RAIN = { value: 0 };   // snön på marken och blåsten till havs
+export const SEAWIND = { value: 0 }, WET = { value: 0 }, RAIN = { value: 0 };   // blåsten till havs och vätan
 const WU = { uWind: SEAWIND, uRain: RAIN, uTop: { value: new THREE.Color('#2f74c8') }, uHor: { value: new THREE.Color('#c4ddf2') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff6e0') }, uTime: { value: 0 }, uFog: { value: new THREE.Color('#a9c6e6') }, uReflTex: { value: null }, uReflVP: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } };
 const MIRRORS = [];   // allt vatten som kan spegla: sjön, dammarna och ån
 const waterMaterial = (flat, mirror, flod) => waterMat(WU, flat, mirror, LITE, flod);
@@ -1520,7 +1523,7 @@ export async function buildWorld(scene, q) {
   const GP = terrain.geometry.attributes.position.array, gHojd = (x, z) => { if (Math.max(Math.abs(x), Math.abs(z)) >= SIZE / 2) return coarseAt(x, z); const u = (x + SIZE / 2) / 6.25, v = (z + SIZE / 2) / 6.25, i = Math.min(319, Math.floor(u)), j = Math.min(319, Math.floor(v)), f = u - i, g = v - j, at = (a, b) => GP[(b * 321 + a) * 3 + 1]; return f + g <= 1 ? at(i, j) + (at(i + 1, j) - at(i, j)) * f + (at(i, j + 1) - at(i, j)) * g : at(i + 1, j + 1) + (at(i, j + 1) - at(i + 1, j + 1)) * (1 - f) + (at(i + 1, j) - at(i + 1, j + 1)) * (1 - g); };
   const tacke = buildTacke(scene, { inne: terrain, ute: outerG, lite: LITE, size: SIZE, fyll: (x, z, ut, k) => { x = clamp(x, -2599, 2599); z = clamp(z, -2599, 2599); const e = 0.01, fin = isFine(x + e, z + e) && isFine(x - e, z - e) && isFine(x + e, z - e) && isFine(x - e, z + e), kn = fin || isFine(x + e, z + e) || isFine(x - e, z - e) || isFine(x + e, z - e) || isFine(x - e, z + e); if (kn) { ut[k] = ut[k + 1] = terrainAt(x, z); ut[k + 2] = fin ? 1 : 0; ut[k + 3] = 0; return; } const g = gHojd(x, z), m = tuMask(x, z); ut[k + 1] = g; ut[k] = m > 0 ? lerp(g, terrainAt(x, z), Math.min(1, m * 1.5)) : g; ut[k + 2] = 0; ut[k + 3] = m; } });
   const sno = typeof document === 'undefined' || !GROUND.det ? null : buildSno(scene, { hojd: terrainAt, det: GROUND.det, lite: LITE, size: SIZE, SNOW, tid: WIND, fri: (x, z) => { const h = terrainAt(x, z), l = x * x + z * z > 672400 ? levelAt(x, z) : null; if ((l !== null && h < l + 0.15) || deckNear(x, z) || caveAt(x, z, h) || houseAt(x, z, 0.8)) return 0; return smooth(1.9, 4.2, roadDist(x, z)) * smooth(0.2, 1.6, laneDist(x, z)) * (x * x + z * z < 672400 ? smooth(1.4, 3.4, pathDist(x, z)) : 1); } });
-  tiles(terrain, 334); tiles(outerG, 870);
+  tiles(terrain, 350, 1, { n: 321, fran: 170, tol: 0.25 }); tiles(outerG, 870);
   await andas(0.68);
   // Träden ute i områdena tar emot, precis som i mitten. På svagare enheter ritas vartannat träd, och då är det bara de som tar emot.
   if (!treesSolid) { treesSolid = true; for (const L of [BIOME_TREES, EDGE_TREES]) L.forEach((t, i) => { if (!LITE || i % 2 === 0) addCollider(t.x, t.z, 0.3 * t.s); }); }
@@ -1542,7 +1545,7 @@ export async function buildWorld(scene, q) {
   loadModels(scene, treeBase, treeChunks, treeFields, q);
   const wild = buildWild(scene, { terrainAt, lite: LITE, FENCEP, WALLP, HAYS, dist: q.treeDist }); buildFences(scene); buildFeed(scene); buildReeds(scene); buildBackar(scene, { ...BACKSAK, hojd: terrainAt, lite: LITE, shadow: q.shadow >= 2048 && !LITE }); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
   await andas(0.82);
-  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 4096 ? 2 : q.shadow >= 2048 ? 1 : 0), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { fancy: q.shadow >= 4096, petals: q.shadow >= 2048, map: GROUND.map, det: GROUND.det, cover: coverAt, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], bl: q.blade, ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
+  const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 4096 ? 2 : q.shadow >= 2048 ? 1 : 0), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { fancy: q.shadow >= 4096, petals: q.shadow >= 2048, map: GROUND.map, det: GROUND.det, cover: coverAt, size: SIZE, waterY: WATER_Y, sno: { lager: sno, gen: () => Math.round(SNOW.value * 20) * 2 + (sno && sno.pa ? 1 : 0) }, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], bl: q.blade, ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
   await andas(0.88);
   const hemi = new THREE.HemisphereLight('#a9c8ff', '#8f8a5a', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
   scene.add(hemi, sun, sun.target);

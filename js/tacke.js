@@ -2,6 +2,7 @@
 // Den stora marken är gjord av rutor på 6 eller 25 meter. Närmast kameran sänks den undan, och lagret tar över med rutor på drygt en halv meter.
 // Höjderna räknas ut i world.js och läggs i en bild som viks runt världen, så att bara de nya raderna räknas när man rider.
 import * as THREE from 'three';
+import { VY } from './urval.js';
 
 const mod = (a, n) => ((a % n) + n) % n, STEG = 2.5;
 // En nivå: cell är rutans storlek i meter, N antalet rutor per sida. fyll(x, z, ut, k) skriver fyra tal för en punkt.
@@ -19,6 +20,27 @@ export function niva(cell, N, fyll) {
   return L;
 }
 export const mitt = v => Math.round(v / STEG) * STEG;
+// ---------- Bara det som syns ----------
+// Trianglarna ligger sorterade i sexton tårtbitar runt mitten, två varv efter varandra. Då är de bitar som syns alltid ett sammanhängande stycke,
+// och det som ligger bakom kameran hoppas över utan att något skickas till grafikkortet.
+const BIT = 16;
+function sortera(P, I, r0) { const S = Array.from({ length: BIT }, () => []), K = []; let c = 0; for (let k = 0; k < P.length; k += 3) c = Math.max(c, P[k]); c /= 2;
+  for (let t = 0; t < I.length; t += 3) { const x = (P[I[t] * 3] + P[I[t + 1] * 3] + P[I[t + 2] * 3]) / 3 - c, z = (P[I[t] * 3 + 2] + P[I[t + 1] * 3 + 2] + P[I[t + 2] * 3 + 2]) / 3 - c; (Math.hypot(x, z) < r0 ? K : S[Math.min(BIT - 1, Math.floor((Math.atan2(z, x) + Math.PI) / (2 * Math.PI) * BIT))]).push(I[t], I[t + 1], I[t + 2]); }
+  const o = [], st = [0]; for (let v = 0; v < 2; v++) for (const s of S) { for (const i of s) o.push(i); st.push(o.length); } return { o, st, K }; }
+const _pt = new Float64Array(24), _ut = new Uint8Array(BIT);
+// Väljer bitar åt ett rutnät. L = nivån, r0 = innersta radien i meter.
+function valj(g, L, st, r0) { const hel = () => g.setDrawRange(0, st[BIT]); return (r, s, cam) => { if (cam !== VY.cam || VY.all) return hel(); const q = L.k.value, h = L.N * L.cell / 2, cx = q.x * L.cell + h, cz = q.y * L.cell + h, r1 = h * 1.45;
+  if (L.hx !== q.x || L.hz !== q.y) { L.hx = q.x; L.hz = q.y; let a = 1e9, b = -1e9; const D = L.D; for (let i = 0; i < D.length; i += 28) { const v = D[i]; if (v < a) a = v; if (v > b) b = v; } L.lo = a - 4; L.hi = b + 4; }
+  let n = 0; const P = VY.P; for (let k = 0; k < BIT; k++) { for (let e = 0; e < 4; e++) { const a = (k + (e & 1) + (e & 1 ? 0.06 : -0.06)) / BIT * 2 * Math.PI - Math.PI, R = e & 2 ? r1 : r0 * 0.95; for (let y = 0; y < 2; y++) { const o = (e * 2 + y) * 3; _pt[o] = cx + Math.cos(a) * R; _pt[o + 1] = y ? L.hi : L.lo; _pt[o + 2] = cz + Math.sin(a) * R; } }
+    let syns = 1; for (let i = 0; i < 24 && syns; i += 4) { let inne = 0; for (let o = 0; o < 24 && !inne; o += 3) if (P[i] * _pt[o] + P[i + 1] * _pt[o + 1] + P[i + 2] * _pt[o + 2] + P[i + 3] >= 0) inne = 1; syns = inne; } _ut[k] = syns; n += syns; }
+  if (n === BIT) return hel(); if (!n) return g.setDrawRange(0, 0);
+  // Det längsta uppehållet lämnas bort.
+  let bL = 0, bE = 0, l = 0; for (let k = 0; k < BIT * 2; k++) { if (_ut[k % BIT]) l = 0; else if (++l > bL && l <= BIT) { bL = l; bE = k; } } const a = (bE + 1) % BIT; g.setDrawRange(st[a], st[a + BIT - bL] - st[a]); }; }
+// Gör ett rutnät av nivån L. hal: hålet i mitten i rutor. Har det inget hål ritas mitten för sig.
+export function lager(L, hal, mat) { const g = natet(L.N, hal), k0 = hal ? 0 : 9 / L.cell, P = g.attributes.position.array, { o, st, K } = sortera(P, g.index.array, k0); g.setIndex(o); const ut = [];
+  const m = new THREE.Mesh(g, mat); m.onBeforeRender = valj(g, L, st, hal ? hal * L.cell / 2 : 9); ut.push(m);
+  if (K.length) { const c = new THREE.BufferGeometry(); c.setAttribute('position', g.attributes.position); c.setIndex(K); c.boundingSphere = g.boundingSphere; ut.push(new THREE.Mesh(c, mat)); }
+  for (const q of ut) { q.frustumCulled = false; q.receiveShadow = true; q.visible = false; q.userData.keep = true; } return ut; }
 // Rutnätet som ritas. hal: så många rutor i mitten som en finare nivå tar hand om. Ytterst sitter en kant som hänger ner och täcker glipan.
 export function natet(N, hal = 0) {
   const P = [], I = [], n = N + 1, h0 = (N - hal) / 2, h1 = h0 + hal; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) P.push(i, 0, j);
@@ -50,7 +72,7 @@ float tackH(vec2 w, float h, float ha){ if (uTm.w < 0.5) return h; vec2 q = abs(
 `;
 export function buildTacke(scene, { inne, ute, fyll, lite, size }) {
   const A = niva(0.625, lite ? 72 : 120, fyll), B = niva(2.5, lite ? 72 : 96, fyll), H = size / 2; TACKE.uA.value = A.tex; TACKE.uB.value = B.tex; TACKE.uAk.value = A.k.value; TACKE.uBk.value = B.k.value;
-  const g = [natet(A.N), natet(B.N, A.N / 4)], ms = [];
+  const ms = [];
   const ny = (im, key, f) => { const m = im.clone(); m.map = im.map; m.onBeforeCompile = (s, r) => { im.onBeforeCompile(s, r); Object.assign(s.uniforms, TACKE); f(s); }; m.customProgramCacheKey = () => 'tacke-' + key; return m; };
   for (const [im, ut] of [[inne.material, 0], [ute.material, 1]]) for (const k of [0, 1]) {
     const mat = ny(im, ut + '-' + k, s => { const S = k ? 'uB' : 'uA', K = k ? 'uBk' : 'uAk';
@@ -65,7 +87,7 @@ void main() { tackCalc();`)
       // Groparna är lite mörkare och fuktigare, topparna torrare.
       s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec2 vRel;\n' + BART_GLSL + 'void main() {').replace('// Regnet gör marken mörk', '{ float ba = bart(uDet, vMapUv, vRel.x, vRel.y) * grassy * smoothstep(75.0, 35.0, gDist); diffuseColor.rgb = mix(diffuseColor.rgb, jord * vec3(2.0, 1.85, 1.35), ba * 0.7); }\n diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.66, 0.73, 0.64), vec3(1.2, 1.12, 0.96), smoothstep(0.0, 0.8, vRel.x)), vRel.y * (1.0 - gBerg));\n // Regnet gör marken mörk'); });
     mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -1;
-    const m = new THREE.Mesh(g[k], mat); m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 1; m.visible = false; m.userData.keep = true; scene.add(m); ms.push({ m, ut }); }
+    for (const m of lager(k ? B : A, k ? A.N / 4 : 0, mat)) { m.renderOrder = 1; scene.add(m); ms.push({ m, ut }); } }
   // Den stora marken sänks där lagret ligger ovanpå.
   const sank = (mesh, c) => { const r = (B.R - c * 1.02).toFixed(2); mesh.material = ny(mesh.material, 'sank' + c, s => { s.vertexShader = s.vertexShader.replace('void main() {', 'uniform vec4 uTm;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>\n if (uTm.w > 0.5 && max(abs(position.x - uTm.x), abs(position.z - uTm.y)) < ${r}) transformed.y -= 2.5;`); }); };
   sank(inne, 6.25); sank(ute, 25);

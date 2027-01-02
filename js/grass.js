@@ -111,8 +111,12 @@ void main() { grassCalc();`)
   const on = new Uint8Array(B * B), was = new Uint8Array(B * B).fill(2), hs = new Float32Array(B * B * 2), hk = new Float64Array(B * B * 2).fill(NaN), sp = [0, 0], half = S / 2, lim = (0.49 * S) ** 2, H = 3.2;
   const look = (k, cx, cz, x0, x1, z0, z1, whole) => { const dx = Math.max(x0 - cx, 0, cx - x1), dz = Math.max(z0 - cz, 0, cz - z1); if (dx * dx + dz * dz > lim) return false; if (VY.all) return true;
     if (whole) { if (Math.abs(hk[k * 2] - x0) > 0.01 || Math.abs(hk[k * 2 + 1] - z0) > 0.01 || hk[k * 2] !== hk[k * 2]) { o.win.span(x0, x1, z0, z1, sp); hk[k * 2] = x0; hk[k * 2 + 1] = z0; hs[k * 2] = sp[0]; hs[k * 2 + 1] = sp[1]; } sp[0] = hs[k * 2]; sp[1] = hs[k * 2 + 1]; } else o.win.span(x0, x1, z0, z1, sp);
+    if (whole && snoad(k, Math.round(x0 * 16) / 16, x1, Math.round(z0 * 16) / 16, z1)) return false;
     const P = VY.P, a = x0 - spread - 1.6, b = x1 + spread + 1.6, c = z0 - spread - 1.6, d = z1 + spread + 1.6, e = sp[0] - 0.5, f = sp[1] + H; for (let i = 0; i < 24; i += 4) if (P[i] * (P[i] > 0 ? b : a) + P[i + 1] * (P[i + 1] > 0 ? f : e) + P[i + 2] * (P[i + 2] > 0 ? d : c) + P[i + 3] < 0) return false; return true; };
-  m.userData.pick = () => { const cx = o.uCam.value.x, cz = o.uCam.value.z; let same = true;
+  // Rutor som ligger helt under snön hoppas över. Svaret sparas per ruta tills man har ridit vidare eller snön har ändrats.
+  const sk = new Float64Array(B * B * 2).fill(NaN), sv = new Uint8Array(B * B); let sg = -1;
+  const snoad = (k, x0, x1, z0, z1) => { const q = o.sno; if (!q || !q.lager) return false; if (sk[k * 2] === x0 && sk[k * 2 + 1] === z0) return sv[k] === 1; const t = q.lager.tackt(x0, x1, z0, z1, 0.14); if (t === null) return false; sk[k * 2] = x0; sk[k * 2 + 1] = z0; sv[k] = t ? 1 : 0; return t; };
+  m.userData.pick = () => { const gen = o.sno && o.sno.lager ? o.sno.gen() : 0; if (gen !== sg) { sg = gen; sk.fill(NaN); } const cx = o.uCam.value.x, cz = o.uCam.value.z; let same = true;
     for (let j = 0; j < B; j++) { const v = (((j * bs - cz) % S) + S) % S; for (let i = 0; i < B; i++) { const k = j * B + i, u = (((i * bs - cx) % S) + S) % S, uw = u + bs > S, vw = v + bs > S; let s = false;
       for (let a = 0; a < (uw ? 2 : 1) && !s; a++) for (let b = 0; b < (vw ? 2 : 1) && !s; b++) { const x0 = cx - half + (a ? 0 : u), x1 = cx - half + (a ? u + bs - S : uw ? S : u + bs), z0 = cz - half + (b ? 0 : v), z1 = cz - half + (b ? v + bs - S : vw ? S : v + bs); s = look(k, cx, cz, x0, x1, z0, z1, !uw && !vw); }
       on[k] = s ? 1 : 0; if (on[k] !== was[k]) { was[k] = on[k]; same = false; } } }
@@ -123,7 +127,7 @@ void main() { grassCalc();`)
 // o: { map, det, cover (vad som växer i en punkt), size, waterY, rng, wind (delad tidsvärde), near, far }
 export function buildGrass(scene, o) {
   const win = groundWindow(o.cover);
-  const d = { rng: o.rng, fancy: o.fancy, petals: o.petals, uCam: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uT: o.wind, uNo: { value: [new THREE.Vector4(), new THREE.Vector4()] }, ponds: [0, 1].map(k => (o.ponds && o.ponds[k] ? new THREE.Vector3(o.ponds[k].x, o.ponds[k].z, o.ponds[k].r) : new THREE.Vector3(0, 0, -1))), win, map: o.map, det: o.det, size: o.size, waterY: o.waterY };
+  const d = { rng: o.rng, fancy: o.fancy, petals: o.petals, uCam: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uT: o.wind, uNo: { value: [new THREE.Vector4(), new THREE.Vector4()] }, ponds: [0, 1].map(k => (o.ponds && o.ponds[k] ? new THREE.Vector3(o.ponds[k].x, o.ponds[k].z, o.ponds[k].r) : new THREE.Vector3(0, 0, -1))), win, map: o.map, det: o.det, size: o.size, waterY: o.waterY, sno: o.sno };
   const near = layer(scene, d, o.near, 56, 8, o.bl[0], 0.33, 0.3), far = layer(scene, d, o.far, 190, 5, o.bl[1], 0.42, 0.9), fw = new THREE.Vector3(), mid = new THREE.Vector3(NaN, 0, 0), want = new THREE.Vector3();
   return { near, far, pick() { near.userData.pick(); far.userData.pick(); }, update(focus, cam, hoof, no) {
     // Gräset ligger mest framför kameran, där man ser det. Stråna står still i världen, det är bara fältets mitt som glider åt sidan man tittar.

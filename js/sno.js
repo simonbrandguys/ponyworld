@@ -3,7 +3,7 @@
 // Vinden blåser snett över fjällen, så drivorna ligger på tvären med en lång och en brant sida.
 import * as THREE from 'three';
 import { noise, smooth, lerp, snowMask, fastSno } from './util.js';
-import { niva, natet, mitt } from './tacke.js';
+import { niva, lager, mitt } from './tacke.js';
 import { SPAR, SPAR_GLSL, YTA, MARK_SPAR } from './mark.js';
 
 export const VIND = [0.84, 0.54];
@@ -17,8 +17,8 @@ export function buildSno(scene, { hojd, fri, det, lite, size, SNOW, tid }) {
   const LAT = new Map(), fr = (i, j) => { const k = (i + 4096) * 8192 + j + 4096; let m = LAT.get(k); if (m === undefined) { if (LAT.size > 60000) LAT.clear(); const x = i * 2.5, z = j * 2.5, s = Math.hypot(hojd(x + 1.5, z) - hojd(x - 1.5, z), hojd(x, z + 1.5) - hojd(x, z - 1.5)) / 3; m = s > 1 ? 0 : smooth(1, 0.55, s) * fri(x, z); LAT.set(k, m); } return m; };
   const fyll = (x, z, ut, k) => { const u = x / 2.5, v = z / 2.5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, h = hojd(x, z), sm = z < -800 ? snowMask(x, z, h) : 0, st = fastSno(x, z, h);
     ut[k] = h; ut[k + 2] = sm; ut[k + 3] = st; if (sm < 0.05 && st < 0.02) { ut[k + 1] = 0; return; } const m = lerp(lerp(fr(i, j), fr(i + 1, j), f), lerp(fr(i, j + 1), fr(i + 1, j + 1), f), g); ut[k + 1] = m > 0.01 ? m * driva(x, z) : 0; };
-  const L = lite ? [niva(0.3125, 64, fyll), niva(0.625, 72, fyll), niva(2.5, 72, fyll)] : [niva(0.15625, 112, fyll), niva(0.625, 112, fyll), niva(2.5, 96, fyll)], R = L[2].R;
-  const U = { uSnow: SNOW, uSm: { value: new THREE.Vector3(0, 0, R) }, uDet: { value: det }, uTid: tid, uRel: YTA.uRel, ...SPAR }, ms = L.map((l, n) => {
+  const L = lite ? [niva(0.3125, 64, fyll), niva(0.625, 72, fyll), niva(2.5, 72, fyll)] : [niva(0.15625, 96, fyll), niva(0.625, 112, fyll), niva(2.5, 96, fyll)], R = L[2].R;
+  const U = { uSnow: SNOW, uSm: { value: new THREE.Vector3(0, 0, R) }, uDet: { value: det }, uTid: tid, uRel: YTA.uRel, ...SPAR }, ms = L.flatMap((l, n) => {
     const mat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
     mat.onBeforeCompile = s => { Object.assign(s.uniforms, U, { uS: { value: l.tex }, uSk: l.k });
       s.vertexShader = s.vertexShader.replace('void main() {', `uniform highp sampler2D uS; uniform vec4 uSk; uniform vec3 uSm; uniform float uSnow; ${SPAR_GLSL}
@@ -42,11 +42,13 @@ void main() { snoCalc();`).replace('#include <beginnormal_vertex>', 'vec3 object
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(gBump, 0.0)).xyz);')
         .replace('#include <emissivemap_fragment>', lite ? '#include <emissivemap_fragment>' : `#include <emissivemap_fragment>
  if (gDist < 16.0) { vec2 gc = floor(vSnw.xz * 55.0); float gh = fract(sin(dot(gc, vec2(12.9898, 78.233))) * 43758.5453), gv = fract(gh * 91.7 + dot(normalize(vViewPosition), vec3(3.1, 5.3, 2.7)) * 2.0); totalEmissiveRadiance += vec3(0.55, 0.6, 0.7) * step(0.985, gh) * smoothstep(0.86, 1.0, gv) * smoothstep(16.0, 5.0, gDist) * directGlimt; }`); if (!lite) s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 uGlimt;\n#define directGlimt uGlimt.x\nvoid main() {'), s.uniforms.uGlimt = GLIMT; };
-    mat.customProgramCacheKey = () => 'sno' + n + (lite ? 1 : 0); const m = new THREE.Mesh(natet(l.N, n ? Math.round(L[n - 1].N * L[n - 1].cell / l.cell) : 0), mat); m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 0.9; m.visible = false; m.userData.keep = true; scene.add(m); return m; });
+    mat.customProgramCacheKey = () => 'sno' + n + (lite ? 1 : 0); return lager(l, n ? Math.round(L[n - 1].N * L[n - 1].cell / l.cell) : 0, mat).map(m => { m.renderOrder = 0.9; scene.add(m); return m; }); });
   const GLIMT = { value: new THREE.Vector3(1, 0, 0) }; let on = false, seT = 0, nagon = false;
-  return { L, glimt: GLIMT,
+  return { L, glimt: GLIMT, get pa() { return on; },
     // Hur högt snön når över marken just här, innan någon har trampat i den.
     topp(x, z) { if (!on) return 0; for (const l of [L[0], L[1]]) { const g = l.las(x, z, 1); if (g === null) continue; return g * Math.max(l.las(x, z, 3), smooth(0.42, 0.95, l.las(x, z, 2) * SNOW.value)); } return 0; },
+    // Ligger hela rutan under minst d meter snö? null: det går inte att säga ännu. Gräset där syns inte och behöver inte ritas.
+    tackt(x0, x1, z0, z1, d) { if (!on) return false; const l = L[2]; for (let x = x0; x < x1 + 2; x += 2.5) for (let z = z0; z < z1 + 2; z += 2.5) { const a = Math.min(x, x1), b = Math.min(z, z1), h = l.las(a, b, 1); if (h === null) return null; if (h * Math.max(l.las(a, b, 3), smooth(0.42, 0.95, l.las(a, b, 2) * SNOW.value)) < d) return false; } return true; },
     update(dt, x, z, nara, ms0 = 3) { const vis = v => { on = v; for (const m of ms) m.visible = v; }; if (!nara) { if (on) vis(false); return; }
       const cx = mitt(x), cz = mitt(z), S = U.uSm.value, slut = performance.now() + ms0;
       if (cx !== S.x || cz !== S.y || !L[0].on) { const k = L.map(l => l.k.value.clone()); let ok = true; for (let n = 2; n >= 0 && ok; n--) ok = L[n].till(cx, cz, slut); if (ok) { S.set(cx, cz, R); seT = 0; } else { L.forEach((l, n) => l.k.value.copy(k[n])); if (Math.max(Math.abs(cx - S.x), Math.abs(cz - S.y)) > 4) { L[0].on = false; vis(false); return; } } }
