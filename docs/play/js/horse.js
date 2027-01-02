@@ -1,13 +1,13 @@
 // Hästen: byggd av enkla former i kod, med kodade gångarter.
 // Hela modellen ligger bakom buildHorse() så att den kan bytas mot en köpt modell senare.
 import * as THREE from 'three';
-import { TRAMP } from './mark.js?v=1798885219';
-import { buildHair, hairMaterial, hairDepth, splitHair, buildBridle, tidy } from './har.js?v=1798885219';
-import { CW, CH, paint } from './care.js?v=1798885219';
-import { backlit } from './fx.js?v=1798885219';
-import { tackGeos, TK } from './tackmesh.js?v=1798885219';
-import { clamp, lerp, smooth, rng } from './util.js?v=1798885219';
-import { colorOf } from './data.js?v=1798885219';
+import { TRAMP } from './mark.js?v=1798886601';
+import { buildHair, hairMaterial, hairDepth, splitHair, buildBridle, tidy } from './har.js?v=1798886601';
+import { CW, CH, paint } from './care.js?v=1798886601';
+import { backlit } from './fx.js?v=1798886601';
+import { tackGeos, TK } from './tackmesh.js?v=1798886601';
+import { clamp, lerp, smooth, rng } from './util.js?v=1798886601';
+import { colorOf } from './data.js?v=1798886601';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -493,7 +493,7 @@ export function buildHorse() {
         if (!lg.hind) { lg.up.rotation.x = u - f * 0.35 - ft * 1.0 - reach * 0.45; lg.lo.rotation.x = f + ft * 1.7; }
         else { lg.up.rotation.x = 0.3 + u * 0.9 + f * 0.15 + ht * 0.5 - (jm ? smooth(0, 0.2, jt) * smooth(0.45, 0.25, jt) * 0.5 : 0); lg.lo.rotation.x = -0.3 - f * 0.75 - ht * 1.2; }
       });
-      const pitchJ = jm ? -0.42 * Math.cos(Math.PI * jt) * Math.pow(Math.sin(Math.PI * jt), 0.4) : 0;
+      const pitchJ = jm ? -0.42 * Math.cos(Math.PI * jt) * Math.pow(Math.sin(Math.PI * jt), 0.4) * (0.4 + 0.6 * clamp(sp / 4, 0, 1)) : 0;   // på stället lyfter hästen rakare
 let rear = 0;
       if (S.trick) { S.trick.t += dt / (S.trick.kind === 'stegra' ? 2 : 1.3); if (S.trick.t >= 1) S.trick = null; else if (S.trick.kind === 'stegra') rear = Math.min(1, Math.sin(Math.PI * S.trick.t) * 1.6); }
       S.rear = rear; blob.visible = HORSE_OPT.blob && jt < 0;

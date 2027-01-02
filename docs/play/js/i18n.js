@@ -512,6 +512,8 @@ const EN = [
   ["{} stannar vid kanten. Det är för högt att hoppa här.", "{1} stops at the edge. It’s too high to jump here."],
   ["Luftfärd", "Air time"],
   ["Rekord!", "Record!"],
+  ["Håll in W i galopp, så springer hästen ännu fortare.", "Hold W while galloping to make your horse run even faster."],
+  ["Full fart! Nu springer hästen så fort den kan.", "Full speed! Your horse is running as fast as it can."],
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };

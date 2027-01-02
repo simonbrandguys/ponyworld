@@ -6,11 +6,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const _m = new THREE.Matrix4(), _f = new THREE.Frustum(), _v = new THREE.Vector3(), _u = new THREE.Vector3(0, 1, 0);
 // Vad som syns just nu. all: vattnet speglar världen i den här bilden, och då ser även spegelkameran den. Då är allt med.
 export const VY = { P: new Float64Array(24), x: 0, z: 0, all: true, cam: null, sun: new Float64Array(8), dx: 0, dy: -1, dz: 0 };
-export function setView(cam, sun, all) {
+// pad: så många radianer utanför bilden som också räknas som synligt. flytt: så många meter kameran får röra sig innan urvalet måste göras om.
+const _w = new THREE.Matrix4();
+export function setView(cam, sun, all, pad = 0, flytt = 0) {
   cam.updateMatrixWorld(); VY.cam = cam; VY.all = all; VY.x = cam.position.x; VY.z = cam.position.z;
-  _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); _f.planes.forEach((p, i) => { VY.P[i * 4] = p.normal.x; VY.P[i * 4 + 1] = p.normal.y; VY.P[i * 4 + 2] = p.normal.z; VY.P[i * 4 + 3] = p.constant; });
+  _w.copy(cam.projectionMatrix); if (pad) for (const i of [0, 5]) _w.elements[i] = 1 / Math.tan(Math.min(1.5, Math.atan(1 / _w.elements[i]) + pad));
+  _f.setFromProjectionMatrix(_m.multiplyMatrices(_w, cam.matrixWorldInverse)); _f.planes.forEach((p, i) => { VY.P[i * 4] = p.normal.x; VY.P[i * 4 + 1] = p.normal.y; VY.P[i * 4 + 2] = p.normal.z; VY.P[i * 4 + 3] = p.constant + flytt; });
   // Skuggkartans ruta sedd från solen: två axlar, mitten längs dem och halva bredden.
-  const s = VY.sun; s[7] = 0; if (sun && sun.castShadow) { const d = _v.subVectors(sun.position, sun.target.position).normalize(), l = Math.hypot(d.x, d.z) || 1, ax = d.z / l, az = -d.x / l, bx = d.y * az, by = d.z * ax - d.x * az, bz = -d.y * ax, t = sun.target.position; s[0] = ax; s[1] = az; s[2] = bx; s[3] = by; s[4] = bz; s[5] = t.x * ax + t.z * az; s[6] = t.x * bx + t.y * by + t.z * bz; s[7] = sun.shadow.camera.right; VY.dx = -d.x; VY.dy = -d.y; VY.dz = -d.z; }
+  const s = VY.sun; s[7] = 0; if (sun && sun.castShadow) { const d = _v.subVectors(sun.position, sun.target.position).normalize(), l = Math.hypot(d.x, d.z) || 1, ax = d.z / l, az = -d.x / l, bx = d.y * az, by = d.z * ax - d.x * az, bz = -d.y * ax, t = sun.target.position; s[0] = ax; s[1] = az; s[2] = bx; s[3] = by; s[4] = bz; s[5] = t.x * ax + t.z * az; s[6] = t.x * bx + t.y * by + t.z * bz; s[7] = sun.shadow.camera.right + flytt; VY.dx = -d.x; VY.dy = -d.y; VY.dz = -d.z; }
 }
 export function seen(x, y, z, r) { const P = VY.P; for (let i = 0; i < 24; i += 4) if (P[i] * x + P[i + 1] * y + P[i + 2] * z + P[i + 3] < -r) return false; return true; }
 // Kan skuggan härifrån falla på något som syns? Skuggan följer solens strålar bort från saken. Ligger hela den vägen utanför
@@ -32,6 +35,21 @@ export function splitDraw(im) {
 }
 export function upload(a, n) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
 
+// ---------- När urvalet görs om ----------
+// Att göra om ett urval betyder att skicka nya listor till grafikkortet, och när man svänger tvärt blev det trettio listor varje bild. Därför väljs
+// allt ut med lite marginal runt bilden, och görs inte om förrän kameran har vridits eller flyttats så långt att marginalen snart är slut.
+// Ju snabbare man svänger, desto större marginal. grupper: funktioner som väljer ut var sin sak. De turas om, högst en per bild när det går.
+export function urvalet(grupper) {
+  const L = grupper.map(f => ({ f, q: new THREE.Quaternion(0, 0, 0, 0), p: new THREE.Vector3(1e9, 0, 0), pad: 0 })), q0 = new THREE.Quaternion(), FLYTT = 1.5; let fart = 0, tur = 0, fov = 0;
+  const vinkel = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a.dot(b))));
+  return { pad: () => clampPad(fart), flytt: FLYTT, glom() { fov = 0; }, kor(cam, sun) {
+    fart = Math.max(fart * 0.9, Math.min(0.1, vinkel(q0, cam.quaternion))); q0.copy(cam.quaternion); const pf = cam.projectionMatrix.elements[0] + cam.projectionMatrix.elements[5] * 7, allt = Math.abs(pf - fov) > fov * 0.015; if (allt) fov = pf; let gjort = 0, n = L.length;
+    for (let i = 0; i < n; i++) { const g = L[(tur + i) % n], v = vinkel(g.q, cam.quaternion), d = g.p.distanceTo(cam.position), maste = allt || !(v + fart * 0.5 < g.pad) || d > FLYTT * 0.8;
+      if (!maste && (gjort || (v + fart * 1.5 < g.pad && d < FLYTT * 0.5))) continue;
+      g.pad = clampPad(fart); g.q.copy(cam.quaternion); g.p.copy(cam.position); setView(cam, sun, false, g.pad, FLYTT); g.f(cam); gjort++; if (!maste) tur = (tur + i + 1) % n; }
+    return gjort; } }; }
+const clampPad = f => Math.min(0.22, 0.035 + f * 4.5);
+
 // ---------- Många likadana saker som står stilla ----------
 const LIST = [];
 // far: där materialet redan har tonat bort saken helt. pad: så mycket vinden kan flytta den.
@@ -40,12 +58,15 @@ export function thin(im, { far = 0, pad = 0.6 } = {}) {
   const T = { im, n, far, pad, c: geo.boundingSphere.center, r: geo.boundingSphere.radius, S: new Float32Array(n * 4), ids: new Int32Array(n).fill(-1), cur: -1, tmp: new Int32Array(n), sh: new Int32Array(n), at: [] };
   const own = [im.instanceMatrix, im.instanceColor, ...Object.values(geo.attributes).filter(a => a.isInstancedBufferAttribute)].filter(Boolean); T.at = own.map(a => { a.setUsage(THREE.DynamicDrawUsage); return { a, src: a.array.slice(), k: a.itemSize }; });
   T.measure = () => { const M = T.at[0].src; for (let i = 0; i < n; i++) { const o = i * 16, c = T.c; T.S[i * 4] = M[o] * c.x + M[o + 4] * c.y + M[o + 8] * c.z + M[o + 12]; T.S[i * 4 + 1] = M[o + 1] * c.x + M[o + 5] * c.y + M[o + 9] * c.z + M[o + 13]; T.S[i * 4 + 2] = M[o + 2] * c.x + M[o + 6] * c.y + M[o + 10] * c.z + M[o + 14];
-      const s = Math.sqrt(Math.max(M[o] ** 2 + M[o + 1] ** 2 + M[o + 2] ** 2, M[o + 4] ** 2 + M[o + 5] ** 2 + M[o + 6] ** 2, M[o + 8] ** 2 + M[o + 9] ** 2 + M[o + 10] ** 2)); T.S[i * 4 + 3] = s < 0.0015 ? -1 : T.r * s + pad; } T.cur = -1; };   // -1: krympt till ingenting, ritas aldrig
+      const s = Math.sqrt(Math.max(M[o] ** 2 + M[o + 1] ** 2 + M[o + 2] ** 2, M[o + 4] ** 2 + M[o + 5] ** 2 + M[o + 6] ** 2, M[o + 8] ** 2 + M[o + 9] ** 2 + M[o + 10] ** 2)); T.S[i * 4 + 3] = s < 0.0015 ? -1 : T.r * s + pad; } T.cur = -1; T.gen = -1; };   // -1: krympt till ingenting, ritas aldrig
   T.measure(); splitDraw(im); im.userData.still = true; im.userData.seen = im.userData.all = n; LIST.push(T); return T;
 }
 export const thinned = () => LIST.map(T => T.im);
-export function thinAll() {
-  for (const T of LIST) { const im = T.im; if (!im.visible || (im.frustumCulled && !im.castShadow && !VY.all && !seen(im.boundingSphere.center.x, im.boundingSphere.center.y, im.boundingSphere.center.z, im.boundingSphere.radius + T.pad))) continue;
+// bara: tar bara dem som har blivit synliga sedan förra urvalet.
+let GEN = 0;
+export const thinNya = () => LIST.some(T => T.im.visible && T.gen !== GEN);
+export function thinAll(bara = false) { if (!bara) GEN++;
+  for (const T of LIST) { const im = T.im; if (!im.visible || T.gen === GEN) continue; T.gen = GEN; if ( (im.frustumCulled && !im.castShadow && !VY.all && !seen(im.boundingSphere.center.x, im.boundingSphere.center.y, im.boundingSphere.center.z, im.boundingSphere.radius + T.pad))) continue;
     const S = T.S, L = T.tmp; let a = 0, b = 0;
     for (let i = 0; i < T.n; i++) { const o = i * 4, r = S[o + 3]; if (r < 0) continue; const x = S[o], y = S[o + 1], z = S[o + 2];
       if (T.far && (x - VY.x) ** 2 + (z - VY.z) ** 2 > (T.far + r) ** 2) continue;
