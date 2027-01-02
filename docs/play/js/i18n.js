@@ -507,6 +507,11 @@ const EN = [
   ["Sitt av bredvid din häst. Tryck F för att klappa, G för att mata och B för att borsta. Vid husen i startbyn finns fler sätt att sköta om den.", "Dismount next to your horse. Press F to pat, G to feed and B to brush. The houses in the starting village offer more ways to care for it."],
   ["Tryck N när du sitter på hästen eller står bredvid den, och svara på det den säger.", "Press N while you’re riding or standing next to your horse, and answer what it says."],
   ["Rid ner till en sjö eller en å och stanna vid vattenkanten. Tryck sedan J.", "Ride down to a lake or stream and stop at the water’s edge. Then press J."],
+  ["{} vägrar. Det är för högt att hoppa här.", "{1} refuses. It’s too high to jump here."],
+  ["{} stannar vid kanten. Ta fart och hoppa om du vill ner.", "{1} stops at the edge. Pick up speed and jump if you want to get down."],
+  ["{} stannar vid kanten. Det är för högt att hoppa här.", "{1} stops at the edge. It’s too high to jump here."],
+  ["Luftfärd", "Air time"],
+  ["Rekord!", "Record!"],
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };

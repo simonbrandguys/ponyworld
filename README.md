@@ -6,6 +6,8 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
 
 - Ridning i halt, skritt, trav och galopp
 - Hopp som laddas: håll in knappen och släpp mitt i ringen för högsta hoppet. Felfria hopp ger poäng
+- Luftfärd: från kanter och klippor upp till 14 meter (20 ner i djupt vatten) flyger hästen fritt, och mer än
+  1,1 sekunder i luften ger poäng. Gränserna står överst under Luftfärd i `js/game.js`
 - En startby med hus för allt hästen behöver: putsplats och butik vid stallet, tvättstall, foderbod, sadelmakare, hovslagare och veterinär
 - Tre stugor att gå in i
 - Tre kameravyer: långt ifrån, nära och ryttarens ögon, plus närbild vid skötsel
