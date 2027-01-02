@@ -93,7 +93,7 @@ void grassCalc(){
   float wv = sin(uT * 1.6 + w.x * 0.33 + w.y * 0.27) * 0.22 + sin(uT * 3.3 + w.x * 1.1 + aOff.w * 6.0) * 0.08 + vGust * 0.42;
   vec2 away = w + p.xz - uP.xz; float dd = max(length(away), 0.05), push = (1.0 - smoothstep(0.4, 1.7, dd)) * 0.9 / max(1.0, tall * 0.7);
   p.x += p.y * (wv + push * away.x / dd); p.z += p.y * (wv * 0.6 + push * away.y / dd); p.y *= (1.0 - 0.55 * push) * (1.0 - 0.12 * vGust);
-  fz *= clamp(0.4 + 0.5 * tall, 0.5, 0.9); if (fz > 0.0) { ${stam ? 'if (aTip > 0.5) { vFq.y = -max(1.0, length(vec3(p.x - rot.x, p.y, p.z - rot.y)) / fz); p = vec3(rot.x, 0.0, rot.y); } else p += fo * fz;' : 'p += fo * fz;'} }
+  fz *= clamp(0.35 + 0.45 * tall, 0.45, 0.8); if (fz > 0.0) { ${stam ? 'if (aTip > 0.5) { vFq.y = -max(1.0, length(vec3(p.x - rot.x, p.y, p.z - rot.y)) / fz); p = vec3(rot.x, 0.0, rot.y); } else p += fo * fz;' : 'p += fo * fz;'} }
   gPos = vec3(w.x + p.x, h + p.y, w.y + p.z); vTip = aTip; vSh = treeShade(w, dist) * (1.0 - 0.28 * tk); if (rel.y > 0.02) vSh *= mix(vec3(1.0), vec3(0.5, 0.57, 0.7), rel.y * tkS(uB, uBk, w / uBk.z, h + 0.1));
 }
 void main() { grassCalc();`)

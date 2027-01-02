@@ -66,7 +66,7 @@ export function buildHovar(root, body, tilt, rig, mark) {
       }
       SP.needsUpdate = SC.needsUpdate = true; sk2.visible = true;
       // Står benen mer böjda än de ska reser sig kroppen, fram och bak var för sig, så att hästen inte ser hopkrupen ut. I fart sköter gången det själv.
-      { const lugn = st.jump >= 0 ? 0 : sm(3.2, 1.2, sp), F = fri[0] < 9 ? fri[0] - 0.004 : 0, B = fri[1] < 9 ? fri[1] - 0.004 : 0, e = 1 - Math.exp(-dt * 7); hoj += (clamp(hoj + (F + B) / 2, 0, 0.3) * lugn - hoj) * e; nick += (clamp(nick + (F - B) / 1.3, -0.2, 0.2) * lugn - nick) * e; }
+      { const lugn = st.jump >= 0 ? 0 : sm(3.2, 1.2, sp), d = v => (v > 8 ? 0 : Math.sign(v) * Math.max(0, Math.abs(v) - 0.012)), F = d(fri[0]), B = d(fri[1]), e = 1 - Math.exp(-dt * 3.5); hoj += (clamp(hoj + (F + B) / 2, 0, 0.3) * lugn - hoj) * e; nick += (clamp(nick + (F - B) / 1.3, -0.2, 0.2) * lugn - nick) * e; }
       sank += (clamp(sank + (brist > -1 ? brist : 0), 0, 0.14) - sank) * (1 - Math.exp(-dt * 12));
     } };
 }
