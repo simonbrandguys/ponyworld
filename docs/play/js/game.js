@@ -1,16 +1,16 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber, touch } from './util.js?v=1798890519';
-import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798890519';
-import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798890519';
-import { NIGHT } from './build.js?v=1798890519';
-import { dynHit } from './life.js?v=1798890519';
-import { SHAPES, bodyHit } from './krock.js?v=1798890519';
-import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798890519';
-import { stenTopp, stenVag, stenStopp, KLIV, KROPP, HOG } from './stenar.js?v=1798890519';
-import { STRAND, SKOG, trackAway } from './tracks.js?v=1798890519';
-import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798890519';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798890519';
+import { clamp, lerp, angDiff, dayNumber, touch } from './util.js?v=1798892175';
+import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798892175';
+import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798892175';
+import { NIGHT } from './build.js?v=1798892175';
+import { dynHit } from './life.js?v=1798892175';
+import { SHAPES, bodyHit } from './krock.js?v=1798892175';
+import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798892175';
+import { stenTopp, stenVag, stenStopp, KLIV, KROPP, HOG } from './stenar.js?v=1798892175';
+import { STRAND, SKOG, trackAway } from './tracks.js?v=1798892175';
+import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798892175';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798892175';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -777,7 +777,8 @@ export function createGame(save, cb) {
       if (S.wave >= 0) { S.wave += dt / 1.6; if (S.wave > 1) S.wave = -1; }
       if (S.streak > 0) { S.streakT += dt; if (S.streakT > 30) S.streak = 0; }
       S.dayT += dt;
-      if (S.dayT > 30) { S.dayT = 0; if (save.day !== Math.floor(Date.now() / 900e3)) { refreshShoes(); say('newshoes', 'Nya hästskor har dykt upp ute i världen.', 60); } }
+      // Nya hästskor kommer utan meddelande: de syns ute i världen ändå.
+      if (S.dayT > 30) { S.dayT = 0; if (save.day !== Math.floor(Date.now() / 900e3)) refreshShoes(); }
     },
     get care() { return care; }, loadCare, syncCare,
     // När man har skött om hästen för hand. Bandet växer efter hur mycket man faktiskt gjorde, och mer än med snabbknapparna.

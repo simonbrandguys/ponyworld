@@ -777,7 +777,8 @@ export function createGame(save, cb) {
       if (S.wave >= 0) { S.wave += dt / 1.6; if (S.wave > 1) S.wave = -1; }
       if (S.streak > 0) { S.streakT += dt; if (S.streakT > 30) S.streak = 0; }
       S.dayT += dt;
-      if (S.dayT > 30) { S.dayT = 0; if (save.day !== Math.floor(Date.now() / 900e3)) { refreshShoes(); say('newshoes', 'Nya hästskor har dykt upp ute i världen.', 60); } }
+      // Nya hästskor kommer utan meddelande: de syns ute i världen ändå.
+      if (S.dayT > 30) { S.dayT = 0; if (save.day !== Math.floor(Date.now() / 900e3)) refreshShoes(); }
     },
     get care() { return care; }, loadCare, syncCare,
     // När man har skött om hästen för hand. Bandet växer efter hur mycket man faktiskt gjorde, och mer än med snabbknapparna.
