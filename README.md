@@ -14,6 +14,7 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
   1,1 sekunder i luften ger poäng. Gränserna står överst under Luftfärd i `js/game.js`
 - Skuggor från det som står still: kullar, klippor och hus skuggar landskapet på några hundra meters håll. Kartorna sparas mellan bilderna och ritas om lite i taget (`js/fjarr.js`), så den vanliga skuggkartan ritar bara det som rör sig
 - Ojämn mark och levande snö: vågor, tuvor och gropar med riktig höjd som mjuknar mot vägar, hus och vatten, ritade i ett fint lager runt spelaren (`js/tacke.js`). Snön ligger i vindformade drivor, trycks ner av hovar och fötter och yr upp när man rider (`js/sno.js`). Träd och stenar blir vita när det snöar. Bara det som syns ritas, och på håll har mark och stenar enklare former men samma ljus (`glesa` i `js/urval.js`)
+- Dimma som lägger sig i dalar och sänkor, tätast på morgonen och kvällen (`js/dalar.js`), och skuggor från tuvor och drivor när solen står lågt (`SKUGG_GLSL` i `js/tacke.js`)
 - När hästen står still och i menyer ritas 30 bilder per sekund i stället för 60, för att spara batteri (`lugn` i `js/main.js`)
 - Färgsättningen Gyllene timme ligger i `js/farg.js`. Lägg till `?farg=gammal` i adressen för att jämföra med de tidigare färgerna
 - En startby med hus för allt hästen behöver: putsplats och butik vid stallet, tvättstall, foderbod, sadelmakare, hovslagare och veterinär
@@ -31,7 +32,7 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
 - Band till hästen som växer utan tak
 - Konto med unikt användarnamn där allt sparas
 - Hem-knappen: flyttar spelaren och hästen direkt till det egna stallet, var i världen de än är
-- 27 emotes till fots och till häst, från att buga och slänga en kyss till bakåtvolt, käpphäst och att stå på hästryggen. Knapp 1 på datorn, pratbubblan på mobilen
+- 27 emotes till fots och till häst (tio har alla från början, resten köps för hästskor eller hittas i världen), från att buga och slänga en kyss till bakåtvolt, käpphäst och att stå på hästryggen. Knapp 1 på datorn, pratbubblan på mobilen
 - Samridning: andra som har spelet öppet samtidigt syns i världen
 
 ## Köra spelet lokalt
@@ -90,7 +91,8 @@ npx serve .
 | `js/rider.js` | Ryttarens modell, kläder och rörelser |
 | `js/talk.js` | Samtalet med hästen: väljer bland färdigskrivna repliker och tolkar det spelaren skriver |
 | `js/talk_xx.js` | Hästens repliker, en fil per språk. Kontrollera dem med `node tools/check_talk.mjs` |
-| `js/emotes.js` | Emotes: listan och rörelserna. En ny läggs sist i listan, och får sin bild av `node tools/ting/bilder.mjs emote` |
+| `js/emoljud.js` | Ljuden till emotes: vad som låter och när |
+| `js/emotes.js` | Emotes: listan, priserna och rörelserna. En ny läggs sist i listan, och får sin bild av `node tools/ting/bilder.mjs emote` |
 | `js/social.js` | Väljaren för emotes, hälsningar och chatt med ordfilter |
 | `js/i18n.js` | Språk: svenska och engelska |
 | `js/data.js` | Allt som går att välja och låsa upp, samt sparningens innehåll |

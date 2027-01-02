@@ -1,6 +1,6 @@
 // Backarna: höjder med avsatser, klippor där berget går i dagen, grässlänter att rida upp för, raviner och trädgrupper. Den första ligger norr om stallgården.
 // Här finns bara form och platser. Marken ritas och mäts av world.js, och klippblocken ritas i backarview.js.
-import { clamp, lerp, smooth, noise, fbm, rng } from './util.js?v=1798893956';
+import { clamp, lerp, smooth, noise, fbm, rng } from './util.js?v=1798894129';
 
 // mot: punkten som klipporna vetter åt. ph ger varje höjd sina egna former. h1 och h2: avsatsernas höjd i meter. d1: hur långt ut den nedre kanten ligger, gap: avståndet mellan kanterna.
 // boj: kantens båge, plus ger en udde och minus en gryta. klipp: plus ger mer klippa och minus mer grässlänt. gran: andelen trädgrupper med gran. De får inte överlappa varandra, vägarna eller vattnet.

@@ -93,13 +93,19 @@ export function tiles(mesh, size, pad = 1, grov = null) {
   mesh.layers.mask = 0; mesh.userData.keep = true; return mesh;
 }
 
-// Slår ihop fyra, sexton eller sextiofyra rutor till en där marken är nästan plan. Skarvarna blir mindre än en bildpunkt på det avståndet.
-function glesa(g, c, { n, tol }) { const Y = g.attributes.position.array, N = g.attributes.normal.array, har = new Map(), ut = [];   // har: rutans första hörn och var den står
-  for (let t = 0; t < c.length;) { if (t + 5 < c.length && c[t + 5] === c[t] + n + 1 && c[t + 2] === c[t] + 1) { har.set(c[t], t); t += 6; } else { ut.push(c[t], c[t + 1], c[t + 2]); t += 3; } }
+// Slår ihop fyra, sexton eller sextiofyra rutor till en där marken är nästan plan. Kanterna tar med alla hörn som grannarna använder,
+// så att det aldrig blir en glipa där himlen lyser igenom.
+function glesa(g, c, { n, tol }) { const Y = g.attributes.position.array, N = g.attributes.normal.array, har = new Map(), ut = [], hela = new Set(), B = [], ar = new Set();   // har: rutans första hörn och var den står
+  for (let t = 0; t < c.length;) { if (t + 5 < c.length && c[t + 5] === c[t] + n + 1 && c[t + 2] === c[t] + 1) { har.set(c[t], t); hela.add(c[t]); t += 6; } else { for (let e = 0; e < 3; e++) { ut.push(c[t + e]); ar.add(c[t + e]); } t += 3; } }
   const jamn = (a, s) => { const b = a + s, d = a + s * n, e = d + s; for (let j = 0; j <= s; j++) for (let i = 0; i <= s; i++) { const k = a + j * n + i, f = i / s, h = j / s, w = f + h <= 1 ? [1 - f - h, f, h, 0] : [0, 1 - h, 1 - f, f + h - 1]; if (Math.abs(Y[a * 3 + 1] * w[0] + Y[b * 3 + 1] * w[1] + Y[d * 3 + 1] * w[2] + Y[e * 3 + 1] * w[3] - Y[k * 3 + 1]) > tol) return false;
       let x = 0, y = 0, z = 0; [a, b, d, e].forEach((q, m) => { x += N[q * 3] * w[m]; y += N[q * 3 + 1] * w[m]; z += N[q * 3 + 2] * w[m]; }); if ((x * N[k * 3] + y * N[k * 3 + 1] + z * N[k * 3 + 2]) / (Math.hypot(x, y, z) || 1) < 0.9945) return false; } return true; };
-  for (const s of [8, 4, 2]) for (const a of [...har.keys()]) { if (!har.has(a) || (a % n) % s || Math.floor(a / n) % s) continue; let ok = true; for (let j = 0; j < s && ok; j++) for (let i = 0; i < s && ok; i++) ok = har.has(a + j * n + i); if (!ok || !jamn(a, s)) continue; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) har.delete(a + j * n + i); ut.push(a, a + s * n, a + s, a + s, a + s * n, a + s * n + s); }
-  for (const t of har.values()) for (let e = 0; e < 6; e++) ut.push(c[t + e]); return ut; }
+  for (const s of [8, 4, 2]) for (const a of [...har.keys()]) { if (!har.has(a) || (a % n) % s || Math.floor(a / n) % s) continue; let ok = true; for (let j = 0; j < s && ok; j++) for (let i = 0; i < s && ok; i++) ok = har.has(a + j * n + i); if (!ok || !jamn(a, s)) continue; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) har.delete(a + j * n + i); B.push([a, s]); }
+  for (const t of har.values()) for (let e = 0; e < 6; e++) { ut.push(c[t + e]); ar.add(c[t + e]); }
+  for (const [a, s] of B) for (const q of [a, a + s, a + s * n, a + s * n + s]) ar.add(q);
+  for (const [a, s] of B) { const R = [], lagg = (k, granne) => { if (ar.has(k) || !hela.has(granne)) R.push(k); };   // runt kanten, moturs sett uppifrån
+    for (let j = 0; j < s; j++) lagg(a + j * n, a + j * n - 1); for (let i = 0; i < s; i++) lagg(a + s * n + i, a + s * n + i); for (let j = s; j > 0; j--) lagg(a + j * n + s, a + (j - 1) * n + s); for (let i = s; i > 0; i--) lagg(a + i, a - n + i - 1);
+    if (R.length === 4) ut.push(a, a + s * n, a + s, a + s, a + s * n, a + s * n + s); else { const m = a + (s / 2) * (n + 1); R.forEach((k, i) => ut.push(m, k, R[(i + 1) % R.length])); } }
+  return ut; }
 
 // ---------- Sammanslagning ----------
 // Delar som står still och har samma material blir ett enda föremål, och ritas då med ett anrop i stället för tjugo.

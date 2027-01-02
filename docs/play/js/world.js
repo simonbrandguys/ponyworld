@@ -1,34 +1,35 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { fjarrSkuggor } from './fjarr.js?v=1798893956';
-import { setView, urvalet, thinNya, settle, shadeCull, fuse, thinned, thin, thinAll, tiles } from './urval.js?v=1798893956';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js?v=1798893956';
-import { tr, getLang } from './i18n.js?v=1798893956';
-import { buildGrass, GRASS_CLR } from './grass.js?v=1798893956';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist, touch, andas } from './util.js?v=1798893956';
-import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL, SNOW } from './fx.js?v=1798893956';
+import { fjarrSkuggor } from './fjarr.js?v=1798894129';
+import { setView, urvalet, thinNya, settle, shadeCull, fuse, thinned, thin, thinAll, tiles } from './urval.js?v=1798894129';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js?v=1798894129';
+import { tr, getLang } from './i18n.js?v=1798894129';
+import { buildGrass, GRASS_CLR } from './grass.js?v=1798894129';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist, touch, andas } from './util.js?v=1798894129';
+import { buildDalar } from './dalar.js?v=1798894129';
+import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL, SNOW } from './fx.js?v=1798894129';
 export { SNOW };
-import { STENAR, addSten } from './stenar.js?v=1798893956';
-import { buildTacke } from './tacke.js?v=1798893956';
-import { buildSno } from './sno.js?v=1798893956';
-import { YTA, SPAR, SPAR_GLSL, loadYta, MARK_PRE, MARK_MAIN, MARK_SPAR, MARK_GLOW, stenMaterial } from './mark.js?v=1798893956';
-import { block } from './natur.js?v=1798893956';
-import { backe, backeK, iBacke, backeFarg, placera, vaggKrock } from './backar.js?v=1798893956';
-import { buildBackar } from './backarview.js?v=1798893956';
-import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798893956';
-import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, FALL, ISLES, headland } from './land.js?v=1798893956';
-import { SKOG, WILDJUMPS } from './tracks.js?v=1798893956';
+import { STENAR, addSten } from './stenar.js?v=1798894129';
+import { buildTacke, TACKE } from './tacke.js?v=1798894129';
+import { buildSno } from './sno.js?v=1798894129';
+import { YTA, SPAR, SPAR_GLSL, loadYta, MARK_PRE, MARK_MAIN, MARK_SPAR, MARK_GLOW, stenMaterial } from './mark.js?v=1798894129';
+import { block } from './natur.js?v=1798894129';
+import { backe, backeK, iBacke, backeFarg, placera, vaggKrock } from './backar.js?v=1798894129';
+import { buildBackar } from './backarview.js?v=1798894129';
+import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798894129';
+import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, FALL, ISLES, headland } from './land.js?v=1798894129';
+import { SKOG, WILDJUMPS } from './tracks.js?v=1798894129';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
-import { buildLand } from './landview.js?v=1798893956';
-import { buildSky, waterMat } from './himmel.js?v=1798893956';
-import { SPOTS } from './spots.js?v=1798893956';
-import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798893956';
-import { buildWild } from './wildview.js?v=1798893956';
-import { loadTrees, treeField, nearFade } from './trad.js?v=1798893956';
-import { buildSites } from './sitesview.js?v=1798893956';
-import { rampAt } from './land.js?v=1798893956';
-import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798893956';
-import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798893956';
+import { buildLand } from './landview.js?v=1798894129';
+import { buildSky, waterMat } from './himmel.js?v=1798894129';
+import { SPOTS } from './spots.js?v=1798894129';
+import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798894129';
+import { buildWild } from './wildview.js?v=1798894129';
+import { loadTrees, treeField, nearFade } from './trad.js?v=1798894129';
+import { buildSites } from './sitesview.js?v=1798894129';
+import { rampAt } from './land.js?v=1798894129';
+import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798894129';
+import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798894129';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
@@ -1523,6 +1524,7 @@ export async function buildWorld(scene, q) {
   const GP = terrain.geometry.attributes.position.array, gHojd = (x, z) => { if (Math.max(Math.abs(x), Math.abs(z)) >= SIZE / 2) return coarseAt(x, z); const u = (x + SIZE / 2) / 6.25, v = (z + SIZE / 2) / 6.25, i = Math.min(319, Math.floor(u)), j = Math.min(319, Math.floor(v)), f = u - i, g = v - j, at = (a, b) => GP[(b * 321 + a) * 3 + 1]; return f + g <= 1 ? at(i, j) + (at(i + 1, j) - at(i, j)) * f + (at(i, j + 1) - at(i, j)) * g : at(i + 1, j + 1) + (at(i, j + 1) - at(i + 1, j + 1)) * (1 - f) + (at(i + 1, j) - at(i + 1, j + 1)) * (1 - g); };
   const tacke = buildTacke(scene, { inne: terrain, ute: outerG, lite: LITE, size: SIZE, fyll: (x, z, ut, k) => { x = clamp(x, -2599, 2599); z = clamp(z, -2599, 2599); const e = 0.01, fin = isFine(x + e, z + e) && isFine(x - e, z - e) && isFine(x + e, z - e) && isFine(x - e, z + e), kn = fin || isFine(x + e, z + e) || isFine(x - e, z - e) || isFine(x + e, z - e) || isFine(x - e, z + e); if (kn) { ut[k] = ut[k + 1] = terrainAt(x, z); ut[k + 2] = fin ? 1 : 0; ut[k + 3] = 0; return; } const g = gHojd(x, z), m = tuMask(x, z); ut[k + 1] = g; ut[k] = m > 0 ? lerp(g, terrainAt(x, z), Math.min(1, m * 1.5)) : g; ut[k + 2] = 0; ut[k + 3] = m; } });
   const sno = typeof document === 'undefined' || !GROUND.det ? null : buildSno(scene, { hojd: terrainAt, det: GROUND.det, lite: LITE, size: SIZE, SNOW, tid: WIND, fri: (x, z) => { const h = terrainAt(x, z), l = x * x + z * z > 672400 ? levelAt(x, z) : null; if ((l !== null && h < l + 0.15) || deckNear(x, z) || caveAt(x, z, h) || houseAt(x, z, 0.8)) return 0; return smooth(1.9, 4.2, roadDist(x, z)) * smooth(0.2, 1.6, laneDist(x, z)) * (x * x + z * z < 672400 ? smooth(1.4, 3.4, pathDist(x, z)) : 1); } });
+  const dalar = typeof document === 'undefined' ? null : buildDalar(OH, ON, OUT);
   tiles(terrain, 350, 1, { n: 321, fran: 170, tol: 0.25 }); tiles(outerG, 870);
   await andas(0.68);
   // Träden ute i områdena tar emot, precis som i mitten. På svagare enheter ritas vartannat träd, och då är det bara de som tar emot.
@@ -1661,7 +1663,9 @@ export async function buildWorld(scene, q) {
         scene.fog.color.lerp(u.uHor.value, Math.max(over * 0.8, hz)); scene.fog.near = lerp(scene.fog.near, 12, hz * 0.9); scene.fog.far = lerp(scene.fog.far, 520, hz * 0.85);
         { const v = wx.veil || 0; if (v > 0.001) { scene.fog.near = lerp(scene.fog.near, 5, v); scene.fog.far = lerp(scene.fog.far, wx.veilFar, v); } }
         WU.uTop.value.copy(u.uTop.value); WU.uHor.value.copy(u.uHor.value); WU.uSunCol.value.copy(u.uSunCol.value); }
-      { const f = Math.min(2.1, 1 / Math.max(0.12, dir.y)) * 8; SHADE.uShO.value.set(dir.x * f, dir.z * f); SHADE.uShK.value = clamp(sun.intensity / 3.6, 0, 1) * (1 - 0.7 * smooth(0.5, 0.95, wx.cover)); }
+      // Dimman i dalarna: tätast tidigt på morgonen, mer på kvällen, och en tunn slöja mitt på dagen.
+      if (dalar) { const mo = smooth(0.24, 0.1, tod), kv = smooth(0.66, 0.8, tod) * (1 - 0.4 * night), s = Math.max(0.24, 0.8 * mo, 0.62 * kv) + 0.2 * (wx.haze || 0); dalar.styrka(Math.min(0.85, s) * (1 - 0.6 * RAIN.value) * (1 - (wx.veil || 0)), WU.uTime.value * 0.035, _c.copy(scene.fog.color).lerp(u.uSunCol.value, 0.3 * (1 - night)).multiplyScalar(1 + 0.12 * (1 - night))); }
+      { const f = Math.min(2.1, 1 / Math.max(0.12, dir.y)) * 8; SHADE.uShO.value.set(dir.x * f, dir.z * f); SHADE.uShK.value = clamp(sun.intensity / 3.6, 0, 1) * (1 - 0.7 * smooth(0.5, 0.95, wx.cover)); { const l = Math.hypot(dir.x, dir.z) || 1; TACKE.uSol.value.set(dir.x / l, dir.z / l, Math.max(0.1, dir.y) / l, SHADE.uShK.value); } }
       // Inomhus: solen når inte in. Ljuset blir dämpat och varmt, och lamporna gör resten.
       { const ind = wx.indoor || 0; if (ind > 0.001) { if (wx.room) sun.intensity *= 1 - 0.95 * ind;   // stugorna är slutna rum
           hemi.intensity *= 1 - 0.5 * ind; hemi.color.lerp(_c.set('#ffd2a0'), 0.5 * ind); } }
