@@ -11,6 +11,13 @@ export function backlit(mat, k = 1) {
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n  { vec3 sV = normalize(vViewPosition); float sB = pow(max(dot(-sV, uSunV), 0.0), 3.0) * 0.85 + max(dot(-normal, uSunV), 0.0) * 0.3; reflectedLight.directDiffuse += diffuseColor.rgb * uSunC * sB * ${k.toFixed(2)}; }`); };
   mat.customProgramCacheKey = () => (pk ? pk.call(mat) : '') + '|bl' + k; mat.needsUpdate = true; return mat;
 }
+// Hur mycket snö som ligger i områden där det snöar, 0 till 1.
+export const SNOW = { value: 0 };
+// Snö på träd och stenar. snoP räknar samma sak som snowMask och fastSno i util.js: hur snöig platsen p är just nu.
+export const SNO_GLSL = `uniform float uSnT;
+float snoP(vec3 p){ float r2 = dot(p.xz, p.xz), r = sqrt(r2) + 0.001; if (r2 < 640000.0) return smoothstep(91.0, 106.0, p.y); if (p.z > -800.0) return 0.0;
+ return max(smoothstep(168.0, 200.0, p.y), smoothstep(0.15, 0.8, uSnT) * max(smoothstep(1430.0, 1560.0, -p.z), smoothstep(36.0, 58.0, p.y)) * smoothstep(0.55, 0.8, -p.z / r) * smoothstep(830.0, 980.0, r)); }
+`;
 // Molnskuggorna: samma mönster och tid som i markens och gräsets material, så att ett träd mörknar samtidigt som marken under det.
 export const CLOUD = { t: { value: 0 }, det: { value: null } };
 // Trädens skuggor på marken, lästa ur en karta över alla kronor (se fartrees.js). uShO är hur långt skuggan faller åt solens håll till, uShK hur stark den är.

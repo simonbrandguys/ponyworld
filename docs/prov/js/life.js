@@ -1,11 +1,12 @@
 // Livet i områdena: djur, vilda flockar, vagnen, fiskebåtarna, marknaden och vädret i varje område.
 // Allt räknas fram ur klockan, så att alla spelare ser samma sak på samma plats utan att servern behöver skicka något.
 // Den här filen rör inte skärmen, så den går att testa för sig. Det som ritas finns i lifeview.js.
-import { clamp, lerp, smooth, angDiff } from './util.js?v=1798893305';
-import { SEGS, heightAt, terrainAt, waterAt, depthAt, collide, biomeAt } from './world.js?v=1798893305';
-import { ISLES, LIGHT, TIDE, tideAt } from './land.js?v=1798893305';
-import { ROAM, WAGON, WAGON_STOPS } from './routes.js?v=1798893305';
-import { SHAPES, ME, inside, yieldTo, detour } from './krock.js?v=1798893305';
+import { clamp, lerp, smooth, angDiff, snowMask, fastSno } from './util.js?v=1798893535';
+export { snowMask, fastSno };
+import { SEGS, heightAt, terrainAt, waterAt, depthAt, collide, biomeAt } from './world.js?v=1798893535';
+import { ISLES, LIGHT, TIDE, tideAt } from './land.js?v=1798893535';
+import { ROAM, WAGON, WAGON_STOPS } from './routes.js?v=1798893535';
+import { SHAPES, ME, inside, yieldTo, detour } from './krock.js?v=1798893535';
 
 const h = n => { let x = Math.imul(n ^ 0x51ed270b, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
 
@@ -41,9 +42,7 @@ export function weatherHere(x, z, ms, A = areaNow(ms)) {
   const near = c ? c.k * smooth(c.r * 2.2, c.r * 0.8, Math.hypot(x - c.x, z - c.z)) * w.hed : 0;
   return { snow: A.snow * w.fjall, cover: A.cover, mist: A.mist * w.skog, wind: lerp(0.15, A.wind, w.kust), gust: w.kust * smooth(0.2, 0.7, A.wind), rain, dark: Math.max(near, rain), w, cell: c };
 }
-// Snön ligger i fjällen ovanför byn. Samma formel finns i markens material i world.js.
-export const snowMask = (x, z, y) => { const r = Math.hypot(x, z) || 1; return Math.max(smooth(1430, 1560, -z), smooth(36, 58, y)) * smooth(0.55, 0.8, -z / r) * smooth(830, 980, r); };
-export const snowAt = (x, z, y, ms = Date.now()) => (z > -800 ? 0 : snowMask(x, z, y) * areaNow(ms).cover);
+export const snowAt = (x, z, y, ms = Date.now()) => Math.max(fastSno(x, z, y), z > -800 ? 0 : snowMask(x, z, y) * areaNow(ms).cover);
 
 // ---------- Vandringar ----------
 const chaikin = p => { const o = [p[0]]; for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1]; o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } o.push(p[p.length - 1]); return o; };

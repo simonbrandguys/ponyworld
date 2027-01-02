@@ -3,8 +3,9 @@
 // åtta håll runt trädet och fyra höjder, så att trädet ser rätt ut även ovanifrån. Bredvid färgen sparas lövverkets lutning,
 // så att solen lyser på rätt sida av kronan även på en kilometers håll.
 import * as THREE from 'three';
-import { SHADE } from './fx.js?v=1798892407';
+import { SHADE, SNOW, SNO_GLSL } from './fx.js?v=1798893535';
 const COLS = 8, ROWS = 4, ELEV = [0, 0.35, 0.75, 1.2], PAD = 1.06;
+const SNOF = 'vec3(0.50, 0.56, 0.66)';   // snöns färg, samma som på marken
 const v3 = v => `vec3(${[v.x, v.y, v.z].map(k => k.toFixed(4)).join(', ')})`;
 
 // Kronans egen skugga: mörkare inåt och nedåt, ljusare i toppen och ytterst. Samma formel används för träden nära.
@@ -12,8 +13,8 @@ export function crown(geo) { geo.computeBoundingBox(); const c = new THREE.Vecto
 const crownGlsl = k => `{ vec3 cE = (position - ${v3(k.c)}) / ${v3(k.s)}; vCrown = mix(0.72, 1.14, smoothstep(0.3, 0.95, length(cE))) * mix(0.84, 1.14, smoothstep(-0.9, 0.7, cE.y)); }`;
 export function shadeCrown(mat, geo) {
   const k = crown(geo), prev = mat.onBeforeCompile, pk = mat.customProgramCacheKey, id = [k.c.y, k.s.x, k.s.y].map(v => v.toFixed(2)).join();
-  mat.onBeforeCompile = (s, r) => { if (prev) prev.call(mat, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCrown;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + crownGlsl(k));
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCrown;').replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= vCrown;'); };
+  mat.onBeforeCompile = (s, r) => { if (prev) prev.call(mat, s, r); s.uniforms.uSnT = SNOW; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCrown, vSnoT;\n' + SNO_GLSL).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + crownGlsl(k) + `\n vSnoT = 0.0;\n#ifdef USE_INSTANCING\n { float sp = snoP(instanceMatrix[3].xyz); if (sp > 0.0) vSnoT = sp * (0.25 + 0.75 * clamp(normal.y, -0.4, 1.0) + 0.3 * smoothstep(-0.6, 0.8, (position.y - ${k.c.y.toFixed(3)}) / ${k.s.y.toFixed(3)})); }\n#endif`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCrown, vSnoT;').replace('#include <map_fragment>', `#include <map_fragment>\n diffuseColor.rgb *= vCrown;\n if (vSnoT > 0.0) { vec3 sf = ${SNOF}; float fl = fract(vMapUv.x * 3.0 + vMapUv.y * 2.0);\n#ifdef USE_COLOR\n sf /= max(vColor, vec3(0.05));\n#endif\n diffuseColor.rgb = mix(diffuseColor.rgb, sf * (0.82 + 0.25 * vCrown), smoothstep(0.34, 0.62, vSnoT + 0.16 * (fl - 0.5)) * 0.95); }`); };
   mat.customProgramCacheKey = () => (pk ? pk.call(mat) : '') + '|krona' + id; return mat;
 }
 
@@ -41,10 +42,10 @@ export function farTree(rn, prims, near) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); geo.setIndex([0, 1, 2, 0, 2, 3]);
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, cy, 0), Math.hypot(rw, hh)); geo.computeBoundingSphere = () => {};
   const mat = new THREE.MeshLambertMaterial({ map: alb.texture, alphaTest: 0.42 });
-  mat.onBeforeCompile = s => { s.uniforms.uNorm = { value: nor.texture };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vYaw;')
+  mat.onBeforeCompile = s => { s.uniforms.uNorm = { value: nor.texture }; s.uniforms.uSnT = SNOW;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vYaw; varying float vSnoT;\n' + SNO_GLSL)
       .replace('#include <begin_vertex>', `vec3 transformed = vec3(0.0); {
-  vec3 tT = instanceMatrix[3].xyz; float tS = length(instanceMatrix[1].xyz), hs = fract(sin(dot(tT.xz, vec2(12.9898, 78.233))) * 43758.5453); vec2 yw = vec2(instanceMatrix[0].x, instanceMatrix[2].x) / tS; vYaw = yw;
+  vec3 tT = instanceMatrix[3].xyz; float tS = length(instanceMatrix[1].xyz), hs = fract(sin(dot(tT.xz, vec2(12.9898, 78.233))) * 43758.5453); vec2 yw = vec2(instanceMatrix[0].x, instanceMatrix[2].x) / tS; vYaw = yw; vSnoT = snoP(tT);
   vec3 tC = tT + vec3(0.0, ${cy.toFixed(4)} * tS, 0.0), tV = cameraPosition - tC; float tD = length(tV.xz);
   if (tD > ${(near - 1).toFixed(1)}) {   // närmare än så ritas trädet av de fina modellerna
     tV = normalize(tV); float el = asin(clamp(tV.y, -1.0, 1.0)) + (hs - 0.5) * 0.12, az = atan(tV.x, tV.z) - atan(yw.y, yw.x) + (hs - 0.5) * 0.3;
@@ -52,12 +53,17 @@ export function farTree(rn, prims, near) {
     vMapUv = (uv + vec2(col, row)) / vec2(${COLS}.0, ${ROWS}.0);
     vec3 rt = normalize(vec3(tV.z, 0.0, -tV.x)), up = cross(tV, rt), wp = vec3(0.0, ${cy.toFixed(4)}, 0.0) + rt * position.x * ${rw.toFixed(4)} + up * position.y * hy;
     transformed = vec3(yw.x * wp.x - yw.y * wp.z, wp.y, yw.y * wp.x + yw.x * wp.z); } }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uNorm; varying vec2 vYaw;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uNorm; varying vec2 vYaw; varying float vSnoT;')
       .replace('#include <map_fragment>', `vec4 tA = texture2D(map, vMapUv), tN = texture2D(uNorm, vMapUv); vec2 fw = fwidth(vMapUv) * vec2(${COLS * C}.0, ${ROWS * C}.0); float mip = max(0.0, log2(max(fw.x, fw.y)));
  diffuseColor = vec4(tA.rgb * tA.rgb, tA.a * (1.0 + mip * 0.28));   // tunna kvistar försvinner inte på håll
 #ifdef USE_COLOR
  diffuseColor.rgb *= mix(1.0 / max(vColor, vec3(0.05)), vec3(1.0), tN.a);   // bara löven får trädets egen färg
-#endif`)
+#endif
+ if (vSnoT > 0.0) { vec3 sf = ${SNOF};
+#ifdef USE_COLOR
+ sf /= max(vColor, vec3(0.05));
+#endif
+ diffuseColor.rgb = mix(diffuseColor.rgb, sf, smoothstep(0.34, 0.66, vSnoT * (0.3 + 0.95 * (tN.y * 2.0 - 1.0)) * tN.a + 0.5 * (tA.g - 0.35)) * 0.9); }`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n { vec3 oN = tN.xyz * 2.0 - 1.0; normal = normalize((viewMatrix * vec4(vYaw.x * oN.x + vYaw.y * oN.z, oN.y, -vYaw.y * oN.x + vYaw.x * oN.z, 0.0)).xyz); }'); };
   const id = Math.round(cy * 1000) + '-' + near; mat.customProgramCacheKey = () => 'traed' + id;
   return { geo, mat, shoot };
