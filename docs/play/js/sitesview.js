@@ -1,8 +1,9 @@
 // Det som syns av ruinerna, grottorna, tornen, rastplatserna och de hemliga platserna. Formen och reglerna finns i sites.js.
 import * as THREE from 'three';
-import { kit, mats, NIGHT } from './build.js?v=1798888563';
-import { clamp, lerp, rng, noise } from './util.js?v=1798888563';
-import { WALLS, BLOCKS, STONES, RING, BORG, KYRKA, TOWER, TOWERS, RESTS, CAVES, CHEST, GLANTA, ISSJO, VRAK } from './sites.js?v=1798888563';
+import { kit, mats, NIGHT } from './build.js?v=1798889464';
+import { addSten } from './stenar.js?v=1798889464';
+import { clamp, lerp, rng, noise } from './util.js?v=1798889464';
+import { WALLS, BLOCKS, STONES, RING, BORG, KYRKA, TOWER, TOWERS, RESTS, CAVES, CHEST, GLANTA, ISSJO, VRAK } from './sites.js?v=1798889464';
 
 export function buildSites(scene, W) {
   const { terrainAt, lite } = W, BM = mats(), R = rng(8181), T = { value: 0 };
@@ -11,6 +12,8 @@ export function buildSites(scene, W) {
   const place = (x, y, z, fn, far) => { const g = new THREE.Group(), K = kit(); g.position.set(x, y, z); fn(K, g); K.build(g, !lite); keep(g); scene.add(g); if (far) nearList.push({ g, x, z, d: far }); return g; };
   const L = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
   const moss = L('#5f7a3c'), old = BM.stone.clone(); old.userData = { ...BM.stone.userData }; old.color.setRGB(1.55, 1.48, 1.36);
+  // En lös sten i en grupp som står på (ox, oy, oz). Den blir solid med sin riktiga form.
+  const _f = new THREE.Matrix4(), losSten = (K, ox, oy, oz, g, ...a) => { K.add(g, ...a); addSten(g, _f.makeTranslation(ox, oy, oz)); };
   const rockM = L('#a0988b', { flatShading: true }), darkRock = L('#4a423d', { flatShading: true }), sandRock = L('#9c9284', { flatShading: true });
   const lump = (s, seed) => { const g = new THREE.IcosahedronGeometry(s, lite ? 0 : 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.72 + 0.5 * noise(p.getX(i) / s * 1.7 + seed, p.getY(i) / s * 1.7 + p.getZ(i) / s * 1.3 + seed * 2); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; };
 
@@ -20,7 +23,7 @@ export function buildSites(scene, W) {
     for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = w.x1 + dx * t, z = w.z1 + dz * t, gy = terrainAt(x, z), v = noise(x * 0.31 + 4, z * 0.31 + 9), h = sm ? w.h * (0.92 + v * 0.16) : w.h * clamp(0.55 + v * 0.75 + (i === 0 || i === n - 1 ? -0.08 : 0), 0.45, 1.12), y = gy - oy;
       K.box(w.r * 2, h + 0.8, len / n + 0.05, old, x - ox, y + h / 2 - 0.4, z - oz, 0, a);
       if (!w.rail && v > 0.42) K.box(w.r * 2 + 0.06, 0.12, len / n * 0.96, moss, x - ox, y + h + 0.02, z - oz, 0, a);
-      if (!sm && R() < 0.4) { const sd = R() < 0.5 ? -1 : 1, q = 0.25 + R() * 0.4, ex = x + Math.cos(a) * sd * (w.r + 0.35), ez = z - Math.sin(a) * sd * (w.r + 0.35); K.add(lump(q, i + x), rockM, ex - ox, terrainAt(ex, ez) - oy + q * 0.4, ez - oz); } } };
+      if (!sm && R() < 0.4) { const sd = R() < 0.5 ? -1 : 1, q = 0.25 + R() * 0.4, ex = x + Math.cos(a) * sd * (w.r + 0.35), ez = z - Math.sin(a) * sd * (w.r + 0.35); losSten(K, ox, oy, oz, lump(q, i + x), rockM, ex - ox, terrainAt(ex, ez) - oy + q * 0.4, ez - oz); } } };
   const near = (o, r) => WALLS.filter(w => !w.horse && !w.bar && Math.hypot((w.x1 + w.x2) / 2 - o.x, (w.z1 + w.z2) / 2 - o.z) < r);
   place(BORG.x, BORG.y, BORG.z, K => { for (const w of near(BORG, 45)) wall(K, w, BORG.x, BORG.y, BORG.z);
     const X = BORG.hx, Z = BORG.hz;
@@ -33,7 +36,7 @@ export function buildSites(scene, W) {
     for (const s of [-1, 1]) K.box(0.16, 2.5, 0.16, BM.wood, bx + s * 1.3, 1.6, bz); K.cyl(0.09, 0.09, 2.6, BM.woodL, bx, 2.5, bz, 7, 0, 0, Math.PI / 2); K.cyl(0.02, 0.02, 1.2, BM.iron, bx, 1.9, bz, 4); K.cyl(0.2, 0.16, 0.3, BM.wood, bx, 1.25, bz, 9);
     // Källarens valv
     { const m = -626 - BORG.z; for (const s of [-1, 1]) K.box(0.7, 5.4, 0.8, old, -1581.7 - BORG.x, -2.3, m + s * 2.6); K.box(0.8, 1.2, 6, old, -1581.7 - BORG.x, 0.35, m); }
-    for (let i = 0; i < (lite ? 22 : 46); i++) { const x = (R() - 0.5) * 52, z = (R() - 0.5) * 42, q = 0.2 + R() * R() * 0.8; if (Math.abs(z) < 3.6 && x > 0 || (x < 0 && Math.abs(z + 9) < 5)) continue; if (q > 0.6 && Math.abs(Math.abs(x) - X) > 3) continue; K.add(lump(q, i), rockM, x, terrainAt(BORG.x + x, BORG.z + z) - BORG.y + q * 0.25, z); } }, 1100);
+    for (let i = 0; i < (lite ? 22 : 46); i++) { const x = (R() - 0.5) * 52, z = (R() - 0.5) * 42, q = 0.2 + R() * R() * 0.8; if (Math.abs(z) < 3.6 && x > 0 || (x < 0 && Math.abs(z + 9) < 5)) continue; if (q > 0.6 && Math.abs(Math.abs(x) - X) > 3) continue; losSten(K, BORG.x, BORG.y, BORG.z, lump(q, i), rockM, x, terrainAt(BORG.x + x, BORG.z + z) - BORG.y + q * 0.25, z); } }, 1100);
   place(KYRKA.x, KYRKA.y, KYRKA.z, K => { for (const w of near(KYRKA, 45)) wall(K, w, KYRKA.x, KYRKA.y, KYRKA.z);
     for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) K.box(1.05, 1.1, 5.4 - i * 1.15, old, s * 10, 5.9 + i * 1.05, 0); for (const t of [-1, 1]) K.box(1.1, 1.4, 0.7, old, s * 10, 4.9, t * 1.75, t * 0.5); K.box(1.1, 0.9, 3.4, old, s * 10, 5.5, 0); }   // gavlarna med valv
     for (const x of [-6.5, -1.5, 3.5]) { K.box(1.3, 0.25, 1.35, BM.dark, x, 2.2, -5); K.box(1.0, 2.4, 1.06, BM.dark, x, 2.9, -5); K.add(new THREE.TorusGeometry(0.62, 0.16, 5, 10, Math.PI), old, x, 4.0, -4.48); K.add(new THREE.TorusGeometry(0.62, 0.16, 5, 10, Math.PI), old, x, 4.0, -5.52); }
@@ -41,7 +44,7 @@ export function buildSites(scene, W) {
     // Klocktornet
     const x = 6, z = -9.2; K.box(5, 10, 5, old, x, 4.5, z); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) K.box(1.1, 3.8, 1.1, old, x + a * 1.95, 11.2, z + b * 1.95); K.box(5.4, 0.5, 5.4, old, x, 13.2, z); K.add(new THREE.ConeGeometry(3.7, 3.6, 4), BM.dark, x, 15.2, z, 0, Math.PI / 4); K.box(0.14, 1.5, 0.14, BM.iron, x, 17.6, z); K.box(0.8, 0.14, 0.14, BM.iron, x, 17.8, z);
     for (const s of [1]) { K.box(1.3, 2.2, 0.2, BM.door, x - 0.4, 1.1, z + s * 2.52); K.box(0.5, 1.2, 0.2, BM.dark, x + 1.2, 6.5, z + 2.45); K.box(0.2, 1.2, 0.5, BM.dark, x - 2.45, 6.5, z); }
-    for (let i = 0; i < 9; i++) { const gx = -20 + (i % 5) * 3.4, gz = i > 4 ? 15.8 : -16; K.box(0.7, 0.95, 0.16, old, gx, 0.42, gz, (R() - 0.5) * 0.2, 0, (R() - 0.5) * 0.2); K.cyl(0.35, 0.35, 0.16, old, gx, 0.9, gz, 10, Math.PI / 2); }
+    for (let i = 0; i < 9; i++) { const gx = -20 + (i % 5) * 3.4, gz = i > 4 ? 15.8 : -16; losSten(K, KYRKA.x, KYRKA.y, KYRKA.z, new THREE.BoxGeometry(0.7, 0.95, 0.16), old, gx, 0.42, gz, (R() - 0.5) * 0.2, 0, (R() - 0.5) * 0.2); K.cyl(0.35, 0.35, 0.16, old, gx, 0.9, gz, 10, Math.PI / 2); }
     for (const s of [-1, 1]) for (const t of [-1, 1]) K.box(0.9, 1.7, 0.9, old, s * 24, 0.7, t * 3); }, 1100);
   // Klockan hänger fritt och svänger när någon rider in
   const bell = new THREE.Group(); { const K = kit(), br = L('#b98a3a'); K.add(new THREE.LatheGeometry([[0, 0], [0.22, -0.02], [0.4, -0.25], [0.48, -0.8], [0.72, -1.2], [0.74, -1.3]].map(p => new THREE.Vector2(...p)), 14), br); K.add(new THREE.SphereGeometry(0.13, 8, 6), BM.iron, 0, -1.3, 0); K.build(bell); br.side = THREE.DoubleSide; bell.position.set(KYRKA.x + 6, KYRKA.y + 12.8, KYRKA.z - 9.2); keep(bell); scene.add(bell); } let swing = 0;
@@ -50,7 +53,7 @@ export function buildSites(scene, W) {
   const runes = STONES.map((s, i) => { const y = terrainAt(s.x, s.z), g = new THREE.Group(), m = L('#8f918c', { emissive: '#4fc3ff', emissiveIntensity: 0, flatShading: true }), q = new THREE.BoxGeometry(1.25, s.h + 0.8, 0.7, 3, 6, 2), p = q.attributes.position;
     for (let k = 0; k < p.count; k++) { const yy = (p.getY(k) + s.h / 2) / s.h, w = 1 - 0.28 * yy + 0.3 * (noise(p.getX(k) * 2 + i * 7 + 20, p.getY(k) * 1.6 + 20) - 0.5); p.setX(k, p.getX(k) * w + 0.12 * Math.sin(yy * 3 + i)); p.setZ(k, p.getZ(k) * (w + 0.1)); } q.computeVertexNormals();
     const o = new THREE.Mesh(q, m); o.position.y = s.h / 2 - 0.5; o.castShadow = !lite; g.add(o); const glow = new THREE.MeshBasicMaterial({ color: '#8fe0ff', transparent: true, opacity: 0, depthWrite: false }); for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.035, 4, 4 + k), glow); r.position.set(0, s.h * (0.35 + k * 0.17), 0.42); g.add(r); }
-    g.position.set(s.x, y, s.z); g.rotation.y = -s.a - Math.PI / 2; if (s.fallen) { g.rotation.set(Math.PI / 2 - 0.12, 0, s.a); g.position.y = y + 0.3; g.position.x -= Math.cos(s.a) * 1.2; g.position.z -= Math.sin(s.a) * 1.2; } keep(g); scene.add(g); return { m, glow, v: 0 }; });
+    g.position.set(s.x, y, s.z); g.rotation.y = -s.a - Math.PI / 2; if (s.fallen) { g.rotation.set(Math.PI / 2 - 0.12, 0, s.a); g.position.y = y + 0.3; g.position.x -= Math.cos(s.a) * 1.2; g.position.z -= Math.sin(s.a) * 1.2; } g.updateMatrixWorld(true); addSten(q, o.matrixWorld); keep(g); scene.add(g); return { m, glow, v: 0 }; });
 
   // ---------- Tornen ----------
   for (const t of TOWERS) place(t.x, t.y, t.z, K => { const { B, O, H } = TOWER; K.box(B * 2, H + 1, B * 2, old, 0, H / 2 - 0.5, 0); K.box(B * 2 + 0.3, 0.18, B * 2 + 0.3, BM.woodL, 0, H - 0.07, 0);
@@ -136,8 +139,8 @@ void main(){ vec3 N = normalize(cross(dFdx(vW2), dFdy(vW2))); vec3 V = normalize
     // Öppningen: ett stenblock med valv som täcker hålet i marken, och lösa block runt om
     if (kd !== 3) { const i = c.L.findIndex(q => q.s >= c.mouth - 1.2), q = c.L[i], a = Math.atan2(q.dx, q.dz), mat = [L('#b3a387', { flatShading: true }), sandRock, darkRock][kd];
       // Valvet: tre varv med stenblock runt gången
-      place(q.x, q.y, q.z, K2 => { for (let row = 0; row < 3; row++) for (let k = 0; k <= 13; k++) { const an = Math.PI * (k + (row % 2) * 0.5 - 0.25) / 13, r = 1.15 + RR() * 0.75, cu = Math.cos(an), sv = Math.max(0, Math.sin(an)), u = Math.sign(cu) * Math.pow(Math.abs(cu), 0.62) * (c.w + 0.2 + r * 0.82), v = Math.pow(sv, 0.72) * (c.ch + 0.35 + r * 0.82) - 0.1, w = row * 1.35 - 0.2 + (RR() - 0.5) * 0.5; K2.add(lump(r, k * 3 + row * 50 + kd * 9), mat, Math.cos(a) * u + Math.sin(a) * w, v, -Math.sin(a) * u + Math.cos(a) * w, RR() * 0.6, RR() * 6, RR() * 0.6); } }, fr);
-      place(q.x, q.y, q.z, K2 => { for (let k = 0; k < 16; k++) { const s = k % 2 ? 1 : -1, u = s * (c.w + 2.2 + RR() * 5), v = -1 - RR() * 4.5, r = 0.6 + RR() * 1.4, x = q.x + Math.cos(a) * u + Math.sin(a) * v, z = q.z - Math.sin(a) * u + Math.cos(a) * v; K2.add(lump(r, k + kd * 20), mat, x - q.x, terrainAt(x, z) - q.y + r * 0.2, z - q.z); } }, fr); } }
+      place(q.x, q.y, q.z, K2 => { for (let row = 0; row < 3; row++) for (let k = 0; k <= 13; k++) { const an = Math.PI * (k + (row % 2) * 0.5 - 0.25) / 13, r = 1.15 + RR() * 0.75, cu = Math.cos(an), sv = Math.max(0, Math.sin(an)), u = Math.sign(cu) * Math.pow(Math.abs(cu), 0.62) * (c.w + 0.2 + r * 0.82), v = Math.pow(sv, 0.72) * (c.ch + 0.35 + r * 0.82) - 0.1, w = row * 1.35 - 0.2 + (RR() - 0.5) * 0.5; losSten(K2, q.x, q.y, q.z, lump(r, k * 3 + row * 50 + kd * 9), mat, Math.cos(a) * u + Math.sin(a) * w, v, -Math.sin(a) * u + Math.cos(a) * w, RR() * 0.6, RR() * 6, RR() * 0.6); } }, fr);
+      place(q.x, q.y, q.z, K2 => { for (let k = 0; k < 16; k++) { const s = k % 2 ? 1 : -1, u = s * (c.w + 2.2 + RR() * 5), v = -1 - RR() * 4.5, r = 0.6 + RR() * 1.4, x = q.x + Math.cos(a) * u + Math.sin(a) * v, z = q.z - Math.sin(a) * u + Math.cos(a) * v; losSten(K2, q.x, q.y, q.z, lump(r, k + kd * 20), mat, x - q.x, terrainAt(x, z) - q.y + r * 0.2, z - q.z); } }, fr); } }
   // Lyktan som tänds på sadeln
   const lantern = new THREE.Group(); { const K = kit(); K.box(0.13, 0.2, 0.13, new THREE.MeshBasicMaterial({ color: '#ffd98a', fog: false }), 0, 0, 0); K.add(new THREE.ConeGeometry(0.13, 0.1, 4), BM.iron, 0, 0.15, 0, 0, Math.PI / 4); K.box(0.16, 0.03, 0.16, BM.iron, 0, -0.11, 0); K.add(new THREE.TorusGeometry(0.06, 0.01, 4, 10), BM.iron, 0, 0.24, 0); K.build(lantern, false); lantern.visible = false; }
   const v = new THREE.Vector3();
