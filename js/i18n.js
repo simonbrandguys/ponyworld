@@ -618,6 +618,8 @@ const EN = [
   ["Vildhästar · {} av {}", "Wild horses · {1} of {2}"],
   ["Var och en visar sig bara ibland. Hovspår i marken leder fram till dem.", "Each one only shows itself now and then. Hoofprints in the ground lead to them."],
   ["Har flyttat hem till dig", "Has moved in with you"],
+  // Raser
+  ['Ras', 'Breed'], ['Varmblod', 'Warmblood'], ['Friesian', 'Friesian'], ['Percheron', 'Percheron'], ['Andalusian', 'Andalusian'], ['Haflinger', 'Haflinger'], ['Shetland', 'Shetland'],
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };

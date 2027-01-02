@@ -1,11 +1,11 @@
 // Klippblocken i backarna (backar.js): kantiga block med raka brottytor, i samma sten som resten av världens berg men ljusare.
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng, noise } from './util.js?v=1798899208';
-import { stenMaterial } from './mark.js?v=1798899208';
-import { thin } from './urval.js?v=1798899208';
-import { vaggar } from './backar.js?v=1798899208';
-import { addSten } from './stenar.js?v=1798899208';
+import { rng, noise } from './util.js?v=1798900176';
+import { stenMaterial } from './mark.js?v=1798900176';
+import { thin } from './urval.js?v=1798900176';
+import { vaggar } from './backar.js?v=1798900176';
+import { addSten } from './stenar.js?v=1798900176';
 
 // Ett brutet block: en kropp som begränsas av raka plan. Planen lutar mest åt sidorna, så att blocket får väggar och en flackare topp.
 function klippa(seed, det) { const g = new THREE.IcosahedronGeometry(1, det), p = g.attributes.position, R = rng(seed), C = [], v = new THREE.Vector3(), M = new Map(), pos = [], idx = [];

@@ -1,7 +1,7 @@
 // Sällsynta vildhästar: var och en finns på en plats och bara ibland. Tiden är densamma för alla spelare.
 // Här finns reglerna och spåren som leder fram till dem. Själva hästarna går bland de andra i main.js.
-import { rng } from './util.js?v=1798899208';
-import { heightAt, surfaceAt, collide } from './world.js?v=1798899208';
+import { rng } from './util.js?v=1798900176';
+import { heightAt, surfaceAt, collide } from './world.js?v=1798900176';
 
 // when(t, wx, e): t är tiden på dygnet, wx vädret, e det som händer i områdena: { sno, mist, regn } 0 till 1 och havets nivå -1 till 1.
 // dagar: hur många dagar av sju den kan visa sig. Ordningen får inte ändras, för sparade spel räknar i den. Nya läggs sist.
