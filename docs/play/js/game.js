@@ -1,15 +1,16 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber, touch } from './util.js?v=1798888563';
-import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798888563';
-import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798888563';
-import { NIGHT } from './build.js?v=1798888563';
-import { dynHit } from './life.js?v=1798888563';
-import { SHAPES, bodyHit } from './krock.js?v=1798888563';
-import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798888563';
-import { STRAND, SKOG, trackAway } from './tracks.js?v=1798888563';
-import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798888563';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798888563';
+import { clamp, lerp, angDiff, dayNumber, touch } from './util.js?v=1798889566';
+import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798889566';
+import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798889566';
+import { NIGHT } from './build.js?v=1798889566';
+import { dynHit } from './life.js?v=1798889566';
+import { SHAPES, bodyHit } from './krock.js?v=1798889566';
+import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798889566';
+import { stenTopp, stenVag, stenStopp, KLIV, KROPP, HOG } from './stenar.js?v=1798889566';
+import { STRAND, SKOG, trackAway } from './tracks.js?v=1798889566';
+import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798889566';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798889566';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -91,7 +92,7 @@ export function createGame(save, cb) {
   ensureQ();
   // ---------- Luftfärd ----------
   // Ett hopp på plan mark följer en båge. Sjunker marken undan flyger hästen vidare fritt från den höjd den hade, tills marken eller vattnet tar emot.
-  const TYNGD = 12, FALLMAX = 14, PLUMSMAX = 20;   // så här många meter vågar hästen hoppa ner, på land och i djupt vatten
+  const TYNGD = 17, FALLMAX = 14, PLUMSMAX = 20;   // så här många meter vågar hästen hoppa ner, på land och i djupt vatten
   const deepAt = (x, z, h) => { const l = waterAt(x, z); return l !== null && l - h > 0.95; }, topAt = (x, z, h) => (deepAt(x, z, h) ? waterAt(x, z) - 1 : h);
   // Ett steg i luften. top är underlaget rakt under, steep säger om det är ett stup åt det håll man far. Svarar true när hästen har landat.
   function airStep(j, top, steep, dt) {
@@ -109,23 +110,31 @@ export function createGame(save, cb) {
     const d = Math.max(0, j.y - top), tl = (j.vy + Math.sqrt(j.vy * j.vy + 2 * TYNGD * d)) / TYNGD, want = j.slide ? 0.62 : clamp(1 - tl / Math.max(0.7, j.dur), 0.5, 0.98);
     j.t = clamp(j.t + clamp(want - j.t, -1.5 * dt, 3.5 * dt), 0, 0.99); return false;
   }
+  // Landar hästen på en sten? Bara på väg ner, och bara om den kom högt nog.
+  const paSten = (j, x, z) => { if (hitInfo.under || (j.fall ? j.vy > 0 : j.t < 0.5)) return false; const t = stenTopp(x, z, j.y, KLIV.luft); if (t < j.y - 0.02) return false; j.y = t; return true; };
   // Räknar ut i förväg var ett hopp slutar: hur långt ner det är och om det är vatten eller glöd där.
   function flight(j0, x, z, yaw, v, h) {
     const j = { ...j0, v }, dx = Math.sin(yaw), dz = Math.cos(yaw), y0 = h, dt = 1 / 30;
-    for (let i = 0; i < 180; i++) { const nx = x + dx * v * dt, nz = z + dz * v * dt; if (!blockedAt(nx, nz)) { x = nx; z = nz; } h = heightAt(x, z, h);
-      if (airStep(j, topAt(x, z, h), steepAt(x, z, dx, dz, h) < 0, dt)) break; }
+    for (let i = 0; i < 180; i++) { const nx = x + dx * v * dt, nz = z + dz * v * dt; if (!blockedAt(nx, nz)) { x = nx; z = nz; } h = heightAt(x, z, h); const j0y = j.y;
+      if (i > 3 && j.y <= j0y && paSten(j, x, z)) break; if (airStep(j, topAt(x, z, h), steepAt(x, z, dx, dz, h) < 0, dt)) break; }
     return { drop: y0 - j.y, air: j.air, deep: deepAt(x, z, h), lava: Math.hypot(x - VOLC.x, z - VOLC.z) < VOLC.rim + 2 };
   }
   const daring = f => !f.lava && f.drop <= (f.deep ? PLUMSMAX : FALLMAX);
-  const newJump = (power, h) => ({ t: 0, dur: 0.58 + 0.34 * power, v: S.speed, peak: (0.5 + 1.4 * power) * (0.92 + 0.035 * (lv('hopp') - 1)) * (0.91 + 0.03 * tl('hopp')), power, crossed: false, base: h, y: h, from: h, vy: 0, air: 0, fall: false, slide: false });
+  const newJump = (power, h) => ({ t: 0, dur: 0.54 + 0.29 * power, v: S.speed, peak: (0.5 + 1.4 * power) * (0.92 + 0.035 * (lv('hopp') - 1)) * (0.91 + 0.03 * tl('hopp')), power, crossed: false, base: h, y: h, from: h, vy: 0, air: 0, fall: false, slide: false });
   // Galopperar man ut över en kant följer hästen inte marken ner, utan lämnar den. Håller man på att ladda ett hopp görs det just där.
   function edge(h0) {
     if (S.auto || S.spook || S.speed < 5.5) return false;
-    const dx = Math.sin(S.yaw), dz = Math.cos(S.yaw), g1 = (heightAt(S.x + dx * 1.4, S.z + dz * 1.4, h0) - h0) / 1.4; if (g1 > -0.45) return false;
-    const g0 = (h0 - heightAt(S.x - dx * 1.4, S.z - dz * 1.4, h0)) / 1.4; if (g1 > g0 - 0.35) return false;
+    const dx = Math.sin(S.yaw), dz = Math.cos(S.yaw), g1 = (sta(S.x + dx * 1.4, S.z + dz * 1.4, h0, KLIV.fort) - h0) / 1.4; if (g1 > -0.45) return false;
+    const g0 = clamp((h0 - sta(S.x - dx * 1.4, S.z - dz * 1.4, h0, KLIV.fort)) / 1.4, -2, 0.5); if (g1 > g0 - 0.35) return false;
     const j = S.charge >= 0 ? newJump(chargePower(S.charge), h0) : { ...newJump(0, h0), fall: true, edge: true, vy: clamp(g0, -0.4, 0.25) * S.speed, t: 0.4 }, f = flight(j, S.x, S.z, S.yaw, S.speed, h0);
     if (!daring(f) || (j.edge && (f.drop < 0.7 || f.drop > 5 || f.air < 0.35))) return false;
     S.charge = -1; S.jump = j; S.jy = h0; cb.jumped(j.power); return true;
+  }
+  // I trav och galopp tar hästen ett litet skutt över en sten som är för hög att bara kliva över.
+  function skutt(h0) {
+    if (S.speed < 4 || S.charge >= 0) return false; const q = stenFram(h0, 0.9, 1 + S.speed * 0.13, 0.42, 1.0); if (!q || q.h > 0.95 || q.l > 2.4) return false;
+    const dur = clamp((q.d * 2 + q.l + 0.6) / S.speed, 0.42, 0.8), j = { ...newJump(0, h0), dur, peak: q.h + 0.22, skutt: true, edge: true };
+    if (!daring(flight(j, S.x, S.z, S.yaw, S.speed, h0))) return false; S.jump = j; S.jy = h0; cb.sfx('snort'); return true;
   }
   // Hur långt det är till närmaste staket eller hinder rakt fram, högst 2,6 meter. Annars 0.
   function nearBar() {
@@ -141,14 +150,35 @@ export function createGame(save, cb) {
   function doJump(power) {
     if (S.mode !== 'ride' || S.jump) return false;
     if (S.swim) return false;
-    const h = heightAt(S.x, S.z, S.y), j = newJump(power, h);
+    const h = sta(S.x, S.z, hov(), KLIV.hast), j = newJump(power, h);
     // Står eller skrittar hästen hoppar den på stället. Är det ett staket eller hinder precis framför tar den sats och hoppar över.
-    if (S.speed < 3.6) { if (S.react || S.free) return false; const d = nearBar(); j.sta = true; if (d) j.v = clamp((d + 0.3) / (j.dur * 0.5), 3.4, 5); else j.peak *= 0.8; }
+    if (S.speed < 3.6) { if (S.react || S.free) return false; const d = nearBar(); j.sta = true; const q = d ? null : stenFram(h, 0.6, 2.2, 0.45, 2.2); if (q) { j.v = clamp((q.d + 0.7) / (j.dur * 0.62), 2.4, 5); j.peak = Math.max(j.peak, Math.min(q.h + 0.2, 1.75)); } else if (d) j.v = clamp((d + 0.3) / (j.dur * 0.5), 3.4, 5); else j.peak *= 0.8; }
     if (!daring(flight(j, S.x, S.z, S.yaw, j.v, h))) { S.speed = Math.min(S.speed, 0.5); S.gait = 0; cb.sfx('snort'); say('hogt', `${save.horseName} vägrar. Det är för högt att hoppa här.`, 3); return false; }
     S.jump = j; S.jy = h;
     cb.jumped(power);
     return true;
   }
+  // ---------- Stenarna ----------
+  // Väggar, staket och träd tar emot som förut. Stenarna tar emot med sin riktiga form, se stenar.js.
+  const slog = (...a) => { hitInfo.sten = true; const r = collide(...a); hitInfo.sten = false; return r; };
+  // Höjden man står på när stenarna räknas med. y är höjden man kommer från.
+  const sta = (x, z, y, kliv) => { const h = heightAt(x, z, y); return hitInfo.under ? h : Math.max(h, stenTopp(x, z, y, kliv)); };
+  const stopp = (p, from, y, kliv, r, hog, dt) => (hitInfo.under ? 0 : stenStopp(p, from, r, y, kliv, hog, dt));
+  // Höjden hästen har under hovarna. S.y är höjden den syns på, som följer mjukt efter när den kliver.
+  const hov = () => (S.gy !== undefined && S.gx === S.x && S.gz === S.z && S.gv === S.y ? S.gy : S.y);
+  const hovKvar = h => { S.gy = h; S.gx = S.x; S.gz = S.z; S.gv = S.y; };
+  // Kliver över och upp på stenar: frambenen lyfts först och bakbenen sedan. Ger hur mycket högre än marken hästen ska synas.
+  function kliv(dt, h, mark) {
+    const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), sp = Math.abs(S.speed), K = sp > 4 ? KLIV.fort : KLIV.hast, far = sp * 0.05, P = S.kliv || (S.kliv = { f: Math.max(0, h - mark), b: Math.max(0, h - mark), lut: 0, lyft: 0 });
+    const upp = (a, b) => { let m = 0; if (!hitInfo.under) for (let u = a; u <= b + 0.01; u += 0.2) for (const s of [0, 0.22, -0.22]) { const x = S.x + fx * u + fz * s, z = S.z + fz * u - fx * s, t = stenTopp(x, z, h, K); if (t > -1e8) m = Math.max(m, t - heightAt(x, z, h)); } return m; };
+    const f = upp(0.35, 0.85 + far), b = upp(-0.95, -0.35), up = 1 - Math.exp(-dt * (9 + sp * 1.6)), ner = 1 - Math.exp(-dt * (7 + sp * 0.9));
+    P.f = lerp(P.f, f, f > P.f ? up : ner); P.b = lerp(P.b, b, b > P.b ? up : ner); if (P.f < 1e-3 && P.b < 1e-3) P.f = P.b = 0;
+    const r = P.f - P.b; P.lut = clamp(Math.atan2(r, 1.5), -0.32, 0.32); P.lyft = clamp(Math.max(f, b) * 2.2, 0, 1);
+    return mark + (P.f + P.b) / 2;   // en låg sten mitt under magen lyfter inte hästen, det är hovarna som räknas
+  }
+  // En sten rakt fram: hur långt dit och hur hög den är över marken där man står. Annars null.
+  function stenFram(y, a, b, lag, hog) { const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw); if (hitInfo.under) return null;
+    for (let d = a; d <= b; d += 0.2) { const t = stenTopp(S.x + fx * d, S.z + fz * d, y, hog); if (t - y > lag) { let m = t, e = d; while (e < d + 4) { const q = stenTopp(S.x + fx * e, S.z + fz * e, y, 9); if (q - heightAt(S.x + fx * e, S.z + fz * e, y) < 0.25) break; m = Math.max(m, q); e += 0.2; } return { d, h: m - y, l: e - d }; } } return null; }
   function blockedAt(x, z, noSwim) {
     const h = heightAt(x, z, noSwim ? (S.mode === 'foot' ? S.fy : S.y) : S.y);
     if (Math.hypot(x, z) > LIMIT + (noSwim ? 0 : 18)) return 'edge';   // till häst går det att klättra en bit upp i bergen
@@ -265,7 +295,8 @@ export function createGame(save, cb) {
       const lift = Math.max(0, j.y - topAt(S.x, S.z, S.jy));
       rails(p, S.jy);
       if (bodyHit(p, S, S.yaw, SHAPES.hast, dt, S, lift)) j.v *= Math.max(0, 1 - dt * 5);
-      if (collide(p, 0.75, true, lift) && !j.sta) j.v *= Math.max(0, 1 - dt * 5);
+      if (slog(p, 0.75, true, lift) && !j.sta) j.v *= Math.max(0, 1 - dt * 5);
+      { const k = stopp(p, S, j.y, KLIV.luft, KROPP.hast, HOG.hast, dt); if (k && !j.sta) j.v *= Math.max(0, 1 - dt * 7 * k); }
       if (blockedAt(p.x, p.z)) { p.x = S.x; p.z = S.z; j.v = 0; }
       // Ett staket som passeras i luften ger några poäng, en gång per hopp.
       if (!j.fence) for (const f of SEGS) {
@@ -280,17 +311,17 @@ export function createGame(save, cb) {
       crossings(S.x, S.z, p.x, p.z, lift, j.t);
       move(p); S.speed = j.v;
       S.jy = heightAt(S.x, S.z, S.jy);
-      const ner = airStep(j, topAt(S.x, S.z, S.jy), !j.fall ? false : steepAt(S.x, S.z, Math.sin(S.yaw), Math.cos(S.yaw), S.jy) < 0, dt); S.y = j.y;
+      const ner = (j.t > 0.05 && paSten(j, S.x, S.z)) || airStep(j, topAt(S.x, S.z, S.jy), !j.fall ? false : steepAt(S.x, S.z, Math.sin(S.yaw), Math.cos(S.yaw), S.jy) < 0, dt); S.y = j.y;
       // Landar man efter ett klarat hinder eller staket får hästen extra fart en kort stund.
-      if (ner) { const deep = deepAt(S.x, S.z, S.jy), hard = -j.vy > 9 && !deep; let ok = j.clean || j.fence; S.jump = null; S.jy = undefined; cb.sfx(deep ? 'plask' : 'land'); if (cb.landed) cb.landed(j.fall ? clamp(-j.vy / 14, 0, 1) : 0, deep);
+      if (ner) { const deep = deepAt(S.x, S.z, S.jy), hard = -j.vy > 9 && !deep; let ok = j.clean || j.fence; S.jump = null; S.jy = undefined; hovKvar(j.y); S.kliv = null; cb.sfx(deep ? 'plask' : 'land'); if (cb.landed) cb.landed(j.fall ? clamp(-j.vy / 14, 0, 1) : 0, deep);
         if (hard) S.speed *= 0.8;
         // Längre i luften än ett vanligt hopp ger poäng, mer ju längre man svävar.
-        if (j.air > 1.1) { const pts = Math.min(40, Math.round(6 + (j.air - 1.1) * 22)), rek = j.air > (save.bestAir || 1.3); if (rek) save.bestAir = Math.round(j.air * 100) / 100; addPoints(pts); train('hopp', 1); cb.air(pts, j.air, rek); ok = !hard; } if (ok && !j.sta) { S.boost = 1.6; S.speed = Math.min(12.5, S.speed + 1.6); cb.sfx('boost'); } }
+        if (j.air > 1) { const pts = Math.min(40, Math.round(6 + (j.air - 1) * 25)), rek = j.air > (save.bestAir || 1.15); if (rek) save.bestAir = Math.round(j.air * 100) / 100; addPoints(pts); train('hopp', 1); cb.air(pts, j.air, rek); ok = !hard; } if (ok && !j.sta) { S.boost = 1.6; S.speed = Math.min(12.5, S.speed + 1.6); cb.sfx('boost'); } }
       return;
     }
-    const h0 = heightAt(S.x, S.z, S.y), surf = surfaceAt(S.x, S.z, h0), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
+    const up = S.speed > 4 ? KLIV.fort : KLIV.hast, m0 = heightAt(S.x, S.z, hov()), h0 = S.swim ? m0 : Math.max(m0, sta(S.x, S.z, hov(), up)), surf = h0 > m0 + 0.04 || (S.kliv && S.kliv.f > 0.08) ? 'rock' : surfaceAt(S.x, S.z, m0), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
     S.surface = surf;
-    S.slope = S.swim ? 0 : Math.atan2(heightAt(S.x + fx * 1.2, S.z + fz * 1.2, h0) - h0, 1.2);
+    S.slope = S.swim ? 0 : Math.atan2(heightAt(S.x + fx * 1.2, S.z + fz * 1.2, h0) - m0, 1.2);
     let target = SPEED[S.gait] * clamp(1 - S.slope * 0.7, 0.55, 1.1) * (S.gait === 3 ? (1 + 0.012 * (lv('fart') - 1)) * (0.955 + 0.015 * tl('fart')) : 1);
     if (surf === 'water') target *= 0.55;
     if (S.swim) target = Math.min(target, 2.6);
@@ -320,17 +351,19 @@ export function createGame(save, cb) {
     const p = { x: S.x + Math.sin(S.yaw) * S.speed * dt, z: S.z + Math.cos(S.yaw) * S.speed * dt };
     // Strömmen i floden för hästen med sig när den simmar.
     if (S.swim) { const c = currentAt(S.x, S.z); if (c) { p.x += c.x * dt; p.z += c.z * dt; } if (tooStrong(p.x, p.z, fx, fz)) { p.x = S.x; p.z = S.z; S.speed = Math.min(S.speed, 0.4); say('strom', 'Strömmen är för stark här vid högvatten. Vänta på ebben.', 8); } }
-    if (!S.swim && !dk && edge(h0)) return;
+    if (!S.swim && !dk && (edge(h0) || skutt(h0))) return;
     rails(p, h0); ebbStop(p, S, h0);
     // Stup stoppar hästen både uppifrån och nerifrån.
-    { const mx = p.x - S.x, mz = p.z - S.z, ml = Math.hypot(mx, mz); if (ml > 1e-5 && !S.swim && !dk) { const g = steepAt(S.x, S.z, mx / ml, mz / ml, h0);
+    { const mx = p.x - S.x, mz = p.z - S.z, ml = Math.hypot(mx, mz); if (ml > 1e-5 && !S.swim && !dk) { const g = steepAt(S.x, S.z, mx / ml, mz / ml, m0);
       if (g) { p.x = S.x; p.z = S.z; S.speed = Math.min(S.speed, 0.5); if (S.gait > 1) { S.gait = 1; cb.sfx('snort'); } stupStuck(dt);
         const vd = Math.hypot(S.x - VOLC.x, S.z - VOLC.z); if (g < 0 && vd < VOLC.rim + 12) say('glod', `${save.horseName} vägrar gå ner i glöden.`, 8); else say('stup', g < 0 ? (daring(flight(newJump(0.6, h0), S.x, S.z, S.yaw, 8, h0)) ? `${save.horseName} stannar vid kanten. Ta fart och hoppa om du vill ner.` : `${save.horseName} stannar vid kanten. Det är för högt att hoppa här.`) : 'Det är för brant här. Leta efter en annan väg.', 8); } } }
     if (dynHit(p, 0.8)) S.speed -= S.speed * Math.min(1, dt * 4);
     // Djur går det inte att rida igenom. Snuddar man vid ett glider hästen förbi, men rakt på tvärstannar den.
     { const mx = p.x - S.x, mz = p.z - S.z, ml = Math.hypot(mx, mz), B = bodyHit(p, S, S.yaw, SHAPES.hast, dt, S);
       if (B && ml > 1e-5) { const k = ((p.x - S.x) * mx + (p.z - S.z) * mz) / (ml * ml); if (k < 0.45) { if (S.speed > 2.9) { cb.sfx('snort'); S.gait = Math.min(S.gait, 1); } S.speed = Math.min(S.speed, 0.7); } else S.speed -= S.speed * Math.min(1, dt * 2); } }
-    if (collide(p, 0.75)) {
+    // En sten som är för hög att kliva upp på. Rakt på tvärstannar hästen, snett på glider den längs med.
+    { const k = stopp(p, S, S.swim ? S.y : h0, up, KROPP.hast, HOG.hast, dt); if (k > 0.3) { if (S.speed > 3.5) cb.sfx('snort'); S.speed = Math.min(S.speed, k > 0.85 ? 0.4 : 2.5); if (k > 0.85 && S.gait > 1) S.gait = 1; } else if (k) S.speed -= S.speed * Math.min(1, dt * 3 * k); }
+    if (slog(p, 0.75)) {
       if (hitInfo.jump >= 0 && S.speed > 1.2) {
         S.speed = 0; S.gait = 0; S.streak = 0; cb.sfx('snort');
         say('refuse', touch ? 'Hästen stannade framför hindret. Håll in hoppa och släpp strax innan ni är framme.' : 'Hästen stannade framför hindret. Håll in mellanslag och släpp strax innan ni är framme.', 4);
@@ -343,9 +376,11 @@ export function createGame(save, cb) {
     }
     move(p);
     // I djupt vatten simmar hästen, med bara huvud och rygg över ytan.
-    const hh = heightAt(S.x, S.z, h0), wl = waterAt(S.x, S.z), sw = wl !== null && wl - hh > 0.95;
+    const mk = heightAt(S.x, S.z, h0), hh = S.swim && stenTopp(S.x, S.z, S.y, 0.3) < S.y ? mk : sta(S.x, S.z, h0, up), wl = waterAt(S.x, S.z), sw = wl !== null && wl - hh > 0.95;
     if (sw && !S.swim) say('swim', `${save.horseName} simmar!`, 20);
-    S.swim = sw; S.y = sw ? lerp(S.y, wl - 1.0, Math.min(1, dt * 4)) : hh;
+    // Ut över kanten på en sten: hästen hoppar ner i stället för att sjunka rakt ner.
+    if (!sw && !S.swim && h0 > m0 + 0.3 && h0 - hh > 0.9) { const j = { ...newJump(0, h0), fall: true, edge: true, vy: 0, t: 0.5, v: clamp(S.speed, 2.4, 12.5) }; S.jump = j; S.jy = mk; S.charge = -1; return; }
+    S.swim = sw; if (sw) { S.y = lerp(S.y, wl - 1.0, Math.min(1, dt * 4)); S.kliv = null; } else { S.y = kliv(dt, hh, mk); hovKvar(hh); }
     if ((inSpring(S.x, S.z) || caveSpring(S.x, S.z, S.y)) && S.speed < 1.5) { S.springT = (S.springT || 0) + dt; if (S.springT > 2) { st.energy = clamp(st.energy + (S.cave ? 25 : 9) * dt, 0, 100); st.clean = clamp(st.clean + 7 * dt, 0, 100); say('kalla', `${save.horseName} njuter i det varma vattnet och får nya krafter.`, 60); } } else S.springT = 0;
   }
   // Strandgrottan: när havet står högt slår vågorna mot öppningen, och då kommer man inte in. Ut kommer man alltid.
@@ -373,8 +408,9 @@ export function createGame(save, cb) {
   // Kan den som går ta steget från (x, z) på höjden h till (X, Z)? Ger höjden där, eller null om något är i vägen.
   let walls = SEGS;   // väggar och staket i närheten medan en väg räknas ut
   function footStep(x, z, h, X, Z2) {
-    const dx = X - x, dz = Z2 - z, l = Math.hypot(dx, dz) || 1, p = { x: X, z: Z2 }, H = heightAt(X, Z2, h);
-    if (collide(p, 0.42, false, 0, walls) || Math.hypot(X, Z2) > LIMIT || depthAt(X, Z2, H) > 1.1) return null;
+    if (stenVag(X, Z2, h, KLIV.fot, HOG.fot)) return null;
+    const dx = X - x, dz = Z2 - z, l = Math.hypot(dx, dz) || 1, p = { x: X, z: Z2 }, H = sta(X, Z2, h, KLIV.fot);
+    if (slog(p, 0.42, false, 0, walls) || Math.hypot(X, Z2) > LIMIT || depthAt(X, Z2, H) > 1.1) return null;
     p.x = X; p.z = Z2; if (rails(p, h, 0.55) && Math.hypot(p.x - X, p.z - Z2) > 0.05) return null;
     if (nearTower(X, Z2)) return Math.abs(H - h) < 0.85 ? H : null;
     if (!deckAt(x, z, h)) { const g = cliffAt(x, z, dx / l, dz / l, h); if ((g > 1.2 || g < -1.5) && !deckAt(x + dx / l * 1.4, z + dz / l * 1.4, h)) return null; }
@@ -391,7 +427,7 @@ export function createGame(save, cb) {
   function pathToHorse() {
     const R = 140; walls = SEGS.filter(w => Math.min(w.x1, w.x2) < S.fx + R && Math.max(w.x1, w.x2) > S.fx - R && Math.min(w.z1, w.z2) < S.fz + R && Math.max(w.z1, w.z2) > S.fz - R);
     const a = { x: S.fx, z: S.fz, h: S.fy }, c = Math.cos(S.yaw), s = Math.sin(S.yaw);
-    const goals = [1, -1].map(k => ({ x: S.x + c * 1.1 * k, z: S.z - s * 1.1 * k })).filter(g => !collide({ ...g }, 0.35)).sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z));
+    const goals = [1, -1].map(k => ({ x: S.x + c * 1.1 * k, z: S.z - s * 1.1 * k })).filter(g => !slog({ ...g }, 0.35)).sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z));
     if (goals[0] && footLine(a, goals[0])) return [goals[0]];
     const G = 0.75, key = (i, j) => i * 4096 + j, seen = new Map(), open = [], left = (x, z) => Math.max(0, Math.hypot(x - S.x, z - S.z) - 1.1);
     const push = n => { let i = open.push(n) - 1; while (i) { const u = (i - 1) >> 1; if (open[u].f <= n.f) break; open[i] = open[u]; i = u; } open[i] = n; };
@@ -452,11 +488,13 @@ export function createGame(save, cb) {
       S.fyaw += angDiff(S.fyaw, Math.atan2(dx, dz)) * Math.min(1, dt * 12);
       const p = { x: S.fx + Math.sin(S.fyaw) * S.fspeed * dt, z: S.fz + Math.cos(S.fyaw) * S.fspeed * dt };
       rails(p, S.fy, 0.55); ebbStop(p, { x: S.fx, z: S.fz }, S.fy); if (!S.inside && nearTower(p.x, p.z)) climb(p); else { const mx = p.x - S.fx, mz = p.z - S.fz, ml = Math.hypot(mx, mz); if (!S.inside && ml > 1e-5 && !deckAt(S.fx, S.fz, S.fy)) { const g = cliffAt(S.fx, S.fz, mx / ml, mz / ml, S.fy); if ((g > 1.2 || g < -1.5) && !deckAt(S.fx + mx / ml * 1.4, S.fz + mz / ml * 1.4, S.fy)) { p.x = S.fx; p.z = S.fz; } } }
-      if (!S.inside) { dynHit(p, 0.35); bodyHit(p, { x: S.fx, z: S.fz }, S.fyaw, SHAPES.folk, dt, null); } collide(p, 0.35);   // den egna hästen och alla andra djur tar emot
+      if (!S.inside) { dynHit(p, 0.35); bodyHit(p, { x: S.fx, z: S.fz }, S.fyaw, SHAPES.folk, dt, null); stopp(p, { x: S.fx, z: S.fz }, S.fgy === undefined ? S.fy : S.fy, KLIV.fot, KROPP.fot, HOG.fot, dt); } slog(p, 0.35);   // den egna hästen och alla andra djur tar emot
       if (S.inside || !blockedAt(p.x, p.z, true)) { S.fx = p.x; S.fz = p.z; }
     }
     if (S.fj >= 0) { S.fj += dt / 0.55; if (S.fj > 1) S.fj = -1; }
-    S.fgy = heightAt(S.fx, S.fz, S.fgy === undefined || Math.abs(S.fgy - S.fy) > 6 ? S.fy : S.fgy); S.fy = S.fgy + (S.fj >= 0 ? Math.sin(Math.PI * S.fj) * 0.6 : 0);
+    { const los = S.fgy === undefined || Math.abs(S.fgy - S.fy) > 6, y0 = los ? S.fy : S.fgy, hopp = S.fj >= 0 ? Math.sin(Math.PI * S.fj) * 0.6 : 0, ny = S.inside ? heightAt(S.fx, S.fz, y0) : sta(S.fx, S.fz, y0, KLIV.fot + hopp), steg = ny - y0;
+      // Ett steg upp på eller ner från en sten tas mjukt.
+      S.fsl = los || S.inside ? 0 : clamp((S.fsl || 0) - (Math.abs(steg) > 0.12 ? steg : 0), -4, 4) * Math.exp(-dt * 11); S.fgy = ny; S.fy = ny + S.fsl + hopp; }
     // Hästen står still, eller kommer när man ropar.
     S.steer = lerp(S.steer, 0, Math.min(1, dt * 6));
     if (S.called) {
@@ -468,7 +506,7 @@ export function createGame(save, cb) {
         S.yaw += clamp(turn, -2.4 * dt, 2.4 * dt);
         S.speed += clamp(Math.min(4.6, d * 0.9) * (Math.abs(turn) < 1 ? 1 : 0.3) - S.speed, -5 * dt, 3 * dt);
         const p = { x: S.x + Math.sin(S.yaw) * S.speed * dt, z: S.z + Math.cos(S.yaw) * S.speed * dt };
-        rails(p, S.y); dynHit(p, 0.8); bodyHit(p, S, S.yaw, SHAPES.hast, dt, S); collide(p, 0.75);
+        rails(p, S.y); dynHit(p, 0.8); bodyHit(p, S, S.yaw, SHAPES.hast, dt, S); stopp(p, S, hov(), KLIV.hast, KROPP.hast, HOG.hast, dt); slog(p, 0.75);
         if (!blockedAt(p.x, p.z, true)) { S.x = p.x; S.z = p.z; }
       }
     }
@@ -480,7 +518,7 @@ export function createGame(save, cb) {
       } else { S.yaw += clamp(angDiff(S.yaw, Math.atan2(dx, dz)), -3.5 * dt, 3.5 * dt); const sp = d > 6 ? 4.4 : 1.7; S.speed = sp; const k = Math.min(1, (sp * dt) / d); S.x += dx * k; S.z += dz * k; }   // långt bort travar hästen dit, nära går den
     }
     if (!S.called && !S.hmove) S.speed = Math.max(0, S.speed - 6 * dt);
-    S.y = heightAt(S.x, S.z, S.y); S.slope = 0;
+    { const h = S.inside ? heightAt(S.x, S.z, S.y) : sta(S.x, S.z, hov(), KLIV.hast); S.y = S.inside ? h : kliv(dt, h, heightAt(S.x, S.z, h)); hovKvar(h); } S.slope = 0;
     S.surface = surfaceAt(S.fx, S.fz, S.fy);
   }
   // Banorna ute i områdena. Strandgaloppen går mellan två flaggor åt valfritt håll, Skogsslingan börjar och slutar i samma port.
@@ -634,8 +672,8 @@ export function createGame(save, cb) {
           if (S.swim) { say('swimoff', 'Rid upp på land innan du sitter av.', 3); return false; }
           if (S.jump || S.speed > 0.4) { S.gait = 0; say('stop', 'Hästen stannar. Tryck igen för att sitta av.', 3); return false; }
           const p = { x: S.x + Math.cos(S.yaw) * 1.25, z: S.z - Math.sin(S.yaw) * 1.25 };
-          collide(p, 0.35);
-          S.mode = 'foot'; S.gait = 0; S.speed = 0; S.fx = p.x; S.fz = p.z; S.fy = heightAt(p.x, p.z, S.y); S.fyaw = S.yaw; S.fspeed = 0;
+          slog(p, 0.35); const fh = sta(p.x, p.z, hov(), KLIV.fot);
+          S.mode = 'foot'; S.gait = 0; S.speed = 0; S.fx = p.x; S.fz = p.z; S.fy = S.fgy = fh; S.fsl = 0; S.fyaw = S.yaw; S.fspeed = 0;
           S.course.active = false; S.lap.active = false;
           return true;
         }

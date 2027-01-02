@@ -1,10 +1,11 @@
 // Det som gör vattnet vackert: stenar i vattenfallets damm och i klyftan, stänket vid fallet och lupinerna längs stränderna.
 import * as THREE from 'three';
-import { thin } from './urval.js?v=1798888563';
-import { rng, noise, smooth, lerp } from './util.js?v=1798888563';
-import { FALL, POOL, TARN, GORGE, DECKS, FLOWS } from './land.js?v=1798888563';
-import { SPAR, SPAR_GLSL, stenMaterial } from './mark.js?v=1798888563';
-import { backlit } from './fx.js?v=1798888563';
+import { thin } from './urval.js?v=1798889566';
+import { rng, noise, smooth, lerp } from './util.js?v=1798889566';
+import { FALL, POOL, TARN, GORGE, DECKS, FLOWS } from './land.js?v=1798889566';
+import { addSten } from './stenar.js?v=1798889566';
+import { SPAR, SPAR_GLSL, stenMaterial } from './mark.js?v=1798889566';
+import { backlit } from './fx.js?v=1798889566';
 
 // Ett stenblock: en klump med avhuggna sidor, så att den ser bruten ut och inte rund.
 export function block(seed, det) { const g = new THREE.IcosahedronGeometry(1, det), p = g.attributes.position, R = rng(seed), C = Array.from({ length: 9 }, () => { const a = R() * 6.283, y = R() * 1.6 - 0.6, k = Math.sqrt(Math.max(0, 1 - y * y)); return [Math.cos(a) * k, y, Math.sin(a) * k, 0.62 + R() * 0.3]; }), v = new THREE.Vector3();
@@ -17,7 +18,7 @@ export function buildNatur(scene, W) {
   const { terrainAt, surfaceAt, lite, lake, addCollider, vag } = W, R = rng(9091), _o = new THREE.Object3D(), T = W.T, UK = { value: 900 };
   // ---------- Stenarna ----------
   const sten = [];
-  { const S = sten, add = (x, z, r, wy, list) => { S.push({ x, z, r, y: terrainAt(x, z), wy }); if (r > 0.45) addCollider(x, z, r * 0.8); if (list && wy > -900) { const t = list.find(q => q.z < 0.01), dj = wy - terrainAt(x, z); if (t && dj > 0.05) t.set(x, z, r * (r < 0.8 ? 0.66 : 0.84)); } };
+  { const S = sten, add = (x, z, r, wy, list) => { S.push({ x, z, r, y: terrainAt(x, z), wy }); if (r > 0.45) addCollider(x, z, r * 0.8, true); if (list && wy > -900) { const t = list.find(q => q.z < 0.01), dj = wy - terrainAt(x, z); if (t && dj > 0.05) t.set(x, z, r * (r < 0.8 ? 0.66 : 0.84)); } };
     // Runt fallets fot och längs dammens kant
     for (const [dx, dz, r] of [[-7.6, 13.2, 1.5], [7.4, 13.6, 1.25], [-5.4, 15.9, 0.75], [6.0, 16.4, 0.62], [9.4, 15.4, 0.95], [-9.9, 15.2, 1.0], [-3.1, 17.9, 0.42], [11.6, 17.6, 0.6]]) add(FALL.x + dx, FALL.z + dz, r, POOL.y, W.poolSten);
     for (let i = 0; i < 46; i++) { const a = R() * 6.283, q = POOL.r - 1.5 + R() * 7, x = POOL.x + Math.cos(a) * q, z = POOL.z + Math.sin(a) * q; if (vag(x, z) < 3 || z > POOL.z + 8 || Math.abs(x - FALL.x) < 4) continue; const h = terrainAt(x, z); if (h > POOL.y + 3) continue; add(x, z, 0.22 + R() * R() * 0.75, POOL.y, null); }
@@ -30,13 +31,13 @@ export function buildNatur(scene, W) {
     for (const K of W.kanal) for (const B of K.bit) for (let i = 1; i < B.L.length; i++) { const p = B.L[i], o = B.L[i - 1], l = Math.hypot(p.x - o.x, p.z - o.z) || 1, dx = (p.x - o.x) / l, dz = (p.z - o.z) / l; if (R() > 0.3 || p.y < 0.15 || Math.abs(p.x - W.bro.x) < 7 && Math.abs(p.z - W.bro.z) < 20) continue;
       const s = R() < 0.5 ? -1 : 1; for (let k = 1 + R() * 3 | 0; k--;) { const u = s * (0.6 + R() * 0.55) * K.hw, v = (R() - 0.5) * 2.4, x = p.x - dz * u + dx * v, z = p.z + dx * u + dz * v; if (vag(x, z) > 3.5) add(x, z, 0.16 + R() * R() * 0.6, p.y, B.u); } }
     // Åns källa: klippor runt en liten grotta, och vattnet som faller framför den
-    { const K = W.kanal[0], q = K.S[0], fx = 0.63, fz = 0.77, by = q.bed, cx = q.x + fx * 5.5, cz = q.z + fz * 5.5, mat = stenMaterial(lite), rk = (n, x, y, z, a, b, c, rot) => { const g = block(n, lite ? 3 : 5), m = new THREE.Mesh(g, mat); g.setAttribute('aWy', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(by), 1)); m.position.set(x, y, z); m.scale.set(a * 1.2, b * 1.35, c * 1.2); m.rotation.y = rot; m.castShadow = !!W.shadow; m.receiveShadow = true; m.userData.keep = true; scene.add(m); };
+    { const K = W.kanal[0], q = K.S[0], fx = 0.63, fz = 0.77, by = q.bed, cx = q.x + fx * 5.5, cz = q.z + fz * 5.5, mat = stenMaterial(lite), rk = (n, x, y, z, a, b, c, rot) => { const g = block(n, lite ? 3 : 5), m = new THREE.Mesh(g, mat); g.setAttribute('aWy', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(by), 1)); m.position.set(x, y, z); m.scale.set(a * 1.2, b * 1.35, c * 1.2); m.rotation.y = rot; m.castShadow = !!W.shadow; m.receiveShadow = true; m.userData.keep = true; m.updateMatrix(); addSten(g, m.matrix); scene.add(m); };
       for (const s of [-1, 1]) { rk(21 + s, cx - fz * s * 5.2, by + 3, cz + fx * s * 5.2, 3.4, 5.6, 3.6, s); rk(25 + s, cx - fz * s * 4.4 + fx * 4, by + 4, cz + fx * s * 4.4 + fz * 4, 4, 6, 4, s * 2); rk(29 + s, cx - fz * s * 8.6 + fx * 1.5, by + 1.5, cz + fx * s * 8.6 + fz * 1.5, 2.4, 2.6, 2.2, s * 3); }
       rk(33, cx + fx * 1.5, by + 10, cz + fz * 1.5, 6, 2.3, 5.4, 0.7); rk(37, cx + fx * 8, by + 5, cz + fz * 8, 6, 6.6, 6, 2);
       for (const [u, v, r] of [[-3.9, 1.2, 0.8], [3.7, 0.6, 0.95], [-4.6, -1.4, 0.5], [4.4, -1.9, 0.6], [2.5, -2.6, 0.32], [-2.6, -3.3, 0.36]]) add(q.x - fz * u + fx * v, q.z + fx * u + fz * v, r, q.y, K.bit[0].u);
       for (let t = 0; t < 2; t++) { if (t && lite) break; const n = 18, g = new THREE.PlaneGeometry(1, 1, 8, n), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i), h = 0.5 - p.getY(i), w = lerp(4.6, 6.2, h) * (t ? 1.06 : 1), f = lerp(3.6, -1.9, Math.pow(h, 0.42)) - Math.cos(u * 3.1) * 0.5 * h - t * 0.25; p.setXYZ(i, q.x - fz * u * w + fx * f, lerp(by + 12.1, by - 0.35, Math.pow(h, 1.25)), q.z + fx * u * w + fz * f); } g.computeBoundingSphere(); const m = new THREE.Mesh(g, t ? W.tunnMat : W.fallMat); m.renderOrder = 3; m.userData.keep = true; scene.add(m); } }
     const geos = [block(3, lite ? 2 : 4), block(8, lite ? 2 : 4), block(14, lite ? 2 : 3)], mat = stenMaterial(lite);
-    geos.forEach((g, k) => { const L = S.filter((s, i) => i % 3 === k), im = new THREE.InstancedMesh(g, mat, L.length), wy = new Float32Array(L.length); L.forEach((s, i) => { _o.position.set(s.x, s.y + s.r * (s.wy > -900 && s.wy - s.y > 0.3 ? Math.min(0.9, (s.wy - s.y) / s.r + 0.12) : 0.2), s.z); _o.rotation.set((R() - 0.5) * 0.5, R() * 6.28, (R() - 0.5) * 0.5); _o.scale.set(s.r * (0.9 + R() * 0.35), s.r * (0.85 + R() * 0.4), s.r * (0.9 + R() * 0.35)); _o.updateMatrix(); im.setMatrixAt(i, _o.matrix); wy[i] = s.wy; }); g.setAttribute('aWy', new THREE.InstancedBufferAttribute(wy, 1)); im.castShadow = !!W.shadow; im.receiveShadow = true; im.frustumCulled = false; im.userData.keep = true; scene.add(im); thin(im, { pad: 0.1 }); }); }
+    geos.forEach((g, k) => { const L = S.filter((s, i) => i % 3 === k), im = new THREE.InstancedMesh(g, mat, L.length), wy = new Float32Array(L.length); L.forEach((s, i) => { _o.position.set(s.x, s.y + s.r * (s.wy > -900 && s.wy - s.y > 0.3 ? Math.min(0.9, (s.wy - s.y) / s.r + 0.12) : 0.2), s.z); _o.rotation.set((R() - 0.5) * 0.5, R() * 6.28, (R() - 0.5) * 0.5); _o.scale.set(s.r * (0.9 + R() * 0.35), s.r * (0.85 + R() * 0.4), s.r * (0.9 + R() * 0.35)); _o.updateMatrix(); im.setMatrixAt(i, _o.matrix); if (s.r > 0.2) addSten(g, _o.matrix); wy[i] = s.wy; }); g.setAttribute('aWy', new THREE.InstancedBufferAttribute(wy, 1)); im.castShadow = !!W.shadow; im.receiveShadow = true; im.frustumCulled = false; im.userData.keep = true; scene.add(im); thin(im, { pad: 0.1 }); }); }
   // ---------- Stänket: droppar som kastas ut där vattnet slår i ----------
   const stank = (() => { const N = lite ? 70 : 240, a = new Float32Array(N * 4), b = new Float32Array(N * 3); for (let i = 0; i < N; i++) { a.set([R(), 0.7 + R() * 0.7, 0.03 + R() * 0.06, R()], i * 4); b.set([(R() - 0.5) * 8.4, 0, 12.6 + R() * 1.6], i * 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b, 3)); g.setAttribute('aA', new THREE.BufferAttribute(a, 4)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2, 14), 12);
