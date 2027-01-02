@@ -1,6 +1,6 @@
 // Föl: två hästar som står hemma får ett föl ihop. Det föds till nästa morgon och växer i fem dagar.
 // Allt räknas ut ur klockan, så fölet växer och mår lika bra vare sig man är inne eller inte.
-import { OPTIONS, HORSE_KEYS, TAL, VALJRAS, bondLevel } from './data.js?v=1798900447';
+import { OPTIONS, HORSE_KEYS, TAL, VALJRAS, bondLevel } from './data.js?v=1798900611';
 
 export const FOL = { dagar: 5, band: 3, liten: 0.54, namn: ['Lilja', 'Sippa', 'Pricken', 'Knut', 'Ärta', 'Humla', 'Kotte', 'Smulan', 'Vinge', 'Blåbär', 'Tussi', 'Lingon'] };
 const DYGN = 864e5;

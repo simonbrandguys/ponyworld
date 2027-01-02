@@ -3,10 +3,10 @@
 // Mönster, ådror, ögonlock och skötsel räknas fortfarande i grundhästens mått (attributet aBas).
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { GANG, gangClip } from './gang.js?v=1798900447';
-import { utrGeos, buildBridle, matKropp } from './utrustning.js?v=1798900447';
-import { buildHair } from './har.js?v=1798900447';
-import { bodyR } from './tackmesh.js?v=1798900447';
+import { GANG, gangClip } from './gang.js?v=1798900611';
+import { utrGeos, buildBridle, matKropp } from './utrustning.js?v=1798900611';
+import { buildHair } from './har.js?v=1798900611';
+import { bodyR } from './tackmesh.js?v=1798900611';
 
 // Måtten är gånger grundhästens, om inget annat står. skala: hela hästen. ben: benens längd. skenor, hovar: tjocklek. rygg: bålens längd.
 // bred: [bringa, mage, kors]. buk: hur långt buken hänger ner (meter). kors: rundning på låren (meter). bog: bringans djup framåt (meter).
@@ -24,6 +24,9 @@ export const RASER = {
     gang: {}, har: { man: 1.25, lugg: 1.5, svans: 1.0, tat: 1.4, vag: 0.25, dubbel: 1, skagg: 0.18 } },
   shetland: { skala: 0.78, ben: 0.74, skenor: 1.22, hovar: 1.06, rygg: 1.0, bred: [1.22, 1.3, 1.25], buk: 0.10, kors: 0.04, bog: 0.03, hals: [0.84, 1.45, 1.35], huvud: [1.08, 0.86, 1.1], nos: -0.008, hallning: [-0.05, 0.10],
     gang: { 1: { lyft: 0.9 }, 2: { lyft: 0.85 }, 3: { lyft: 0.8, steg: 0.95 } }, har: { man: 1.35, lugg: 1.7, svans: 1.05, tat: 1.6, vag: 0.35, dubbel: 1, skagg: 0.3 } },
+  // Fölet: samma storlek som en vuxen här, för platsen det visas på skalar ner det (js/fol.js). Höga ben, kort hals och nos, liten kropp och kort yvigt hår.
+  fol: { skala: 1.0, ben: 1.16, skenor: 1.06, hovar: 1.0, rygg: 0.84, bred: [0.84, 0.86, 0.84], buk: -0.07, kors: -0.01, bog: -0.03, hals: [0.95, 0.9, 0.82], huvud: [1.1, 0.82, 1.08], nos: -0.012, hallning: [-0.16, 0.12],
+    gang: { 1: { lyft: 1.2 }, 2: { lyft: 1.3 }, 3: { lyft: 1.2 } }, har: { man: 0.5, lugg: 0.45, svans: 0.4, tat: 0.8, vag: 0.8 } },
 };
 
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, kl = (v, a, b) => Math.max(a, Math.min(b, v)), G = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));

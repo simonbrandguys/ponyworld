@@ -1,8 +1,8 @@
 // Det som yr upp från hovar och fötter: damm, jordkokor, sand, snö, vattenstänk och avslitna grässtrån.
 // Vad och hur mycket beror på marken, farten och hur tungt det är som landar. Allt ritas som punkter i ett enda anrop.
 import * as THREE from 'three';
-import { heightAt } from './world.js?v=1798900447';
-import { NIGHT } from './build.js?v=1798900447';
+import { heightAt } from './world.js?v=1798900611';
+import { NIGHT } from './build.js?v=1798900611';
 
 const SOFT = 0, BIT = 1, STRA = 2, DROP = 3;
 export function buildStank(scene, lite) {
