@@ -5,7 +5,7 @@ import { clamp, lerp, angDiff, rng, smooth, touch, andas } from './util.js';
 import { HOME, HOME as YARDPOS } from './world.js';
 import { buildHome, YARD, MOVE, BIG } from './home.js';
 import { buildWorld, heightAt, Z, PATHS, TREES, RIVER, MAPW, VILLAGES, MITT, HOUSES, BLDGS, SGATES, BIOME_TREES, mapColor, ROOMS, NPCS, PLACES, TRAILS, SEGS, collectList, atStable, collide, redrawSigns } from './world.js';
-import { findPath } from './pathfind.js';
+import { findPath, friGenvag } from './pathfind.js';
 import { SHAPES, BODIES, ME, inside as bodyAt, yieldTo, detour } from './krock.js';
 import { buildHorse, HORSE_OPT, loadHorseModel } from './horse.js';
 import { GRASS_CLR } from './grass.js';
@@ -1015,7 +1015,7 @@ function driveAuto() {
     if (auto.peerT > 2.5 && moved > Math.min(40, 5 + near * 0.15)) { const t0 = performance.now(); auto.i = 0; auto.tx = p.x; auto.tz = p.z; auto.pts = routeToRider(S.x, S.z, p.x, p.z); auto.peerT = (t0 - performance.now()) * 0.05;   // tog sökningen lång tid dröjer det längre till nästa
       } }
   let t = auto.pts[auto.i]; const last = () => auto.i >= auto.pts.length - 1;
-  while (!last() && Math.hypot(t.x - S.x, t.z - S.z) < (t.fine ? 3 : 7)) t = auto.pts[++auto.i];
+  while (!last() && Math.hypot(t.x - S.x, t.z - S.z) < (t.fine ? 3 : 7) && (!t.fine || Math.hypot(t.x - S.x, t.z - S.z) < 0.8 || friGenvag(S.x, S.z, auto.pts[auto.i + 1].x, auto.pts[auto.i + 1].z))) t = auto.pts[++auto.i];
   const dx = t.x - S.x, dz = t.z - S.z, d = Math.hypot(dx, dz), ang = angDiff(S.yaw, Math.atan2(dx, dz));
   if (last() && d < 5) { S.gait = 0; if (auto.peer) toast(`Hästen kommer inte närmare ${auto.name} än så här.`); else { toast(`Framme vid ${auto.name}.`); sfx('good'); } auto = null; return; }
   // Står något i vägen? Hästen känner av en bit framför sig och väljer den närmaste fria riktningen runt hindret.

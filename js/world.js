@@ -547,12 +547,12 @@ export const BUSHES = [], FLOWERS = [], ROCKS = [], FERNS = [], WILDFL = [];
   for (let i = 0, n = 0; i < 6000 && n < 70; i++) { const x = (R() - 0.5) * 4200, z = (R() - 0.5) * 4200, r = Math.hypot(x, z), B = biomeAt(x, z), s = 4 + R() * 4.5, rot = R() * 6; if (r < 880 || r > 2120 || z > 1430 || B.k < 0.4 || !freeAt(x, z, 8, 9) || villageAt(x, z, 88) || hayAt(x, z, 8) || laneDist(x, z) < 7 || (B.hed > 0.5 && fieldAt(x, z).kind === 'korn')) continue;
     const h = terrainAt(x, z); if (h < 4 || h > 62) continue; n++; ROCKS.push({ x, z, h: h - 0.12 * s, lt: 2.1, s, rot, k: ROCKS.length % 3 }); addCollider(x, z, 0.36 * s); for (let k = 0; k < 3; k++) { const a = R() * 6.28, q = s * (0.55 + R() * 0.5), px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q; ROCKS.push({ x: px, z: pz, h: terrainAt(px, pz), lt: 2.1, s: 0.7 + R() * 1.1, rot: R() * 6, k: ROCKS.length % 3 }); } }
 }
-// Backarna norr om stallgården: klippblock, sten, trädgrupper och buskar.
-const BACKAR = placera(terrainAt, (x, z, pad) => clearOfZones(x, z, pad) && pathDist(x, z) > pad, isFine);
-for (const t of BACKAR.KLIPPOR) addCollider(t.x, t.z, t.s * 0.85);
-for (const t of BACKAR.STENAR) if (t.s > 0.55) addCollider(t.x, t.z, t.s * 0.75);
+// Backarna: klippblock, sten, trädgrupper och buskar.
+const BACKSAK = placera(terrainAt, (x, z, pad) => clearOfZones(x, z, pad) && pathDist(x, z) > pad && roadDist(x, z) > pad + 1, isFine);
+for (const t of BACKSAK.KLIPPOR) addCollider(t.x, t.z, t.s * 0.85);
+for (const t of BACKSAK.STENAR) if (t.s > 0.55) addCollider(t.x, t.z, t.s * 0.75);
 vaggKrock(terrainAt, addWall);
-BIOME_TREES.push(...BACKAR.TRAD); BUSHES.push(...BACKAR.BUSK);
+BIOME_TREES.push(...BACKSAK.TRAD); BUSHES.push(...BACKSAK.BUSK);
 // Sakerna till samlarboken ligger på fasta platser: fjädrar, svampar och blommor.
 const FIND_NAMES = { fjader: ['Skatfjäder', 'Duvfjäder', 'Ugglefjäder', 'Hökfjäder', 'Svanfjäder', 'Gökfjäder'], svamp: ['Kantarell', 'Karljohan', 'Flugsvamp', 'Trattkantarell', 'Champinjon', 'Blåsopp'], blomma: ['Blåklocka', 'Prästkrage', 'Smörblomma', 'Vallmo', 'Förgätmigej', 'Midsommarblomster'], snacka: ['Blåmussla', 'Hjärtmussla', 'Strandsnäcka', 'Ostronskal', 'Knivmussla', 'Sjöstjärna'] };
 let _finds = null;
@@ -1419,7 +1419,7 @@ export function coverAt(x, z, o) { const h = terrainAt(x, z), r2 = x * x + z * z
   o.col = null; if (x > 2600) return o;
   if (out) { const st = Math.min(1, (Math.abs(terrainAt(x + 3, z) - h) + Math.abs(terrainAt(x, z + 3) - h)) / 3); o.col = biomeColor(x, z, h, smooth(0.22, 0.6, st)); if (st > 0.85) return o; }
   const tuft = noise(x * 0.045 + 8, z * 0.045 + 3), wide = noise(x * 0.011 + 2, z * 0.011 + 40); let s = 0.7 + 0.75 * smooth(0.45, 0.85, wide) + 0.3 * tuft, bl = bloomAt(x, z);
-  if (r2 < 400000 && backBrant(x, z) > 0.85) return o;   // inget gräs på klipporna i backarna
+  if (r2 < 600000 && backBrant(x, z) > 0.85) return o;   // inget gräs på klipporna i backarna
   if (r2 < 6400 && (laneDist(x, z) < 0.35 || houseAt(x, z, 0.3))) return o;   // startbyns grus och hus
   if (!B || B.k < 0.02) { if (h < 1.0 || forestAt(x, z) > 0.52) bl = null; o.s = s; if (bl) { o.bloom = bl.k; o.hue = bl.hue; o.s = s + 0.35 * bl.k; } return o; }
   const l = levelAt(x, z); if ((l !== null && h < l + 0.2) || h > (B.fjall > 0.5 ? 160 : 78)) return o; if (roadDist(x, z) < 2.1 || laneDist(x, z) < 0.35) return o; { const c = landPaint(x, z, h, 0); if (c && c[3] > 0.45 && c[1] < c[0] + 8) return o; }
@@ -1503,7 +1503,7 @@ export async function buildWorld(scene, q) {
   await andas(0.74); const treeBase = buildTrees(scene, q.trees), treeChunks = [], treeFields = [];
   treeShadeMap([[TREES, t => 2.8 * t.s], [EDGE_TREES, (t, i) => (t.sp ? 2.4 : 2.9) * t.s], [BIOME_TREES, t => (t.sp ? 2.4 : 2.9) * t.s]].map(([l, f], i) => [LITE && i ? l.filter((t, k) => k % 2 === 0) : l, f]), OUT, LITE ? 1024 : q.shadow >= 4096 ? 4096 : 2048);
   loadModels(scene, treeBase, treeChunks, treeFields, q);
-  const wild = buildWild(scene, { terrainAt, lite: LITE, FENCEP, WALLP, HAYS, dist: q.treeDist }); buildFences(scene); buildFeed(scene); buildReeds(scene); buildBackar(scene, { ...BACKAR, hojd: terrainAt, lite: LITE, shadow: q.shadow >= 2048 && !LITE }); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
+  const wild = buildWild(scene, { terrainAt, lite: LITE, FENCEP, WALLP, HAYS, dist: q.treeDist }); buildFences(scene); buildFeed(scene); buildReeds(scene); buildBackar(scene, { ...BACKSAK, hojd: terrainAt, lite: LITE, shadow: q.shadow >= 2048 && !LITE }); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
   await andas(0.82);
   const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 4096 ? 2 : q.shadow >= 2048 ? 1 : 0), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { fancy: q.shadow >= 4096, petals: q.shadow >= 2048, map: GROUND.map, det: GROUND.det, cover: coverAt, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], bl: q.blade, ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
   await andas(0.88);

@@ -21,9 +21,9 @@ export function buildBackar(scene, { KLIPPOR, STENAR, hojd, lite, shadow }) {
   for (const rad of vaggar(hojd, !lite)) { const N = rad[0].K.length, pos = [], idx = []; for (const r of rad) for (const p of r.K) pos.push(p.x, p.y, p.z);
     for (let i = 0; i < rad.length - 1; i++) { if (rad[i].a < 0.02 && rad[i + 1].a < 0.02) continue; for (let j = 0; j < N - 1; j++) { const a = i * N + j, b = a + N; idx.push(a, a + 1, b, b, a + 1, b + 1); } }
     const m = new THREE.Mesh(kantig(pos, idx), mat); m.castShadow = !!shadow; m.receiveShadow = true; m.userData.keep = true; scene.add(m); }
-  const lagg = (list, det, seed, satt) => { for (let k = 0; k < 4; k++) { const L = list.filter(t => t.k === k); if (!L.length) continue; const im = new THREE.InstancedMesh(klippa(seed + k * 7, det), mat, L.length);
-    L.forEach((t, i) => { o.rotation.set(0, 0, 0); satt(t); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = !!shadow; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); thin(im, { pad: 0.1 }); } };
+  const lagg = (list, det, seed, far, satt) => { for (let k = 0; k < 4; k++) { const L = list.filter(t => t.k === k); if (!L.length) continue; const im = new THREE.InstancedMesh(klippa(seed + k * 7, det), mat, L.length);
+    L.forEach((t, i) => { o.rotation.set(0, 0, 0); satt(t); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = !!shadow; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); thin(im, { pad: 0.1, far }); } };
   o.rotation.order = 'YXZ';
-  lagg(KLIPPOR, lite ? 2 : 4, 301, t => { o.position.set(t.x, t.y, t.z); o.rotation.set(0, t.ry, 0); o.scale.set(t.b, t.h, t.d); });
-  lagg(STENAR, lite ? 1 : 2, 401, t => { o.position.set(t.x, t.y + t.s * 0.2, t.z); o.rotation.set((t.x * 7 % 1) * 0.4, t.ry, (t.z * 7 % 1) * 0.4); o.scale.set(t.s, t.s * 0.8, t.s * 0.9); });
+  lagg(KLIPPOR, lite ? 2 : 4, 301, 900, t => { o.position.set(t.x, t.y, t.z); o.rotation.set(0, t.ry, 0); o.scale.set(t.b, t.h, t.d); });
+  lagg(STENAR, lite ? 1 : 2, 401, lite ? 180 : 300, t => { o.position.set(t.x, t.y + t.s * 0.2, t.z); o.rotation.set((t.x * 7 % 1) * 0.4, t.ry, (t.z * 7 % 1) * 0.4); o.scale.set(t.s, t.s * 0.8, t.s * 0.9); });
 }
