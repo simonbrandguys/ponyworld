@@ -2,7 +2,7 @@
 // Den stora marken är gjord av rutor på 6 eller 25 meter. Närmast kameran sänks den undan, och lagret tar över med rutor på drygt en halv meter.
 // Höjderna räknas ut i world.js och läggs i en bild som viks runt världen, så att bara de nya raderna räknas när man rider.
 import * as THREE from 'three';
-import { VY } from './urval.js?v=1798895028';
+import { VY } from './urval.js?v=1798897786';
 
 const mod = (a, n) => ((a % n) + n) % n, STEG = 2.5;
 // En nivå: cell är rutans storlek i meter, N antalet rutor per sida. fyll(x, z, ut, k) skriver fyra tal för en punkt.

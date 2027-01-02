@@ -1,10 +1,10 @@
 // Saker att upptäcka: djuren i samlarboken, fyra hemligheter som bara händer ibland, och hästens tankar som leder dit.
 // Här finns bara regler, så att de går att testa för sig. Det som syns och hörs finns i upptackview.js.
 // Allt räknas fram ur klockan, vädret och tidvattnet, så att alla spelare ser samma sak samtidigt.
-import { clamp, lerp, smooth } from './util.js?v=1798895028';
-import { heightAt, PLACES } from './world.js?v=1798895028';
-import { KYRKA, ISSJO } from './sites.js?v=1798895028';
-import { ISLES, BANK } from './land.js?v=1798895028';
+import { clamp, lerp, smooth } from './util.js?v=1798897786';
+import { heightAt, PLACES } from './world.js?v=1798897786';
+import { KYRKA, ISSJO } from './sites.js?v=1798897786';
+import { ISLES, BANK } from './land.js?v=1798897786';
 
 // ---------- Djuren ----------
 // r: så nära man ska vara, i meter. Djuret måste också synas i bild en liten stund.
