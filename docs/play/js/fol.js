@@ -1,11 +1,11 @@
 // Föl: två hästar som står hemma får ett föl ihop. Det föds till nästa morgon och växer i fem dagar.
 // Allt räknas ut ur klockan, så fölet växer och mår lika bra vare sig man är inne eller inte.
-import { OPTIONS, HORSE_KEYS, TAL, bondLevel } from './data.js?v=1798900019';
+import { OPTIONS, HORSE_KEYS, TAL, VALJRAS, bondLevel } from './data.js?v=1798900447';
 
 export const FOL = { dagar: 5, band: 3, liten: 0.54, namn: ['Lilja', 'Sippa', 'Pricken', 'Knut', 'Ärta', 'Humla', 'Kotte', 'Smulan', 'Vinge', 'Blåbär', 'Tussi', 'Lingon'] };
 const DYGN = 864e5;
 // Det som ärvs av utseendet. Man och manfrisyr hör ihop.
-export const ARV = [['coat', 'Päls'], ['mane', 'Man'], ['blaze', 'Bläs'], ['legs', 'Ben']];
+export const ARV = [...(VALJRAS ? [['ras', 'Ras']] : []), ['coat', 'Päls'], ['mane', 'Man'], ['blaze', 'Bläs'], ['legs', 'Ben']];
 // Nästa morgon klockan fem. Är det redan natt blir det samma morgon.
 export function nastaMorgon(ms) { const d = new Date(ms); d.setHours(5, 0, 0, 0); if (d.getTime() <= ms) d.setDate(d.getDate() + 1); return d.getTime(); }
 // Hur långt fölet har växt, 0 till 1. Den som inte är ett föl är fullvuxen.

@@ -1,7 +1,10 @@
-import { normalizeCare } from './care.js?v=1798900019';
+import { normalizeCare } from './care.js?v=1798900447';
 // Allt som går att välja på häst, utrustning och ryttare. cost = pris i hästskor (0 = ingår).
 // mkt = säljs bara på marknaden i Ljungtorp, den veckan i tur (1 till 3).
+// Raserna går bara att välja när VALJRAS är true. Provsidan slår på det (prov/grafik.patch).
+export const VALJRAS = false;
 export const OPTIONS = {
+  ras: { label: 'Ras', items: [ { id: 'varmblod', n: 'Varmblod', cost: 0 }, ...(VALJRAS ? [{ id: 'friesian', n: 'Friesian', cost: 0 }, { id: 'percheron', n: 'Percheron', cost: 0 }, { id: 'andalusian', n: 'Andalusian', cost: 0 }, { id: 'haflinger', n: 'Haflinger', cost: 0 }, { id: 'shetland', n: 'Shetland', cost: 0 }] : [])] },
   coat: { label: 'Päls', items: [
     { id: 'fux', n: 'Fux', c: '#8d4b25', cost: 0 }, { id: 'brun', n: 'Brun', c: '#5d3418', cost: 0 },
     { id: 'morkbrun', n: 'Mörkbrun', c: '#3a2416', cost: 0 }, { id: 'svart', n: 'Svart', c: '#1f1c1b', cost: 8 },
@@ -71,7 +74,7 @@ export const BOX = { cost: 25, pity: 10,
   tiers: [['c', 'Vanlig', 55, '#8a8f98', 3], ['u', 'Ovanlig', 28, '#3f9a4a', 5], ['r', 'Sällsynt', 12, '#2f6fd0', 10], ['e', 'Episk', 4.4, '#8b46c9', 20], ['l', 'Legendarisk', 0.6, '#e0a92b', 50]] };
 export const boxPool = tier => Object.keys(OPTIONS).flatMap(key => OPTIONS[key].items.filter(it => it.box === tier).map(it => ({ key, it })));
 export const TABS = {
-  horse: ['coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs'],
+  horse: [...(VALJRAS ? ['ras'] : []), 'coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs'],
   tack: ['saddle', 'pad', 'bridle', 'wraps', 'rug'],
   rider: ['body', 'helmet', 'top', 'pants', 'boots', 'hair', 'hairStyle', 'skin'],
 };
@@ -100,7 +103,7 @@ export const talSum = t => TAL.reduce((s, k) => s + ((t && t[k]) || 3), 0), isSt
 export const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
 export const normalizeSkills = raw => { const o = {}; for (const [id] of SKILLS) { const v = raw && raw[id]; o[id] = typeof v === 'number' && isFinite(v) ? Math.min(2000, Math.max(0, v)) : 0; } return o; };
 // Det egna stallet. Hästens egna delar av utseendet följer med hästen när man byter häst.
-export const HORSE_KEYS = ['coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs', 'rug', 'saddle', 'pad', 'bridle', 'wraps'];
+export const HORSE_KEYS = ['ras', 'coat', 'pattern', 'mane', 'maneStyle', 'blaze', 'legs', 'rug', 'saddle', 'pad', 'bridle', 'wraps'];
 // Stallen i byarna. De kostar mer ju längre bort de ligger, och har fler boxar från början.
 export const STABLES = [{ id: 'kust', cost: 800, slots: 3 }, { id: 'skog', cost: 1200, slots: 4 }, { id: 'hed', cost: 1600, slots: 5 }, { id: 'fjall', cost: 2500, slots: 6 }];
 export const STALL = {
@@ -125,7 +128,7 @@ export function normalizeHome(raw) {
 // Smutsen på hästens kropp. Saknas den i en äldre sparning räknas den fram ur renheten när hästen visas.
 const careIn = st => { const c = normalizeCare(st && st.care); const f = (v, b) => (typeof v === 'number' && isFinite(v) ? Math.min(b, Math.max(0, v)) : 0), o = c ? { care: c } : {}; if (st && Number.isInteger(st.tk)) o.tk = st.tk & 63; if (st && st.td) o.td = f(st.td, 1); if (st && st.gl) o.gl = 1; if (st && st.spot) o.spot = 1; return o; };
 // Fölets uppgifter: när det föddes, vilka det är efter, vad som kom från vem (arv), och platserna man har visat det (m).
-export function normalizeFol(r) { if (!r || typeof r !== 'object' || !Number.isFinite(r.f)) return null; const n = v => String(v || '').replace(/[<>]/g, '').slice(0, 16), arv = {}; for (const k of ['coat', 'mane', 'blaze', 'legs', ...TAL]) arv[k] = [0, 1, 2].includes(r.arv && r.arv[k]) ? r.arv[k] : 0;
+export function normalizeFol(r) { if (!r || typeof r !== 'object' || !Number.isFinite(r.f)) return null; const n = v => String(v || '').replace(/[<>]/g, '').slice(0, 16), arv = {}; for (const k of ['ras', 'coat', 'mane', 'blaze', 'legs', ...TAL]) arv[k] = [0, 1, 2].includes(r.arv && r.arv[k]) ? r.arv[k] : 0;
   return { f: r.f, a: n(r.a), b: n(r.b), arv, m: Array.isArray(r.m) ? r.m.filter(x => typeof x === 'string' && x.length < 40).slice(0, 60) : [], ...(r.v ? { v: 1 } : {}), ...(r.s ? { s: 1 } : {}) }; }
 export function normalizeHerd(raw, max) {
   if (!Array.isArray(raw)) return [];
@@ -134,7 +137,7 @@ export function normalizeHerd(raw, max) {
     const st = h.stats || {}, n = v => (typeof v === 'number' && isFinite(v) ? Math.min(100, Math.max(0, v)) : 80);
     const fol = normalizeFol(h.fol); return { ...(fol ? { fol } : {}), id: Number.isInteger(h.id) ? h.id : i + 1, name: String(h.name || 'Häst').replace(/[<>]/g, '').slice(0, 16), look, stats: { energy: n(st.energy), mood: n(st.mood), clean: n(st.clean), ...careIn(st) }, bondXp: typeof h.bondXp === 'number' && isFinite(h.bondXp) ? Math.max(0, h.bondXp) : 0, skills: normalizeSkills(h.skills), tal: normalizeTal(h.tal, seedOf((h.name || '') + ':' + (h.id || i))), born: typeof h.born === 'number' ? h.born : Date.now(), t: typeof h.t === 'number' ? h.t : Date.now() }; });
 }
-const defaultSave0 = { look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor', rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga' } };
+const defaultSave0 = { look: { ras: 'varmblod', coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor', rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga' } };
 // Ett tal för allt som syns i ett stall. Ändras det har ägaren byggt om, och då hämtar besökarna stallet på nytt.
 export const homeSig = s => seedOf(JSON.stringify([s.home, (s.herd || []).map(h => [h.id, h.name, h.look, ((h.stats || {}).tk || 0) & 8]), HORSE_KEYS.map(k => s.look[k]), s.horseName, rosettes(s)])) || 1;
 // Rosetter man har förtjänat. De hänger på stallväggen.
@@ -146,7 +149,7 @@ export function rosettes(save) {
 export function defaultSave() {
   return {
     v: 1, keys: 3, rxp: 0, wild: {}, username: '', horseName: 'Stjärna', created: Date.now(), lastSeen: Date.now(),
-    look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
+    look: { ras: 'varmblod', coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor',
       rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga',
       helmet: 'svart', top: 'vit', pants: 'beige', boots: 'svart', hair: 'brun', hairStyle: 'svans', skin: 'a', body: 'tjej' },
     owned: [], friends: [], muted: [], seen: [], fog: [...Array(28).fill(0), 2], moons: 0, shoes: 20, carrots: 3,

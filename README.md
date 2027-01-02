@@ -156,6 +156,7 @@ fortfarande från `docs/play/assets/horse2.glb`, så licensen för det paketet g
 - **Rörelserna:** `js/gang.js` räknar ut skritt, trav och galopp ur modellens egna benlängder. Tabellen `GANG` har steglängd, hur länge hoven står på marken, lyft och takt. En ny ras får egna rörelser av sig själv, och tabellen kan justeras per ras.
 - **Ansiktet:** `leva()` i `js/horse.js` blinkar, andas, vidgar näsborrarna och flyttar blicken. Mer ansträngning ger tätare andning. Man och svans släpar efter med en enkel fjäder (`uSv`).
 - **Utrustningen:** `js/utrustning.js` mäter ryggen och magen på modellen (`matKropp`) och bygger sadel, schabrak, gjord och träns efter måtten. Sömmar, läderkorn, vaddering och metall räknas ut i materialet (`utrMat`), utan extra bilder.
+- **Raserna:** `js/ras.js` gör friesian, percheron, andalusian, haflinger och shetland av samma modell. Måtten för varje ras står i `RASER` (benens längd, halsen, huvudet, bredden, gångarterna och håret), och `formare` flyttar hud, skelett, hår, träns och sadel efter dem. Inget extra laddas ner. En ny ras är en ny rad i `RASER` och en i `OPTIONS.ras` i `js/data.js`. Hästens ras ligger i `look.ras`. Raserna går att välja när `VALJRAS` i `js/data.js` är på, och det är den bara på provsidan.
 - **Luddet:** på grafiknivån hög ritas pälsen en gång till några millimeter utanför kroppen, men bara längs konturen (`LUDD` i `js/horse.js`). `KVAL` i `gang.js` säger vilken grafiknivå som gäller.
 - **Skritten** är fyrtaktig: bakbenen har en egen klocka (`S.ah`) och frambenen en annan (`S.af`).
 

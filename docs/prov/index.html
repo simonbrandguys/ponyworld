@@ -1,1 +1,156 @@
-<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=../play/"><title>Ponyria</title><a href="../play/">Ponyria</a>
+<!DOCTYPE html>
+<html lang="sv">
+<head><meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Ponyria</title>
+<meta name="description" content="Spela Ponyria, ett gratis hästspel i webbläsaren. Ta hand om din egen häst, bygg ditt stall och rid ut i en stor öppen värld med dina vänner.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#04321D">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ponyria">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<meta name="claude:search" content="Ponyria är ett hästspel i 3D som spelas i webbläsaren på mobil och dator. Man rider sin häst i skritt, trav och galopp genom en öppen värld med hagar, skog, sjö, hinderbana och travbana, sitter av för att klappa, mata och borsta hästen, och väljer utseende på häst, utrustning och ryttare. Spelet sparas på ett konto med eget användarnamn. Ridspel, horse game, open world.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400..800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<script type="importmap">{"imports":{"three":"./assets/three/three.module.min.js","three/addons/":"./assets/three/"}}</script>
+<style>
+:root{--panel:rgba(13,24,18,.66);--ink:#fff;--soft:rgba(255,255,255,.8);--line:rgba(255,255,255,.24);--green:#7fbf5a;--green-d:#5f9a40;--gold:#FFD873;--red:#ff9a86;--r:6px;--dark:#12201A}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#9fc4de;font-family:"Albert Sans",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);font-weight:600;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+input,select{font:inherit;color:inherit}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+.hide{display:none!important}
+  .vol{display:flex;align-items:center;gap:12px;margin:8px 0;font-weight:700}.vol span{flex:1 1 50%;min-width:0}.vol input{flex:1 1 50%;min-width:0;height:28px;accent-color:#e0a92b}
+/* Ryktläget */
+#groom,#tacking,#washing{position:fixed;inset:0;z-index:20;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:max(1.2rem,env(safe-area-inset-top)) max(1.2rem,env(safe-area-inset-right)) max(1.2rem,env(safe-area-inset-bottom)) max(1.2rem,env(safe-area-inset-left))}
+#groom button,#tacking button,#washing button{pointer-events:auto}
+#groom .gtop,#tacking .gtop,#washing .gtop{display:flex;flex-direction:column;align-items:center;gap:0.8rem;max-width:min(46rem,calc(100% - 25rem))}
+#tacking .gmeter,#washing .gmeter{display:flex;align-items:center;gap:1rem;background:var(--panel);border-radius:9.9rem;padding:0.7rem 1.4rem;font-size:1.4rem;box-shadow:0 0.4rem 1.4rem rgba(30,20,10,.2)}
+#groom .ghint,#tacking .ghint,#washing .ghint{background:var(--panel);border-radius:1.6rem;padding:0.9rem 1.5rem;font-size:1.5rem;line-height:1.3;text-align:center;box-shadow:0 0.4rem 1.4rem rgba(30,20,10,.2);text-wrap:balance;font-weight:700;transition:opacity .4s} #groom .ghint.gone,#tacking .ghint.gone,#washing .ghint.gone{opacity:0} #groom .ghint.bump,#tacking .ghint.bump,#washing .ghint.bump{animation:gbump .35s}
+@keyframes gbump{40%{transform:scale(1.05)}}
+#groom .gside,#groom .gdone,#tacking .gside,#tacking .gdone,#washing .gside,#washing .gdone{position:absolute;top:max(1.2rem,env(safe-area-inset-top));min-height:4.6rem;padding:0 1.6rem;border-radius:2.3rem;font-weight:900;font-size:1.5rem;box-shadow:0 0.4rem 1.4rem rgba(30,20,10,.25);display:flex;align-items:center;gap:0.7rem}
+#groom .gside,#tacking .gside,#washing .gside{left:max(1.2rem,env(safe-area-inset-left));background:var(--panel)} #groom .gside svg,#tacking .gside svg,#washing .gside svg{width:2rem;height:2rem} #groom .gdone,#tacking .gdone{right:max(1.2rem,env(safe-area-inset-right));background:var(--green);color:#fff}
+#groom .gtools{display:flex;gap:1.8rem}
+#groom .gt{display:flex;flex-direction:column;align-items:center;gap:0.5rem;width:9.2rem;background:none;border:0;padding:0;font-size:1.4rem;font-weight:900;color:#fff;text-shadow:0 1px 0.4rem rgba(30,20,10,.85);position:relative}
+#groom .gi{position:relative;width:6.8rem;height:6.8rem;border-radius:50%;background:var(--panel);display:grid;place-items:center;box-shadow:0 0.5rem 1.6rem rgba(30,20,10,.32);transition:transform .2s cubic-bezier(.3,1.6,.5,1)} #groom .gt.on .gi{transform:scale(1.14)} #groom .gt:not(.on) .gi{opacity:.88}
+#groom .gc svg{width:3.6rem;height:3.6rem;display:block} #groom .gr{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)} #groom .gr circle{fill:none;stroke:var(--line);stroke-width:5} #groom .gr .p{stroke:var(--gold);stroke-dasharray:100;stroke-dashoffset:100;stroke-linecap:round;transition:stroke-dashoffset .3s,stroke .3s} #groom .gt.ok .gr .p{stroke:var(--green)}
+#groom .gk{position:absolute;right:-0.3rem;top:-0.3rem;width:2.4rem;height:2.4rem;border-radius:50%;background:var(--green);transform:scale(0);transition:transform .3s cubic-bezier(.3,1.8,.5,1)} #groom .gk:after{content:'';position:absolute;left:0.8rem;top:0.4rem;width:0.6rem;height:1.1rem;border:solid #fff;border-width:0 0.3rem 0.3rem 0;transform:rotate(42deg)} #groom .gt.ok .gk{transform:none}
+#groom .gt .gl{line-height:1.1;text-align:center} #groom .gt kbd{position:absolute;left:0.8rem;top:-0.4rem;font:inherit;font-size:1.1rem;width:1.9rem;height:1.9rem;line-height:1.9rem;border-radius:0.6rem;background:var(--panel);color:var(--ink);text-shadow:none;text-align:center;box-shadow:0 1px 0.4rem rgba(30,20,10,.3)} body.touch #groom .gt kbd{display:none}
+@media (max-width:640px){#groom .gtop,#tacking .gtop,#washing .gtop{max-width:100%;padding-top:5.4rem}}
+@media (max-height:480px){#groom .gtools{gap:1rem} #groom .gt{font-size:1.2rem;gap:0.3rem;width:8rem} #groom .gi{width:5rem;height:5rem} #groom .gc svg{width:2.7rem;height:2.7rem} #groom .gk{width:1.9rem;height:1.9rem} #groom .gk:after{left:0.6rem;top:2px} #groom .ghint,#tacking .ghint,#washing .ghint{font-size:1.3rem;padding:0.6rem 1.2rem} #tacking .gmeter,#washing .gmeter{padding:0.4rem 1.2rem;font-size:1.3rem}}
+#groom.scr .gtools,#groom.scr .gside{display:none}
+#finale{position:fixed;inset:0;z-index:21;display:flex;align-items:flex-end;justify-content:center;padding:0 1.6rem max(8vh,env(safe-area-inset-bottom));cursor:pointer}
+#finale .fcard{background:var(--panel);border-radius:2.6rem;padding:1.6rem 2.6rem 1.8rem;min-width:min(30rem,80vw);text-align:center;box-shadow:0 1.2rem 3.4rem rgba(30,20,10,.34);opacity:0;transform:translateY(2.6rem) scale(.9)} #finale .fcard.in{animation:fin .55s .35s cubic-bezier(.3,1.5,.5,1) forwards} @keyframes fin{to{opacity:1;transform:none}}
+#finale b{display:block;font-size:2.2rem;line-height:1.2;text-wrap:balance} #finale .frow{display:flex;align-items:center;gap:1rem;margin-top:1.1rem} #finale .fi svg{width:2.6rem;height:2.6rem;display:block;animation:fbeat .9s 1s 3} @keyframes fbeat{30%{transform:scale(1.28)}} #finale .frow i{flex:1;height:1.2rem;border-radius:1.2rem;background:var(--line);overflow:hidden} #finale .frow u{display:block;height:100%;border-radius:1.2rem;background:var(--gold);transition:width 1s cubic-bezier(.3,.8,.3,1)} #finale em{font-style:normal;font-weight:900;font-size:1.6rem}
+#tacking .gmeter,#washing .gmeter{gap:1.2rem;font-weight:900} #tacking .tdots{display:flex;gap:0.5rem} #tacking .tdots u{width:0.9rem;height:0.9rem;border-radius:50%;background:var(--line)} #tacking .tdots .d{background:var(--green)} #tacking .tdots .n{background:var(--gold);transform:scale(1.25)}
+#tacking .tarrow{position:absolute;inset:0;width:100%;height:100%;transition:opacity .2s} #tacking .tl,#tacking .th{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 0.3rem rgba(30,20,10,.75))} #tacking .tl{stroke-dasharray:1 15} #tacking .td{fill:var(--gold);fill-opacity:.95;filter:drop-shadow(0 2px 0.5rem rgba(30,20,10,.5))} #tacking .tr{fill:none;stroke:#fff;stroke-width:3;stroke-opacity:.9}
+#washing .gmeter{padding:0.8rem 1.6rem 0.8rem 1.2rem} #washing .gmeter svg{width:2.2rem;height:2.2rem;display:block} #washing .gmeter i{display:block;width:15rem;height:1.2rem;border-radius:1.2rem;background:var(--line);overflow:hidden} #washing .gmeter u{display:block;height:100%;width:0;border-radius:1.2rem;background:#5a8fd6;transition:width .2s}
+</style>
+<link rel="stylesheet" href="assets/ui.css">
+</head>
+<body>
+<!-- Ponyrias emblem, i textens färg. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="emblem" viewBox="0 0 100 100"><path fill="currentColor" d="M53.28 99.88C68.23 98.56 82.06 90.07 89.35 77.74C89.92 76.78 91.44 73.68 91.4 73.57C91.38 73.51 90.95 73.96 90.45 74.55C86.36 79.35 79.81 84.77 74.83 87.48C73.46 88.22 72.79 88.56 72.75 88.52C72.73 88.5 72.77 88.24 72.84 87.95C73.56 85.07 73.45 81.83 72.54 79.1C70.84 73.99 67.87 70.52 58.85 63.13C55.36 60.27 52.64 57.39 51.16 54.97C49.67 52.52 48.98 50.83 48.4 48.19C47.58 44.44 47.99 40.44 49.61 36.3C50.07 35.11 50.17 35.01 50.27 35.65C51.63 44.55 56.25 49.87 64.6 52.18C64.79 52.23 65.36 52.39 65.87 52.53C67.34 52.93 67.41 52.95 68.56 53.33C73.7 55.01 77.14 57.54 79.86 61.62C80.59 62.72 80.92 63.3 82.11 65.61C82.74 66.85 83.18 67.45 83.77 67.93C85.38 69.21 88.23 69.43 91.1 68.48C96.3 66.77 99.69 60.32 98.02 55.32C97.41 53.52 96.37 52.3 91.04 47.18C86.61 42.92 85.42 41.59 83.44 38.68C82.56 37.39 82.12 36.64 81.02 34.55C79.54 31.75 78.28 29.98 76.35 28C74.17 25.77 71.22 23.48 68.18 21.69C67.74 21.44 67.31 21.17 67.23 21.11C67.08 21 67.13 20.91 67.93 19.69C71.37 14.44 72.8 8.22 71.92 2.31C71.78 1.37 71.5 0.17 71.4 0.07C71.3 -0.03 65.95 2.92 64.1 4.08C58.1 7.86 55 11.54 53.95 16.09C53.62 17.54 53.7 17.39 53.23 17.36C53.01 17.35 52.35 17.3 51.77 17.26C50.39 17.16 44.45 17.21 43.06 17.34C40.02 17.62 36.17 18.28 33.54 18.97C30.91 19.65 30.44 19.8 29.12 20.29C28.73 20.43 28.31 20.58 28.2 20.62C27.8 20.75 26.41 21.3 25.46 21.72C25.28 21.8 24.88 21.97 24.58 22.1C21.91 23.27 18.59 25.23 15.95 27.2C4.72 35.6 -0.17 47.43 2.07 60.8C2.55 63.69 3.44 66.76 4.48 69.11C4.6 69.36 4.76 69.74 4.85 69.95C5.39 71.26 6.85 73.95 7.95 75.67C8.81 77.02 8.98 77.27 9.89 78.49C14.2 84.3 19.96 89.41 26.05 92.81C31.84 96.03 38.29 97.88 44.63 98.12C46.17 98.18 46.56 98.1 45.77 97.89C43.58 97.33 39.69 95.77 37.05 94.39C30.37 90.9 24.52 85.49 21.41 79.92C20.48 78.27 19.45 76.01 19.63 76.01C19.67 76.01 20.08 76.35 20.53 76.76C25.14 80.99 30.4 83.21 37.74 84C39.72 84.22 44.72 84.18 46.55 83.94L47.01 83.88L46.51 83.59C45.92 83.25 45.81 83.19 45.24 82.87C45.01 82.74 44.58 82.5 44.28 82.32C43.98 82.15 43.48 81.88 43.18 81.72C42.58 81.39 42.09 81.12 41.81 80.94C41.71 80.88 41.32 80.67 40.95 80.47C29.43 74.34 22.93 67.83 19.96 59.43C18.56 55.46 18.34 50.77 19.36 46.9C21.61 38.47 30.29 31.45 42.08 28.54C43.18 28.27 43.18 28.29 42.07 29.04C36.01 33.16 31.61 39.32 30.36 45.45C29.96 47.42 29.93 47.76 29.93 50.08C29.94 53.01 30.25 54.93 31.15 57.59C33.22 63.7 36.97 68.18 45.96 75.29C54.61 82.14 57.97 87.87 56.55 93.39C55.96 95.66 53.63 98.72 51.7 99.74C51.6 99.79 51.52 99.87 51.52 99.92C51.52 100.02 51.64 100.02 53.28 99.88zM91.79 39.18C92.06 33.44 89.71 26.18 85.91 21C85.77 20.82 85.51 20.46 85.32 20.2C83.39 17.57 80.83 15.02 78.02 12.91C77.08 12.21 77.11 12.21 77.05 12.72C76.86 14.48 76.13 16.94 75.33 18.54L74.98 19.23L75.17 19.38C75.27 19.46 75.8 19.8 76.34 20.14C81.49 23.33 86.23 28.51 89.05 34.05C89.66 35.23 90.45 36.96 90.58 37.37C90.61 37.49 90.76 37.91 90.91 38.3C91.24 39.18 91.46 39.86 91.54 40.21C91.66 40.77 91.73 40.46 91.79 39.18zM8.76 26.15C9.09 25.76 10.98 24.06 11.87 23.35C16.93 19.27 24.07 16 30.85 14.66C31.57 14.52 32.26 14.38 32.66 14.31C33.05 14.23 35.08 13.96 36.41 13.81C36.82 13.76 37.67 13.71 38.3 13.68C38.92 13.66 39.91 13.61 40.49 13.59C42.37 13.49 46.23 13.82 49.48 14.36C50.27 14.49 50.47 14.47 50.39 14.26C50.22 13.82 50.62 11.6 51.11 10.27C52.01 7.84 54.19 5.25 56.49 3.9C56.83 3.69 56.81 3.66 56.18 3.5C50.73 2.13 43.25 2.22 37.04 3.71C24.14 6.82 13.39 15.12 7.95 26.15C7.56 26.94 7.24 27.64 7.24 27.7C7.24 27.79 7.99 27.03 8.76 26.15z"/></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="iShoe" viewBox="0 0 24 24"><path d="M6.600 3.200v9.300a5.400 5.400 0 0 0 10.800 0V3.200" fill="none" stroke="currentColor" stroke-width="4.600"/></symbol>
+  <symbol id="iCar" viewBox="0 0 256 256"><path fill="currentColor" d="M232,64H203.31l26.35-26.34a8,8,0,0,0-11.32-11.32L192,52.69V24a8,8,0,0,0-16,0V56.57a64,64,0,0,0-77.2,10.12l0,0,0,0,0,0c-40.1,39.39-70.25,133.08-73.19,142.45a16,16,0,0,0,21.26,21.26c9.37-2.94,103.18-33.13,142.47-73.21A64,64,0,0,0,199.43,80H232a8,8,0,0,0,0-16Zm-54.12,82c-8.94,9.12-21.25,17.8-34.85,25.73l-25.38-25.39a8,8,0,0,0-11.32,11.32l22.09,22.09c-40.87,21.19-86.32,35.42-87,35.63A7.93,7.93,0,0,0,40,216a7.93,7.93,0,0,0,.59-1.41c.29-.93,28-89.58,64-130.67l33.77,33.77a8,8,0,0,0,11.32-11.32L116.18,72.88A48,48,0,0,1,177.88,146Z"/></symbol>
+</defs></svg>
+<canvas id="c" tabindex="0" aria-label="Spelvärlden"></canvas>
+
+<div id="start">
+  <div id="card">
+    <h1><svg class="emblem" viewBox="0 0 100 100" aria-hidden="true"><use href="#emblem"/></svg><span>Ponyria</span></h1>
+    <p class="tag">Din häst. Din värld.</p>
+    <div id="acctLoading">Laddar spelet …<i><b></b></i></div>
+    <!-- Det här syns medan spelet laddas, innan js/i18n.js finns. Därför sätts språket redan här. Samma texter som i språkfilerna. Svenskan sparas i .sv, så att trDom kan byta språk sedan. -->
+    <script>/* Stapeln glider mot nästa steg i förväg: webbläsaren ritar den själv, så den rör sig även medan spelet räknar. */window.pwLadda=function(p,s){var b=document.querySelector('#acctLoading b');if(b){b.style.transition='transform '+(s||1)+'s cubic-bezier(.2,.6,.4,1)';b.style.transform='scaleX('+p+')'}};requestAnimationFrame(function(){requestAnimationFrame(function(){if(!window.pwDel)pwLadda(.4,7)})});</script>
+    <script>(function(){var l;try{l=localStorage.getItem('ponyworld.lang')}catch(e){}l=l||(navigator.language||'en').toLowerCase().slice(0,2);if(l=='nb'||l=='nn')l='no';if(l=='sv')return;
+    var T={en:['Your horse. Your world.','Loading the game …'],de:['Dein Pferd. Deine Welt.','Das Spiel wird geladen …'],nl:['Jouw paard. Jouw wereld.','Het spel wordt geladen …'],no:['Din hest. Din verden.','Laster inn spillet …'],da:['Din hest. Din verden.','Indlæser spillet …'],fi:['Sinun hevosesi. Sinun maailmasi.','Peliä ladataan …'],fr:['Ton cheval. Ton monde.','Chargement du jeu …']};
+    if(!T[l])l='en';document.documentElement.lang=l;['#card .tag','#acctLoading'].forEach(function(q,i){var n=document.querySelector(q).firstChild;n.sv=n.nodeValue;n.nodeValue=T[l][i]})})()</script>
+    <div id="acctBack" class="hide">
+      <p id="welcome"></p>
+      <button class="sm big" id="btnContinue">Fortsätt rida</button>
+    </div>
+    <form id="acctNew" class="hide" autocomplete="off">
+      <div id="acctTabs" class="hide" role="tablist"><button type="button" id="tabNew" class="on" role="tab">Nytt konto</button><button type="button" id="tabLogin" role="tab">Logga in</button></div>
+      <div class="frows">
+      <div><label for="inName" id="lblName">Välj ett användarnamn</label>
+      <input id="inName" maxlength="16" placeholder="3–16 tecken" autocapitalize="off" spellcheck="false"></div>
+      <div id="passRow" class="hide"><label for="inPass" id="lblPass">Välj ett lösenord</label>
+      <input id="inPass" type="password" maxlength="64" placeholder="Minst 6 tecken" autocomplete="current-password"></div>
+      <div id="horseRow"><label for="inHorse">Vad heter din häst?</label>
+      <input id="inHorse" maxlength="16" placeholder="Stjärna" spellcheck="false"></div>
+      </div>
+      <label id="okRow" class="okRow" for="inOk"><input id="inOk" type="checkbox"><span>Jag är 13 år eller äldre, eller har en förälders godkännande att spela.</span></label>
+      <div class="brow"><button class="sm big" id="btnCreate" type="submit">Skapa konto</button>
+      <button type="button" class="sm alt hide" id="btnSwapBack">Tillbaka</button></div>
+    </form>
+    <div id="startMsg" role="alert"></div>
+    <div id="modeNote"></div>
+  </div>
+  <div id="startFoot">
+    <button type="button" class="tl hide" id="btnSwap">Byt konto</button>
+    <label class="tl" id="startLang"></label>
+    <a class="tl pvSv" href="https://ponyria.com/sv/integritet.html" target="_blank" rel="noopener">Så hanterar vi dina uppgifter</a><a class="tl pvEn" lang="en" href="https://ponyria.com/privacy.html" target="_blank" rel="noopener">How we handle your information</a>
+  </div>
+</div>
+
+<div id="hud" class="hide">
+  <button id="statsBtn" aria-label="Hästens mående" aria-expanded="false"><span class="ring"><svg viewBox="0 0 50 50" aria-hidden="true"><circle class="bg" cx="25" cy="25" r="23"/><circle class="fg" cx="25" cy="25" r="23" stroke-dasharray="144.5" stroke-dashoffset="0"/></svg><span class="face" id="myFace"></span><span id="statsDot"></span></span><span class="who"><b id="horseName"></b><small id="horseFeel"></small></span></button>
+  <div id="stats" class="pop hide">
+    <div id="bond"></div><div id="pts"></div>
+    <div class="cols"><div>
+    <div class="bar">Energi<i><b id="bEnergy"></b></i></div>
+    <div class="bar">Humör<i><b id="bMood"></b></i></div>
+    <div class="bar">Renhet<i><b id="bClean"></b></i></div>
+    </div><div>
+    <div id="skillsT">Färdigheter</div>
+    <div class="bar sk" id="sk_hopp"><span>Hoppning</span><em>1</em><i><b></b></i></div>
+    <div class="bar sk" id="sk_fart"><span>Snabbhet</span><em>1</em><i><b></b></i></div>
+    <div class="bar sk" id="sk_kond"><span>Kondition</span><em>1</em><i><b></b></i></div>
+    <div class="bar sk" id="sk_smid"><span>Smidighet</span><em>1</em><i><b></b></i></div>
+    </div></div>
+    <p id="skillsN">Hästen blir bättre på det ni tränar.</p>
+  </div>
+  <div id="goal"><b id="goalA"></b><span id="goalQ"></span></div>
+  <div id="top">
+    <button id="lvl" aria-label="Du: nivå, hästskor och dagens uppdrag"><svg class="ic"><use href="#iShoe"/></svg><span id="nShoes">0</span><i class="lx"><b></b></i></button>
+    <button class="rb" id="btnHome" aria-label="Till mitt stall" title="Till mitt stall"></button>
+    <button class="rb" id="btnMap" aria-label="Karta" title="Karta"></button>
+    <button class="rb" id="btnMenu" aria-label="Meny" title="Meny"></button>
+  </div>
+  <button id="online" class="hide"><span class="dot"></span><span id="nOnline"></span></button>
+  <div id="lvlCard" class="pop hide"></div>
+  <div id="timer" class="hide"><span id="timerT"></span><small id="timerL"></small></div>
+  <div id="tide" class="hide"></div>
+  <div id="toast" role="status"></div>
+  <div id="pop"></div>
+  <div id="area"></div>
+  <div id="tanke"></div>
+  <div id="hint" class="hide"></div>
+  <div id="joy"><div id="knob"></div></div>
+  <svg id="charge" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" class="cb"/><circle cx="50" cy="50" r="44" class="cz"/><circle cx="50" cy="50" r="44" id="chargeArc"/></svg>
+  <div id="dock">
+    <button id="gJump"><span class="mi"></span><kbd>Mellanslag</kbd><span class="ml">Hoppa</span></button>
+    <div id="actions"></div>
+  </div>
+</div>
+
+<div id="photoBar" class="hide"><span id="photoMsg">Dra för att välja vinkel.</span><button id="photoSave" class="sm">Spara bild</button><button id="photoDone" class="sm alt">Klar</button></div>
+<div id="fade"></div>
+<div id="menu" class="hide">
+  <div id="mShade"></div>
+  <div id="panel"></div>
+  <nav id="mTop"><div id="tabs"></div><div id="mRight"><button id="mPurse" aria-label="Hästskor"><svg class="ic"><use href="#iShoe"/></svg><span></span></button><button id="mGear" aria-label="Inställningar" title="Inställningar"></button><button id="menuClose" aria-label="Stäng menyn" title="Stäng menyn"></button></div></nav>
+</div>
+
+<script type="module" src="js/main.js?v=1798900447"></script>
+</body>
+</html>

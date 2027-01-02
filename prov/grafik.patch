@@ -1,0 +1,7 @@
+--- a/js/data.js
++++ b/js/data.js
+@@ -4,3 +4,3 @@
+ // Raserna går bara att välja när VALJRAS är true. Provsidan slår på det (prov/grafik.patch).
+-export const VALJRAS = false;
++export const VALJRAS = true;
+ export const OPTIONS = {

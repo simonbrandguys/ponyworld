@@ -22,7 +22,7 @@ export function buildHovar(root, body, tilt, rig, mark) {
     const inv = sk.boneInverses[sk.bones.indexOf(h)], pt = z => new THREE.Vector3(x / c, 0, z).applyMatrix4(rig.mesh.bindMatrix).applyMatrix4(inv), l = z1 - z0;
     return { i, f, j1, j2, h, rest: rig.MD.rest[h.name].W, toe: pt(z1 - l * 0.06), heel: pt(z0 + l * 0.06), len: l * 0.88, on: false, px: 0, pz: 0, g: 0, ga: 0, pit: 0, ox: 0, oz: 0, sx: 1e9, sz: 1e9, ny: true, last: 0 }; });
   let w = 0, sank = 0; const sk2 = skuggor(root), SP = sk2.geometry.attributes.position, SC = sk2.geometry.attributes.color;
-  return { legs, get sank() { return sank; },
+  return { legs, bort() { root.remove(sk2); sk2.geometry.dispose(); }, get sank() { return sank; },
     // S: hästens tillstånd, blandning 0–1 från gången S.gFrom till S.gTo. S.af och S.ah är var i steget fram- och bakbenen är.
     update(dt, st, S, blandning) {
       const pa = MARK.at && MARK.nara && MARK.nara(root) && !st.sim; if (!pa) { w = 0; sank = 0; for (const L of legs) { L.ny = true; L.on = false; L.ox = L.oz = 0; } sk2.visible = false; return; }

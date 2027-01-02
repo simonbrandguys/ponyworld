@@ -1,9 +1,9 @@
 // Ryttaren: byggd av enkla former, med poser för ridning, gång och skötsel.
 import * as THREE from 'three';
-import { TRAMP } from './mark.js?v=1798900019';
-import { lerp, clamp } from './util.js?v=1798900019';
-import { colorOf } from './data.js?v=1798900019';
-import { newPose, poseEmote, EMOTE } from './emotes.js?v=1798900019';
+import { TRAMP } from './mark.js?v=1798900447';
+import { lerp, clamp } from './util.js?v=1798900447';
+import { colorOf } from './data.js?v=1798900447';
+import { newPose, poseEmote, EMOTE } from './emotes.js?v=1798900447';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -349,7 +349,8 @@ export function buildRider() {
         root.position.y = lerp(root.position.y, post + jm * 0.08, k);
         set(torso, 0.06 + st.gait * 0.045 + jm * 0.45, 0, 0, k);
         for (const a of arms) { set(a.ua, -0.34 - jm * 0.5, 0, -a.s * 0.1, k); set(a.la, -0.92, 0, -a.s * 0.42, k); }
-        for (const l of legs) { set(l.th, -0.78 + jm * 0.15, 0, l.s * 0.62, k); set(l.sh, 1.05 + jm * 0.2, 0, -l.s * 0.5, k); }
+        const sd = root.parent && root.parent.parent, wd = sd && sd.userData.bredd ? sd.userData.bredd - 1 : 0;   // breda hästar: benen längre isär
+        for (const l of legs) { set(l.th, -0.78 + jm * 0.15, 0, l.s * (0.62 + 1.25 * wd), k); set(l.sh, 1.05 + jm * 0.2, 0, -l.s * (0.5 + 0.9 * wd), k); }
       } else {
         const sp = st.speed || 0;
         ph += dt * (3 + Math.min(sp, 2.6) * 2.4 + Math.max(0, sp - 2.6) * 0.75);
