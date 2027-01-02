@@ -1,16 +1,16 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber, touch } from './util.js?v=1798889566';
-import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798889566';
-import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798889566';
-import { NIGHT } from './build.js?v=1798889566';
-import { dynHit } from './life.js?v=1798889566';
-import { SHAPES, bodyHit } from './krock.js?v=1798889566';
-import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798889566';
-import { stenTopp, stenVag, stenStopp, KLIV, KROPP, HOG } from './stenar.js?v=1798889566';
-import { STRAND, SKOG, trackAway } from './tracks.js?v=1798889566';
-import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798889566';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798889566';
+import { clamp, lerp, angDiff, dayNumber, touch } from './util.js?v=1798890372';
+import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798890372';
+import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798890372';
+import { NIGHT } from './build.js?v=1798890372';
+import { dynHit } from './life.js?v=1798890372';
+import { SHAPES, bodyHit } from './krock.js?v=1798890372';
+import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798890372';
+import { stenTopp, stenVag, stenStopp, KLIV, KROPP, HOG } from './stenar.js?v=1798890372';
+import { STRAND, SKOG, trackAway } from './tracks.js?v=1798890372';
+import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798890372';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798890372';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -316,7 +316,8 @@ export function createGame(save, cb) {
       if (ner) { const deep = deepAt(S.x, S.z, S.jy), hard = -j.vy > 9 && !deep; let ok = j.clean || j.fence; S.jump = null; S.jy = undefined; hovKvar(j.y); S.kliv = null; cb.sfx(deep ? 'plask' : 'land'); if (cb.landed) cb.landed(j.fall ? clamp(-j.vy / 14, 0, 1) : 0, deep);
         if (hard) S.speed *= 0.8;
         // Längre i luften än ett vanligt hopp ger poäng, mer ju längre man svävar.
-        if (j.air > 1) { const pts = Math.min(40, Math.round(6 + (j.air - 1) * 25)), rek = j.air > (save.bestAir || 1.15); if (rek) save.bestAir = Math.round(j.air * 100) / 100; addPoints(pts); train('hopp', 1); cb.air(pts, j.air, rek); ok = !hard; } if (ok && !j.sta) { S.boost = 1.6; S.speed = Math.min(12.5, S.speed + 1.6); cb.sfx('boost'); } }
+        if (j.air > 1) { const pts = Math.min(40, Math.round(6 + (j.air - 1) * 25)), forr = save.bestAir || 0, rek = forr > 0 && j.air >= forr + 0.05; if (j.air > forr) save.bestAir = Math.round(j.air * 100) / 100;   // det första hoppet är inget rekord, och några hundradelar räknas inte heller
+          addPoints(pts); train('hopp', 1); cb.air(pts, j.air, rek); ok = !hard; } if (ok && !j.sta) { S.boost = 1.6; S.speed = Math.min(12.5, S.speed + 1.6); cb.sfx('boost'); } }
       return;
     }
     const up = S.speed > 4 ? KLIV.fort : KLIV.hast, m0 = heightAt(S.x, S.z, hov()), h0 = S.swim ? m0 : Math.max(m0, sta(S.x, S.z, hov(), up)), surf = h0 > m0 + 0.04 || (S.kliv && S.kliv.f > 0.08) ? 'rock' : surfaceAt(S.x, S.z, m0), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
