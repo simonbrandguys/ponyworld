@@ -1,6 +1,6 @@
 // Djurens kroppar: gör att man inte kan gå eller rida genom hästar och andra djur, och att djuren går runt en i stället för genom en.
 // En kropp är en avlång form längs djurets rygg: a och b är var den börjar och slutar framför djurets mitt, r är halva bredden och h är hur högt man måste hoppa för att komma över.
-import { angDiff } from './util.js?v=1798885219';
+import { angDiff } from './util.js?v=1798886339';
 
 export const SHAPES = {
   hast: { a: -0.8, b: 1.25, r: 0.37, h: 9 }, fol: { a: -0.45, b: 0.7, r: 0.25, h: 9 }, ren: { a: -0.45, b: 0.9, r: 0.29, h: 9 }, alg: { a: -0.65, b: 1.35, r: 0.4, h: 9 },

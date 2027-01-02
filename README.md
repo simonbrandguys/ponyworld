@@ -6,6 +6,7 @@ Ett hästspel i 3D som körs direkt i webbläsaren, på både mobil och dator. D
 
 - Ridning i halt, skritt, trav och galopp
 - Hopp som laddas: håll in knappen och släpp mitt i ringen för högsta hoppet. Felfria hopp ger poäng
+- Full fart: håll spaken längst ut, eller W eller Shift, i två sekunder i galopp så springer hästen drygt 40 procent fortare. På banorna gäller vanlig galopp
 - Luftfärd: från kanter och klippor upp till 14 meter (20 ner i djupt vatten) flyger hästen fritt, och mer än
   1,1 sekunder i luften ger poäng. Gränserna står överst under Luftfärd i `js/game.js`
 - Skuggor från det som står still: kullar, klippor och hus skuggar landskapet på några hundra meters håll. Kartorna sparas mellan bilderna och ritas om lite i taget (`js/fjarr.js`), så den vanliga skuggkartan ritar bara det som rör sig
