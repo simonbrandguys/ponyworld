@@ -153,6 +153,10 @@ fortfarande från `docs/play/assets/horse2.glb`, så licensen för det paketet g
 Större ändringar kan visas på `/prov/` innan de blir det vanliga spelet: lägg ändringarna i `js/` som `prov/grafik.patch` och nya filer
 i `prov/js/` och `prov/assets/`. `tools/build_prov.sh` bygger då `docs/prov/` utan att röra `docs/play/`.
 
+- **Pälsen:** `tools/hast/pals.py` målar hårstråna i `prov/assets/pals.webp`. Shadern i `js/horse.js` (`PALS`) lägger bilden från sidan, uppifrån och framifrån, så att den fungerar på andra djur också. Stråna ligger bakåt på bålen, neråt på benen och framåt längs nosen.
+- **Hovarna:** `prov/js/hovar.js` sätter varje hov på marken eller stenen där den landar och håller den stilla tills den lyfts. Benet böjs, och kroppen höjs bara lite av låga stenar (`kliv` i `js/game.js`). `MARK.at` i `js/main.js` säger hur hög marken är.
+- **Skritten** är fyrtaktig: bakbenen har en egen klocka (`S.ah`) och frambenen en annan (`S.af`).
+
 ## Hemsidan
 
 Mappen `site/` är spelets hemsida: en startsida med en stor Spela-knapp och undersidor för sök, på svenska

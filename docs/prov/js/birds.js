@@ -1,9 +1,9 @@
 // Fåglar: småflockar som går på marken och lyfter när man kommer nära, och rovfåglar som kretsar högt upp.
 import * as THREE from 'three';
-import { rng, clamp } from './util.js?v=1798894129';
-import { heightAt, surfaceAt, CORE as LIMIT } from './world.js?v=1798894129';
-import { SHAPES, yieldTo } from './krock.js?v=1798894129';
-import { wildGeo, birdGeo, wingGeo, foldedWing, furMat, furry } from './pals.js?v=1798894129';
+import { rng, clamp } from './util.js?v=1798895028';
+import { heightAt, surfaceAt, CORE as LIMIT } from './world.js?v=1798895028';
+import { SHAPES, yieldTo } from './krock.js?v=1798895028';
+import { wildGeo, birdGeo, wingGeo, foldedWing, furMat, furry } from './pals.js?v=1798895028';
 
 const KINDS = [
   { id: 'sparv', rygg: '#7a5a3c', buk: '#cfc2ac', huvud: '#6b4a30', vinge: '#7d5a3a', spets: '#3d2c1e', nabb: '#3a3028', stjart: '#4a3626', s: 1 },

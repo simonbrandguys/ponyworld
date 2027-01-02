@@ -1,16 +1,16 @@
 // Spelreglerna: ridning, hopp, gång till fots, skötsel, banor, hästskor och hästens mående.
 // Den här filen rör inte skärmen. Den räknar bara, så att den går att testa för sig.
-import { clamp, lerp, angDiff, dayNumber, touch } from './util.js?v=1798894129';
-import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798894129';
-import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798894129';
-import { NIGHT } from './build.js?v=1798894129';
-import { dynHit } from './life.js?v=1798894129';
-import { SHAPES, bodyHit } from './krock.js?v=1798894129';
-import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798894129';
-import { stenTopp, stenVag, stenStopp, KLIV, KROPP, HOG } from './stenar.js?v=1798894129';
-import { STRAND, SKOG, trackAway } from './tracks.js?v=1798894129';
-import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798894129';
-import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798894129';
+import { clamp, lerp, angDiff, dayNumber, touch } from './util.js?v=1798895028';
+import { currentAt, tooStrong, inMyr, spangDist, inSpring, rails, deckAt, VOLC, tideInfo } from './land.js?v=1798895028';
+import { caveAt, caveDark, caveSpring, towerAt, nearTower, restAt, TOWERS, STONES, RING, CHEST, inChurch } from './sites.js?v=1798895028';
+import { NIGHT } from './build.js?v=1798895028';
+import { dynHit } from './life.js?v=1798895028';
+import { SHAPES, bodyHit } from './krock.js?v=1798895028';
+import { waterAt, depthAt, cliffAt, Z, LIMIT, JUMPS, ROOMS, STATIONS, VSTATIONS, NPCS, PLACES, TRAILS, collectList, atStable, houseAt, BUTIK, heightAt, surfaceAt, collide, hitInfo, SEGS, HOME, trackDist, rectDist, dailyShoes } from './world.js?v=1798895028';
+import { stenTopp, stenVag, stenStopp, KLIV, KROPP, HOG } from './stenar.js?v=1798895028';
+import { STRAND, SKOG, trackAway } from './tracks.js?v=1798895028';
+import { unpack, pack, cleanOf, setClean, grow } from './care.js?v=1798895028';
+import { riderLevel, bondLevel, BOX, boxPool, horseTraits, SKILLS, skillLevel } from './data.js?v=1798895028';
 
 export const SHOE_NAME = { 1: 'En hästsko', 3: 'En gyllene hästsko', 5: 'En blå hästsko', 10: 'En lila hästsko', 50: 'En regnbågshästsko' };
 export const GAITS = ['Halt', 'Skritt', 'Trav', 'Galopp'];
@@ -173,10 +173,11 @@ export function createGame(save, cb) {
     const upp = (a, b) => { let m = 0; if (!hitInfo.under) for (let u = a; u <= b + 0.01; u += 0.2) for (const s of [0, 0.22, -0.22]) { const x = S.x + fx * u + fz * s, z = S.z + fz * u - fx * s, t = stenTopp(x, z, h, K); if (t > -1e8) m = Math.max(m, t - heightAt(x, z, h)); } return m; };
     const f = upp(0.35, 0.85 + far), b = upp(-0.95, -0.35), up = 1 - Math.exp(-dt * (9 + sp * 1.6)), ner = 1 - Math.exp(-dt * (7 + sp * 0.9));
     P.f = lerp(P.f, f, f > P.f ? up : ner); P.b = lerp(P.b, b, b > P.b ? up : ner); if (P.f < 1e-3 && P.b < 1e-3) P.f = P.b = 0;
-    const r = P.f - P.b; P.lut = clamp(Math.atan2(r, 1.5), -0.32, 0.32); P.lyft = clamp(Math.max(f, b) * 2.2, 0, 1);
+    // Låga stenar tar benen hand om själva (hovar.js). Kroppen höjs bara lite, och mer först när stenen är hög.
+    const kr = v => 0.25 * Math.min(v, 0.3) + Math.max(0, v - 0.3), kf = kr(P.f), kb = kr(P.b), r = kf - kb; P.lut = clamp(Math.atan2(r, 1.5), -0.32, 0.32); P.lyft = clamp(Math.max(f, b) * 2.2, 0, 1);
     // Hästen är två meter lång och bärs av alla fyra benen. Kroppen följer markens medelhöjd, så att den glider över tuvorna i stället för att studsa på dem.
     let m = mark; if (!hitInfo.under) { let t = mark * 1.5, w = 1.5; for (const [u, k] of [[0.6, 1.4], [-0.6, 1.4], [1.2, 1.1], [-1.2, 1.1], [1.8, 0.6], [-1.8, 0.6]]) { const g = heightAt(S.x + fx * u, S.z + fz * u, h); t += k * clamp(g, mark - 0.5 * Math.abs(u) - 0.1, mark + 0.5 * Math.abs(u) + 0.1); w += k; } m = mark + clamp(t / w - mark, -0.16, 0.16); }
-    return m + (P.f + P.b) / 2;   // en låg sten mitt under magen lyfter inte hästen, det är hovarna som räknas
+    return m + (kf + kb) / 2;   // en låg sten mitt under magen lyfter inte hästen, det är hovarna som räknas
   }
   // En sten rakt fram: hur långt dit och hur hög den är över marken där man står. Annars null.
   function stenFram(y, a, b, lag, hog) { const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw); if (hitInfo.under) return null;
