@@ -1,28 +1,28 @@
 // Världen: terräng, platser, träd, staket, hinder, himmel och ljus.
 import * as THREE from 'three';
-import { fjarrSkuggor } from './fjarr.js?v=1798886601';
-import { setView, urvalet, thinNya, settle, shadeCull, fuse, thinned, thin, thinAll, tiles } from './urval.js?v=1798886601';
-import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js?v=1798886601';
-import { tr, getLang } from './i18n.js?v=1798886601';
-import { buildGrass, GRASS_CLR } from './grass.js?v=1798886601';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist, touch } from './util.js?v=1798886601';
-import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798886601';
-import { YTA, SPAR, SPAR_GLSL, loadYta, MARK_PRE, MARK_MAIN, MARK_SPAR, MARK_GLOW, stenMaterial } from './mark.js?v=1798886601';
-import { block } from './natur.js?v=1798886601';
-import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798886601';
-import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, FALL, ISLES, headland } from './land.js?v=1798886601';
-import { SKOG, WILDJUMPS } from './tracks.js?v=1798886601';
+import { fjarrSkuggor } from './fjarr.js?v=1798886967';
+import { setView, urvalet, thinNya, settle, shadeCull, fuse, thinned, thin, thinAll, tiles } from './urval.js?v=1798886967';
+import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js?v=1798886967';
+import { tr, getLang } from './i18n.js?v=1798886967';
+import { buildGrass, GRASS_CLR } from './grass.js?v=1798886967';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist, touch } from './util.js?v=1798886967';
+import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js?v=1798886967';
+import { YTA, SPAR, SPAR_GLSL, loadYta, MARK_PRE, MARK_MAIN, MARK_SPAR, MARK_GLOW, stenMaterial } from './mark.js?v=1798886967';
+import { block } from './natur.js?v=1798886967';
+import { farTree, shadeCrown, treeShadeMap } from './fartrees.js?v=1798886967';
+import { hillsHed, hillsSkog, hillMask, HILL_RIVER, shape, wantsFine, landPaint, levelAt, standAt, deckAt, clearLand, DECKS, TIDE, flowAt, SPANG, FLOWS, FALL, ISLES, headland } from './land.js?v=1798886967';
+import { SKOG, WILDJUMPS } from './tracks.js?v=1798886967';
 const deckNear = (x, z) => DECKS.some(d => Math.hypot(x - d.x, z - d.z) < d.hl + 5 && Math.abs((x - d.x) * d.uz - (z - d.z) * d.ux) < d.hw + 2.5);
-import { buildLand } from './landview.js?v=1798886601';
-import { buildSky, waterMat } from './himmel.js?v=1798886601';
-import { SPOTS } from './spots.js?v=1798886601';
-import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798886601';
-import { buildWild } from './wildview.js?v=1798886601';
-import { loadTrees, treeField, nearFade } from './trad.js?v=1798886601';
-import { buildSites } from './sitesview.js?v=1798886601';
-import { rampAt } from './land.js?v=1798886601';
-import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798886601';
-import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798886601';
+import { buildLand } from './landview.js?v=1798886967';
+import { buildSky, waterMat } from './himmel.js?v=1798886967';
+import { SPOTS } from './spots.js?v=1798886967';
+import { swell, mereShape, routeDist, fieldAt, bloomAt, HUES, FX, FZ, HAYS, addLane, laneDist, hayAt } from './wild.js?v=1798886967';
+import { buildWild } from './wildview.js?v=1798886967';
+import { loadTrees, treeField, nearFade } from './trad.js?v=1798886967';
+import { buildSites } from './sitesview.js?v=1798886967';
+import { rampAt } from './land.js?v=1798886967';
+import { VILLAGES, MITT, MITTLANES, PUTS, BUTIK, ALLVIL, TRADES, HOUSES, VSTATIONS, SGATES, BLDGS, FARMSEGS, FARMTREES, villageAt, houseAt, buildFarms } from './farms.js?v=1798886967';
+import { WALLS, BLOCKS, KYRKTRAD, CAVES, BORG, RING, KYRKA, GLANTA, ISSJO, VRAK, TOWER, TOWERS, caveAt, caveById, caveHole, caveGap, caveDark } from './sites.js?v=1798886967';
 const clearRamp = (x, z) => { const r = rampAt(x, z); return !(r && r.d < 6); };
 
 // SIZE är den fint ritade mitten. CORE är gränsen för det som fanns från början (dit sprids träd, djur och hästskor som förut).
@@ -122,6 +122,15 @@ export function pathDist(x, z) {
   for (const s of pathSegs) { const d = segDist(x, z, s).d; if (d < m) m = d; }
   return m;
 }
+// Kuperad mark: höga kullar med dalar emellan, knölar att rida över, och hällar där berget går i dagen. Där lutningen är brant blir marken sten av sig
+// själv (se mark.js). Längs stigar och vägar, runt stugor och på de platser som har sin egen form planar det ut.
+const LUGNT = [...PLACES.filter(p => p.y === undefined && Math.hypot(p.x, p.z) < 900).map(p => [p.x, p.z, p.r + 8, p.r + 55]), ...CABINS.map(c => [c.x, c.z, 12, 50]), [GLADE.x, GLADE.z, 22, 60], [Z.mill.x, Z.mill.z, 20, 70], [Z.mount.x, Z.mount.z, 130, 300], [Z.hill.x, Z.hill.z, 60, 150]];
+function kuperat(x, z) { const rr = Math.hypot(x, z); let m = smooth(75, 190, rr) * smooth(1250, 900, rr); if (m <= 0) return 0;
+  for (const [a, b, r0, r1] of LUGNT) { const d = Math.hypot(x - a, z - b); if (d < r1) m *= smooth(r0, r1, d); } if (m <= 0) return 0;
+  const pd = pathDist(x, z), v = smooth(5, 105, pd), X = x * 0.83 + z * 0.56, Y = z * 0.83 - x * 0.56, as = 1 - Math.abs(2 * fbm(X * 0.0052 + 61, Y * 0.0052 + 27, 2) - 1);
+  const kulle = 30 * Math.pow(smooth(0.55, 1, as), 1.3) - 5, knol = 7 * (noise(X * 0.017 + 4, Y * 0.017 + 71) - 0.5) + 2.2 * (noise(x * 0.05 + 8, z * 0.05 + 3) - 0.5);
+  const q = noise(X * 0.0105 + 90, Y * 0.0105 + 14) + 0.10 * noise(x * 0.06, z * 0.06 + 40), hall = (7.5 * smooth(0.59, 0.69, q) + 6 * smooth(0.75, 0.84, q)) * smooth(16, 60, pd);
+  return m * (lerp(0.3, 1, v) * kulle + lerp(0.25, 1, v) * knol + hall); }
 // Terrängen utan bäck och gränsberg. Bäcken räknas ut från den här.
 function rawAt(x, z, noPond) {
   let h = 1.4 + 24 * Math.pow(fbm(x * 0.0034 + 11.3, z * 0.0034 + 4.7, 4), 1.6) + (noise(x * 0.03, z * 0.03) - 0.5) * 1.6;
@@ -129,6 +138,7 @@ function rawAt(x, z, noPond) {
   // Kullarna planar ut mot ån, så att vattnet rinner i en dal och inte över höjderna.
   let rd = 1e9; for (const RV of [RIVER, BROOK]) for (let i = 0; i < RV.length - 1; i++) { const ax = RV[i][0], az = RV[i][1], bx = RV[i + 1][0] - ax, bz = RV[i + 1][1] - az, t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz), 0, 1); rd = Math.min(rd, Math.hypot(x - ax - bx * t, z - az - bz * t)); }
   h += (17 * smooth(0.4, 0.78, fbm(x * 0.0085 + 3.3, z * 0.0085 + 8.1, 3)) + 5.5 * smooth(0.48, 0.9, noise(x * 0.021 + 1.7, z * 0.021 + 9.2))) * smooth(16, 85, rd);
+  { const k = kuperat(x, z) * smooth(20, 75, rd); h = k < 0 ? Math.max(h + k, Math.min(h, 2.2 + (h + k) * 0.15)) : h + k; }   // dalarna når aldrig ner till sjöns yta
   const hl = Z.hill, m = Z.mount, dm = Math.hypot(x - m.x, z - m.z);
   h += hl.h * smooth(hl.r, 0, Math.hypot(x - hl.x, z - hl.z));
   h += m.h * Math.pow(smooth(m.r, 0, dm), 1.25);
@@ -212,7 +222,13 @@ function fineAt(x, z, raw) { const core = coreAt(x, z), B = biomeAt(x, z); if (B
 const ON = OUT / OCELL + 1, OH = new Float32Array(ON * ON);
 function coarseAt(x, z) { const gx = clamp((x + OUT / 2) / OCELL, 0, ON - 1.001), gz = clamp((z + OUT / 2) / OCELL, 0, ON - 1.001), i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j, k = j * ON + i, a = OH[k], b = OH[k + 1], c = OH[k + ON], d = OH[k + ON + 1];
   return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz); }
-function plainAt(x, z) { const m = Math.max(Math.abs(x), Math.abs(z)), H = SIZE / 2; if (m >= H) return coarseAt(x, z); const f = fineAt(x, z); return m > H - 60 ? lerp(f, coarseAt(x, z), smooth(H - 60, H - 2, m)) : f; }
+// Mitten ritas i rutor om 6,25 meter. Hörnen räknas ut en gång och sparas, och höjden man rider på läses ur samma rutor. Då går hoven alltid på den ritade marken, även vid branter.
+const CG = 320, CC = SIZE / CG, CH = new Float32Array((CG + 1) * (CG + 1)).fill(NaN);
+function cornerAt(i, j) { const k = j * (CG + 1) + i; let h = CH[k]; if (h === h) return h; const x = i * CC - SIZE / 2, z = j * CC - SIZE / 2, H = SIZE / 2, m = Math.max(Math.abs(x), Math.abs(z));
+  h = m >= H ? coarseAt(x, z) : fineAt(x, z); if (m > H - 60 && m < H) h = lerp(h, coarseAt(x, z), smooth(H - 60, H - 2, m)); return CH[k] = h; }
+function plainAt(x, z) { const H = SIZE / 2; if (Math.max(Math.abs(x), Math.abs(z)) >= H) return coarseAt(x, z);
+  const gx = (x + H) / CC, gz = (z + H) / CC, i = gx | 0, j = gz | 0, fx = gx - i, fz = gz - j, b = cornerAt(i + 1, j), c = cornerAt(i, j + 1);
+  if (fx + fz <= 1) { const a = cornerAt(i, j); return a + (b - a) * fx + (c - a) * fz; } const d = cornerAt(i + 1, j + 1); return d + (c - d) * (1 - fx) + (b - d) * (1 - fz); }
 // Där floden, klipporna och de andra platserna ligger delas rutorna om 25 meter i 8 gånger 8 mindre. TILES har rutans nummer och dess 81 höjder.
 // Kanten mot en vanlig ruta får grannens höjder, så att det aldrig blir en glipa.
 export const FS = 8, FN = FS + 1, TILES = new Map();
@@ -272,6 +288,8 @@ export function heightAt(x, z, y) {
 // Hur djupt vattnet är där man står, och hur högt ytan ligger. 0 på land.
 export function waterAt(x, z) { if (x > 2900) return null; if (x * x + z * z > 672400) return levelAt(x, z); const k = kanalAt(x, z); return k && k.d < k.hw + 2 ? k.y : WATER_Y; }
 export function depthAt(x, z, h) { const l = waterAt(x, z); return l === null ? 0 : Math.max(0, l - h); }
+// Hur brant marken är tvärs över sex meter, 1 är 45 grader. Där det är för brant läggs inga hästskor och fynd, och där växer inga stora träd.
+export const brant = (x, z) => Math.hypot(terrainAt(x + 3, z) - terrainAt(x - 3, z), terrainAt(x, z + 3) - terrainAt(x, z - 3)) / 6;
 // Lutningen räknas bara där stupen finns. Resten av världen går att rida överallt, som förut.
 export function cliffAt(x, z, dx, dz, h) { if (x * x + z * z < 700000 || !isFine(x, z)) return 0; const q = caveAt(x + dx * 1.4, z + dz * 1.4, h); return ((q ? q.y : terrainAt(x + dx * 1.4, z + dz * 1.4)) - h) / 1.4; }
 export function surfaceAt(x, z, h) {
@@ -398,7 +416,7 @@ export function treeList(max) {
     const p = f > 0.53 ? 0.06 + 0.94 * smooth(0.53, 0.6, f) : 0.018;
     if (k > p) continue;
     const h = heightAt(x, z);
-    if (h < 1.3 || h > 74) continue;
+    if (h < 1.3 || h > 74 || brant(x, z) > 0.8) continue;
     if (!clearOfZones(x, z, 10) || pathDist(x, z) < 4.5) continue;
     out.push({ x, z, h, s: 0.72 + s * s * 1.25, pine: false, rot: k * 40 });   // mest vanliga träd, några riktigt stora
   }
@@ -550,7 +568,7 @@ export function collectList() {
   ['fjader', 'svamp', 'blomma'].forEach((kind, ki) => {
     for (let i = 0; i < 6; i++) for (let t = 0; t < 400; t++) {
       const a = R() * 6.28, r = 60 + Math.sqrt(R()) * (CORE - 130), x = Math.cos(a) * r, z = Math.sin(a) * r, h = heightAt(x, z), f = forestAt(x, z);
-      if (h < 1.5 || h > 100 || surfaceAt(x, z, h) !== 'grass' || (kind === 'svamp' && f < 0.56) || (kind === 'blomma' && f > 0.48)) continue;
+      if (h < 1.5 || h > 100 || brant(x, z) > 0.5 || surfaceAt(x, z, h) !== 'grass' || (kind === 'svamp' && f < 0.56) || (kind === 'blomma' && f > 0.48)) continue;
       if (collide({ x, z }, 1) || out.some(o => Math.hypot(o.x - x, o.z - z) < 70)) continue;
       out.push({ id: ki * 6 + i, kind, name: FIND_NAMES[kind][i], x, z, y: h }); break;
     }
@@ -599,7 +617,7 @@ export function walkable(x, z) {
 // desto svårare ligger den: högt upp, långt från vägarna eller på en hemlig plats. Regnbågsskon (50) finns bara ibland.
 export function dailyShoes(day) {
   const R = rng(day * 7919 + 17), out = [];
-  const ok = (x, z, h) => !(h < 1.2 || h > 125 || surfaceAt(x, z, h) === 'water' || houseAt(x, z, 2) || rectDist(x, z, Z.home) < 4 || collide({ x, z }, 1.2));
+  const ok = (x, z, h) => !(h < 1.2 || h > 125 || brant(x, z) > 0.55 || surfaceAt(x, z, h) === 'water' || houseAt(x, z, 2) || rectDist(x, z, Z.home) < 4 || collide({ x, z }, 1.2));
   const place = (v, want, gap, test) => { let n = 0; for (let i = 0; i < 9000 && n < want; i++) {
     const a = R() * Math.PI * 2, r = 30 + Math.sqrt(R()) * (CORE - 75), x = Math.cos(a) * r, z = Math.sin(a) * r, h = heightAt(x, z);
     if (!ok(x, z, h) || (test && !test(x, z, h)) || out.some(o => Math.hypot(o.x - x, o.z - z) < gap)) continue;
@@ -743,7 +761,7 @@ function detailTexture() {
   return t;
 }
 function buildTerrain(q) {
-  const G = 320, n = G + 1, pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
+  const G = CG, n = G + 1, pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = (i / G - 0.5) * SIZE, z = (j / G - 0.5) * SIZE, k = j * n + i;
     pos[k * 3] = x; pos[k * 3 + 1] = terrainAt(x, z); pos[k * 3 + 2] = z;
