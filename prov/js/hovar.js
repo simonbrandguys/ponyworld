@@ -1,14 +1,11 @@
 // Hovarna mot marken. Animationen bestämmer hur benen rör sig, men varje hov som bär sätts ner precis på den mark eller sten som finns där,
 // och står sedan stilla på samma fläck tills den lyfts. Det är benet som anpassar sig: knä och has böjs, och kroppen sjunker bara när ett ben inte räcker ner.
 import * as THREE from 'three';
+import { bar } from './gang.js';
 
 // at(x, z, y): markens höjd i världen för en hov nära höjden y, eller null om hästen är för långt bort. Sätts av main.js.
-export const MARK = { at: null, nara: null };
+export const MARK = { at: null, nara: null, ludd: null };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-// När varje hov bär, i animationens takt: [börjar ta i, bär helt, börjar släppa, har släppt]. Ordning: vänster fram, höger fram, vänster bak, höger bak.
-const A1 = [0.88, 0.95, 1.30, 1.40], B1 = [0.38, 0.45, 0.80, 0.90], A2 = [0.90, 0.96, 1.25, 1.34], B2 = [0.40, 0.46, 0.75, 0.84];
-const BAR = { 1: [A1, B1, B1, A1], 2: [A2, B2, B2, A2], 3: [[0.52, 0.58, 0.76, 0.83], [0.32, 0.39, 0.56, 0.64], [0.16, 0.23, 0.43, 0.51], [0.05, 0.12, 0.24, 0.32]] };
-const bar = (g, i, p) => { const w = BAR[g][i], u = w[0] + ((p - w[0]) % 1 + 1) % 1; return [sm(w[0], w[1], u) * sm(w[3], w[2], u), sm(w[0], w[1], u) * sm(w[2], w[2] - 0.1, u)]; };
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), M4 = () => new THREE.Matrix4();
 const Ri = M4(), m1 = M4(), p1 = V(), p2 = V(), pH = V(), ta = V(), ha = V(), v = V(), s0 = V(), d1 = Q(), d2 = Q(), dz = Q(), qH = Q(), qF = Q(), q1 = Q(), q2 = Q(), X = new THREE.Vector3(1, 0, 0), ZZ = new THREE.Vector3(0, 0, 1);
 
@@ -23,7 +20,7 @@ export function buildHovar(root, body, tilt, rig, mark) {
   const legs = [0, 1, 2, 3].map(i => { const sd = i % 2 ? 'R' : 'L', f = i < 2, n = f ? ['upper_arm', 'forefoot', 'f_hoof'] : ['thigh', 'hind_foot', 'r_hoof'], [j1, j2, h] = n.map(k => rig.bones[k + sd]);
     let z0 = 9, z1 = -9, x = 0, c = 0; for (let k = 0; k < P.count; k++) { const a = P.getX(k), b = P.getZ(k); if (P.getY(k) > 0.03 || K && K.getX(k) > 0.9 && K.getX(k) < 1.5 || (b > 0) !== f || (a > 0) !== !(i % 2)) continue; z0 = Math.min(z0, b); z1 = Math.max(z1, b); x += a; c++; }
     const inv = sk.boneInverses[sk.bones.indexOf(h)], pt = z => new THREE.Vector3(x / c, 0, z).applyMatrix4(rig.mesh.bindMatrix).applyMatrix4(inv), l = z1 - z0;
-    return { i, f, j1, j2, h, rest: rig.MD.rest[h.name].W, toe: pt(z1 - l * 0.06), heel: pt(z0 + l * 0.06), len: l * 0.88, on: false, px: 0, pz: 0, g: 0, ga: 0, pit: 0, ox: 0, oz: 0, sx: 1e9, sz: 1e9, ny: true }; });
+    return { i, f, j1, j2, h, rest: rig.MD.rest[h.name].W, toe: pt(z1 - l * 0.06), heel: pt(z0 + l * 0.06), len: l * 0.88, on: false, px: 0, pz: 0, g: 0, ga: 0, pit: 0, ox: 0, oz: 0, sx: 1e9, sz: 1e9, ny: true, last: 0 }; });
   let w = 0, sank = 0; const sk2 = skuggor(root), SP = sk2.geometry.attributes.position, SC = sk2.geometry.attributes.color;
   return { legs, get sank() { return sank; },
     // S: hästens tillstånd, blandning 0–1 från gången S.gFrom till S.gTo. S.af och S.ah är var i steget fram- och bakbenen är.
@@ -35,8 +32,8 @@ export function buildHovar(root, body, tilt, rig, mark) {
       for (const L of legs) {
         p1.setFromMatrixPosition(m1.multiplyMatrices(Ri, L.j1.matrixWorld)); p2.setFromMatrixPosition(m1.multiplyMatrices(Ri, L.j2.matrixWorld));
         m1.multiplyMatrices(Ri, L.h.matrixWorld); m1.decompose(pH, qH, s0); ta.copy(L.toe).applyMatrix4(m1); ha.copy(L.heel).applyMatrix4(m1);
-        const a = Math.max(0, Math.min(ta.y + tt * ta.z, ha.y + tt * ha.z)), fas = L.f ? S.af : S.ah;
-        const still = [sm(0.07, 0.035, a), sm(0.035, 0.015, a)], A = S.gFrom ? bar(S.gFrom, L.i, fas) : still, B = S.gTo ? bar(S.gTo, L.i, fas) : still; let c = A[0] + (B[0] - A[0]) * blandning, fl = A[1] + (B[1] - A[1]) * blandning;
+        const a = Math.max(0, Math.min(ta.y + tt * ta.z, ha.y + tt * ha.z)), fas = S.ph;
+        const still = [sm(0.07, 0.035, a), sm(0.035, 0.015, a)], A = S.gFrom ? bar(S.gFrom, L.i, fas) : still, B = S.gTo ? bar(S.gTo, L.i, fas) : still; let c = A[0] + (B[0] - A[0]) * blandning, fl = A[1] + (B[1] - A[1]) * blandning; L.last = S.gTo ? c * w : 0;
         // Hovens vinkel: platt mot marken när den bär, som i animationen när den rullar över tån och svingar.
         qF.copy(L.rest).premultiply(q1.setFromAxisAngle(X, -L.pit)); q2.copy(qH).slerp(qF, fl * w);
         ta.copy(L.toe).multiplyScalar(s0.x).applyQuaternion(q2); ha.copy(L.heel).multiplyScalar(s0.x).applyQuaternion(q2); const cx = (ta.x + ha.x) / 2, cz = (ta.z + ha.z) / 2;

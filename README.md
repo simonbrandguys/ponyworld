@@ -155,6 +155,10 @@ i `prov/js/` och `prov/assets/`. `tools/build_prov.sh` bygger då `docs/prov/` u
 
 - **Pälsen:** `tools/hast/pals.py` målar hårstråna i `prov/assets/pals.webp`. Shadern i `js/horse.js` (`PALS`) lägger bilden från sidan, uppifrån och framifrån, så att den fungerar på andra djur också. Stråna ligger bakåt på bålen, neråt på benen och framåt längs nosen.
 - **Hovarna:** `prov/js/hovar.js` sätter varje hov på marken eller stenen där den landar och håller den stilla tills den lyfts. Benet böjs, och kroppen höjs bara lite av låga stenar (`kliv` i `js/game.js`). `MARK.at` i `js/main.js` säger hur hög marken är.
+- **Rörelserna:** `prov/js/gang.js` räknar ut skritt, trav och galopp ur modellens egna benlängder. Tabellen `GANG` har steglängd, hur länge hoven står på marken, lyft och takt. En ny ras får egna rörelser av sig själv, och tabellen kan justeras per ras.
+- **Ansiktet:** `leva()` i `js/horse.js` blinkar, andas, vidgar näsborrarna och flyttar blicken. Mer ansträngning ger tätare andning. Man och svans släpar efter med en enkel fjäder (`uSv`).
+- **Utrustningen:** `prov/js/utrustning.js` mäter ryggen och magen på modellen (`matKropp`) och bygger sadel, schabrak, gjord och träns efter måtten. Sömmar, läderkorn, vaddering och metall räknas ut i materialet (`utrMat`), utan extra bilder.
+- **Luddet:** på grafiknivån hög ritas pälsen en gång till några millimeter utanför kroppen, men bara längs konturen (`LUDD` i `js/horse.js`). `KVAL` i `gang.js` säger vilken grafiknivå som gäller.
 - **Skritten** är fyrtaktig: bakbenen har en egen klocka (`S.ah`) och frambenen en annan (`S.af`).
 
 ## Hemsidan
