@@ -2,8 +2,8 @@
 // Ljuset räknas i materialen (se mark.js), så att det lyser upp mark, gräs, hästar och träd utan extra lampor i scenen.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LYKTA } from './mark.js?v=1798886339';
-import { NIGHT } from './build.js?v=1798886339';
+import { LYKTA } from './mark.js?v=1798886601';
+import { NIGHT } from './build.js?v=1798886601';
 
 export const LYKT_COST = 15;
 export function buildLyktor(scene) {
