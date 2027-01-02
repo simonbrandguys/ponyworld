@@ -33,6 +33,11 @@ export function buildForbered(renderer, scene, camera, target) {
     }
   }
   return {
+    // Innan den allra första bilden: bygger programmen för det som syns utan att sidan stannar, och väntar tills de är klara.
+    async forst(max = 6000) { const t0 = performance.now(), L = []; scene.traverseVisible(o => { if (o.material && o.geometry && (o.isMesh || o.isSprite || o.isPoints || o.isLine)) L.push(o); });
+      try { const ms = new Set(); for (let i = 0; i < L.length; i += 40) { const D = L.slice(i, i + 40), tg = renderer.getRenderTarget(); renderer.setRenderTarget(target()); renderer.compile({ traverse: f => D.forEach(f), traverseVisible() {} }, camera, scene); renderer.setRenderTarget(tg);
+          for (const o of D) for (const m of Array.isArray(o.material) ? o.material : [o.material]) ms.add(m); await new Promise(r => setTimeout(r)); }
+        while (performance.now() - t0 < max && [...ms].some(m => { const p = prog(m); return p && !p.isReady(); })) await new Promise(r => setTimeout(r, 30)); } catch (e) { /* då byggs de när de behövs */ } },
     get left() { return build.length + first.length + draw.length; },
     // Körs precis före den riktiga bilden. playing: man rider redan, och då får det bara ta ett par millisekunder.
     step(dt, playing) {

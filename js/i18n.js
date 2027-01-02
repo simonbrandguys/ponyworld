@@ -4,7 +4,7 @@ const EN = [
   // Knappar och skärm
   ['Halt', 'Halt'], ['Skritt', 'Walk'], ['Trav', 'Trot'], ['Galopp', 'Canter'], ['Karta', 'Map'], ['Meny', 'Menu'], ['Energi', 'Energy'], ['Humör', 'Mood'], ['Renhet', 'Clean'],
   ['Hoppa', 'Jump'], ['Fortare', 'Faster'], ['Sakta', 'Slower'], ['Stäng', 'Close'], ['Klar', 'Done'], ['Spara bild', 'Save picture'], ['Dra för att välja vinkel.', 'Drag to choose the angle.'],
-  ['Hämtar ditt konto …', 'Loading your account …'], ['Sitt av', 'Dismount'], ['Sitt upp', 'Mount'], ['Gå ut', 'Go out'], ['Klappa', 'Pat'], ['Borsta', 'Brush'], ['Kratsa hovarna', 'Pick the hooves'],
+  ['Laddar spelet …', 'Loading the game …'], ['Sitt av', 'Dismount'], ['Sitt upp', 'Mount'], ['Gå ut', 'Go out'], ['Klappa', 'Pat'], ['Borsta', 'Brush'], ['Kratsa hovarna', 'Pick the hooves'],
   ['Ropa på hästen', 'Call your horse'], ['Hämta morötter', 'Get carrots'], ['Mata ({})', 'Feed ({1})'], ['Öppna dörren till {}', 'Open the door to {1}'], ['Prata med {}', 'Talk to {1}'],
   ['Köp 5 morötter · 1 hästsko', 'Buy 5 carrots · 1 horseshoe'], ['Ställ hästen på putsplatsen', 'Take the horse to the grooming bay'], ['Duscha hästen', 'Wash the horse'], ['Ge hästen hö', 'Give the horse hay'],
   ['Byt utrustning', 'Change tack'], ['Ändra hästens utseende', "Change the horse's look"], ['Låt hovslagaren se över hovarna', 'Let the farrier check the hooves'], ['Hälsokontroll hos veterinären', 'Health check with the vet'],
@@ -514,6 +514,7 @@ const EN = [
   ["Rekord!", "Record!"],
   ["Håll in W i galopp, så springer hästen ännu fortare.", "Hold W while galloping to make your horse run even faster."],
   ["Full fart! Nu springer hästen så fort den kan.", "Full speed! Your horse is running as fast as it can."],
+  ["Grafiken är för tung för den här enheten. Ladda om sidan, så startar spelet med lättare grafik.", "The graphics are too heavy for this device. Reload the page and the game will start with lighter graphics."],
 ];
 export const LANGS = [['sv', 'Svenska'], ['en', 'English'], ['de', 'Deutsch'], ['nl', 'Nederlands'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['fr', 'Français']];
 const TABLES = { en: EN };

@@ -5,7 +5,7 @@ import { setView, urvalet, thinNya, settle, shadeCull, fuse, thinned, thin, thin
 import { kit, mats, NIGHT, gableRoof, leanRoof, windowAt, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, roundBale } from './build.js';
 import { tr, getLang } from './i18n.js';
 import { buildGrass, GRASS_CLR } from './grass.js';
-import { clamp, lerp, smooth, rng, noise, fbm, segDist, touch } from './util.js';
+import { clamp, lerp, smooth, rng, noise, fbm, segDist, touch, andas } from './util.js';
 import { backlit, ditherLod, CLOUD, SHADE, SHADE_GLSL } from './fx.js';
 import { YTA, SPAR, SPAR_GLSL, loadYta, MARK_PRE, MARK_MAIN, MARK_SPAR, MARK_GLOW, stenMaterial } from './mark.js';
 import { block } from './natur.js';
@@ -1466,10 +1466,12 @@ function buildTall(scene, count) {
 
 // På svagare enheter kastar bara hästar, ryttare och enstaka föremål nära ryttaren skugga. Träd och staket gör det inte.
 let LITE = false, treesSolid = false;
-export function buildWorld(scene, q) {
-  LITE = !!q.lite;
+// Byggs i steg med korta pauser emellan, så att sidan lever medan den laddar.
+export async function buildWorld(scene, q) {
+  LITE = !!q.lite; await andas(0.52);
   const terrain = buildTerrain(q);
-  const outerG = buildOuter(terrain, q); scene.add(terrain); scene.add(outerG); const fineLod = buildFine(scene, terrain, outerG, q.lite ? 260 : q.shadow >= 2048 ? 700 : 420); tiles(terrain, 334); tiles(outerG, 870);
+  await andas(0.6); const outerG = buildOuter(terrain, q); scene.add(terrain); scene.add(outerG); const fineLod = buildFine(scene, terrain, outerG, q.lite ? 260 : q.shadow >= 2048 ? 700 : 420); tiles(terrain, 334); tiles(outerG, 870);
+  await andas(0.68);
   // Träden ute i områdena tar emot, precis som i mitten. På svagare enheter ritas vartannat träd, och då är det bara de som tar emot.
   if (!treesSolid) { treesSolid = true; for (const L of [BIOME_TREES, EDGE_TREES]) L.forEach((t, i) => { if (!LITE || i % 2 === 0) addCollider(t.x, t.z, 0.3 * t.s); }); }
   // Havet söder om kusten: samma vatten som i sjön, i ett glest rutnät som vet djupet i varje punkt.
@@ -1485,11 +1487,13 @@ export function buildWorld(scene, q) {
   const water = MOB(wg, waterMaterial(0), scene); water.position.set(Z.lake.x, WATER_Y, Z.lake.z); MIRRORS.push({ x: Z.lake.x, z: Z.lake.z, r: Z.lake.r, y: WATER_Y, mat: water.material, mesh: water });
   buildKanaler(scene);
   const land = buildLand(scene, { waterMaterial, MIRRORS, terrainAt, surfaceAt, lake: Z.lake, kanal: KANAL, bro: BRIDGE, lite: LITE, far: q.treeDist, shadow: q.shadow >= 2048 && !LITE, addCollider, WU, free: clearRamp, vag: (x, z) => Math.min(roadDist(x, z), laneDist(x, z) + 2, pathDist(x, z)) }), sites = buildSites(scene, { terrainAt, lite: LITE });
-  const treeBase = buildTrees(scene, q.trees), treeChunks = [], treeFields = [];
+  await andas(0.74); const treeBase = buildTrees(scene, q.trees), treeChunks = [], treeFields = [];
   treeShadeMap([[TREES, t => 2.8 * t.s], [EDGE_TREES, (t, i) => (t.sp ? 2.4 : 2.9) * t.s], [BIOME_TREES, t => (t.sp ? 2.4 : 2.9) * t.s]].map(([l, f], i) => [LITE && i ? l.filter((t, k) => k % 2 === 0) : l, f]), OUT, LITE ? 1024 : q.shadow >= 4096 ? 4096 : 2048);
   loadModels(scene, treeBase, treeChunks, treeFields, q);
   const wild = buildWild(scene, { terrainAt, lite: LITE, FENCEP, WALLP, HAYS, dist: q.treeDist }); buildFences(scene); buildFeed(scene); buildReeds(scene); buildMountains(scene); buildLandmarks(scene); buildPonds(scene);
+  await andas(0.82);
   const { markers, fx } = buildJumps(scene), extras = buildExtras(scene, water.material), skyO = buildSky(scene, q.shadow >= 4096 ? 2 : q.shadow >= 2048 ? 1 : 0), grass = q.grass && GROUND.map && GROUND.det ? buildGrass(scene, { fancy: q.shadow >= 4096, petals: q.shadow >= 2048, map: GROUND.map, det: GROUND.det, cover: coverAt, size: SIZE, waterY: WATER_Y, rng: rng(909), wind: WIND, near: q.grass[0], far: q.grass[1], bl: q.blade, ponds: PONDS.map(p => ({ x: p.x, z: p.z, r: p.r + 0.6 })) }) : null, tufts = buildTufts(scene, q.tufts, !!grass), tall = buildTall(scene, q.tall);
+  await andas(0.88);
   const hemi = new THREE.HemisphereLight('#a9c8ff', '#8f8a5a', 2.4), sun = new THREE.DirectionalLight('#ffffff', 2.4);
   scene.add(hemi, sun, sun.target);
   if (q.shadow) {
