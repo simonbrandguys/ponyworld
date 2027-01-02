@@ -180,8 +180,7 @@ const QUAL = {
 };
 let qPref = pref('ponyworld.quality', 'auto');
 // På automatiskt läge minns spelet vad enheten klarade förra gången, och börjar där nästa gång.
-// Telefoner och surfplattor går aldrig upp till den högsta nivån av sig själva: den är gjord för datorer, och en varm telefon orkar den inte länge.
-const qHint = touch && pref('ponyworld.qhint', '') === 'high' ? 'med' : pref('ponyworld.qhint', '');
+const qHint = pref('ponyworld.qhint', '');
 const qName = QUAL[qPref] ? qPref : QUAL[qHint] ? qHint : !touch ? 'high' : (navigator.deviceMemory || 4) <= 4 || (navigator.hardwareConcurrency || 4) <= 4 ? 'low' : 'med';
 const q = QUAL[qName];
 let soundOn = pref('ponyworld.sound', '1') === '1';
@@ -2205,13 +2204,13 @@ function adaptRes(now) {
     else if (dyn.fx < 2) dyn.fx++;
     else if (dyn.fx === 2) { if (fps >= 28 && Math.abs(fps - dyn.fps0) < 3) { dyn.capped = true; dyn.k = 1; dyn.fx = 0; resize(); } else if (fps < 30) { dyn.fx = 3; dyn.k = 0.6; resize(); } }
     // Går det trögt länge på automatiskt läge börjar spelet ett steg lägre nästa gång.
-    // Är det riktigt trögt väntar det inte lika länge, och säger till: då hjälper det att ladda om.
+    // Är det riktigt trögt väntar det inte lika länge, och säger till: då hjälper det att ladda om. Den nivå man har valt själv ändras aldrig.
     if (fps < 24) dyn.slow = (dyn.slow || 0) + 1; else dyn.slow = 0;
     if ((dyn.bad === 14 || dyn.slow === 9) && !QUAL[qPref] && qName !== 'low') setPref('ponyworld.qhint', qName === 'high' ? 'med' : 'low');
-    if (dyn.slow === 9 && !dyn.sagt && qName !== 'low' && (touch || !QUAL[qPref])) { dyn.sagt = true; if (QUAL[qPref]) setPref('ponyworld.quality', qName === 'high' ? 'med' : 'low'); toast('Grafiken är för tung för den här enheten. Ladda om sidan, så startar spelet med lättare grafik.', 7000); } }
+    if (dyn.slow === 9 && !dyn.sagt && qName !== 'low' && !QUAL[qPref]) { dyn.sagt = true; toast('Grafiken är för tung för den här enheten. Ladda om sidan, så startar spelet med lättare grafik.', 7000); } }
   else if (fps > 57) { dyn.bad = 0; if ((dyn.fx || dyn.k < 1) && ++dyn.upT >= dyn.wait) { dyn.upT = 0; dyn.upAt = now; if (dyn.fx > 0) { if (dyn.fx-- === 3) { dyn.k = 0.72; resize(); } } else if (dyn.k < 1) { dyn.k = Math.min(1, dyn.k + 0.07); resize(); } }
     // Flyter det på i full upplösning i två minuter på automatiskt läge provar spelet ett steg högre nästa gång.
-    if (dyn.k === 1 && !dyn.fx && ++dyn.good === 80 && !QUAL[qPref] && qName !== 'high' && !(touch && qName === 'med')) setPref('ponyworld.qhint', qName === 'low' ? 'med' : 'high'); }
+    if (dyn.k === 1 && !dyn.fx && ++dyn.good === 80 && !QUAL[qPref] && qName !== 'high') setPref('ponyworld.qhint', qName === 'low' ? 'med' : 'high'); }
   else dyn.upT = 0;
 }
 // Lugnt är det när hästen och ryttaren står still, kameran inte rör sig och ingen har rört skärmen på en stund. I menyerna räcker en kort stund.

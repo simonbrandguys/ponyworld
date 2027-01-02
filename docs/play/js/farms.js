@@ -2,7 +2,7 @@
 // foderlada, smedja, veterinär, bodar och en hage. Överst ligger lägen och mått (utan något som ritas), därunder det som syns.
 // Lägena är framtagna med en sökning som håller husen borta från vägar, vagnens spår, uträknade stigar, hinder och hästskornas platser.
 import * as THREE from 'three';
-import { kit, gableRoof, leanRoof, windowAt, roundWindow, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, benchAt, wellAt, vaneAt, bale, bucket } from './build.js?v=1798887854';
+import { kit, gableRoof, leanRoof, windowAt, roundWindow, doorAt, lanternAt, chimneyAt, woodStack, flowerTub, benchAt, wellAt, vaneAt, bale, bucket } from './build.js?v=1798888220';
 
 // Putsplatsen och butiken framför stallet i startbyn.
 export const PUTS = { x: -14.5, z: -14.8 }, BUTIK = { x: 3.2, z: -15.6 };

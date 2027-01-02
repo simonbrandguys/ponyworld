@@ -1,13 +1,13 @@
 // Hästen: byggd av enkla former i kod, med kodade gångarter.
 // Hela modellen ligger bakom buildHorse() så att den kan bytas mot en köpt modell senare.
 import * as THREE from 'three';
-import { TRAMP } from './mark.js?v=1798887854';
-import { buildHair, hairMaterial, hairDepth, splitHair, buildBridle, tidy } from './har.js?v=1798887854';
-import { CW, CH, paint } from './care.js?v=1798887854';
-import { backlit } from './fx.js?v=1798887854';
-import { tackGeos, TK } from './tackmesh.js?v=1798887854';
-import { clamp, lerp, smooth, rng } from './util.js?v=1798887854';
-import { colorOf } from './data.js?v=1798887854';
+import { TRAMP } from './mark.js?v=1798888220';
+import { buildHair, hairMaterial, hairDepth, splitHair, buildBridle, tidy } from './har.js?v=1798888220';
+import { CW, CH, paint } from './care.js?v=1798888220';
+import { backlit } from './fx.js?v=1798888220';
+import { tackGeos, TK } from './tackmesh.js?v=1798888220';
+import { clamp, lerp, smooth, rng } from './util.js?v=1798888220';
+import { colorOf } from './data.js?v=1798888220';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
