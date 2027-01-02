@@ -1,4 +1,4 @@
-import { normalizeCare } from './care.js?v=1798899208';
+import { normalizeCare } from './care.js?v=1798900019';
 // Allt som går att välja på häst, utrustning och ryttare. cost = pris i hästskor (0 = ingår).
 // mkt = säljs bara på marknaden i Ljungtorp, den veckan i tur (1 till 3).
 export const OPTIONS = {
@@ -124,12 +124,15 @@ export function normalizeHome(raw) {
 }
 // Smutsen på hästens kropp. Saknas den i en äldre sparning räknas den fram ur renheten när hästen visas.
 const careIn = st => { const c = normalizeCare(st && st.care); const f = (v, b) => (typeof v === 'number' && isFinite(v) ? Math.min(b, Math.max(0, v)) : 0), o = c ? { care: c } : {}; if (st && Number.isInteger(st.tk)) o.tk = st.tk & 63; if (st && st.td) o.td = f(st.td, 1); if (st && st.gl) o.gl = 1; if (st && st.spot) o.spot = 1; return o; };
+// Fölets uppgifter: när det föddes, vilka det är efter, vad som kom från vem (arv), och platserna man har visat det (m).
+export function normalizeFol(r) { if (!r || typeof r !== 'object' || !Number.isFinite(r.f)) return null; const n = v => String(v || '').replace(/[<>]/g, '').slice(0, 16), arv = {}; for (const k of ['coat', 'mane', 'blaze', 'legs', ...TAL]) arv[k] = [0, 1, 2].includes(r.arv && r.arv[k]) ? r.arv[k] : 0;
+  return { f: r.f, a: n(r.a), b: n(r.b), arv, m: Array.isArray(r.m) ? r.m.filter(x => typeof x === 'string' && x.length < 40).slice(0, 60) : [], ...(r.v ? { v: 1 } : {}), ...(r.s ? { s: 1 } : {}) }; }
 export function normalizeHerd(raw, max) {
   if (!Array.isArray(raw)) return [];
   const d = defaultSave0.look;
   return raw.filter(h => h && typeof h === 'object').slice(0, Math.max(0, max)).map((h, i) => { const look = {}; for (const k of HORSE_KEYS) look[k] = OPTIONS[k].items.some(it => it.id === (h.look || {})[k]) ? h.look[k] : d[k];
     const st = h.stats || {}, n = v => (typeof v === 'number' && isFinite(v) ? Math.min(100, Math.max(0, v)) : 80);
-    return { id: Number.isInteger(h.id) ? h.id : i + 1, name: String(h.name || 'Häst').replace(/[<>]/g, '').slice(0, 16), look, stats: { energy: n(st.energy), mood: n(st.mood), clean: n(st.clean), ...careIn(st) }, bondXp: typeof h.bondXp === 'number' && isFinite(h.bondXp) ? Math.max(0, h.bondXp) : 0, skills: normalizeSkills(h.skills), tal: normalizeTal(h.tal, seedOf((h.name || '') + ':' + (h.id || i))), born: typeof h.born === 'number' ? h.born : Date.now(), t: typeof h.t === 'number' ? h.t : Date.now() }; });
+    const fol = normalizeFol(h.fol); return { ...(fol ? { fol } : {}), id: Number.isInteger(h.id) ? h.id : i + 1, name: String(h.name || 'Häst').replace(/[<>]/g, '').slice(0, 16), look, stats: { energy: n(st.energy), mood: n(st.mood), clean: n(st.clean), ...careIn(st) }, bondXp: typeof h.bondXp === 'number' && isFinite(h.bondXp) ? Math.max(0, h.bondXp) : 0, skills: normalizeSkills(h.skills), tal: normalizeTal(h.tal, seedOf((h.name || '') + ':' + (h.id || i))), born: typeof h.born === 'number' ? h.born : Date.now(), t: typeof h.t === 'number' ? h.t : Date.now() }; });
 }
 const defaultSave0 = { look: { coat: 'fux', pattern: 'ingen', mane: 'rod', maneStyle: 'lang', blaze: 'blas', legs: 'strumpor', rug: 'inget', saddle: 'brun', pad: 'marin', bridle: 'brun', wraps: 'inga' } };
 // Ett tal för allt som syns i ett stall. Ändras det har ägaren byggt om, och då hämtar besökarna stallet på nytt.
@@ -153,7 +156,7 @@ export function defaultSave() {
     pos: { x: 1.5, z: -231, yaw: Math.PI },   // en ny spelare börjar hemma på sin egen gård, vänd mot stallet
     gard: 0, gava: 1,   // gard: hur långt man har kommit i visningen av gården (3 = klar). gava: den första Pony Boxen står kvar och väntar vid stallet.
     day: 0, collected: [], tut: 0,
-    lykta: 0, home: { slots: 1, open: 0, own: [], wall: 'rod', roof: 'svart', on: [] }, herd: [], hid: 0, hborn: 0, skills: { hopp: 0, fart: 0, kond: 0, smid: 0 },
+    lykta: 0, home: { slots: 1, open: 0, own: [], wall: 'rod', roof: 'svart', on: [] }, herd: [], hid: 0, hborn: 0, fol: null, folv: null, folMed: 0, skills: { hopp: 0, fart: 0, kond: 0, smid: 0 },
     settings: { quality: 'auto', sound: true },
   };
 }
@@ -196,6 +199,7 @@ export function normalizeSave(raw) {
   { const ids = STABLES.map(s => s.id); out.stables = Array.isArray(raw.stables) ? ids.filter(i => raw.stables.includes(i)) : []; out.homeId = out.stables.includes(raw.homeId) ? raw.homeId : 'main'; out.homes = {};
     if (raw.homes && typeof raw.homes === 'object') for (const i of ['main', ...out.stables]) if (i !== out.homeId && raw.homes[i]) out.homes[i] = normalizeHome(raw.homes[i]); }
   out.herd = normalizeHerd(raw.herd, Math.max(out.home.slots, ...Object.values(out.homes).map(h => h.slots)) - 1); out.hid = Number.isInteger(raw.hid) ? raw.hid : 0; out.hborn = typeof raw.hborn === 'number' ? raw.hborn : 0;
+  out.fol = normalizeFol(raw.fol); out.folv = raw.folv ? normalizeHerd([raw.folv], 1)[0] || null : null; if (out.folv && !out.folv.fol) out.folv = null; out.folMed = Number.isInteger(raw.folMed) ? raw.folMed : 0;   // ridhästens eget ursprung, fölet som väntas och fölet som följer med ut
   return out;
 }
 // Ryttarens nivå hör till kontot och följer med oavsett vilken häst man rider.

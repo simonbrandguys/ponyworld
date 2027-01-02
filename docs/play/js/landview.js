@@ -2,11 +2,11 @@
 // Formen på marken och reglerna finns i land.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { kit, mats, NIGHT } from './build.js?v=1798899208';
-import { addSten } from './stenar.js?v=1798899208';
-import { buildNatur } from './natur.js?v=1798899208';
-import { lerp, smooth, rng, noise, clamp } from './util.js?v=1798899208';
-import { FLOWS, TARN, FALL, POOL, MYR, VOLC, CRATER, LIGHT, SPRINGS, DECKS, deckY, SPANG, TIDE, mynY, tideTick, flowAt, HANG, inMyr, MEREN } from './land.js?v=1798899208';
+import { kit, mats, NIGHT } from './build.js?v=1798900019';
+import { addSten } from './stenar.js?v=1798900019';
+import { buildNatur } from './natur.js?v=1798900019';
+import { lerp, smooth, rng, noise, clamp } from './util.js?v=1798900019';
+import { FLOWS, TARN, FALL, POOL, MYR, VOLC, CRATER, LIGHT, SPRINGS, DECKS, deckY, SPANG, TIDE, mynY, tideTick, flowAt, HANG, inMyr, MEREN } from './land.js?v=1798900019';
 
 export const TIDEPOSTS = [{ x: 78, z: 1512 }, { x: -238, z: 1618 }];
 export const DEADTREES = (() => { const R = rng(3131), out = []; for (let i = 0; i < 900 && out.length < 60; i++) { const a = R() * 6.283, r = 18 + Math.sqrt(R()) * 165, x = MYR.x + Math.cos(a) * r, z = MYR.z + Math.sin(a) * r, s = 0.8 + R() * 0.8, rot = R() * 6; let near = 1e9; for (const p of SPANG) for (let k = 0; k < p.length - 1; k++) for (let t = 0; t <= 1; t += 0.05) near = Math.min(near, Math.hypot(lerp(p[k][0], p[k + 1][0], t) - x, lerp(p[k][1], p[k + 1][1], t) - z)); const f = flowAt(x, z); if (near < 5 || (f && f.d < 30) || out.some(o => Math.hypot(o.x - x, o.z - z) < 9)) continue; out.push({ x, z, s, rot }); } return out; })();

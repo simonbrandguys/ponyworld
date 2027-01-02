@@ -1,9 +1,9 @@
 // Ritar banorna, hindren och genvägarnas skyltar. Allt som ligger långt bort släcks.
 import * as THREE from 'three';
-import { JUMPS, heightAt, terrainAt, signTexture } from './world.js?v=1798899208';
-import { STRAND, SKOG, CUTS, FJALLPTS } from './tracks.js?v=1798899208';
-import { rng } from './util.js?v=1798899208';
-import { fuse } from './urval.js?v=1798899208';
+import { JUMPS, heightAt, terrainAt, signTexture } from './world.js?v=1798900019';
+import { STRAND, SKOG, CUTS, FJALLPTS } from './tracks.js?v=1798900019';
+import { rng } from './util.js?v=1798900019';
+import { fuse } from './urval.js?v=1798900019';
 
 const V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 export function buildTracks(scene, tr) {

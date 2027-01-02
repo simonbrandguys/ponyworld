@@ -1,7 +1,7 @@
 // Hovarna mot marken. Animationen bestämmer hur benen rör sig, men varje hov som bär sätts ner precis på den mark eller sten som finns där,
 // och står sedan stilla på samma fläck tills den lyfts. Det är benet som anpassar sig: knä och has böjs, och kroppen sjunker bara när ett ben inte räcker ner.
 import * as THREE from 'three';
-import { bar } from './gang.js?v=1798899208';
+import { bar } from './gang.js?v=1798900019';
 
 // at(x, z, y): markens höjd i världen för en hov nära höjden y, eller null om hästen är för långt bort. Sätts av main.js.
 export const MARK = { at: null, nara: null, ludd: null };
