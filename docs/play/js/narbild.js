@@ -1,9 +1,9 @@
 // Närbilder: moroten, höet, hovslagaren och veterinären. Kameran går nära och man ser själva handgreppet, med gnistor, rök och strån.
 // Reglerna finns i game.js. Här finns bara det som syns medan S.react pågår (nb säger vilken närbild det är).
 import * as THREE from 'three';
-import { buildHand } from './hand.js?v=1798900176';
-import { mats, kit } from './build.js?v=1798900176';
-import { clamp, lerp, rng, smooth } from './util.js?v=1798900176';
+import { buildHand } from './hand.js?v=1798900447';
+import { mats, kit } from './build.js?v=1798900447';
+import { clamp, lerp, rng, smooth } from './util.js?v=1798900447';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a);
 const std = (c, r = 0.7, m = 0, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });

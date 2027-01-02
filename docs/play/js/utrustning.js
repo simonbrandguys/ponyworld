@@ -2,9 +2,9 @@
 // så att samma sadel passar en smal fullblod och en rund shetlandsponny utan att göras om.
 // Läderkorn, sömmar, vaddering och metall räknas ut i materialet. Då blir de skarpa på nära håll och kostar inga extra bilder eller ritanrop.
 import * as THREE from 'three';
-import { clamp, lerp, smooth } from './util.js?v=1798900176';
-import { skinOf } from './har.js?v=1798900176';
-import { KVAL } from './gang.js?v=1798900176';
+import { clamp, lerp, smooth } from './util.js?v=1798900447';
+import { skinOf } from './har.js?v=1798900447';
+import { KVAL } from './gang.js?v=1798900447';
 
 export const fin = () => KVAL.namn !== 'low';
 const LADER = 1, METALL = 2, MASSING = 3, GUMMI = 4;   // 0 är slätt läder utan söm

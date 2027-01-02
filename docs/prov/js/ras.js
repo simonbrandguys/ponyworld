@@ -3,10 +3,10 @@
 // Mönster, ådror, ögonlock och skötsel räknas fortfarande i grundhästens mått (attributet aBas).
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { GANG, gangClip } from './gang.js?v=1798900177';
-import { utrGeos, buildBridle, matKropp } from './utrustning.js?v=1798900177';
-import { buildHair } from './har.js?v=1798900177';
-import { bodyR } from './tackmesh.js?v=1798900177';
+import { GANG, gangClip } from './gang.js?v=1798900447';
+import { utrGeos, buildBridle, matKropp } from './utrustning.js?v=1798900447';
+import { buildHair } from './har.js?v=1798900447';
+import { bodyR } from './tackmesh.js?v=1798900447';
 
 // Måtten är gånger grundhästens, om inget annat står. skala: hela hästen. ben: benens längd. skenor, hovar: tjocklek. rygg: bålens längd.
 // bred: [bringa, mage, kors]. buk: hur långt buken hänger ner (meter). kors: rundning på låren (meter). bog: bringans djup framåt (meter).

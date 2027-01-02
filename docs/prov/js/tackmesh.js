@@ -1,5 +1,5 @@
 // Hästens utrustning som siffror, och mått att falla tillbaka på om en modell inte går att mäta. Formerna byggs i utrustning.js.
-import { clamp, lerp } from './util.js?v=1798900177';
+import { clamp, lerp } from './util.js?v=1798900447';
 
 // Hästens mått runt bålen: avståndet från bålens mitt (y = 1,3) ut till pälsen. En rad per decimeter från z = −0,8 till 0,6, och ett tal var 15:e grad från ryggen till magen.
 const RZ0 = -0.8, RAD = [[250, 246, 253, 262, 262, 248, 238, 242, 262, 296, 310, 300, 300], [305, 303, 305, 311, 299, 276, 266, 278, 322, 400, 420, 420, 400], [354, 351, 351, 352, 322, 299, 302, 325, 380, 440, 450, 440, 400], [375, 368, 371, 368, 331, 309, 308, 325, 381, 430, 440, 370, 316],

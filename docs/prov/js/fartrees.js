@@ -3,7 +3,7 @@
 // åtta håll runt trädet och fyra höjder, så att trädet ser rätt ut även ovanifrån. Bredvid färgen sparas lövverkets lutning,
 // så att solen lyser på rätt sida av kronan även på en kilometers håll.
 import * as THREE from 'three';
-import { SHADE, SNOW, SNO_GLSL } from './fx.js?v=1798900177';
+import { SHADE, SNOW, SNO_GLSL } from './fx.js?v=1798900447';
 const COLS = 8, ROWS = 4, ELEV = [0, 0.35, 0.75, 1.2], PAD = 1.06;
 const SNOF = 'vec3(0.50, 0.56, 0.66)';   // snöns färg, samma som på marken
 const v3 = v => `vec3(${[v.x, v.y, v.z].map(k => k.toFixed(4)).join(', ')})`;

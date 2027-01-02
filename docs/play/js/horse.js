@@ -1,18 +1,18 @@
 // Hästen: byggd av enkla former i kod, med kodade gångarter.
 // Hela modellen ligger bakom buildHorse() så att den kan bytas mot en köpt modell senare.
 import * as THREE from 'three';
-import { TRAMP } from './mark.js?v=1798900176';
-import { buildHovar, MARK } from './hovar.js?v=1798900176';
-import { GANG, gung, gangClip, KVAL } from './gang.js?v=1798900176';
-import { SUNV } from './fx.js?v=1798900176';
-import { hairMaterial, hairDepth, splitHair, tidy, LOCK } from './har.js?v=1798900176';
-import { CW, CH, paint } from './care.js?v=1798900176';
-import { backlit } from './fx.js?v=1798900176';
-import { bodyR, TK } from './tackmesh.js?v=1798900176';
-import { utrGeos, utrMat } from './utrustning.js?v=1798900176';
-import { RASER, rasModell, grundUtr, trans, haret } from './ras.js?v=1798900176';
-import { clamp, lerp, smooth, rng } from './util.js?v=1798900176';
-import { colorOf } from './data.js?v=1798900176';
+import { TRAMP } from './mark.js?v=1798900447';
+import { buildHovar, MARK } from './hovar.js?v=1798900447';
+import { GANG, gung, gangClip, KVAL } from './gang.js?v=1798900447';
+import { SUNV } from './fx.js?v=1798900447';
+import { hairMaterial, hairDepth, splitHair, tidy, LOCK } from './har.js?v=1798900447';
+import { CW, CH, paint } from './care.js?v=1798900447';
+import { backlit } from './fx.js?v=1798900447';
+import { bodyR, TK } from './tackmesh.js?v=1798900447';
+import { utrGeos, utrMat } from './utrustning.js?v=1798900447';
+import { RASER, rasModell, grundUtr, trans, haret } from './ras.js?v=1798900447';
+import { clamp, lerp, smooth, rng } from './util.js?v=1798900447';
+import { colorOf } from './data.js?v=1798900447';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 

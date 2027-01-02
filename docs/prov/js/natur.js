@@ -1,11 +1,11 @@
 // Det som gör vattnet vackert: stenar i vattenfallets damm och i klyftan, stänket vid fallet och lupinerna längs stränderna.
 import * as THREE from 'three';
-import { thin } from './urval.js?v=1798900177';
-import { rng, noise, smooth, lerp } from './util.js?v=1798900177';
-import { FALL, POOL, TARN, GORGE, DECKS, FLOWS } from './land.js?v=1798900177';
-import { addSten } from './stenar.js?v=1798900177';
-import { SPAR, SPAR_GLSL, stenMaterial } from './mark.js?v=1798900177';
-import { backlit } from './fx.js?v=1798900177';
+import { thin } from './urval.js?v=1798900447';
+import { rng, noise, smooth, lerp } from './util.js?v=1798900447';
+import { FALL, POOL, TARN, GORGE, DECKS, FLOWS } from './land.js?v=1798900447';
+import { addSten } from './stenar.js?v=1798900447';
+import { SPAR, SPAR_GLSL, stenMaterial } from './mark.js?v=1798900447';
+import { backlit } from './fx.js?v=1798900447';
 
 // Ett stenblock: en klump med avhuggna sidor, så att den ser bruten ut och inte rund.
 export function block(seed, det) { const g = new THREE.IcosahedronGeometry(1, det), p = g.attributes.position, R = rng(seed), C = Array.from({ length: 9 }, () => { const a = R() * 6.283, y = R() * 1.6 - 0.6, k = Math.sqrt(Math.max(0, 1 - y * y)); return [Math.cos(a) * k, y, Math.sin(a) * k, 0.62 + R() * 0.3]; }), v = new THREE.Vector3();
